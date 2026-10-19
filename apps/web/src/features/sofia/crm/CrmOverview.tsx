@@ -79,7 +79,7 @@ export function CrmOverview() {
         <div className="h-1.5 bg-brand-500" aria-hidden="true" />
         <div className="flex flex-col gap-5 px-5 py-6 sm:px-7 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-brand-800">2X1 Burger Co. · Relaciones</p>
+            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-brand-900">2X1 Burger Co. · Relaciones</p>
             <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">CRM</h1>
             <p className="mt-2 max-w-[62ch] text-sm leading-6 text-stone-600">
               Clientes, oportunidades y seguimientos del equipo, conectados a los registros reales del sistema.
