@@ -68,6 +68,13 @@ test('operator console handles authentication, safe navigation and logout', asyn
   await page.goto('/sofia/customers');
   await expect(page).toHaveURL(/\/sofia\/crm\/customers$/);
   await expect(page.getByTestId('sofia-crm-customers-page')).toBeVisible({ timeout: 20_000 });
+  const customerSearch = page.getByRole('textbox', { name: 'Buscar clientes por nombre o identidad protegida' });
+  await expect(customerSearch).toBeVisible();
+  await customerSearch.fill('E2E Customer 360');
+  const customerRow = page.getByTestId('sofia-crm-customer-row');
+  await expect(customerRow).toHaveCount(1);
+  await expect(customerRow).toContainText('+57 *** *** 2399');
+  await expect(customerRow).not.toContainText('573000002399');
   await expectAccessiblePage(page);
 
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
