@@ -288,6 +288,37 @@ jobs:
             "${SPEC_FILES[@]}" \
             --runInBand \
             --detectOpenHandles
+      - name: Delivery lifecycle and notification execution regression coverage guard
+        # GH-AUD-006: keep both rescued regression suites in CI. This step uses
+        # only quality's job-local PostgreSQL; Jest setup disables real providers.
+        run: |
+          set -euo pipefail
+          export TEST_DATABASE_URL="$DATABASE_URL"
+          REGRESSION_SPECS=(
+            src/modules/delivery-operations/delivery-workflow.lifecycle.integration.spec.ts
+            src/modules/notifications/notification-command-execution.service.spec.ts
+          )
+          DISCOVERED_SPECS=$(pnpm --dir apps/api exec jest \
+            --runTestsByPath "${REGRESSION_SPECS[@]}" --listTests --json --runInBand)
+          node - "$DISCOVERED_SPECS" "${REGRESSION_SPECS[@]}" <<'NODE'
+          const { resolve } = require('node:path');
+          const target = new URL(process.env.TEST_DATABASE_URL);
+          if (target.protocol !== 'postgresql:' || target.hostname !== 'localhost' ||
+              target.port !== '5432' || target.pathname !== '/inventory_fastfood_system_test') {
+            throw new Error('Regression suites require the quality job PostgreSQL service.');
+          }
+          const discovered = JSON.parse(process.argv[2]).sort();
+          const expected = process.argv.slice(3).map((file) => resolve('apps/api', file)).sort();
+          if (expected.length !== 2 || discovered.length !== 2 ||
+              discovered.some((file, index) => file !== expected[index])) {
+            throw new Error('Jest must discover exactly the two expected regression suites.');
+          }
+          console.log('Delivery/notification regression suites discovered: 2/2.');
+          NODE
+          pnpm --dir apps/api exec jest \
+            --runTestsByPath "${REGRESSION_SPECS[@]}" \
+            --runInBand \
+            --detectOpenHandles
       - name: Test-DB harness isolation guard (CVE-2026-14456 review, reserve 1)
         # infra/scripts/wait-for-postgres.sh used to call `docker compose up -d
         # postgres` with no dedicated test project/compose file, reusing the
