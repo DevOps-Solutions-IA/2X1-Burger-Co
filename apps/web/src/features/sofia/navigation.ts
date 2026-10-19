@@ -58,9 +58,15 @@ export const SOFIA_CONTROL_TOWER_SECTIONS: SofiaNavSection[] = [
 
 export const SOFIA_CRM_SECTIONS: SofiaNavSection[] = [
   {
+    key: 'overview',
+    label: 'Resumen',
+    href: '/sofia/crm',
+    description: 'Resumen del CRM con totales reales de clientes, leads, tareas y pipelines.',
+  },
+  {
     key: 'customers',
     label: 'Clientes',
-    href: '/sofia/crm',
+    href: '/sofia/crm/customers',
     description: 'Directorio de clientes con identidad enmascarada, tags y segmentos.',
   },
   {

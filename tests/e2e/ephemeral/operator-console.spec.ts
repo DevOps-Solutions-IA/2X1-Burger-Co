@@ -49,7 +49,8 @@ test('operator console handles authentication, safe navigation and logout', asyn
     ['/sofia/conversations', 'sofia-conversations-page'],
     ['/sofia/safety', 'sofia-safety-page'],
     ['/sofia/whatsapp-qr', 'sofia-whatsapp-qr-page'],
-    ['/sofia/crm', 'sofia-crm-customers-page'],
+    ['/sofia/crm', 'sofia-crm-overview-page'],
+    ['/sofia/crm/customers', 'sofia-crm-customers-page'],
     ['/sofia/crm/pipeline', 'sofia-crm-pipeline-page'],
     ['/sofia/crm/segments', 'sofia-crm-segments-page'],
     ['/sofia/crm/campaigns', 'sofia-crm-campaigns-page'],
@@ -65,7 +66,7 @@ test('operator console handles authentication, safe navigation and logout', asyn
   }
 
   await page.goto('/sofia/customers');
-  await expect(page).toHaveURL(/\/sofia\/crm$/);
+  await expect(page).toHaveURL(/\/sofia\/crm\/customers$/);
   await expect(page.getByTestId('sofia-crm-customers-page')).toBeVisible({ timeout: 20_000 });
   await expectAccessiblePage(page);
 
