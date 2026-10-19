@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "repository": "DevOps-Solutions-IA/2X1-Burger-Co",
+  "fixed_main_sha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+  "fixed_main_tree": "2423023a0d577092de5889656653f39c5446437c",
+  "observed_at": "2026-10-19T21:40:53.730Z",
+  "git_commits": [
+    {
+      "sha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+      "tree_sha": "2423023a0d577092de5889656653f39c5446437c",
+      "parents": [
+        "fdeb09c0d1c9f727af4959ca4236024b3ee7d4ea"
+      ],
+      "committer_date": "2026-10-11T00:06:26Z",
+      "subject": "fix(sofia): alinea Torre de Control al tema claro del sistema y reorganiza IA/copy (#56)",
+      "source": "https://api.github.com/repos/DevOps-Solutions-IA/2X1-Burger-Co/git/commits/c06db9454a2081f7acb40526dff7b9d2f28ae0a5"
+    },
+    {
+      "sha": "35ab6299a914e3ca286eda3d7915f52863a67cda",
+      "tree_sha": "ba7a2c57ec1cb2d64fce2c87f0d41c227ba12200",
+      "parents": [
+        "85eb26b29e4918fa1b8781a668bc740eb9de1d65"
+      ],
+      "committer_date": "2026-09-29T00:27:04Z",
+      "subject": "fix(sofia): A73/A74 — CRITICAL: mutation/workflow endpoints leaked product.costPrice to non-cost-visible roles",
+      "source": "https://api.github.com/repos/DevOps-Solutions-IA/2X1-Burger-Co/git/commits/35ab6299a914e3ca286eda3d7915f52863a67cda"
+    },
+    {
+      "sha": "a2a01bd81bc6fd187402764d40099e28d379bb94",
+      "tree_sha": "b55334700609e6e89f58d691297646a3094c4fe9",
+      "parents": [
+        "673e391d4c4bc2c7c39fca6b5890f85a091a0883"
+      ],
+      "committer_date": "2026-10-03T08:10:51Z",
+      "subject": "ci(security): retain all 19 PR #40 regression suites in the definitive candidate",
+      "source": "https://api.github.com/repos/DevOps-Solutions-IA/2X1-Burger-Co/git/commits/a2a01bd81bc6fd187402764d40099e28d379bb94"
+    },
+    {
+      "sha": "0d388b5b431eada53b389a9aabc17c4a1e532dcc",
+      "tree_sha": "b55334700609e6e89f58d691297646a3094c4fe9",
+      "parents": [
+        "80f87481d7a1c49155ef49fbd97ba560c59a4321"
+      ],
+      "committer_date": "2026-10-03T06:53:34Z",
+      "subject": "ci(linea-c): add coverage guard for PR#40 security regression specs",
+      "source": "https://api.github.com/repos/DevOps-Solutions-IA/2X1-Burger-Co/git/commits/0d388b5b431eada53b389a9aabc17c4a1e532dcc"
+    },
+    {
+      "sha": "a08b8e2185a181cc877de5239a98361422ae75eb",
+      "tree_sha": "4224c2eec950216a2b967534964425ae7625a0ef",
+      "parents": [
+        "c127d51e235f66f0e9b4c75b5bc490a30b59d0c0"
+      ],
+      "committer_date": "2026-08-17T05:37:46Z",
+      "subject": "fix(sofia): negro plano igual al de app-shell, sin degradado ni glow",
+      "source": "https://api.github.com/repos/DevOps-Solutions-IA/2X1-Burger-Co/git/commits/a08b8e2185a181cc877de5239a98361422ae75eb"
+    },
+    {
+      "sha": "04f49d35d5b36232461ca6da962c32bae916a512",
+      "tree_sha": "7ce190f108e5fc747c8bd4ebcc5802159eb71160",
+      "parents": [
+        "63a909b47959f30a42bd88b56fa6cec75c0b257b"
+      ],
+      "committer_date": "2026-08-01T19:02:34Z",
+      "subject": "docs: add security policy",
+      "source": "https://api.github.com/repos/DevOps-Solutions-IA/2X1-Burger-Co/git/commits/04f49d35d5b36232461ca6da962c32bae916a512"
+    },
+    {
+      "sha": "a2a69f55524af5f538fb717d30fd135caf8983bd",
+      "tree_sha": "2423023a0d577092de5889656653f39c5446437c",
+      "parents": [
+        "c2b17bbc5d0438855b1a90b542cbd050b925d03a"
+      ],
+      "committer_date": "2026-10-10T23:16:44Z",
+      "subject": "test(sofia): actualiza el allowlist de provenance tras el rediseño de IA",
+      "source": "https://api.github.com/repos/DevOps-Solutions-IA/2X1-Burger-Co/git/commits/a2a69f55524af5f538fb717d30fd135caf8983bd"
+    }
+  ],
+  "exact_tree_equivalences": [
+    {
+      "branch": "fix/sofia-ui-theme-alignment-20261010",
+      "branch_head": "a2a69f55524af5f538fb717d30fd135caf8983bd",
+      "equivalent_to": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+      "tree_sha": "2423023a0d577092de5889656653f39c5446437c",
+      "conclusion": "BRANCH_TREE_IDENTICAL_TO_MAIN",
+      "related_pr": 56,
+      "pr_source": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/56"
+    },
+    {
+      "branch": "integration/security-plus-dependencies-validation-20261002",
+      "branch_head": "0d388b5b431eada53b389a9aabc17c4a1e532dcc",
+      "equivalent_to": "a2a01bd81bc6fd187402764d40099e28d379bb94",
+      "tree_sha": "b55334700609e6e89f58d691297646a3094c4fe9",
+      "equivalent_commit_status_against_main": "behind",
+      "equivalent_commit_behind_by": 64,
+      "conclusion": "BRANCH_TREE_IDENTICAL_TO_INTEGRATED_HEAD",
+      "open_pr": 42,
+      "integrated_pr": 40,
+      "pr_sources": [
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/40",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/42"
+      ]
+    }
+  ],
+  "focused_blob_reconciliation": {
+    "file": "priority-branch-reconciliation.json",
+    "security_a74": {
+      "original_security_regression_specs": 17,
+      "identical_blobs_in_main": 17,
+      "absent": 0,
+      "meaning": "Original A63/A65/A67/A69/A71/A73 spec contents preserved; not a fresh runtime test or assertion that the entire historical A74 tree equals main."
+    },
+    "documentation_professionalization": {
+      "changed_paths": 4,
+      "identical_blobs_in_main": 4,
+      "paths": [
+        "CONTRIBUTING.md",
+        "README.md",
+        "SECURITY.md",
+        "docs/ARCHITECTURE.md"
+      ]
+    },
+    "ux_architecture": {
+      "changed_existing_branch_blobs": 82,
+      "identical": 48,
+      "different": 33,
+      "absent": 1,
+      "absent_path": "apps/web/src/components/sofia/console-theme.ts",
+      "context": "Historical PR28 closed unmerged; replacement/reintegration PR45 and subsequent theme/copy PR56. Do not overwrite current main with obsolete dark console theme."
+    }
+  },
+  "limitations": [
+    "Tree equality proves repository content equality at the compared commits, not live deployment identity or correctness.",
+    "Priority blob reconciliation is scoped to the recorded paths; file differences are not automatically missing fixes.",
+    "Only remote branches were inspected; WSL unpublished work, stashes, worktrees and untracked dossier require the unavailable host connector."
+  ]
+}

@@ -1,0 +1,1065 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-19T21:41:59.960Z",
+  "scope": {
+    "repository": "DevOps-Solutions-IA/2X1-Burger-Co",
+    "sourceRef": "main observed by parent",
+    "sourceSha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+    "treeEntries": 1943,
+    "treeTruncated": false,
+    "sourceMigrationFiles": 39,
+    "method": "READ_ONLY_GITHUB_GET_AND_DOCUMENT_TRACEABILITY",
+    "documentsScanned": {
+      "total": 275,
+      "loaded": 275,
+      "failed": []
+    },
+    "codeAuditPerformed": false,
+    "localPcAccessUsed": false,
+    "localGoalMarkedActive": false,
+    "remoteMutationsPerformed": false,
+    "localAccessLimitation": "Parent reported Remote Desktop monthly quota exhausted; no retry or local access attempted by this subagent."
+  },
+  "currentGithubEvidence": {
+    "pullRequests": [
+      {
+        "number": 23,
+        "title": "feat(sofia): complete enterprise product experience and CRM",
+        "state": "closed",
+        "merged": true,
+        "mergedAt": "2026-08-15T08:05:33Z",
+        "mergeSha": "388fb3e5278e9084133112c8720620f27efff8f0",
+        "headSha": "1f7f3623c9c9539ce1566693fc17d751eeb2de07",
+        "branch": "feature/sofia-08-product-experience-crm",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/23"
+      },
+      {
+        "number": 26,
+        "title": "revert(web): restore pre-Macro-Phase-8 frontend",
+        "state": "closed",
+        "merged": true,
+        "mergedAt": "2026-08-15T13:19:20Z",
+        "mergeSha": "970d978b35e2c6676a43633d0c41ad566d14b44b",
+        "headSha": "2b8921eee2e1c1300993bd95add1f5c5f2f89f8d",
+        "branch": "rollback/restore-pre-phase8-frontend",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/26"
+      },
+      {
+        "number": 27,
+        "title": "refactor(web): reset SOFIA and CRM presentation to clean slate",
+        "state": "closed",
+        "merged": true,
+        "mergedAt": "2026-08-15T14:58:57Z",
+        "mergeSha": "6e983c0948b5e2bbdba0f6ef6f1c69a018a8fb34",
+        "headSha": "430c4a260008d38637d3820b9838b1952c285aa4",
+        "branch": "refactor/sofia-crm-clean-slate",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/27"
+      },
+      {
+        "number": 31,
+        "title": "SOFIA WIRING PHASE 1 — pipeline real de sugerencia supervisada con DeepSeek",
+        "state": "closed",
+        "merged": true,
+        "mergedAt": "2026-08-18T13:16:39Z",
+        "mergeSha": "2a83f0d71b60b9ecb27c02a60d9b2feb7ef6357a",
+        "headSha": "d811e337ecb5b0112a8b0ed89d0c60676c7a6d46",
+        "branch": "feat/sofia-ai-supervised-suggestion-wiring",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/31"
+      },
+      {
+        "number": 45,
+        "title": "feat(sofia): reintegración operativa gobernada de la Torre de Control SOFIA + CRM",
+        "state": "closed",
+        "merged": true,
+        "mergedAt": "2026-10-06T07:44:22Z",
+        "mergeSha": "d93849142631e35c36bd7e2e586ddbd893823cb2",
+        "headSha": "467ae4148d6864bd35db94adbc665919edf5b4be",
+        "branch": "fix/sofia-operational-reintegration-20261005",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/45"
+      },
+      {
+        "number": 52,
+        "title": "feat(sofia): WhatsApp QR discovery mode (dormido por defecto)",
+        "state": "closed",
+        "merged": true,
+        "mergedAt": "2026-10-10T18:20:17Z",
+        "mergeSha": "955aebd6a78eb1907f47197a476d5b8d1a3d1f9a",
+        "headSha": "c49fc7c6ecaa49c469ad7cad81636c91b4715c3c",
+        "branch": "feature/sofia-qr-discovery-mode-20261010",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/52"
+      },
+      {
+        "number": 56,
+        "title": "fix(sofia): alinea Torre de Control al tema claro del sistema y reorganiza IA/copy",
+        "state": "closed",
+        "merged": true,
+        "mergedAt": "2026-10-11T00:06:27Z",
+        "mergeSha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+        "headSha": "a2a69f55524af5f538fb717d30fd135caf8983bd",
+        "branch": "fix/sofia-ui-theme-alignment-20261010",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/56"
+      }
+    ],
+    "ci": {
+      "id": 38097296593,
+      "headSha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+      "status": "completed",
+      "conclusion": "success",
+      "createdAt": "2026-10-11T00:06:29Z",
+      "updatedAt": "2026-10-11T00:50:41Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593"
+    }
+  },
+  "sources": [
+    {
+      "path": "AGENTS.md",
+      "sha": "e9122ce727f24c0bcb11a6b5923f18aeaec0ba17",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/AGENTS.md"
+    },
+    {
+      "path": "CLAUDE.md",
+      "sha": "b762b09da48f5623ea648bbb9027ade25f9bbba0",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/CLAUDE.md"
+    },
+    {
+      "path": "docs/sofia-current-state.md",
+      "sha": "a42da24e456924c2714c26ed5b8c97885590c6be",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/docs/sofia-current-state.md"
+    },
+    {
+      "path": ".engineering/sofia-production/master-status.json",
+      "sha": "f3c78f2bc57d084707842d93dc2543e7a26f9575",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/master-status.json"
+    },
+    {
+      "path": ".engineering/sofia-production/phases/phase-08/phase-result.json",
+      "sha": "83d2d9278b727a39ebcf124a0eee8528f25121bd",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-08/phase-result.json"
+    },
+    {
+      "path": ".engineering/GLOBAL_STATUS.md",
+      "sha": "434b716b03387f5face81edc71e63f8f5dba28dc",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/GLOBAL_STATUS.md"
+    },
+    {
+      "path": ".engineering/ROADMAP.md",
+      "sha": "d799f806adb61aaf75bd0d8c25cd59b2bb81e26a",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/ROADMAP.md"
+    },
+    {
+      "path": ".engineering/RULES.md",
+      "sha": "2c0a76e153677ba748459117c94396cd47c14c8c",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/RULES.md"
+    },
+    {
+      "path": ".engineering/MASTER.md",
+      "sha": "ea8247a7801b9d6e995a0a7a92fe49e2883f6819",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/MASTER.md"
+    },
+    {
+      "path": ".engineering/production-closure-r1/claude-handoff.md",
+      "sha": "4add015a8c6649ab71cb2003c8325b56173380d5",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/production-closure-r1/claude-handoff.md"
+    },
+    {
+      "path": ".engineering/production-closure-r1/commit-plan.md",
+      "sha": "d09f416a8b27f1efc9f5b4470d2906b20c3dafb2",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/production-closure-r1/commit-plan.md"
+    },
+    {
+      "path": ".engineering/sofia-production/phases/phase-01/final-alignment.md",
+      "sha": "0608e27dde06b0366144d5f97820c3f0b9c506e6",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-01/final-alignment.md"
+    },
+    {
+      "path": ".engineering/sofia-production/phases/phase-02/final-alignment.md",
+      "sha": "e5e4955d0e6575b6c145c06fc94f2bb46e189f50",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-02/final-alignment.md"
+    },
+    {
+      "path": ".engineering/sofia-production/phases/phase-05/baseline.md",
+      "sha": "e3008c2043d25de887c4187fa79f96289e8770ac",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-05/baseline.md"
+    },
+    {
+      "path": ".engineering/sofia-production/phases/phase-05/test-result.md",
+      "sha": "e768c2f5a711593eb391dff4e9b9decba5591be4",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-05/test-result.md"
+    },
+    {
+      "path": ".engineering/sofia-production/phases/phase-06/baseline.md",
+      "sha": "5cbcf45aff47d60fae4a8b884f76027d11fed55f",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-06/baseline.md"
+    },
+    {
+      "path": ".engineering/sofia-production/evidence/2026-08-17-receive-only-canary-reconciliation/evidence-report.md",
+      "sha": "48e129084979c4b9f1895ba1b4b0bc309729edfd",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/evidence/2026-08-17-receive-only-canary-reconciliation/evidence-report.md"
+    },
+    {
+      "path": ".agents/tasks/prd-sofia-ultra-premium.json",
+      "sha": "664936dd9023dce03d36fd267645214689f198b8",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.agents/tasks/prd-sofia-ultra-premium.json"
+    },
+    {
+      "path": ".agents/tasks/prd-sofia-ultra-premium.overview.md",
+      "sha": "ebec3f42dc090ed09510bb9012e2be7e1df0d109",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.agents/tasks/prd-sofia-ultra-premium.overview.md"
+    },
+    {
+      "path": ".ralph/progress.md",
+      "sha": "d9b24434da2643fdada50278e864044331ec2fc2",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.ralph/progress.md"
+    },
+    {
+      "path": ".gitignore",
+      "sha": "0a3f464053601c2a35e259db4ab28cb037afad42",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.gitignore"
+    },
+    {
+      "path": "infra/environments/staging/selfhosted-data/deployment-prep/sofia-claude-direct-ultra-premium/sofia-claude-direct-ultra-premium-report.md",
+      "sha": "afd73f39ab167957ece8293e898d7c6de45bbfef",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/infra/environments/staging/selfhosted-data/deployment-prep/sofia-claude-direct-ultra-premium/sofia-claude-direct-ultra-premium-report.md"
+    },
+    {
+      "path": "infra/environments/staging/selfhosted-data/deployment-prep/sofia-extreme-live-dashboard/sofia-extreme-live-dashboard-report.md",
+      "sha": "e6855e4e40cfbf2e9d0a493f01c061a2fdd84668",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/infra/environments/staging/selfhosted-data/deployment-prep/sofia-extreme-live-dashboard/sofia-extreme-live-dashboard-report.md"
+    },
+    {
+      "path": "infra/environments/staging/selfhosted-data/deployment-prep/sofia-fable5-command-center/sofia-fable5-command-center-report.md",
+      "sha": "565d3255ce6f7cdc14400253d182094a30494eec",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/infra/environments/staging/selfhosted-data/deployment-prep/sofia-fable5-command-center/sofia-fable5-command-center-report.md"
+    }
+  ],
+  "localRecoveryTargets": [
+    {
+      "id": "LOCAL-01",
+      "priority": "P0",
+      "target": "/home/wundah/inventario",
+      "kind": "primary_checkout",
+      "evidenceDate": "2026-10-19 user; historical repository records 2026-07/08/10",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "requiredRecovery": "Identificar HEAD, rama, upstream, worktrees, status tracked/untracked, stashes y commits locales de este proyecto; no mezclar ni descartar cambios.",
+      "sources": [
+        {
+          "type": "user_provided_path"
+        },
+        {
+          "path": "docs/sofia-current-state.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/docs/sofia-current-state.md"
+        },
+        {
+          "path": ".engineering/sofia-production/phases/phase-02/final-alignment.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-02/final-alignment.md"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-02",
+      "priority": "P0",
+      "target": "/home/wundah/inventario/.engineering/reports/development-dossier-2026-10-19",
+      "kind": "user_reported_uncommitted_dossier",
+      "evidenceDate": "2026-10-19",
+      "currentExistence": "USER_REPORTED_NOT_READ",
+      "githubPresence": "ABSENT_FROM_EXACT_MAIN_TREE",
+      "requiredRecovery": "Leer manifiesto y documentos; verificar hashes, procedencia, SHA/CI citados y sanitización; incorporar únicamente tras revisión del contenido real.",
+      "sources": [
+        {
+          "type": "user_provided_path",
+          "claimedMain": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+          "claimedCi": 38097296593
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-03",
+      "priority": "P0",
+      "target": "worktrees, refs, stash y reflog asociados a /home/wundah/inventario",
+      "kind": "local_git_inventory",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "requiredRecovery": "Relacionar cada checkout con Git common-dir, HEAD, rama/upstream, commits no alcanzables desde main, patch-id y cambios sin commit. Los nombres de rama remota no prueban cambios locales pendientes.",
+      "sources": [
+        {
+          "path": ".engineering/production-closure/worktree-classification.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/production-closure/worktree-classification.md"
+        },
+        {
+          "path": ".engineering/production-closure-r1/commit-plan.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/production-closure-r1/commit-plan.md"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-04",
+      "priority": "P1",
+      "target": "/home/wundah/inventario-sofia-qr-canary",
+      "kind": "historical_worktree",
+      "evidenceDate": "2026-08-17",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "historicalBranch": "feature/sofia-qr-discovery-mode",
+      "historicalHead": "c0b0e64",
+      "historicalComposeProject": "inventario-sofia-qr-canary",
+      "historicalPorts": {
+        "web": 3303,
+        "api": 4303,
+        "postgres": 55442
+      },
+      "requiredRecovery": "Inventariar diferencias/evidencia y metadatos de sesión protegidos sin publicar QR raw, credenciales ni identificadores. Comparar semántica con PR52 actual; no volver a integrar automáticamente el branch histórico.",
+      "sources": [
+        {
+          "path": ".engineering/sofia-production/evidence/2026-08-17-receive-only-canary-reconciliation/evidence-report.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/evidence/2026-08-17-receive-only-canary-reconciliation/evidence-report.md"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-05",
+      "priority": "P1",
+      "target": "inventario-sofia-phase-a-review-*",
+      "kind": "historical_docker_project_pattern",
+      "evidenceDate": "2026-10-06",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "historicalPorts": {
+        "web": 3302,
+        "api": 4302
+      },
+      "requiredRecovery": "Resolver labels de Compose y directorio real de origen al recuperar acceso; no inferir la ruta del worktree ni reiniciar el entorno.",
+      "sources": [
+        {
+          "path": "docs/sofia-current-state.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/docs/sofia-current-state.md"
+        },
+        {
+          "path": ".engineering/sofia-production/evidence/2026-08-17-receive-only-canary-reconciliation/evidence-report.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/evidence/2026-08-17-receive-only-canary-reconciliation/evidence-report.md"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-06",
+      "priority": "P1",
+      "target": "inventario-api-1 / inventario-web-1 / inventario-postgres-1",
+      "kind": "historical_operational_containers",
+      "evidenceDate": "2026-10-06",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "historicalPorts": {
+        "web": 3301,
+        "api": 4300,
+        "postgres": 5432
+      },
+      "requiredRecovery": "Registrar identidad de imagen, source SHA, health, StartedAt/RestartCount, volumen y fronteira real de migraciones con consultas aprobadas de solo lectura antes de planear release.",
+      "sources": [
+        {
+          "path": "docs/sofia-current-state.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/docs/sofia-current-state.md"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-07",
+      "priority": "P1",
+      "target": "/home/wundah/inventario-sofia-phase5",
+      "kind": "historical_worktree",
+      "evidenceDate": "2026-08-08",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "historicalBranch": "feature/sofia-05-order-payment-kitchen",
+      "historicalBase": "c079a0666297336609c0ef0486436371a8d8ec47",
+      "requiredRecovery": "Comprobar si subsiste y si conserva cambios posteriores al merge; Phase5 merge histórico no equivale a trabajo pendiente actual.",
+      "sources": [
+        {
+          "path": ".engineering/sofia-production/phases/phase-05/baseline.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-05/baseline.md"
+        },
+        {
+          "path": ".engineering/sofia-production/phases/phase-05/phase-result.json",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-05/phase-result.json"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-08",
+      "priority": "P1",
+      "target": "/home/wundah/inventario-sofia-phase6",
+      "kind": "historical_worktree",
+      "evidenceDate": "2026-08-09 program period",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "historicalBranch": "feature/sofia-06-live-operations",
+      "historicalBase": "3d70b80dcd2678357906d9856e5bca9fb29834a1",
+      "requiredRecovery": "Comprobar si subsiste y si hay cambios no incorporados; preservar evidencia externa.",
+      "sources": [
+        {
+          "path": ".engineering/sofia-production/phases/phase-06/baseline.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-06/baseline.md"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-09",
+      "priority": "P1",
+      "target": "/home/wundah/inventario-audit-artifacts/sofia-phase5-final-review-20260808",
+      "kind": "historical_external_evidence",
+      "evidenceDate": "2026-08-08",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "requiredRecovery": "Recuperar inventario, hashes y reportes sanitizados. La fuente afirma que logs y evidencia quedaron fuera del worktree y no se commitearon.",
+      "sources": [
+        {
+          "path": ".engineering/sofia-production/phases/phase-05/test-result.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-05/test-result.md"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-10",
+      "priority": "P1",
+      "target": "/home/wundah/inventario/.ralph/runs/",
+      "kind": "historical_ignored_agent_runs",
+      "evidenceDate": "2026-07-09",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "knownRun": "20260709-160949-2119421",
+      "requiredRecovery": "Leer metadatos y resumen del run, cotejar con PRD/progress; preservar logs crudos de forma privada y publicar únicamente síntesis sanitizada.",
+      "sources": [
+        {
+          "path": ".ralph/progress.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.ralph/progress.md"
+        },
+        {
+          "path": ".gitignore",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.gitignore"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-11",
+      "priority": "P1",
+      "target": ".agents/tasks/prd-sofia-ultra-premium.json; .ralph/progress.md; .claude/scheduled_tasks.lock (referencia histórica)",
+      "kind": "agent_coordination",
+      "evidenceDate": "2026-07-09/10 and production-closure R1",
+      "currentExistence": "TRACKED_PRD_PROGRESS_VERIFIED; LOCAL_SESSION_STATE_NOT_VERIFIED",
+      "requiredRecovery": "Vincular tareas y sesiones de Claude/Ralph por cwd, rama y timestamp; .claude/scheduled_tasks.lock aparece como borrado histórico en R1, no restaurarlo ni reactivar tareas por inferencia. PRD/overview no son backlog vigente.",
+      "sources": [
+        {
+          "path": ".agents/tasks/prd-sofia-ultra-premium.json",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.agents/tasks/prd-sofia-ultra-premium.json"
+        },
+        {
+          "path": ".agents/tasks/prd-sofia-ultra-premium.overview.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.agents/tasks/prd-sofia-ultra-premium.overview.md"
+        },
+        {
+          "path": ".engineering/production-closure-r1/commit-plan.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/production-closure-r1/commit-plan.md"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-12",
+      "priority": "P1",
+      "target": "/tmp/sofia-ralph-ultra-premium; /tmp/sofia-claude-direct; /tmp/sofia-extreme-live-dashboard; /tmp/sofia-fable5-command-center; /tmp/sofia-fullstack-ultra-premium",
+      "kind": "historical_claude_ralph_evidence",
+      "evidenceDate": "2026-07-09/10",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "requiredRecovery": "Buscar primero diagnósticos/planes/capturas por fecha si subsisten; cruzar con código actual sin reponer componentes obsoletos. Los reportes explican que Claude completó trabajo de Ralph aunque no actualizó el PRD.",
+      "sources": [
+        {
+          "path": ".agents/tasks/prd-sofia-ultra-premium.json",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.agents/tasks/prd-sofia-ultra-premium.json"
+        },
+        {
+          "path": "infra/environments/staging/selfhosted-data/deployment-prep/sofia-claude-direct-ultra-premium/sofia-claude-direct-ultra-premium-report.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/infra/environments/staging/selfhosted-data/deployment-prep/sofia-claude-direct-ultra-premium/sofia-claude-direct-ultra-premium-report.md"
+        },
+        {
+          "path": "infra/environments/staging/selfhosted-data/deployment-prep/sofia-fable5-command-center/sofia-fable5-command-center-report.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/infra/environments/staging/selfhosted-data/deployment-prep/sofia-fable5-command-center/sofia-fable5-command-center-report.md"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-13",
+      "priority": "P2",
+      "target": "47 familias de rutas /tmp documentadas; ver temporaryEvidenceFamilies",
+      "kind": "historical_temporary_evidence_index",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "requiredRecovery": "Inventariar únicamente si aún existen. Una ruta histórica a /tmp no prueba pérdida ni tarea incompleta. No recopilar secrets/QR/session auth ni importar toda la carpeta.",
+      "sources": [
+        {
+          "type": "scanned_tracked_documents",
+          "count": 275
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-14",
+      "priority": "P1",
+      "target": ".engineering/evidence/cve-2026-14456-image-base-fix/object-store/",
+      "kind": "intentionally_untracked_binary_evidence",
+      "evidenceDate": "2026-10-05",
+      "currentExistence": "NOT_VERIFIED_ON_PC",
+      "requiredRecovery": "Validar índice por hash si se necesita reproducibilidad del baseline; conservar binarios fuera de Git, sin convertirlos en cambios de aplicación.",
+      "sources": [
+        {
+          "path": ".gitignore",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.gitignore"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-15",
+      "priority": "P0",
+      "target": "meta pausada /goal SOFIA Macro Phase 8 y sesiones Claude Code asociadas",
+      "kind": "owner_local_goal_state",
+      "evidenceDate": "2026-10-19 user",
+      "currentExistence": "NOT_ADMINISTERED_NOT_VERIFIED",
+      "requiredRecovery": "Identificar la meta local y el estado de las sesiones al recuperar el PC antes de marcarla activa. No existe evidencia de que una modificación de GitHub reactive ese goal.",
+      "sources": [
+        {
+          "type": "user_provided_goal_text"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-16",
+      "priority": "P2",
+      "target": "sofia-phase2-preprod-20261006",
+      "kind": "documented_destroyed_ephemeral_lab",
+      "evidenceDate": "2026-10-06",
+      "currentExistence": "DOCUMENTED_DESTROYED; NOT_RECHECKED",
+      "requiredRecovery": "Conservar el JSON sanitizado referido en el expediente si se localiza; no intentar recuperar el laboratorio como implementación pendiente.",
+      "sources": [
+        {
+          "path": "docs/sofia-current-state.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/docs/sofia-current-state.md"
+        }
+      ]
+    },
+    {
+      "id": "LOCAL-17",
+      "priority": "P2",
+      "target": "worktrees locales de SOFIA Phase1 y Phase2",
+      "kind": "documented_removed_worktrees",
+      "evidenceDate": "2026-08 program closure",
+      "currentExistence": "DOCUMENTED_REMOVED_AFTER_MERGE; NOT_RECHECKED",
+      "requiredRecovery": "Usar commits/PRs como trazabilidad. No recrear worktrees eliminados deliberadamente como si fueran pérdida de trabajo.",
+      "sources": [
+        {
+          "path": ".engineering/sofia-production/phases/phase-01/final-alignment.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-01/final-alignment.md"
+        },
+        {
+          "path": ".engineering/sofia-production/phases/phase-02/final-alignment.md",
+          "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-02/final-alignment.md"
+        }
+      ]
+    }
+  ],
+  "documentDiscrepancies": [
+    {
+      "id": "DOC-01",
+      "path": "docs/sofia-current-state.md",
+      "snapshotDate": "2026-10-06",
+      "observed": "Encabeza como vigente el candidato 5fc0fe75; la validación ocurrió en laboratorio aislado y se destruyó. Conserva limitación circular del @lid.",
+      "interpretation": "Desfasado respecto al source publicado y discovery #52; evidencia runtime histórica válida en su alcance, no certificación actual.",
+      "minimumCorrection": "Insertar nota fuente/CI 2026-10-19; renombrar 'Ultima actualizacion' histórica a 'Última validación runtime documentada'; mantener matriz y resultados históricos sin elevar gates."
+    },
+    {
+      "id": "DOC-02",
+      "path": ".engineering/sofia-production/phases/phase-08/phase-result.json",
+      "snapshotDate": "pre-2026-08-15 merge",
+      "observed": "IMPLEMENTED_PENDING_PR_CI_AND_CONTROLLED_RELEASE; PR23; remoteCi PENDING; frontier38.",
+      "interpretation": "PR23 ya merged 2026-08-15; UI original posteriormente revertida/reconstruida. No reutilizar su remoteCi PENDING ni su UI GO como estado presente.",
+      "minimumCorrection": "Registrar en el nuevo expediente que es snapshot pre-merge y enlazar PR23→26→27→45→56; preservar JSON original como evidencia."
+    },
+    {
+      "id": "DOC-03",
+      "path": ".engineering/sofia-production/master-status.json",
+      "snapshotDate": "lastUpdated 2026-08-12; evidence appended 2026-08-17",
+      "observed": "mainSha/productionSha291d541; migrationFrontier37; openPRs[]; historical discovery c0b0e64 no fusionada.",
+      "interpretation": "No describe main actual, con39 migraciones en source y #31/#52 merged; no actualizar productionSha ni frontier runtime sin PC.",
+      "minimumCorrection": "Anotar alcance histórico en expediente; fuente/CI actual y runtime no recertificado separados."
+    },
+    {
+      "id": "DOC-04",
+      "path": ".engineering/GLOBAL_STATUS.md; .engineering/ROADMAP.md",
+      "snapshotDate": "2026-07-29 and earlier",
+      "observed": "Afirman no remote/CI/registry y candidato dirty con89 OWNER_CHANGE/8MIXED; scores87/84.",
+      "interpretation": "No son inventario ni porcentaje actual; GitHub actual prueba remote/CI existen. Estado local dirty/clean y owner gates sin acceso siguen desconocidos.",
+      "minimumCorrection": "Clasificarlos como histórico en índice, no recalcular métricas ni reenlistar como bloqueos vigentes."
+    },
+    {
+      "id": "DOC-05",
+      "path": ".engineering/production-closure-r1/claude-handoff.md",
+      "snapshotDate": "R1 basado en c8a82998 and32 migrations (July)",
+      "observed": "BLOCKED porque no hay base estable y no se permite nuevo worktree; recomienda claude/admin-frontend-purge.",
+      "interpretation": "Handoff histórico vinculado a una base anterior; no es orden operativa vigente de crear esa rama o bloquear consolidación documental actual.",
+      "minimumCorrection": "Conservarlo con su baseline en matriz; reconstruir nuevo inventario local antes de retomar tareas Claude."
+    },
+    {
+      "id": "DOC-06",
+      "path": ".agents/tasks/prd-sofia-ultra-premium.json; .agents/tasks/prd-sofia-ultra-premium.overview.md; .ralph/progress.md",
+      "snapshotDate": "2026-07-09",
+      "observed": "PRD real:7open/2in_progress/1done; overview:9open/1in_progress/0done. Reporte Claude Direct dice terminó trabajo de Ralph sin actualizar PRD.",
+      "interpretation": "No contar esas historias como pendientes del producto actual ni repetir el loop obsoleto; autoridad de tarea local actual no observada.",
+      "minimumCorrection": "Anotar deriva de coordinación y cruzar criterios contra PRs/código antes de una nueva tarea."
+    },
+    {
+      "id": "DOC-07",
+      "path": "AGENTS.md vs CLAUDE.md",
+      "snapshotDate": "committed snapshot in current main",
+      "observed": "AGENTS incluye estado QR físicamente validado, UI content-cleanup pendiente y producción bloqueada; CLAUDE distingue invariantes permanentes de gates de activación.",
+      "interpretation": "Conservar invariantes y autorización específica; estados físicos incrustados en instrucciones no sustituyen runtime actual. No interpretar 'bloqueado' como imposibilidad de implementar capacidades autorizadas.",
+      "minimumCorrection": "Mantener autorización del usuario y clasificación CLAUDE; usar nueva nota para estado fuente/CI, sin reescribir políticas."
+    },
+    {
+      "id": "DOC-08",
+      "path": ".engineering/sofia-production/evidence/2026-08-17-receive-only-canary-reconciliation/evidence-report.md",
+      "snapshotDate": "2026-08-17",
+      "observed": "Binding/CONNECTED real e inbound ALLOWLIST_REQUIRED en Docker ad-hoc c0b0e64, no pipeline formal.",
+      "interpretation": "Evidencia técnica histórica no cierra el canary formal actual; branch descrito no equivale a #52 actual.",
+      "minimumCorrection": "Referenciarla con el alcance exacto; exigir evidencia nueva del canary que se vaya a liberar."
+    }
+  ],
+  "temporaryEvidenceFamilies": [
+    {
+      "target": "/tmp/phase-2-1-release-foundation",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 1,
+      "sources": [
+        ".engineering/checkpoints/phase-2-1-before.md",
+        ".engineering/reports/phase-2-1-release-foundation-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/phase-2-5-1-audit",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 1,
+      "sources": [
+        ".engineering/reports/phase-2-5-1-persistent-audit-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/phase-2-5-1-r2",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 1,
+      "sources": [
+        ".engineering/reports/phase-2-5-1-r2-recovery-release-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-enterprise-production-program",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 1,
+      "sources": [
+        ".engineering/reports/sofia-enterprise-production-readiness-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-phase4-release-752b170",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 1,
+      "sources": [
+        ".engineering/sofia-production/phases/phase-04/test-result.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-phase7-final-60af56e",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 1,
+      "sources": [
+        ".engineering/sofia-production/phases/phase-07/evidence/gate-execution.json"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-config-panel-cleanup-0",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 9,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-config-panel-cleanup-0/codex-sofia-config-panel-cleanup-0-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-conversational-agent-multimedia-sandbox-phase-7-9",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 6,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-conversational-agent-multimedia-sandbox-phase-7-9/codex-sofia-conversational-agent-multimedia-sandbox-phase-7-9-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-deepseek-real-dry-run-2",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 27,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-deepseek-real-dry-run-2/codex-sofia-deepseek-real-dry-run-2-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-global-system-audit-cleanup-4",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 2,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-global-system-audit-cleanup-4/codex-sofia-global-system-audit-cleanup-4-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-hermes-whatsapp-real-resilience-phase-8",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 11,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-hermes-whatsapp-real-resilience-phase-8/codex-sofia-hermes-whatsapp-real-resilience-phase-8-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-manual-payments-phase-3",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 13,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-manual-payments-phase-3/codex-sofia-manual-payments-phase-3-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-online-payments-adapter-webhooks-phase-5-6",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 9,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-online-payments-adapter-webhooks-phase-5-6/codex-sofia-online-payments-adapter-webhooks-phase-5-6-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-order-flow-architecture-correction-0",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 12,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-order-flow-architecture-correction-0/codex-sofia-order-flow-architecture-correction-0-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-payment-link-page-phase-2",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 12,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-payment-link-page-phase-2/codex-sofia-payment-link-page-phase-2-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-phase-7-9-go-closure-fix-0",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 4,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-phase-7-9-go-closure-fix-0/codex-sofia-phase-7-9-go-closure-fix-0-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-pos-delivery-operations-phase-4",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 16,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-pos-delivery-operations-phase-4/codex-sofia-pos-delivery-operations-phase-4-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-qr-physical-connected-inbound-1d",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 9,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-qr-physical-connected-inbound-1d/codex-sofia-qr-physical-connected-inbound-1d-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-qr-physical-scan-only-1e",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 11,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-qr-physical-scan-only-1e/codex-sofia-qr-physical-scan-only-1e-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-qr-real-end-to-end-1",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 19,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-qr-real-end-to-end-1/codex-sofia-qr-real-end-to-end-1-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-qr-storage-session-fix-1c",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 9,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-qr-storage-session-fix-1c/codex-sofia-qr-storage-session-fix-1c-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-qr-truthful-state-fix-1b",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 19,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-qr-truthful-state-fix-1b/codex-sofia-qr-truthful-state-fix-1b-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-security-artifacts-cleanup-4b",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 3,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-security-artifacts-cleanup-4b/codex-sofia-security-artifacts-cleanup-4b-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-*",
+      "isPattern": true,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 1,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-security-artifacts-cleanup-4b/codex-sofia-security-artifacts-cleanup-4b-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-uiuxcss-premium-operator-console-5",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 16,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-uiuxcss-premium-operator-console-5/codex-sofia-uiuxcss-premium-operator-console-5-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/codex-sofia-whatsapp-order-core-phase-1",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 12,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/codex-sofia-whatsapp-order-core-phase-1/codex-sofia-whatsapp-order-core-phase-1-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-auto-safe-engine-2",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 13,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-auto-safe-engine-2/sofia-auto-safe-engine-2-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-claude-direct",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 5,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-claude-direct-ultra-premium/sofia-claude-direct-ultra-premium-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-commercial-brain-prompt-catalog-memory-1",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 10,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-commercial-brain-prompt-catalog-memory-1/sofia-commercial-brain-prompt-catalog-memory-1-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-conversations-real-data",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 12,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-conversations-real-data/sofia-conversations-real-data-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-enterprise-frontend-uiux-premium-8a-gate-fix",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 13,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-enterprise-frontend-uiux-premium-8a-gate-fix/sofia-enterprise-frontend-uiux-premium-8a-gate-fix-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-enterprise-frontend-uiux-premium-8a",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 1,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-enterprise-frontend-uiux-premium-8a/sofia-enterprise-frontend-uiux-premium-8a-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-enterprise-governance-panel-3",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 10,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-enterprise-governance-panel-3/sofia-enterprise-governance-panel-3-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-external-secrets-rotation-verification-7",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 16,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-external-secrets-rotation-verification-7/local-f7-precheck-summary.md",
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-external-secrets-rotation-verification-7/sofia-external-secrets-rotation-verification-7-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-extreme-live-dashboard",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 4,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-extreme-live-dashboard/sofia-extreme-live-dashboard-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-fable5-command-center",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 8,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-fable5-command-center/sofia-fable5-command-center-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-sanitized-backups",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 1,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-fable5-command-center/sofia-fable5-command-center-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-fullstack-ultra-premium",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 5,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-fullstack-ultra-premium/sofia-fullstack-ultra-premium-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-learning-metrics-hardening-6",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 9,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-learning-metrics-hardening-6/sofia-learning-metrics-hardening-6-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-main-dashboard-real-data",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 10,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-main-dashboard-real-data/sofia-main-dashboard-real-data-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-qr-physical-allowlist-real-run-8b-retry",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 18,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-qr-physical-allowlist-real-run-8b-retry/sofia-qr-physical-allowlist-real-run-8b-retry-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-qr-physical-allowlist-real-run-8b",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 7,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-qr-physical-allowlist-real-run-8b/sofia-qr-physical-allowlist-real-run-8b-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-qr-physical-allowlist-validation-8",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 9,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-qr-physical-allowlist-validation-8/sofia-qr-physical-allowlist-validation-8-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-qr-receive-only-physical-pilot-5",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 14,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-qr-receive-only-physical-pilot-5/sofia-qr-receive-only-physical-pilot-5-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-security-secrets-sanitization-0",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 10,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-security-secrets-sanitization-0/sofia-security-secrets-sanitization-0-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-whatsapp-qr-gateway-4",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 11,
+      "sources": [
+        "infra/environments/staging/selfhosted-data/deployment-prep/sofia-whatsapp-qr-gateway-4/sofia-whatsapp-qr-gateway-4-report.md"
+      ]
+    },
+    {
+      "target": "/tmp/sofia-ralph-ultra-premium",
+      "isPattern": false,
+      "currentExistence": "NOT_VERIFIED",
+      "leafCount": 1,
+      "sources": [
+        ".agents/tasks/prd-sofia-ultra-premium.json"
+      ]
+    }
+  ],
+  "recoverySequence": [
+    "Inventario inicial de sólo lectura de proyecto, sesiones, worktrees y ramas locales; clasificar trabajo por procedencia sin tocar runtime.",
+    "Verificar dossier del owner, evidencia externa y diferencia local↔main mediante hashes y patch-id; mantener secretos y binarios privados.",
+    "Consolidar sólo trabajo único, actual y validado en changesets por dominio basados en main, con pruebas y revisión independiente.",
+    "Push/PR de cambios completos y sanitizados; CI del SHA revisado; merge sólo conforme al gate autorizado.",
+    "Preparar release frontend por identidad/digest con rollback y comprobar compatibilidad real; detener únicamente en gate de acceso, interacción física o seguridad que impida continuación."
+  ],
+  "proposedStateTopNote": "## Reconciliación de fuente y CI — 2026-10-19\n\nLa fuente publicada revisada es `main` en `c06db9454a2081f7acb40526dff7b9d2f28ae0a5`. La [ejecución CI 38097296593](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593) terminó en `success` sobre ese SHA el 2026-10-11. Este corte verifica GitHub y su CI; no recertifica el runtime de WSL, los contenedores del owner, las migraciones aplicadas, el canary físico ni un despliegue productivo.\n\nLa implementación de Macro Phase 8/CRM ya fue fusionada en [PR #23](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/23). Su presentación atravesó la reversión [#26](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/26) y el reinicio de presentación [#27](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/27); la Torre de Control y el CRM se reintegraron con [#45](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/45) y recibieron la actualización visual y de controles WhatsApp de [#56](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/56). El wiring supervisado de IA y la migración 39 de [#31](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/31) también están fusionados. Estos hechos no certifican su activación física.\n\nEl modo de descubrimiento incorporado en [PR #52](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/52), deshabilitado por defecto y prohibido en producción, aborda la circularidad del binding descrita en la validación del 2026-10-06. Obtener la identidad, escanear el QR y completar el canary receive-only formal siguen requiriendo evidencia del entorno y la interacción física correspondiente. La evidencia aislada del 2026-08-17 no se convierte por esta reconciliación en aprobación del canary actual.\n\nLos apartados siguientes conservan los resultados de sus fechas y candidatos. Las menciones históricas a CI pendiente, ausencia de remote, frontend revertido, frontera de 37 migraciones o ramas sin fusionar deben contrastarse con este corte y con sus PRs; no definen por sí solas trabajo pendiente actual. El alcance, las fuentes y la recuperación local todavía no ejecutada se detallan en [el expediente de consolidación](../.engineering/reports/consolidation-audit-2026-10-19/README.md).\n\n",
+  "claimBoundaries": [
+    "39 es el número de archivos migration.sql en main; no se infiere que producción tenga39 migraciones aplicadas.",
+    "CI success del SHA exacto no demuestra la versión actualmente desplegada ni el cierre de provider/owner gates.",
+    "Las rutas históricas externas indican dónde buscar evidencia, no que existan todavía ni que contengan trabajo nuevo.",
+    "El dossier2026-10-19 no fue leído: no se afirma su contenido, integridad ni sanitización.",
+    "No se reanudó la meta local ni sesiones Claude; la continuación de auditoría GitHub no equivale a /goal resume.",
+    "Reportes de julio/agosto no se usan como lista de pendientes actual ni como autorización nueva."
+  ]
+}

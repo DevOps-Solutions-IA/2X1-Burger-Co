@@ -1,6 +1,16 @@
 # Sofia - Estado actual
 
-Ultima actualizacion: 2026-10-06 (Fase 2 del programa "SOFIA operational reintegration").
+## Reconciliación de fuente y CI — 2026-10-19
+
+La fuente publicada revisada es `main` en `c06db9454a2081f7acb40526dff7b9d2f28ae0a5`. La [ejecución CI 38097296593](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593) terminó en `success` sobre ese SHA el 2026-10-11. Este corte verifica GitHub y su CI; no recertifica el runtime de WSL, los contenedores del owner, las migraciones aplicadas, el canary físico ni un despliegue productivo.
+
+La implementación de Macro Phase 8/CRM ya fue fusionada en [PR #23](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/23). Su presentación atravesó la reversión [#26](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/26) y el reinicio de presentación [#27](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/27); la Torre de Control y el CRM se reintegraron con [#45](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/45) y recibieron la actualización visual y de controles WhatsApp de [#56](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/56). El wiring supervisado de IA y la migración 39 de [#31](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/31) también están fusionados. Estos hechos no certifican su activación física.
+
+El modo de descubrimiento incorporado en [PR #52](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/52), deshabilitado por defecto y prohibido en producción, aborda la circularidad del binding descrita en la validación del 2026-10-06. Obtener la identidad, escanear el QR y completar el canary receive-only formal siguen requiriendo evidencia del entorno y la interacción física correspondiente. La evidencia aislada del 2026-08-17 no se convierte por esta reconciliación en aprobación del canary actual.
+
+Los apartados siguientes conservan los resultados de sus fechas y candidatos. Las menciones históricas a CI pendiente, ausencia de remote, frontend revertido, frontera de 37 migraciones o ramas sin fusionar deben contrastarse con este corte y con sus PRs; no definen por sí solas trabajo pendiente actual. El alcance, las fuentes y la recuperación local todavía no ejecutada se detallan en [el expediente de consolidación](../.engineering/reports/consolidation-audit-2026-10-19/README.md).
+
+Ultima validacion runtime documentada en este archivo: 2026-10-06 (Fase 2 del programa "SOFIA operational reintegration").
 
 Este archivo es la fuente de verdad vigente para agentes. Los reportes historicos solo son evidencia de capacidad anterior y no certifican el runtime actual.
 
