@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-10-19T21:58:36.519690+00:00",
+  "generatedAt": "2026-10-19T22:03:44.533781+00:00",
   "repository": "DevOps-Solutions-IA/2X1-Burger-Co",
   "status": "REMOTE_INVENTORY_VERIFIED_LOCAL_RECOVERY_BLOCKED",
   "baseline": {
@@ -50,11 +50,20 @@
     "workflowChangedInThisCandidate": false,
     "historicalStatePreserved": true,
     "ciCoverageRemediation": {
-      "status": "DRAFT_PR_STATIC_REVIEW_PASS_CI_AND_MERGE_PENDING",
+      "status": "DRAFT_PR_STATIC_REVIEW_PASS_CI_FAILED_BEFORE_STEPS",
       "pullRequest": 57,
       "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/57",
       "head": "b58ddafbb840d2f5146948765672a46a91fec539",
-      "workflowGitBlob": "d5dc99bab6b2429a96d86a201acb321a86800419"
+      "workflowGitBlob": "d5dc99bab6b2429a96d86a201acb321a86800419",
+      "ciRun": 39331533371,
+      "ciAttempt": 1,
+      "ciConclusion": "failure",
+      "qualityJob": 118330663468,
+      "qualityStepCount": 0,
+      "dependentJobsSkipped": 4,
+      "annotationCount": 2,
+      "diagnosticStatus": "ANNOTATION_DETAIL_NOT_AVAILABLE_FROM_CONNECTOR; CAUSE_UNCONFIRMED",
+      "realJestExecution": "NOT_EXECUTED"
     }
   },
   "claimBoundaries": [
@@ -68,8 +77,8 @@
   "artifacts": [
     {
       "path": "README.md",
-      "bytes": 15748,
-      "sha256": "88d94b32677018955b6c35e76f04f6cd08b6ce3c9602619326faf3ac7b69129b"
+      "bytes": 16261,
+      "sha256": "6c2298e17925c84ba1d6065e1da83e39c8d6194e83b2e20e12524a044a07a171"
     },
     {
       "path": "branch-equivalence-evidence.json",
