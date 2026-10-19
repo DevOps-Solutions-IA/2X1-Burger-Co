@@ -1,0 +1,670 @@
+{
+  "schemaVersion": 1,
+  "repository": "DevOps-Solutions-IA/2X1-Burger-Co",
+  "observedOn": "2026-10-19",
+  "auditScope": "Remote Git history, selected source contracts, workflow and historical job evidence. No fresh WSL/runtime verification.",
+  "current": {
+    "mainSha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+    "commitUrl": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/commit/c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+    "latestMainCi": {
+      "id": 38097296593,
+      "headSha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+      "runAttempt": 1,
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "createdAt": "2026-10-11T00:06:29Z",
+      "completedAt": "2026-10-11T00:50:41Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593"
+    },
+    "checks": [
+      {
+        "id": 114352077096,
+        "name": "canary-rollback",
+        "sha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+        "status": "completed",
+        "conclusion": "success",
+        "completed_at": "2026-10-11T00:50:41Z",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593/job/114352077096"
+      },
+      {
+        "id": 114352077072,
+        "name": "ephemeral-e2e",
+        "sha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+        "status": "completed",
+        "conclusion": "success",
+        "completed_at": "2026-10-11T00:46:54Z",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593/job/114352077072"
+      },
+      {
+        "id": 114352077045,
+        "name": "recovery-drill",
+        "sha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+        "status": "completed",
+        "conclusion": "success",
+        "completed_at": "2026-10-11T00:46:12Z",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593/job/114352077045"
+      },
+      {
+        "id": 114350632324,
+        "name": "artifact",
+        "sha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+        "status": "completed",
+        "conclusion": "success",
+        "completed_at": "2026-10-11T00:44:00Z",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593/job/114350632324"
+      },
+      {
+        "id": 114345731994,
+        "name": "quality",
+        "sha": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+        "status": "completed",
+        "conclusion": "success",
+        "completed_at": "2026-10-11T00:35:23Z",
+        "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593/job/114345731994"
+      }
+    ],
+    "branchProtection": {
+      "protected": false,
+      "protection": {
+        "enabled": false,
+        "required_status_checks": {
+          "enforcement_level": "off",
+          "contexts": [],
+          "checks": []
+        }
+      },
+      "sourceUrl": "https://api.github.com/repos/DevOps-Solutions-IA/2X1-Burger-Co/branches/main"
+    },
+    "rulesetRead": {
+      "status": 403,
+      "message": "Upgrade to GitHub Pro or make this repository public to enable this feature.",
+      "sourceUrl": "https://api.github.com/repos/DevOps-Solutions-IA/2X1-Burger-Co/rulesets"
+    }
+  },
+  "manualWorkflowRuns": [
+    {
+      "id": 37551929545,
+      "name": "Publish GHCR Release Candidate",
+      "headSha": "b7c4766cdaa864e659b9e860acecc177c98d16ed",
+      "status": "completed",
+      "conclusion": "success",
+      "createdAt": "2026-10-07T00:25:59Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/37551929545"
+    },
+    {
+      "id": 37507307256,
+      "name": "Publish GHCR Release Candidate",
+      "headSha": "d93849142631e35c36bd7e2e586ddbd893823cb2",
+      "status": "completed",
+      "conclusion": "failure",
+      "createdAt": "2026-10-06T17:55:30Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/37507307256"
+    },
+    {
+      "id": 31873645401,
+      "name": "Publish GHCR Release Candidate",
+      "headSha": "388fb3e5278e9084133112c8720620f27efff8f0",
+      "status": "completed",
+      "conclusion": "success",
+      "createdAt": "2026-08-15T08:06:14Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/31873645401"
+    },
+    {
+      "id": 31645550036,
+      "name": "Publish GHCR Release Candidate",
+      "headSha": "291d541f408d14b3c9b66942583dc6a8c7522bcb",
+      "status": "completed",
+      "conclusion": "success",
+      "createdAt": "2026-08-12T22:06:45Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/31645550036"
+    },
+    {
+      "id": 31639803592,
+      "name": "Publish GHCR Release Candidate",
+      "headSha": "13c634e777c42a09d2a5ea804c37ed50d1cef9fc",
+      "status": "completed",
+      "conclusion": "failure",
+      "createdAt": "2026-08-12T20:52:30Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/31639803592"
+    },
+    {
+      "id": 31565259353,
+      "name": "Publish GHCR Release Candidate",
+      "headSha": "928c3d170074093211febf4ee55d38400f0b695e",
+      "status": "completed",
+      "conclusion": "failure",
+      "createdAt": "2026-08-12T05:03:12Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/31565259353"
+    },
+    {
+      "id": 31562609323,
+      "name": "Publish GHCR Release Candidate",
+      "headSha": "2b88b8055c4b98720cfdeba86144a5c54600b079",
+      "status": "completed",
+      "conclusion": "failure",
+      "createdAt": "2026-08-12T04:14:21Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/31562609323"
+    }
+  ],
+  "openPrHistoricalCi": [
+    {
+      "pr": 38,
+      "id": 32313726671,
+      "headSha": "7f5df9f212191417a18257be5b80b0eb01d1cd29",
+      "event": "pull_request",
+      "runAttempt": 1,
+      "conclusion": "success",
+      "createdAt": "2026-08-19T23:33:10Z",
+      "updatedAt": "2026-08-20T00:08:15Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/32313726671"
+    },
+    {
+      "pr": 39,
+      "id": 32314038355,
+      "headSha": "2efc50a79ad0057b883d8fd7da51fae6bdf0340b",
+      "event": "pull_request",
+      "runAttempt": 1,
+      "conclusion": "success",
+      "createdAt": "2026-08-19T23:37:35Z",
+      "updatedAt": "2026-08-20T00:13:25Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/32314038355"
+    },
+    {
+      "pr": 42,
+      "id": 37105999074,
+      "headSha": "0d388b5b431eada53b389a9aabc17c4a1e532dcc",
+      "event": "pull_request",
+      "runAttempt": 1,
+      "conclusion": "success",
+      "createdAt": "2026-10-03T07:20:06Z",
+      "updatedAt": "2026-10-03T08:01:26Z",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/37105999074"
+    }
+  ],
+  "findings": [
+    {
+      "id": "GH-AUD-001",
+      "severity": "governance",
+      "summary": "Main no tiene protección de rama efectiva observada; 5 checks PASS no están impuestos por branch protection.",
+      "evidence": [
+        "current.branchProtection",
+        "current.rulesetRead"
+      ],
+      "action": "Conservar integración revisada sobre SHA exacto; separar futura configuración de protección de rama de esta auditoría."
+    },
+    {
+      "id": "GH-AUD-002",
+      "severity": "documentation",
+      "summary": "docs/sofia-current-state.md usa candidato 5fc0fe75 y fecha 2026-10-06; phase8 phase-result dice remoteCi=PENDING; master-status conserva main 291d541, openPRs=[], migration frontier37, fecha agosto. No describe estado GitHub actual.",
+      "evidence": [
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/docs/sofia-current-state.md",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-08/phase-result.json",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/master-status.json"
+      ],
+      "action": "Reconciliar fuente de estado actual sin convertir evidencia histórica en runtime actual."
+    },
+    {
+      "id": "GH-AUD-003",
+      "severity": "consolidation",
+      "summary": "PR #38 core equivalent superseded by merged #53; all 5 paths exist in main, 2 exact blobs. Rider error code and handler identical; persistence code same protection, comments evolved.",
+      "evidence": [
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/38",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/53",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/apps/api/src/modules/delivery-operations/persistence/prisma-delivery-workflow.repository.ts"
+      ],
+      "action": "No fusionar la rama vieja; reconciliar tests e historia antes de cerrar/sustituir PR."
+    },
+    {
+      "id": "GH-AUD-004",
+      "severity": "consolidation",
+      "summary": "PR #39 wiring superseded by merged #55, but 2 old harness specs are absent from main. One explicitly expects FAILED for SOFIA_COMMAND_APPROVAL_REQUIRED (lines186–198), contradicting #55 fix preserving COMMAND_PENDING/DEFER.",
+      "evidence": [
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/39",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/55",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/2efc50a79ad0057b883d8fd7da51fae6bdf0340b/apps/api/src/modules/notifications/whatsapp-outbound-wave2b-supervised-harness.integration.spec.ts"
+      ],
+      "action": "Rescatar cobertura útil adaptada a contrato vigente. No cherry-pick/fusión ciega de tests/implementación antigua."
+    },
+    {
+      "id": "GH-AUD-005",
+      "severity": "consolidation",
+      "summary": "PR #42 sigue draft y solo valida combinación #40/#41 ya fusionada. 36/38 archivos cambiados son blobs idénticos al main actual; ci.yml/orders.service evolucionaron. Guard 19 specs preservado y ejecutado 19/19 suites,98/98 tests PASS.",
+      "evidence": [
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/42",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/40",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/41",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.github/workflows/ci.yml"
+      ],
+      "action": "No fusionar #42 como línea funcional pendiente. Conservar trazabilidad y evaluar cierre como sustituida."
+    },
+    {
+      "id": "GH-AUD-006",
+      "severity": "ci_coverage",
+      "summary": "Dos specs de regresión de cambios fusionados no están enumerados por ci.yml ni fueron ejecutados por quality: notification-command-execution.service.spec.ts (#55), delivery-workflow.lifecycle.integration.spec.ts (#53). E2E runner agrega solo rbac-auth,delivery-receipt,app.critical.",
+      "evidence": [
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.github/workflows/ci.yml",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/infra/testing/run-ephemeral-e2e.sh",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593/job/114345731994"
+      ],
+      "action": "Agregar ejecución explícita con base de pruebas aislada y exigir nuevo CI. No afirmar que 5/5 jobs cubre automáticamente todos los specs.",
+      "confirmedNegativeFilenameSearch": {
+        "ci": true,
+        "qualityLog": true,
+        "e2eRunnerCommandSet": true
+      },
+      "control": "delivery-assignment-command.handler.spec.ts sí está enumerado y se ejecutó PASS."
+    },
+    {
+      "id": "GH-AUD-007",
+      "severity": "activation_blocker",
+      "summary": "Limitación persistente de notificaciones: TTL humano hasta5m frente a maxAttempts3/retryDelay5s; UNKNOWN_RESULT tras~10s según comentario confirmado por revisión previa. Aprobación tardía requiere reconciliación manual.",
+      "evidence": [
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/apps/api/src/modules/notifications/notification-dispatch.ports.ts",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/apps/api/src/modules/notifications/notification-outbox.service.ts",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/55"
+      ],
+      "action": "Resolver política temporal por estado/expiry antes de activar outbound. No es autorización para activar envío."
+    },
+    {
+      "id": "GH-AUD-008",
+      "severity": "release_gap",
+      "summary": "El último Publish GHCR successful observado es run37551929545 del2026-10-07 para b7c4766cdaa864e659b9e860acecc177c98d16ed. Ningún workflow_dispatch observado publica c06db945; las7 ejecuciones manuales retornadas son GHCR, ninguna CD Staging.",
+      "evidence": [
+        "https://api.github.com/repos/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs?event=workflow_dispatch&per_page=100",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.github/workflows/publish-ghcr.yml",
+        "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.github/workflows/cd.yml"
+      ],
+      "action": "Main validado no demuestra publicación ni despliegue actual. Verificar host/digests, gates y artefactos antes de release."
+    }
+  ],
+  "sourceMeta": {
+    "claude": {
+      "blobSha": "b762b09da48f5623ea648bbb9027ade25f9bbba0",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/CLAUDE.md"
+    },
+    "phase8": {
+      "blobSha": "83d2d9278b727a39ebcf124a0eee8528f25121bd",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/phases/phase-08/phase-result.json"
+    },
+    "masterStatus": {
+      "blobSha": "f3c78f2bc57d084707842d93dc2543e7a26f9575",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/master-status.json"
+    },
+    "canaryEvidence": {
+      "blobSha": "48e129084979c4b9f1895ba1b4b0bc309729edfd",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.engineering/sofia-production/evidence/2026-08-17-receive-only-canary-reconciliation/evidence-report.md"
+    },
+    "ci": {
+      "blobSha": "ff77c105c9a9f5b6e3f7cdfbd02712162b02d2a4",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.github/workflows/ci.yml"
+    },
+    "cd": {
+      "blobSha": "80547f57a302b4ae3d72b3c00c9e5f8a98cfd795",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.github/workflows/cd.yml"
+    },
+    "publish": {
+      "blobSha": "cf0fa03ef0e4e39ebcfcd9d270438916ba5b6d0e",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/.github/workflows/publish-ghcr.yml"
+    },
+    "qrGateway": {
+      "blobSha": "4a526e6dcc18261d3dca7de04b0caea3dd1ff135",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.service.ts"
+    },
+    "runtimeSafety": {
+      "blobSha": "161d4d9238cc03b43af5d5c2bd083d18a0ab5472",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/apps/api/src/modules/sofia/runtime-safety/sofia-runtime-safety.service.ts"
+    },
+    "env": {
+      "blobSha": "67abf3950cd2306f7f8edbb8a4bf48a1c7307dbd",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/apps/api/src/config/env.ts"
+    },
+    "notifMain": {
+      "blobSha": "0109a96b0baea9e66a55d57895defa1f14072a27",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/apps/api/src/modules/notifications/notification-dispatch.ports.ts"
+    },
+    "notificationOutbox": {
+      "blobSha": "8c2be40576986936b288e3f99a92e56e7347033f",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/apps/api/src/modules/notifications/notification-outbox.service.ts"
+    },
+    "ephemeralRunner": {
+      "blobSha": "5367ca5f7559932b6f7cf813db571f9f5852e5ac",
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/blob/c06db9454a2081f7acb40526dff7b9d2f28ae0a5/infra/testing/run-ephemeral-e2e.sh"
+    }
+  },
+  "openPrChangedFileBlobComparison": {
+    "38": [
+      {
+        "path": "apps/api/src/modules/delivery-operations/delivery-workflow.lifecycle.integration.spec.ts",
+        "mainBlob": "635bbc329f34ac6e0c78b7b2b99c8cfcf14da83b",
+        "headBlob": "d4cbc535335a30d3c87bf21b9ee1421033813e87",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/delivery-operations/persistence/delivery-workflow.repository.ts",
+        "mainBlob": "8b900fb424e00469c42c8cda6f473464dc7b7939",
+        "headBlob": "8b900fb424e00469c42c8cda6f473464dc7b7939",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/delivery-operations/persistence/prisma-delivery-workflow.repository.spec.ts",
+        "mainBlob": "f81291efb69a1731d5b6dcf863c44ca2527f5748",
+        "headBlob": "9e4a8910fc011746b5a224233da67165c156a857",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/delivery-operations/persistence/prisma-delivery-workflow.repository.ts",
+        "mainBlob": "e8029d7c6b3242b8082b4d602eec59d7d0fe6a3c",
+        "headBlob": "5424c470d79808e609b6dc512ca70106fca9ceda",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/delivery-operations/production/delivery-assignment-command.handler.ts",
+        "mainBlob": "741cb6602ab86af585a6fde77c5383105bc2406d",
+        "headBlob": "741cb6602ab86af585a6fde77c5383105bc2406d",
+        "identical": true
+      }
+    ],
+    "39": [
+      {
+        "path": "apps/api/src/modules/notifications/notification-command-execution.service.spec.ts",
+        "mainBlob": "a96560d7a5561bf7796d7487d3c0e6f17b9a815d",
+        "headBlob": "2ee84c7898ff4316fb7300eae89395aec8dc49a2",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/notifications/notification-command-execution.service.ts",
+        "mainBlob": "b5812eb1c219af00ea71405eac999fcc12fafb7e",
+        "headBlob": "725533dbc148434fc5a124b927bc0f81a72edaa8",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/notifications/notification-dispatch.ports.ts",
+        "mainBlob": "0109a96b0baea9e66a55d57895defa1f14072a27",
+        "headBlob": "fba1dffb6d93207fc3e89ef3fb401c3c3bc59018",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/notifications/notification-intent-consumer.service.spec.ts",
+        "mainBlob": "a545c6e3721a5eea02a5bf1e918b555fa3f4c2eb",
+        "headBlob": "a013fcf9050dd023ead0275a11a2c57e26503cb1",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/notifications/notification-outbox.worker.spec.ts",
+        "mainBlob": "8e44901a6b4ec36977d57529e788ac94ac626a6b",
+        "headBlob": "9c208692627ae9b67dca8e30c98e4a1383180661",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/notifications/notification-outbox.worker.ts",
+        "mainBlob": "fbb6497b6e0107d0086c8504d2a4084ca7de0751",
+        "headBlob": "fbb6497b6e0107d0086c8504d2a4084ca7de0751",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/notifications/notifications.module.ts",
+        "mainBlob": "332837ddd5855ec9df68366a5cfffb884613470f",
+        "headBlob": "332837ddd5855ec9df68366a5cfffb884613470f",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/notifications/phase6-notification-pipeline.integration.spec.ts",
+        "mainBlob": "92082e3d50eae60c4242eebb609b4a82d0fda91a",
+        "headBlob": "6229c8fd3c1216065613a9d93d4e6a408ad9ab4f",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/notifications/whatsapp-outbound-wave2b-handler-gateway-harness.spec.ts",
+        "mainBlob": null,
+        "headBlob": "f1ae3dc781b80eaf3bce06d7cbf9ef9c19a34ffc",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/notifications/whatsapp-outbound-wave2b-supervised-harness.integration.spec.ts",
+        "mainBlob": null,
+        "headBlob": "2d7c48747fbc0bf522f3d9a655d6862ae3375d8a",
+        "identical": false
+      }
+    ],
+    "42": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "mainBlob": "ff77c105c9a9f5b6e3f7cdfbd02712162b02d2a4",
+        "headBlob": "e29bcf17e06ac22b2a86e1be5b85565548606b73",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/auth/auth.a63-logout-access-token-not-invalidated.spec.ts",
+        "mainBlob": "e32246777a52aea10a8b852fcdc380db9c7c07f8",
+        "headBlob": "e32246777a52aea10a8b852fcdc380db9c7c07f8",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/auth/auth.service.ts",
+        "mainBlob": "6a32efba1d33e94f932510726de7411d3844cdad",
+        "headBlob": "6a32efba1d33e94f932510726de7411d3844cdad",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-register.a69-credential-leak-fix.spec.ts",
+        "mainBlob": "40d6bb32dd0bcd5f65f7de0ae38c7e68ae34bc1a",
+        "headBlob": "40d6bb32dd0bcd5f65f7de0ae38c7e68ae34bc1a",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-register.service.ts",
+        "mainBlob": "9f66c330942f024491afc7e4910195d2710b7179",
+        "headBlob": "9f66c330942f024491afc7e4910195d2710b7179",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/expenses/expenses.a65-cash-movement-amount-sync.spec.ts",
+        "mainBlob": "ea40e016382cb76044c20a303e6c9c90bb2c7be0",
+        "headBlob": "ea40e016382cb76044c20a303e6c9c90bb2c7be0",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/expenses/expenses.a69-credential-leak-fix.spec.ts",
+        "mainBlob": "08c4763cee99ea92cff4e8c7f9806b435367d3e2",
+        "headBlob": "08c4763cee99ea92cff4e8c7f9806b435367d3e2",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/expenses/expenses.service.ts",
+        "mainBlob": "f7aa56d490e986c6ae2fae820a697ba8985ddcc7",
+        "headBlob": "f7aa56d490e986c6ae2fae820a697ba8985ddcc7",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/ingredients/ingredients.a67-costprice-defense-in-depth.spec.ts",
+        "mainBlob": "37b4b797b6fdde892e3c73640afbc5a342bb360f",
+        "headBlob": "37b4b797b6fdde892e3c73640afbc5a342bb360f",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/ingredients/ingredients.controller.ts",
+        "mainBlob": "3bb86d3897c4817b87a81f3e4f602df0194c7dd7",
+        "headBlob": "3bb86d3897c4817b87a81f3e4f602df0194c7dd7",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/ingredients/ingredients.service.ts",
+        "mainBlob": "d1c8b2ab9a5cc27cf7742c91b29b6f3c35513b9e",
+        "headBlob": "d1c8b2ab9a5cc27cf7742c91b29b6f3c35513b9e",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/inventory/inventory.a69-credential-leak-fix.spec.ts",
+        "mainBlob": "548d65a4b433e6b4aab3e6c85f25bf03f11c4343",
+        "headBlob": "548d65a4b433e6b4aab3e6c85f25bf03f11c4343",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/inventory/inventory.service.ts",
+        "mainBlob": "9b93b7f2f62729d36aa3191a5596b78823afd2a0",
+        "headBlob": "9b93b7f2f62729d36aa3191a5596b78823afd2a0",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.a54-waiter-price-manipulation.spec.ts",
+        "mainBlob": "31304f1a0ae3a8da3a00b5a1b0ae8800d5576059",
+        "headBlob": "31304f1a0ae3a8da3a00b5a1b0ae8800d5576059",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.a69-credential-leak-fix.spec.ts",
+        "mainBlob": "247459e046bd4e33178cfe04152795293b4d24ff",
+        "headBlob": "247459e046bd4e33178cfe04152795293b4d24ff",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.a73-mutation-cost-leak-fix.spec.ts",
+        "mainBlob": "b3708014284c98538f6bbf888c2cd8f40a922c4a",
+        "headBlob": "b3708014284c98538f6bbf888c2cd8f40a922c4a",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.controller.ts",
+        "mainBlob": "35bbf5004f9ce7241d2b71abff8b3ab15373cf74",
+        "headBlob": "35bbf5004f9ce7241d2b71abff8b3ab15373cf74",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.service.ts",
+        "mainBlob": "d3c503b7cc532198640750c90de757156afab081",
+        "headBlob": "28e4155ca7e363a1dc9807e16ff8c1ba4c0be663",
+        "identical": false
+      },
+      {
+        "path": "apps/api/src/modules/products/products.a65-costprice-leak-fix.spec.ts",
+        "mainBlob": "9e3ddbacb06e44260e62ead40a1a1b639d330f99",
+        "headBlob": "9e3ddbacb06e44260e62ead40a1a1b639d330f99",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/products/products.controller.ts",
+        "mainBlob": "1fd7d7c1be4db49dfb864f7d50e1a94ef7064a49",
+        "headBlob": "1fd7d7c1be4db49dfb864f7d50e1a94ef7064a49",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/products/products.service.ts",
+        "mainBlob": "4bc54f3ede3f0abc213ea80b728ac4cf9365f9e6",
+        "headBlob": "4bc54f3ede3f0abc213ea80b728ac4cf9365f9e6",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/purchases/purchases.a69-credential-leak-fix.spec.ts",
+        "mainBlob": "f56e873eef1a7ca58a9e2f6cf308ee0d6b43c007",
+        "headBlob": "f56e873eef1a7ca58a9e2f6cf308ee0d6b43c007",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/purchases/purchases.service.ts",
+        "mainBlob": "93043209bbc8fe03f72696b495fc9f7ca1f558f5",
+        "headBlob": "93043209bbc8fe03f72696b495fc9f7ca1f558f5",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/reports/reports.a67-cost-leak-fix.spec.ts",
+        "mainBlob": "7cbca4c420ab8dceaed9eda59c8412ce30c0fd73",
+        "headBlob": "7cbca4c420ab8dceaed9eda59c8412ce30c0fd73",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/reports/reports.a69-credential-leak-fix.spec.ts",
+        "mainBlob": "daa0a830e9e23b50430520ee016bbd29439f6d8a",
+        "headBlob": "daa0a830e9e23b50430520ee016bbd29439f6d8a",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/reports/reports.controller.ts",
+        "mainBlob": "175b59d592b9a978c860f7608e42cedfc3aa2c6d",
+        "headBlob": "175b59d592b9a978c860f7608e42cedfc3aa2c6d",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/reports/reports.service.ts",
+        "mainBlob": "fb661721186261d99ecd90723a5f89a6e8e1624a",
+        "headBlob": "fb661721186261d99ecd90723a5f89a6e8e1624a",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/sales/sales.a56-unaudited-item-price-override.spec.ts",
+        "mainBlob": "0431171f721493200cb02592eaadb0ef3a468d6c",
+        "headBlob": "0431171f721493200cb02592eaadb0ef3a468d6c",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/sales/sales.a69-credential-leak-fix.spec.ts",
+        "mainBlob": "708cd111bb01eb02967f47d2760c8b0eefd1369f",
+        "headBlob": "708cd111bb01eb02967f47d2760c8b0eefd1369f",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/sales/sales.a73-mutation-cost-leak-fix.spec.ts",
+        "mainBlob": "e2ccbe758c4c497d4e0c8ca2a31f8926872ad37c",
+        "headBlob": "e2ccbe758c4c497d4e0c8ca2a31f8926872ad37c",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/sales/sales.controller.ts",
+        "mainBlob": "a8738e0713c78683339be75dc1c1a7f13a8c46a6",
+        "headBlob": "a8738e0713c78683339be75dc1c1a7f13a8c46a6",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/sales/sales.service.ts",
+        "mainBlob": "3107aeba525856634325aea234226a3a5085d9bb",
+        "headBlob": "3107aeba525856634325aea234226a3a5085d9bb",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/sofia/sofia.a71-delivery-cost-leak-fix.spec.ts",
+        "mainBlob": "91287d3fcfd3aa1b3337ca0bbb01e331652136e0",
+        "headBlob": "91287d3fcfd3aa1b3337ca0bbb01e331652136e0",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/sofia/sofia.controller.ts",
+        "mainBlob": "04d9840d62072a8dfdf8da42f9e2ec3e3dbb4f8f",
+        "headBlob": "04d9840d62072a8dfdf8da42f9e2ec3e3dbb4f8f",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/sofia/sofia.service.ts",
+        "mainBlob": "5981ca7629419dce4b58ceb6817518b92c04a23f",
+        "headBlob": "5981ca7629419dce4b58ceb6817518b92c04a23f",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/users/users.a65-password-rotation-session-invalidation.spec.ts",
+        "mainBlob": "b9414f93dba371c13eda417e7a3b368660bb3703",
+        "headBlob": "b9414f93dba371c13eda417e7a3b368660bb3703",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/users/users.a71-credential-leak-fix.spec.ts",
+        "mainBlob": "e406d33d2150337fd1a1623d8a31451fcfbb2aa0",
+        "headBlob": "e406d33d2150337fd1a1623d8a31451fcfbb2aa0",
+        "identical": true
+      },
+      {
+        "path": "apps/api/src/modules/users/users.service.ts",
+        "mainBlob": "6cb5309a017ad29107ab438b820015a32aaffc57",
+        "headBlob": "6cb5309a017ad29107ab438b820015a32aaffc57",
+        "identical": true
+      }
+    ]
+  },
+  "limits": [
+    "This JSON records the read-only discovery stage before publishing the new audit and CI candidates.",
+    "No local WSL files, worktrees, stashes, Claude sessions, running processes, Docker containers, protected settings, databases, artifacts or production digests inspected.",
+    "No new tests executed here; CI results were fetched from existing runs.",
+    "No artifact publication/production inferred from merged code or CI.",
+    "Run jobs endpoint first-page limit is resolved for main by check-runs total_count=5.",
+    "Open PR old successful CI does not validate a future integration against c06db945.",
+    "No GitHub mutations performed."
+  ]
+}
