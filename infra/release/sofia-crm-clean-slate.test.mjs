@@ -98,6 +98,11 @@ test('Customer 360 route exists and aggregates all real customer data (identity,
   }
 });
 
+test('Customer 360 returns to the customer directory, not the CRM overview', () => {
+  const detail = read('app', '(app)', 'sofia', 'crm', 'customers', '[customerId]', 'page.tsx');
+  assert.match(detail, /<Link\s+href="\/sofia\/crm\/customers"[^>]*data-testid="sofia-customer360-back-link"/);
+});
+
 test('shared SOFIA component family matches the expected set — no orphan or duplicated design-system components', () => {
   const componentDirectory = web('components', 'sofia');
   const activeComponents = listFilesRecursive(componentDirectory).sort();

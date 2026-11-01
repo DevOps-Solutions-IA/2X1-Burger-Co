@@ -30,7 +30,7 @@ export default function SofiaCustomer360Page() {
   return (
     <div className="space-y-4" data-testid="sofia-customer360-page">
       <Link
-        href="/sofia/crm"
+        href="/sofia/crm/customers"
         className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-brand-700 hover:text-brand-900"
         data-testid="sofia-customer360-back-link"
       >

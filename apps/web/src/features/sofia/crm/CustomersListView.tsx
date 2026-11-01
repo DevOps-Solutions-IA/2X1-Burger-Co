@@ -115,7 +115,7 @@ export function CustomersListView() {
               </div>
             ) : (
               <>
-                <div className="hidden grid-cols-[minmax(15rem,1.6fr)_minmax(11rem,1fr)_minmax(10rem,1fr)_auto] gap-4 border-b border-stone-200 bg-stone-50 px-5 py-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-stone-600 md:grid">
+                <div className="hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_8rem] gap-4 border-b border-stone-200 bg-stone-50 px-5 py-3 text-[10px] font-extrabold uppercase tracking-[0.12em] text-stone-600 md:grid">
                   <span>Cliente</span><span>Identidad</span><span>Desde</span><span className="text-right">Estado</span>
                 </div>
                 <ul className="divide-y divide-stone-100" aria-label="Clientes registrados">
@@ -126,25 +126,27 @@ export function CustomersListView() {
                       <li key={customer.id}>
                         <Link
                           href={`/sofia/crm/customers/${customer.id}`}
-                          className="group grid min-h-[76px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-amber-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 md:grid-cols-[minmax(15rem,1.6fr)_minmax(11rem,1fr)_minmax(10rem,1fr)_auto] md:gap-4"
+                          className="group grid min-h-[76px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-amber-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_8rem] md:gap-4"
                           data-testid="sofia-crm-customer-row"
                         >
-                          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink text-xs font-extrabold text-brand-300" aria-hidden="true">
-                            {customerInitials(customer.displayName)}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-bold text-ink">{name}</span>
-                            <span className="mt-1 block truncate text-xs text-stone-600 md:hidden">{primaryIdentity?.valueMasked ?? 'Sin identidad registrada'}</span>
-                            {customer.tags.length ? (
-                              <span className="mt-1.5 flex flex-wrap gap-1">
-                                {customer.tags.slice(0, 3).map((tag) => <Badge key={tag.id} tone="neutral">{tag.name}</Badge>)}
-                                {customer.tags.length > 3 ? <span className="self-center text-[10px] font-semibold text-stone-600">+{customer.tags.length - 3}</span> : null}
-                              </span>
-                            ) : null}
+                          <span className="contents md:flex md:min-w-0 md:items-center md:gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink text-xs font-extrabold text-brand-300" aria-hidden="true">
+                              {customerInitials(customer.displayName)}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block truncate text-sm font-bold text-ink">{name}</span>
+                              <span className="mt-1 block truncate text-xs text-stone-600 md:hidden">{primaryIdentity?.valueMasked ?? 'Sin identidad registrada'}</span>
+                              {customer.tags.length ? (
+                                <span className="mt-1.5 flex flex-wrap gap-1">
+                                  {customer.tags.slice(0, 3).map((tag) => <Badge key={tag.id} tone="neutral">{tag.name}</Badge>)}
+                                  {customer.tags.length > 3 ? <span className="self-center text-[10px] font-semibold text-stone-600">+{customer.tags.length - 3}</span> : null}
+                                </span>
+                              ) : null}
+                            </span>
                           </span>
                           <span className="hidden min-w-0 truncate text-sm font-medium text-stone-700 md:block">{primaryIdentity?.valueMasked ?? 'Sin identidad'}</span>
                           <span className="hidden text-sm text-stone-700 md:block">{formatDate(customer.createdAt)}</span>
-                          <span className="col-start-3 row-start-1 flex items-center gap-2 md:col-auto md:row-auto">
+                          <span className="col-start-3 row-start-1 flex items-center gap-2 md:col-auto md:row-auto md:justify-end">
                             <StatusBadge tone={customer.status === 'ACTIVE' ? 'success' : 'read_only'} label={customer.status === 'ACTIVE' ? 'Activo' : 'Archivado'} />
                             <ArrowUpRight className="hidden h-4 w-4 text-stone-500 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 md:block" aria-hidden="true" />
                           </span>

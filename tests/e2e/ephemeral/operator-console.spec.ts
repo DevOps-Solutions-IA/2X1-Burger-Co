@@ -73,9 +73,63 @@ test('operator console handles authentication, safe navigation and logout', asyn
   await customerSearch.fill('E2E Customer 360');
   const customerRow = page.getByTestId('sofia-crm-customer-row');
   await expect(customerRow).toHaveCount(1);
-  await expect(customerRow).toContainText('+57 *** *** 2399');
+  await expect(customerRow).toContainText('*** *** 2399');
+  await expect(customerRow).not.toContainText('+57');
   await expect(customerRow).not.toContainText('573000002399');
+  const originalViewport = page.viewportSize();
+  for (const width of [768, 1024, 1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(customerRow.getByText('Activo', { exact: true })).toBeVisible();
+    const columnLayout = await customerRow.evaluate((row) => {
+      const card = row.closest('[data-testid="sofia-crm-customers-list"]');
+      const header = card?.firstElementChild;
+      if (!card || !header) throw new Error('CRM directory column headers are missing.');
+      const cardRect = card.getBoundingClientRect();
+      const visibleContent = Array.from(row.querySelectorAll('span, svg')).filter((element) => {
+        const rect = element.getBoundingClientRect();
+        return getComputedStyle(element).position !== 'absolute' && rect.width > 0 && rect.height > 0;
+      });
+      const headers = Array.from(header.children);
+      const cells = Array.from(row.children).filter((cell) => {
+        const style = getComputedStyle(cell);
+        return style.display !== 'none' && style.position !== 'absolute';
+      });
+      const centers = cells.map((cell) => {
+        const rect = cell.getBoundingClientRect();
+        return rect.y + rect.height / 2;
+      });
+      return {
+        count: cells.length,
+        offsets: headers.map((heading, index) => {
+          const cell = cells[index];
+          return cell ? Math.abs(cell.getBoundingClientRect().x - heading.getBoundingClientRect().x) : Number.POSITIVE_INFINITY;
+        }),
+        verticalSpread: Math.max(...centers) - Math.min(...centers),
+        overflow: [card, row, document.documentElement].map((element) => element.scrollWidth - element.clientWidth),
+        clippedContent: visibleContent.filter((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.left < cardRect.left - 1 || rect.right > cardRect.right + 1;
+        }).map((element) => element.textContent?.trim() || element.tagName),
+      };
+    });
+    if (width >= 768) {
+      expect(columnLayout.count).toBe(4);
+      for (const offset of columnLayout.offsets) expect(offset).toBeLessThanOrEqual(1);
+      expect(columnLayout.verticalSpread).toBeLessThanOrEqual(1);
+    }
+    for (const overflow of columnLayout.overflow) expect(overflow, `CRM overflow at ${width}px`).toBeLessThanOrEqual(1);
+    expect(columnLayout.clippedContent, `CRM clipped content at ${width}px`).toEqual([]);
+  }
+  if (originalViewport) await page.setViewportSize(originalViewport);
   await expectAccessiblePage(page);
+
+  await customerRow.click();
+  await expect(page.getByTestId('sofia-customer360-page')).toBeVisible();
+  const backToCustomers = page.getByTestId('sofia-customer360-back-link');
+  await expect(backToCustomers).toHaveAttribute('href', '/sofia/crm/customers');
+  await backToCustomers.click();
+  await expect(page).toHaveURL(/\/sofia\/crm\/customers$/);
+  await expect(page.getByTestId('sofia-crm-customer-row').filter({ hasText: 'E2E Customer 360' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
