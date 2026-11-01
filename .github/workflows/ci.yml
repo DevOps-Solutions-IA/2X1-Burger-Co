@@ -224,6 +224,19 @@ jobs:
             src/tests/whatsapp-production.integration.spec.ts \
             --runInBand \
             --detectOpenHandles
+      - name: Supervised WhatsApp regression harness (external effects OFF)
+        run: |
+          set -euo pipefail
+          SPEC_FILES=(
+            src/modules/notifications/whatsapp-outbound-wave2b-handler-gateway-harness.spec.ts
+            src/modules/notifications/whatsapp-outbound-wave2b-supervised-harness.integration.spec.ts
+          )
+          FOUND_COUNT=$(pnpm --dir apps/api exec jest --listTests --runTestsByPath "${SPEC_FILES[@]}" | wc -l)
+          test "$FOUND_COUNT" -eq 2
+          TEST_DATABASE_URL="$DATABASE_URL" pnpm --dir apps/api exec jest \
+            --runTestsByPath "${SPEC_FILES[@]}" \
+            --runInBand \
+            --detectOpenHandles
       - name: Phase 5 canonical payment regression
         run: TEST_DATABASE_URL="$DATABASE_URL" pnpm --dir apps/api exec jest src/tests/phase5-order-payment.integration.spec.ts --runInBand --detectOpenHandles
       - name: Critical integration
