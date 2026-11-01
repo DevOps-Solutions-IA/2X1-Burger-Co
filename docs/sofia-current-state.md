@@ -1,5 +1,29 @@
 # Sofia - Estado actual
 
+## Consolidacion - corte inicial 2026-11-01 22:25 UTC
+
+La linea candidata unica es PR #59, rama `feat/phase8-crm-workspace-rebuild`,
+basada en `main` `c06db9454a2081f7acb40526dff7b9d2f28ae0a5` al iniciar este corte.
+Concentra el workspace CRM, remediacion de dependencias y cobertura CI rescatada
+de #57. El expediente de #58 se conserva sin reescribir su evidencia historica.
+Las correcciones de #38 y #39 ya fueron rescatadas por #53 y #55; no deben
+fusionarse sus implementaciones antiguas por encima de esos rescates.
+
+Estado en este corte: VALIDACION EN CURSO, no release aprobado. El CI `41356371795` paso audit,
+secret scan, Prisma y builds, pero fallo en concurrencia de refresh tokens por
+agotamiento del pool en la orquestacion del test. No acredita los jobs posteriores.
+La reparacion debe preservar el comportamiento productivo de autenticacion.
+
+Se identificaron dos stacks Docker locales con frontera 39: uno con API/Web de
+distinto SHA y otro coherente pero anterior a main. No certifican el candidato.
+El usuario local solicitado no se encontro en esas dos bases activas; no se ha
+creado un sustituto ni restablecido su password. Localizar su base y validar una
+pareja API/Web del mismo SHA es trabajo pendiente, no evidencia de exito.
+
+Produccion no se consulta ni modifica en esta consolidacion. Bold real,
+outbound WhatsApp, auto reply y auto safe siguen fuera del alcance de activacion.
+Los cortes siguientes conservan el contexto y limites de sus fechas.
+
 ## Reconciliación de fuente y CI — 2026-10-19
 
 La fuente publicada revisada es `main` en `c06db9454a2081f7acb40526dff7b9d2f28ae0a5`. La [ejecución CI 38097296593](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593) terminó en `success` sobre ese SHA el 2026-10-11. Este corte verifica GitHub y su CI; no recertifica el runtime de WSL, los contenedores del owner, las migraciones aplicadas, el canary físico ni un despliegue productivo.
