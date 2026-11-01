@@ -102,6 +102,7 @@ export function WhatsAppChannelCard() {
         <Button
           size="sm"
           variant="secondary"
+          className="disabled:bg-stone-100 disabled:text-stone-700 disabled:ring-stone-300 disabled:opacity-100"
           disabled={!status || adapterLive || anyPending}
           onClick={handleConnect}
           data-testid="sofia-safety-action-qr-connect"
@@ -112,6 +113,7 @@ export function WhatsAppChannelCard() {
         <Button
           size="sm"
           variant="secondary"
+          className="disabled:bg-stone-100 disabled:text-stone-700 disabled:ring-stone-300 disabled:opacity-100"
           disabled={!status || !adapterLive || anyPending}
           onClick={handleDisconnect}
           data-testid="sofia-safety-action-qr-disconnect"
@@ -122,6 +124,7 @@ export function WhatsAppChannelCard() {
         <Button
           size="sm"
           variant="secondary"
+          className="disabled:bg-stone-100 disabled:text-stone-700 disabled:ring-stone-300 disabled:opacity-100"
           disabled={!status || status.status === 'LOGGED_OUT' || anyPending}
           onClick={handleLogout}
           data-testid="sofia-safety-action-qr-logout"
