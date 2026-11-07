@@ -344,7 +344,9 @@ jobs:
           name: release-metadata-${{ github.sha }}
           path: ${{ runner.temp }}/release-artifacts
           compression-level: 0
-          retention-days: 30
+          # Large image bundles are needed only by downstream jobs in this run.
+          # Expired bundle recovery: docs/runbooks/ci-artifact-retention.md
+          retention-days: 1
 
   ephemeral-e2e:
     needs: [quality, artifact]
