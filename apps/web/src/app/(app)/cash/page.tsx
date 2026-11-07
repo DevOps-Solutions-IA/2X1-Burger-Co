@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -27,6 +27,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { Textarea } from '@/components/ui/textarea';
 import { apiFetch, apiFetchBlob } from '@/lib/api';
+import {
+  createManualCashMovementRequest,
+  formatManualCashAmountInput,
+  parseManualCashAmount,
+} from '@/lib/cash-manual-amount';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format';
 import { formatReceiptNumber } from '@/lib/receipt-number';
 
@@ -244,6 +249,26 @@ export default function CashPage() {
   const [convertTableId, setConvertTableId] = useState('');
   const [convertReason, setConvertReason] = useState('');
 
+  const handleManualAmountChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const rawValue = input.value;
+    const selectionStart = input.selectionStart ?? rawValue.length;
+    const formatted = formatManualCashAmountInput(rawValue, selectionStart);
+
+    if (!formatted) {
+      // Never submit the previous valid value after an invalid paste/edit.
+      setManualAmount(rawValue);
+      return;
+    }
+
+    setManualAmount(formatted.value);
+    window.requestAnimationFrame(() => {
+      if (document.activeElement === input && input.value === formatted.value) {
+        input.setSelectionRange(formatted.caret, formatted.caret);
+      }
+    });
+  };
+
   const currentCash = useQuery({
     queryKey: ['cash-current'],
     queryFn: () => apiFetch<CashSession | null>('/cash-register/current'),
@@ -399,16 +424,19 @@ export default function CashPage() {
   });
 
   const createManualMovement = useMutation({
-    mutationFn: () =>
-      apiFetch('/cash-register/movements/manual', {
-        method: 'POST',
-        body: JSON.stringify({
-          type: manualType,
-          amount: Number(manualAmount),
-          classification: manualClassification,
-          description: manualDescription || undefined,
-        }),
-      }),
+    mutationFn: () => {
+      const request = createManualCashMovementRequest({
+        type: manualType,
+        amount: manualAmount,
+        classification: manualClassification,
+        description: manualDescription,
+      });
+      if (!request) {
+        throw new Error('Ingresa un valor válido mayor que cero.');
+      }
+
+      return apiFetch(request.path, request.init);
+    },
     onSuccess: async () => {
       toast.success('Movimiento manual registrado');
       setManualAmount('');
@@ -517,7 +545,8 @@ export default function CashPage() {
     !closeChecklist.isLoading &&
     !closeCash.isPending;
   const canReopen = Boolean(reopenReason.trim()) && !reopenCash.isPending;
-  const canManualMove = Number(manualAmount) > 0 && !createManualMovement.isPending;
+  const parsedManualAmount = parseManualCashAmount(manualAmount);
+  const canManualMove = parsedManualAmount !== null && parsedManualAmount > 0 && !createManualMovement.isPending;
   const canConvertSelectedSale =
     Boolean(selectedSale) &&
     selectedSale?.status !== 'CANCELLED' &&
@@ -990,7 +1019,20 @@ export default function CashPage() {
                 </Select>
               </Field>
               <Field label="Valor (COP)">
-                <Input type="number" value={manualAmount} onChange={(event) => setManualAmount(event.target.value)} />
+                <Input
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={manualAmount}
+                  aria-invalid={manualAmount !== '' && parsedManualAmount === null}
+                  aria-describedby={manualAmount !== '' && parsedManualAmount === null ? 'manual-amount-error' : undefined}
+                  onChange={handleManualAmountChange}
+                />
+                {manualAmount !== '' && parsedManualAmount === null ? (
+                  <p id="manual-amount-error" role="alert" className="mt-1 text-sm text-danger">
+                    Ingresa un importe COP válido con máximo dos decimales.
+                  </p>
+                ) : null}
               </Field>
               <Field label="Descripción">
                 <Input value={manualDescription} onChange={(event) => setManualDescription(event.target.value)} placeholder="Soporte o detalle del movimiento" />

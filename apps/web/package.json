@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start --port ${PORT:-3001}",
     "lint": "eslint src next.config.ts tailwind.config.ts --max-warnings=0",
+    "test:cash-manual": "node --experimental-strip-types --experimental-default-type=module --test src/lib/cash-manual-amount.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
