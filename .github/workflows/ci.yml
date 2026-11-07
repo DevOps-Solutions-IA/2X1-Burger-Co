@@ -68,6 +68,8 @@ jobs:
           pnpm --filter @inventory-fastfood/api lint
           pnpm --filter @inventory-fastfood/web lint
           pnpm test:e2e:lint
+      - name: Cash close PDF snapshot and profile contracts
+        run: pnpm --filter @inventory-fastfood/api exec jest --runInBand --runTestsByPath src/modules/reports/cash-close-report.renderer.spec.ts src/modules/reports/reports.cash-close-enrichment.spec.ts
       - name: Typecheck ephemeral UI contracts
         run: pnpm test:e2e:typecheck
       - run: pnpm --filter @inventory-fastfood/api typecheck

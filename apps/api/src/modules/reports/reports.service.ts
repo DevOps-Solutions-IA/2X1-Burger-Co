@@ -15,6 +15,8 @@ import { getDayRange, getRange } from '../../common/utils/date-range.util';
 import { toNumber } from '../../common/utils/decimal.util';
 import { CashReconciliationService } from '../cash-register/cash-reconciliation.service';
 import { SafeRemoteAssetFetcher } from '../../common/security/safe-remote-asset-fetcher';
+import { loadBrandLogo, normalizeReceiptBusinessAddress, normalizeReceiptBusinessPhone } from '../orders/delivery-receipt.renderer';
+import { CashCloseReportData, renderCashCloseReportPdf, reportProfileText } from './cash-close-report.renderer';
 
 const DAILY_CLOSURE_TYPE = 'DAILY_CLOSURE';
 
@@ -148,7 +150,9 @@ export class ReportsService {
       return {
         business: {
           name: '2x1 Burger Co',
+          taxId: '',
           phone: '',
+          email: '',
           address: '',
           currency: 'COP',
           logoUrl: null,
@@ -163,6 +167,8 @@ export class ReportsService {
           closedAt: null,
           currentSessionId: null,
           responsibleUser: null,
+          openedByName: null,
+          closedByName: null,
           lastClosureId: latestClosure?.id ?? null,
           lastClosedPeriod: latestClosure?.periodStart.toISOString().slice(0, 10) ?? null,
         },
@@ -974,7 +980,59 @@ export class ReportsService {
 
   async generateDailyClosurePdf(id: string, viewerPermissions?: string[]) {
     const data = await this.getDailyClosure(id, viewerPermissions);
-    return this.renderDailyPdf(data);
+    return this.renderCashClosePdf(data);
+  }
+
+  private async renderCashClosePdf(data: ReportPdfData) {
+    let logo: Buffer | undefined;
+    try {
+      logo = loadBrandLogo() ?? undefined;
+    } catch {
+      // A missing or unreadable optional asset must not block the financial record.
+    }
+    return renderCashCloseReportPdf(await this.enrichCashCloseReportData(data), { logo });
+  }
+
+  private async enrichCashCloseReportData(data: CashCloseReportData & {
+    journey: CashCloseReportData['journey'] & { currentSessionId?: string | null };
+  }): Promise<CashCloseReportData> {
+    const fields = ['taxId', 'phone', 'email', 'address'] as const;
+    const fieldText = (field: typeof fields[number], value: unknown) => {
+      const text = reportProfileText(value);
+      if (!text) return undefined;
+      if (field === 'phone') return reportProfileText(normalizeReceiptBusinessPhone(text));
+      if (field === 'address') return reportProfileText(normalizeReceiptBusinessAddress(text));
+      return text;
+    };
+    const needsProfile = fields.some((field) => !fieldText(field, data.business[field]));
+    const needsActors = (!reportProfileText(data.journey.openedByName) || !reportProfileText(data.journey.closedByName))
+      && Boolean(data.journey.currentSessionId);
+    // Each optional read fails independently, including synchronous adapter errors.
+    const [profileSetting, session] = await Promise.all([
+      Promise.resolve().then(() => needsProfile ? this.prisma.setting?.findUnique?.({
+        where: { key: 'business.profile' }, select: { value: true },
+      }) : null).catch(() => null),
+      Promise.resolve().then(() => needsActors ? this.prisma.cashSession?.findUnique?.({
+        where: { id: data.journey.currentSessionId! },
+        select: { openedBy: { select: { fullName: true } }, closedBy: { select: { fullName: true } } },
+      }) : null).catch(() => null),
+    ]);
+    const value = profileSetting?.value;
+    const profile = value && typeof value === 'object' && !Array.isArray(value)
+      ? value as Record<string, unknown> : {};
+    const business = { ...data.business };
+    for (const field of fields) {
+      business[field] = fieldText(field, data.business[field]) ?? fieldText(field, profile[field]);
+    }
+    return {
+      ...data,
+      business,
+      journey: {
+        ...data.journey,
+        openedByName: reportProfileText(data.journey.openedByName) ?? reportProfileText(session?.openedBy?.fullName) ?? null,
+        closedByName: reportProfileText(data.journey.closedByName) ?? reportProfileText(session?.closedBy?.fullName) ?? null,
+      },
+    };
   }
 
   private async buildSummary(
@@ -1095,7 +1153,9 @@ export class ReportsService {
 
     const businessProfile = (settings.find((item) => item.key === 'business.profile')?.value ?? {}) as {
       name?: string;
+      taxId?: string;
       phone?: string;
+      email?: string;
       address?: string;
       currency?: string;
       logoUrl?: string;
@@ -1334,7 +1394,9 @@ export class ReportsService {
     return {
       business: {
         name: businessProfile.name ?? '2x1 Burger Co',
+        taxId: reportProfileText(businessProfile.taxId) ?? '',
         phone: businessProfile.phone ?? '',
+        email: reportProfileText(businessProfile.email) ?? '',
         address: businessProfile.address ?? '',
         currency: businessProfile.currency ?? 'COP',
         logoUrl: businessProfile.logoUrl ?? null,
@@ -1348,6 +1410,8 @@ export class ReportsService {
         openedAt: selectedSession?.openedAt?.toISOString() ?? null,
         closedAt: selectedSession?.closedAt?.toISOString() ?? null,
         currentSessionId: selectedSession?.id ?? null,
+        openedByName: selectedSession?.openedBy?.fullName ?? null,
+        closedByName: selectedSession?.closedBy?.fullName ?? null,
         responsibleUser:
           selectedSession?.closedBy?.fullName ?? selectedSession?.openedBy?.fullName ?? null,
       },
