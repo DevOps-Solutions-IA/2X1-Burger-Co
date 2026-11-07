@@ -14,6 +14,13 @@ type ManualCashRequestInput = {
   description?: string;
 };
 
+export type ManualCashAmountEdit = {
+  previousValue: string;
+  inputType: string;
+  selectionStart?: number;
+  selectionEnd?: number;
+};
+
 function isValidGrouping(groups: string[]) {
   return (
     groups.length > 1 &&
@@ -88,7 +95,7 @@ function parseManualAmountParts(value: string): ManualAmountParts | null {
       integerPart.length >= 1 &&
       integerPart.length <= 3 &&
       integerPart !== '0' &&
-      (fractionPart.length === 3 || fractionPart.length > 3);
+      fractionPart.length === 3;
 
     if (isGrouping) {
       integerDigits = integerPart + fractionPart;
@@ -142,7 +149,60 @@ function mapCaret(rawValue: string, value: string, rawCaret: number, parts: Manu
   return value.length;
 }
 
-export function formatManualCashAmountInput(value: string, caret = value.length) {
+function normalizeManualCashEdit(value: string, caret: number, edit: ManualCashAmountEdit) {
+  const previous = formatManualCashAmountInput(edit.previousValue);
+  const pastedDigits = edit.inputType === 'insertFromPaste' && edit.selectionStart !== undefined &&
+    /^[0-9]+$/.test(value.slice(edit.selectionStart, caret));
+  const replacesAll = edit.selectionStart === 0 && edit.selectionEnd === edit.previousValue.length &&
+    edit.inputType.startsWith('insert');
+  if (!previous || previous.value !== edit.previousValue ||
+      replacesAll || (edit.inputType === 'insertFromPaste' && !pastedDigits) ||
+      (edit.inputType !== '' && edit.inputType !== 'insertText' &&
+        edit.inputType !== 'insertFromPaste' && !edit.inputType.startsWith('delete'))) {
+    return { value, caret };
+  }
+
+  const hasSelection = edit.selectionStart !== undefined && edit.selectionEnd !== undefined &&
+    edit.selectionStart !== edit.selectionEnd;
+  const removedGroupingSeparator = !hasSelection && edit.previousValue.length === value.length + 1 &&
+    edit.previousValue[caret] === '.' &&
+    edit.previousValue.slice(0, caret) + edit.previousValue.slice(caret + 1) === value;
+
+  if (removedGroupingSeparator && edit.inputType === 'deleteContentForward') {
+    value = value.slice(0, caret) + value.slice(caret + 1);
+  } else if (removedGroupingSeparator && edit.inputType === 'deleteContentBackward') {
+    value = value.slice(0, caret - 1) + value.slice(caret);
+    caret -= 1;
+  }
+
+  let prefix = 0;
+  while (prefix < Math.min(value.length, edit.previousValue.length) && value[prefix] === edit.previousValue[prefix]) {
+    prefix += 1;
+  }
+  let suffix = 0;
+  while (suffix < Math.min(value.length, edit.previousValue.length) - prefix &&
+    value[value.length - suffix - 1] === edit.previousValue[edit.previousValue.length - suffix - 1]) {
+    suffix += 1;
+  }
+
+  // Strip only pre-existing display groups; newly inserted periods introduce cents.
+  let normalized = '';
+  let normalizedCaret = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const character = value[index]!;
+    const inserted = index >= prefix && index < value.length - suffix;
+    normalized += character === '.' ? (inserted ? ',' : '') : character;
+    if (index < caret) normalizedCaret = normalized.length;
+  }
+  return { value: normalized, caret: normalizedCaret };
+}
+
+export function formatManualCashAmountInput(value: string, caret = value.length, edit?: ManualCashAmountEdit) {
+  if (edit) {
+    const normalized = normalizeManualCashEdit(value, caret, edit);
+    value = normalized.value;
+    caret = normalized.caret;
+  }
   const parts = parseManualAmountParts(value);
   if (!parts) {
     return null;

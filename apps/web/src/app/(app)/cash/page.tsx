@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type SyntheticEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -31,6 +31,7 @@ import {
   createManualCashMovementRequest,
   formatManualCashAmountInput,
   parseManualCashAmount,
+  type ManualCashAmountEdit,
 } from '@/lib/cash-manual-amount';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format';
 import { formatReceiptNumber } from '@/lib/receipt-number';
@@ -239,6 +240,7 @@ export default function CashPage() {
   const [reopenReason, setReopenReason] = useState('');
   const [manualType, setManualType] = useState<'OTHER_INCOME' | 'OTHER_EXPENSE'>('OTHER_EXPENSE');
   const [manualAmount, setManualAmount] = useState('');
+  const manualAmountEdit = useRef<ManualCashAmountEdit | null>(null);
   const [manualClassification, setManualClassification] = useState(manualMovementClasses[0] ?? 'Retiro de caja');
   const [manualDescription, setManualDescription] = useState('');
   const [confirmedClosingAmount, setConfirmedClosingAmount] = useState<number | null>(null);
@@ -249,11 +251,30 @@ export default function CashPage() {
   const [convertTableId, setConvertTableId] = useState('');
   const [convertReason, setConvertReason] = useState('');
 
+  const rememberManualAmountEdit = (event: SyntheticEvent<HTMLInputElement>, inputType = '') => {
+    const input = event.currentTarget;
+    const previousEdit = manualAmountEdit.current;
+    manualAmountEdit.current = {
+      previousValue: input.value,
+      inputType: (event.nativeEvent as InputEvent).inputType || inputType ||
+        (previousEdit?.previousValue === input.value ? previousEdit.inputType : ''),
+      selectionStart: input.selectionStart ?? undefined,
+      selectionEnd: input.selectionEnd ?? undefined,
+    };
+  };
+
   const handleManualAmountChange = (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     const rawValue = input.value;
     const selectionStart = input.selectionStart ?? rawValue.length;
-    const formatted = formatManualCashAmountInput(rawValue, selectionStart);
+    const previousEdit = manualAmountEdit.current;
+    const edit = previousEdit?.previousValue === manualAmount ? previousEdit : null;
+    manualAmountEdit.current = null;
+    const formatted = formatManualCashAmountInput(rawValue, selectionStart, {
+      ...edit,
+      previousValue: manualAmount,
+      inputType: (event.nativeEvent as InputEvent).inputType || edit?.inputType || '',
+    });
 
     if (!formatted) {
       // Never submit the previous valid value after an invalid paste/edit.
@@ -1026,6 +1047,12 @@ export default function CashPage() {
                   value={manualAmount}
                   aria-invalid={manualAmount !== '' && parsedManualAmount === null}
                   aria-describedby={manualAmount !== '' && parsedManualAmount === null ? 'manual-amount-error' : undefined}
+                  onBeforeInput={rememberManualAmountEdit}
+                  onKeyDown={(event) => rememberManualAmountEdit(event,
+                    event.key === 'Backspace' ? 'deleteContentBackward' :
+                      event.key === 'Delete' ? 'deleteContentForward' : 'insertText')}
+                  onPaste={(event) => rememberManualAmountEdit(event, 'insertFromPaste')}
+                  onCut={(event) => rememberManualAmountEdit(event, 'deleteByCut')}
                   onChange={handleManualAmountChange}
                 />
                 {manualAmount !== '' && parsedManualAmount === null ? (

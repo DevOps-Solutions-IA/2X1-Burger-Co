@@ -136,3 +136,103 @@ test('amounts fit Decimal(12,2) without silently rounding or accepting malformed
   }
   assert.equal(amountModule.parseManualCashAmount('9.999.999.999,99'), 9999999999.99);
 });
+
+test('backspace from 1.234 deletes a digit without turning thousands into cents', () => {
+  const result = amountModule.formatManualCashAmountInput('1.23', 4, {
+    previousValue: '1.234', inputType: 'deleteContentBackward',
+  });
+  assert.deepEqual(result, { value: '123', caret: 3 });
+  const request = amountModule.createManualCashMovementRequest({
+    type: 'OTHER_EXPENSE', amount: result.value, classification: 'Retiro de caja',
+  });
+  assert.equal(JSON.parse(request.init.body).amount, 123);
+});
+
+test('sequential typing preserves every integer and caret through ten digits', () => {
+  const expected = ['1', '12', '123', '1.234', '12.345', '123.456',
+    '1.234.567', '12.345.678', '123.456.789', '1.234.567.890'];
+  let previousValue = '';
+  for (const [index, digit] of [...'1234567890'].entries()) {
+    const raw = previousValue + digit;
+    const result = amountModule.formatManualCashAmountInput(raw, raw.length, {
+      previousValue, inputType: 'insertText',
+    });
+    assert.deepEqual(result, { value: expected[index], caret: expected[index].length });
+    assert.equal(amountModule.parseManualCashAmount(result.value), Number('1234567890'.slice(0, index + 1)));
+    previousValue = result.value;
+  }
+});
+
+test('Delete at a grouping separator removes the next digit instead of trapping the caret', () => {
+  const result = amountModule.formatManualCashAmountInput('1234', 1, {
+    previousValue: '1.234', inputType: 'deleteContentForward',
+  });
+  assert.deepEqual(result, { value: '134', caret: 1 });
+  assert.equal(amountModule.parseManualCashAmount(result.value), 134);
+});
+
+test('backspace at a grouping separator removes the previous digit', () => {
+  assert.deepEqual(amountModule.formatManualCashAmountInput('1234', 1, {
+    previousValue: '1.234', inputType: 'deleteContentBackward',
+  }), { value: '234', caret: 0 });
+});
+
+test('deleting a selection containing only the separator does not delete an extra digit', () => {
+  assert.deepEqual(amountModule.formatManualCashAmountInput('1234', 1, {
+    previousValue: '1.234', inputType: 'deleteContentForward', selectionStart: 1, selectionEnd: 2,
+  }), { value: '1.234', caret: 1 });
+});
+
+test('editing grouped cents preserves the decimal and replacing a selection can introduce cents', () => {
+  assert.deepEqual(amountModule.formatManualCashAmountInput('1.23,56', 4, {
+    previousValue: '1.234,56', inputType: 'deleteContentBackward',
+  }), { value: '123,56', caret: 3 });
+  assert.deepEqual(amountModule.formatManualCashAmountInput('.34', 1, {
+    previousValue: '1.234', inputType: 'insertText', selectionStart: 0, selectionEnd: 3,
+  }), { value: '0,34', caret: 2 });
+});
+
+test('pasting decimal text is distinct from deleting a digit in the same raw text', () => {
+  assert.deepEqual(amountModule.formatManualCashAmountInput('1.23', 4, {
+    previousValue: '1.234', inputType: 'insertFromPaste', selectionStart: 0, selectionEnd: 5,
+  }), { value: '1,23', caret: 4 });
+  for (const value of ['1.234.567,89', '1,234,567.89']) {
+    assert.equal(amountModule.formatManualCashAmountInput(value, value.length, {
+      previousValue: '50.000', inputType: 'insertFromPaste', selectionStart: 0, selectionEnd: 6,
+    }).value, '1.234.567,89');
+  }
+});
+
+test('pasting digits inside a grouped value preserves the integer and caret', () => {
+  assert.deepEqual(amountModule.formatManualCashAmountInput('1.2394.567', 5, {
+    previousValue: '1.234.567', inputType: 'insertFromPaste', selectionStart: 4, selectionEnd: 4,
+  }), { value: '12.394.567', caret: 5 });
+});
+
+test('paste rejects malformed single-period groups rather than treating precision as more pesos', () => {
+  for (const value of ['1.2345', '12.3456']) {
+    assert.equal(amountModule.formatManualCashAmountInput(value, value.length, {
+      previousValue: '50.000', inputType: 'insertFromPaste', selectionStart: 0, selectionEnd: 6,
+    }), null);
+    assert.equal(amountModule.parseManualCashAmount(value), null);
+  }
+});
+
+test('invalid edits and the eleventh digit cannot submit the previous valid value', () => {
+  for (const [previousValue, raw] of [['50.000', '50.000a'], ['1.234.567.890', '1.234.567.8901']]) {
+    const result = amountModule.formatManualCashAmountInput(raw, raw.length, { previousValue, inputType: 'insertText' });
+    assert.equal(result, null);
+    assert.equal(amountModule.createManualCashMovementRequest({
+      type: 'OTHER_INCOME', amount: result?.value ?? raw, classification: 'Ingreso',
+    }), null);
+  }
+});
+
+test('multi-character text insertion preserves newly inserted cents instead of stripping their period', () => {
+  assert.deepEqual(amountModule.formatManualCashAmountInput('1.234.50', 8, {
+    previousValue: '1.234', inputType: 'insertText', selectionStart: 5, selectionEnd: 5,
+  }), { value: '1.234,50', caret: 8 });
+  assert.equal(amountModule.formatManualCashAmountInput('1.2345', 6, {
+    previousValue: '50.000', inputType: 'insertText', selectionStart: 0, selectionEnd: 6,
+  }), null);
+});
