@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Request } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import type { ConfigService } from '@nestjs/config';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AppEnv } from '../../config/env';
 import { AuditContextService } from '../audit/audit-context.service';
@@ -86,7 +87,8 @@ describe('Auth refresh-token rotation concurrency', () => {
 
         firstAttempt = service.refresh(parent, requestMeta('198.51.100.10'));
         secondAttempt = service.refresh(parent, requestMeta('10.30.0.1'));
-        await waitForRefreshLockCount(prisma, parentHash, 2);
+        // The holder and both contenders occupy all three CI pool connections.
+        await waitForRefreshLockCount(tx, parentHash, 2);
       },
       { timeout: 30_000 },
     );
@@ -140,10 +142,10 @@ function requestMeta(ip: string) {
   } as unknown as Request;
 }
 
-async function waitForRefreshLockCount(prisma: PrismaService, tokenHash: string, expected: number) {
+async function waitForRefreshLockCount(tx: Prisma.TransactionClient, tokenHash: string, expected: number) {
   const lockIdentity = `auth-refresh:${tokenHash}`;
   for (let attempt = 0; attempt < 500; attempt += 1) {
-    const [state] = await prisma.$queryRaw<Array<{ count: bigint }>>`
+    const [state] = await tx.$queryRaw<Array<{ count: bigint }>>`
       SELECT COUNT(*)::bigint AS "count"
       FROM "pg_locks"
       WHERE "locktype" = 'advisory'
