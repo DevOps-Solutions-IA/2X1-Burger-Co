@@ -87,6 +87,7 @@ describe('Auth refresh-token rotation concurrency', () => {
 
         firstAttempt = service.refresh(parent, requestMeta('198.51.100.10'));
         secondAttempt = service.refresh(parent, requestMeta('10.30.0.1'));
+        // The holder and both contenders occupy all three CI pool connections.
         await waitForRefreshLockCount(tx, parentHash, 2);
       },
       { timeout: 30_000 },
