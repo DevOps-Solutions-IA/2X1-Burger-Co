@@ -736,7 +736,7 @@
       "path": "apps/web/src/app/(app)/pos/page.tsx",
       "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
       "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
-      "reviewedSha256": "653da764a5d559cd89518a12ae92ec3dca2591250120cf37b7ed80f284f67241"
+      "reviewedSha256": "7c66fd6e7b9cfe914e5091f3d11064477342f09772ec3ee853d33592cb69299d"
     },
     {
       "path": "apps/web/src/app/(delivery)/delivery/page.tsx",
@@ -906,7 +906,7 @@
       "path": "apps/web/tests/pos-delivery-quote-input.test.mjs",
       "classification": "DELIVERY_REGRESSION_TEST",
       "reason": "Executable regression coverage for existing-order subtotal input, frozen quote restoration and discarded stale request callbacks.",
-      "sha256": "f5cd583e839de94f40af89c7f4537f38970d07ae7117794c4a263758db1ec755"
+      "sha256": "e136f02020067bce40e876808c59cdba1cabc2c887f5fe4d3ae710299f4f8ca1"
     },
     {
       "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.service.ts",

@@ -160,6 +160,7 @@ export default function PosPage() {
   const [deliverySearchQuery, setDeliverySearchQuery] = useState('');
   const [selectedDeliveryLocation, setSelectedDeliveryLocation] = useState<DeliveryResolvedLocation | null>(null);
   const latestDeliveryEstimateKey = useRef('');
+  const latestDeliveryResolveId = useRef(0);
   const lastSubmittedDeliveryEstimateKey = useRef('');
 
   const products = useQuery({
@@ -227,7 +228,18 @@ export default function PosPage() {
           fallbackText: suggestion.label,
         }),
       }),
-    onSuccess: (location) => {
+    onMutate: () => {
+      latestDeliveryEstimateKey.current = '';
+      lastSubmittedDeliveryEstimateKey.current = '';
+      setDeliveryPricingEstimate(null);
+      setDeliveryCalculationStatus('PENDING');
+      setDeliveryFee(0);
+      return { reference: deliveryReference, requestId: ++latestDeliveryResolveId.current };
+    },
+    onSuccess: (location, _suggestion, context) => {
+      if (context?.reference !== deliveryReference || context.requestId !== latestDeliveryResolveId.current) return;
+      latestDeliveryEstimateKey.current = '';
+      lastSubmittedDeliveryEstimateKey.current = '';
       if (location.latitude == null || location.longitude == null || location.confidence === 'LOW') {
         toast.warning(location.humanMessage ?? 'Selecciona una dirección sugerida o agrega más detalle.');
         setSelectedDeliveryLocation(null);
@@ -244,7 +256,8 @@ export default function PosPage() {
       setDeliveryDistanceKm(null);
       toast.success('Dirección seleccionada');
     },
-    onError: () => {
+    onError: (_error, _suggestion, context) => {
+      if (context?.reference !== deliveryReference || context.requestId !== latestDeliveryResolveId.current) return;
       setSelectedDeliveryLocation(null);
       toast.warning('No se pudo resolver la dirección. Agrega más detalle.');
     },
@@ -697,6 +710,7 @@ export default function PosPage() {
     }
     setSelectedPaidOrderId(null);
     orderSaveState.current = { order, pendingItems: null, busy: false };
+    latestDeliveryResolveId.current += 1;
     const persistedDesiredTotal = getPersistedDesiredTotal(order);
     setActiveOrderId(order.id);
     setOrderType(order.type);
@@ -869,6 +883,7 @@ export default function PosPage() {
   };
 
   const resetWorkspace = () => {
+    latestDeliveryResolveId.current += 1;
     orderSaveState.current = { order: null, pendingItems: null, busy: false };
     setActiveOrderId(null);
     setCart([]);
@@ -1075,6 +1090,7 @@ export default function PosPage() {
 
   useEffect(() => {
     if (orderType !== 'DELIVERY') {
+      latestDeliveryResolveId.current += 1;
       latestDeliveryEstimateKey.current = '';
       lastSubmittedDeliveryEstimateKey.current = '';
       setDeliveryPricingEstimate(null);
@@ -1398,6 +1414,9 @@ export default function PosPage() {
                 deliveryLocationSuggestions={deliveryLocationSearch.data?.suggestions ?? []}
                 deliveryLocationSearchIsFetching={deliveryLocationSearch.isFetching}
                 onConfirmDeliveryCoordinates={(latitude, longitude) => {
+                  latestDeliveryResolveId.current += 1;
+                  latestDeliveryEstimateKey.current = '';
+                  lastSubmittedDeliveryEstimateKey.current = '';
                   setSelectedDeliveryLocation({ provider: 'coordinates', placeId: null,
                     formattedAddress: deliveryReference.trim(), latitude, longitude, confidence: 'MEDIUM' });
                   setDeliveryPricingEstimate(null);
@@ -1424,6 +1443,9 @@ export default function PosPage() {
                   if (customerPhone.length >= 10) setCustomerLookupEnabled(true);
                 }}
                 onDeliveryReferenceChange={(value) => {
+                  latestDeliveryResolveId.current += 1;
+                  latestDeliveryEstimateKey.current = '';
+                  lastSubmittedDeliveryEstimateKey.current = '';
                   setDeliveryReference(value);
                   setSelectedDeliveryLocation(null);
                   setDeliveryPricingEstimate(null);
@@ -1433,6 +1455,9 @@ export default function PosPage() {
                   setDeliveryDistanceKm(null);
                 }}
                 onDeliveryNeighborhoodChange={(value) => {
+                  latestDeliveryResolveId.current += 1;
+                  latestDeliveryEstimateKey.current = '';
+                  lastSubmittedDeliveryEstimateKey.current = '';
                   setDeliveryNeighborhood(value);
                   setSelectedDeliveryLocation(null);
                   setDeliveryPricingEstimate(null);

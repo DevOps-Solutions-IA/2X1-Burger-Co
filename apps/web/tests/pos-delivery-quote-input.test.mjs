@@ -96,3 +96,27 @@ test('a failed stale estimate cannot invalidate a restored frozen destination', 
     { provider: 'openrouteservice' }, fail, { refetch: fail }, { error: fail });
   handler(new Error('Old request failed'), { requestKey: 'other-destination' });
 });
+
+test('late resolution of a previously selected suggestion cannot overwrite the current address', () => {
+  const source = readFileSync(new URL('../src/app/(app)/pos/page.tsx', import.meta.url), 'utf8');
+  const ast = ts.createSourceFile('page.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let callback;
+  function visit(node) {
+    if (ts.isPropertyAssignment(node) && node.name.getText(ast) === 'onSuccess' &&
+      node.initializer.getText(ast).startsWith('(location,')) callback = node.initializer.getText(ast);
+    ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  assert.ok(callback);
+  const js = ts.transpileModule(`const handler = ${callback};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  // Only the current address exists in this scope: touching any setter on stale resolution fails.
+  const handler = Function('deliveryReference', 'latestDeliveryResolveId', `${js}\nreturn handler;`)('New destination', { current: 2 });
+  assert.doesNotThrow(() => handler({ latitude: 3.2, longitude: -76.5 }, {}, { reference: 'Old destination' }));
+  assert.doesNotThrow(() => handler({ latitude: 3.2, longitude: -76.5 }, {}, { reference: 'New destination', requestId: 1 }));
+  for (const name of ['onDeliveryReferenceChange', 'onDeliveryNeighborhoodChange', 'onConfirmDeliveryCoordinates']) {
+    const offset = source.indexOf(`${name}={`);
+    const next = source.slice(offset, offset + 300);
+    assert.match(next, /latestDeliveryEstimateKey\.current = '';/);
+    assert.match(next, /lastSubmittedDeliveryEstimateKey\.current = '';/);
+  }
+});
