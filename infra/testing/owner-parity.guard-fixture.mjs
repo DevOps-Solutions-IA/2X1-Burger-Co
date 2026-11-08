@@ -37,6 +37,8 @@ const exceptions = new Map([
 ]);
 
 const supplements = new Map([
+  ['apps/web/src/features/pos/delivery-quote-input.ts', 'DELIVERY_CONTRACT_AND_RIDER_HISTORY'],
+  ['apps/web/tests/pos-delivery-quote-input.test.mjs', 'DELIVERY_REGRESSION_TEST'],
   ["apps/api/src/delivery/delivery-pricing/delivery-pricing.service.ts", "DELIVERY_CONTRACT_AND_RIDER_HISTORY"],
   ["apps/api/src/delivery/dto/delivery-location.dto.ts", "DELIVERY_CONTRACT_AND_RIDER_HISTORY"],
   ["apps/api/src/modules/orders/dto/create-order-ticket.dto.ts", "DELIVERY_CONTRACT_AND_RIDER_HISTORY"],

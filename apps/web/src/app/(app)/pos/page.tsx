@@ -52,6 +52,7 @@ import {
   saleChannelLabels,
   sanitizeCurrencyInput,
 } from '@/features/pos/pos.helpers';
+import { deliveryQuoteNeedsRefresh, deliveryQuoteSubtotal, savedDeliveryQuote } from '@/features/pos/delivery-quote-input';
 import type {
   ActiveOrder,
   CartItem,
@@ -707,38 +708,7 @@ export default function PosPage() {
     setSelectedDeliveryLocation(null);
     setDeliveryNeighborhood(order.deliveryZoneLabel ?? '');
     setDeliveryFee(Number(order.deliveryFee ?? 0));
-    setDeliveryPricingEstimate(
-      order.deliveryPricingStatus
-        ? {
-            pricingStatus: order.deliveryPricingStatus,
-            suggestedFee: order.deliveryFeeSuggested != null ? Number(order.deliveryFeeSuggested) : null,
-            finalFee: Number(order.deliveryFee ?? 0),
-            canCheckout: order.deliveryPricingStatus === 'LOCAL_FREE' || order.deliveryPricingStatus === 'AUTO_PRICED',
-            requiresAddressCorrection: order.deliveryPricingStatus === 'NEEDS_ADDRESS_CORRECTION',
-            reasonCode: order.deliveryPricingStatus,
-            humanMessage:
-              order.deliveryPricingStatus === 'LOCAL_FREE'
-                ? 'Domicilio gratis - Condados / Alborada.'
-                : order.deliveryPricingStatus === 'AUTO_PRICED'
-                  ? 'Tarifa de domicilio calculada automáticamente.'
-                  : 'Corrige la dirección para calcular el domicilio.',
-            requiresManualQuote: Boolean(order.deliveryRequiresManualQuote),
-            confidence: (order.deliveryPricingConfidence as DeliveryPricingEstimate['confidence']) ?? 'LOW',
-            zoneType: '',
-            zoneLabel: order.deliveryZoneLabel,
-            distanceKm: order.deliveryDistanceKm != null ? Number(order.deliveryDistanceKm) : null,
-            durationMinutes: null,
-            weather: { rainIntensity: 'UNKNOWN', surcharge: 0, unavailable: false },
-            schedule: { mode: 'NORMAL', surcharge: 0 },
-            subtotalBenefit: 0,
-            manualEdited: Boolean(order.deliveryFeeEdited),
-            manualEditReason: order.deliveryFeeEditReason ?? null,
-            breakdown: order.deliveryPricingBreakdown ?? [],
-            warnings: [],
-            calculationVersion: order.deliveryCalculationVersion ?? '',
-          }
-        : null,
-    );
+    setDeliveryPricingEstimate(savedDeliveryQuote(order));
     setDeliveryCalculationStatus(order.deliveryPricingStatus ? 'READY' : 'PENDING');
     setDeliveryZoneLabel(order.deliveryZoneLabel ?? '');
     setDeliveryDistanceKm(order.deliveryDistanceKm != null ? Number(order.deliveryDistanceKm) : null);
@@ -1031,7 +1001,8 @@ export default function PosPage() {
       setDeliveryFee(result.finalFee);
       toast.success('Domicilio estimado');
     },
-    onError: () => {
+    onError: (_error, payload) => {
+      if (payload.requestKey !== latestDeliveryEstimateKey.current) return;
       setDeliveryCalculationStatus('ERROR');
       setDeliveryPricingEstimate(null);
       setDeliveryFee(0);
@@ -1046,8 +1017,9 @@ export default function PosPage() {
   const buildDeliveryEstimatePayload = useCallback(() => {
     const addressText = deliveryReference.trim();
     const neighborhood = deliveryNeighborhood.trim();
+    const quoteSubtotal = deliveryQuoteSubtotal(productSaleSubtotal, orderSaveState.current.order);
     const requestKey = JSON.stringify({
-      orderSubtotal: productSaleSubtotal,
+      orderSubtotal: quoteSubtotal,
       addressText,
       neighborhood,
       reference: addressText,
@@ -1059,7 +1031,7 @@ export default function PosPage() {
 
     return {
       requestKey,
-      orderSubtotal: productSaleSubtotal,
+      orderSubtotal: quoteSubtotal,
       addressText,
       neighborhood,
       reference: addressText,
@@ -1076,6 +1048,20 @@ export default function PosPage() {
       return;
     }
 
+    const savedOrder = orderSaveState.current.order;
+    if (savedOrder?.type === 'DELIVERY' && savedOrder.deliveryReference === deliveryReference && !selectedDeliveryLocation &&
+      ['LOCAL_FREE', 'AUTO_PRICED'].includes(savedOrder.deliveryPricingStatus ?? '')) {
+      latestDeliveryEstimateKey.current = '';
+      lastSubmittedDeliveryEstimateKey.current = '';
+      setDeliveryPricingEstimate(savedDeliveryQuote(savedOrder));
+      setDeliveryFee(Number(savedOrder.deliveryFee ?? 0));
+      setDeliveryZoneLabel(savedOrder.deliveryZoneLabel ?? '');
+      setDeliveryDistanceKm(savedOrder.deliveryDistanceKm != null ? Number(savedOrder.deliveryDistanceKm) : null);
+      setDeliveryCalculationStatus('READY');
+      if (force) toast.info('Esta comanda conserva la tarifa de domicilio guardada.');
+      return;
+    }
+
     const payload = buildDeliveryEstimatePayload();
     latestDeliveryEstimateKey.current = payload.requestKey;
     if (!force && lastSubmittedDeliveryEstimateKey.current === payload.requestKey) {
@@ -1085,7 +1071,7 @@ export default function PosPage() {
 
     lastSubmittedDeliveryEstimateKey.current = payload.requestKey;
     estimateDeliveryPricingMutate(payload);
-  }, [buildDeliveryEstimatePayload, deliveryReference, estimateDeliveryPricingMutate, orderType]);
+  }, [buildDeliveryEstimatePayload, deliveryReference, estimateDeliveryPricingMutate, orderType, selectedDeliveryLocation]);
 
   useEffect(() => {
     if (orderType !== 'DELIVERY') {
@@ -1114,6 +1100,7 @@ export default function PosPage() {
 
     const savedOrder = orderSaveState.current.order;
     if (savedOrder?.type === 'DELIVERY' && savedOrder.deliveryReference === deliveryReference && !selectedDeliveryLocation) {
+      if (['LOCAL_FREE', 'AUTO_PRICED'].includes(savedOrder.deliveryPricingStatus ?? '')) requestDeliveryEstimate(false);
       return;
     }
 
@@ -1185,7 +1172,7 @@ export default function PosPage() {
       await invalidateOperationalQueries();
     },
     onError: (error) => {
-      if (orderType === 'DELIVERY') {
+      if (orderType === 'DELIVERY' && deliveryQuoteNeedsRefresh(error)) {
         setDeliveryPricingEstimate(null);
         setDeliveryCalculationStatus('PENDING');
         if (selectedDeliveryLocation?.provider === 'openrouteservice') {

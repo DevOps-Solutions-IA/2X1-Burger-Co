@@ -22,6 +22,12 @@ No autoriza produccion, envios WhatsApp, Bold o automatizacion.
   confianza MEDIUM, y se cotiza mediante ruta real; no habilita tarifa manual.
 - Cotizacion y guardado reciben el subtotal de productos, sin incluir domicilio
   ni ajustes globales. El reloj operativo es del servidor en America/Bogota.
+- En una comanda existente, el flujo canonico guarda metadatos antes de reemplazar
+  productos. Una direccion modificada se cotiza con los productos persistidos de
+  ese primer paso; el posterior cambio de productos conserva la tarifa guardada.
+  Un recalculo manual no debe reabrir una tarifa congelada sin cambiar el destino.
+- Un fallo general de red o permisos no invalida una tarifa aprobada. Los errores
+  de seleccion vencida o tarifa cambiada si requieren revisar la cotizacion.
 - `expectedDeliveryFee` reconoce la tarifa mostrada, nunca la autoriza: si difiere
   del calculo del servidor se devuelve 422 y se exige revisar/recalcular. Para
   una comanda con tarifa congelada, se compara contra la tarifa persistida sin
