@@ -230,6 +230,7 @@ export default function PosPage() {
       if (location.latitude == null || location.longitude == null || location.confidence === 'LOW') {
         toast.warning(location.humanMessage ?? 'Selecciona una dirección sugerida o agrega más detalle.');
         setSelectedDeliveryLocation(null);
+        void deliveryLocationSearch.refetch();
         return;
       }
 
@@ -1032,6 +1033,12 @@ export default function PosPage() {
     },
     onError: () => {
       setDeliveryCalculationStatus('ERROR');
+      setDeliveryPricingEstimate(null);
+      setDeliveryFee(0);
+      if (selectedDeliveryLocation?.provider === 'openrouteservice') {
+        setSelectedDeliveryLocation(null);
+        void deliveryLocationSearch.refetch();
+      }
       toast.error('No se pudo estimar. Reintenta.');
     },
   });
@@ -1138,6 +1145,7 @@ export default function PosPage() {
         deliveryLocationPlaceId: orderType === 'DELIVERY' ? selectedDeliveryLocation?.placeId ?? undefined : undefined,
         deliveryLocationFormattedAddress: orderType === 'DELIVERY' ? selectedDeliveryLocation?.formattedAddress ?? undefined : undefined,
         deliveryLocationConfidence: orderType === 'DELIVERY' ? selectedDeliveryLocation?.confidence ?? undefined : undefined,
+        expectedDeliveryFee: orderType === 'DELIVERY' ? deliveryFee : undefined,
         notes: orderNotes || '',
       },
       request: apiFetch,
@@ -1176,8 +1184,17 @@ export default function PosPage() {
       clearWorkspaceContext();
       await invalidateOperationalQueries();
     },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'No pudimos guardar la comanda. Intenta de nuevo.'),
+    onError: (error) => {
+      if (orderType === 'DELIVERY') {
+        setDeliveryPricingEstimate(null);
+        setDeliveryCalculationStatus('PENDING');
+        if (selectedDeliveryLocation?.provider === 'openrouteservice') {
+          setSelectedDeliveryLocation(null);
+          void deliveryLocationSearch.refetch();
+        }
+      }
+      toast.error(error instanceof Error ? error.message : 'No pudimos guardar la comanda. Intenta de nuevo.');
+    },
   });
 
   const cancelOrder = useMutation({
@@ -1393,6 +1410,18 @@ export default function PosPage() {
                 selectedDeliveryLocation={selectedDeliveryLocation}
                 deliveryLocationSuggestions={deliveryLocationSearch.data?.suggestions ?? []}
                 deliveryLocationSearchIsFetching={deliveryLocationSearch.isFetching}
+                onConfirmDeliveryCoordinates={(latitude, longitude) => {
+                  setSelectedDeliveryLocation({ provider: 'coordinates', placeId: null,
+                    formattedAddress: deliveryReference.trim(), latitude, longitude, confidence: 'MEDIUM' });
+                  setDeliveryPricingEstimate(null);
+                  setDeliveryCalculationStatus('PENDING');
+                  setDeliveryFee(0);
+                  setDeliveryZoneLabel('');
+                  setDeliveryDistanceKm(null);
+                }}
+                deliveryLocationSearchUnavailable={deliveryLocationSearch.isError || Boolean(deliveryLocationSearch.data?.warnings?.some((warning) =>
+                  ['EXTERNAL_PROVIDERS_DISABLED', 'GEOCODING_UNAVAILABLE', 'CACHE_UNAVAILABLE', 'PROVIDER_API_KEY_MISSING', 'PROVIDER_RATE_LIMITED'].includes(warning)
+                ))}
                 resolveDeliveryLocationPending={resolveDeliveryLocation.isPending}
                 customerName={customerName}
                 customerPhone={customerPhone}

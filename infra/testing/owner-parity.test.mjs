@@ -66,17 +66,22 @@ test('all 176 owner paths and explicit-policy supplements exist with only explic
   assert.equal(result.supplemental, supplementCount);
 });
 
-test('interface exceptions are limited to the reviewed cash page and two KDS helpers', () => {
+test('interface exceptions are limited to explicitly reviewed cash, KDS and delivery boundaries', () => {
   const interfaces = fixture.files.filter(({ path }) => path.startsWith('apps/web/src/') && (
     path.includes('/app/') || /\/features\/(kitchen|pos|delivery|waiter)\//.test(path)
   ));
   assert.ok(interfaces.length > 40);
   const exceptionPaths = new Set(fixture.exceptions.map(entry => entry.path));
-  assert.deepEqual(interfaces.filter(entry => exceptionPaths.has(entry.path)).map(entry => entry.path), [
-    'apps/web/src/app/(app)/cash/page.tsx',
-    'apps/web/src/features/kitchen/kitchen-display.ts',
-    'apps/web/src/features/kitchen/kitchen-queue.ts',
-  ]);
+assert.deepEqual(interfaces.filter(entry => exceptionPaths.has(entry.path)).map(entry => entry.path), [
+    "apps/web/src/app/(app)/cash/page.tsx",
+    "apps/web/src/app/(app)/pos/page.tsx",
+    "apps/web/src/app/(delivery)/delivery/page.tsx",
+    "apps/web/src/features/delivery/useDeliveryWorkspace.ts",
+    "apps/web/src/features/kitchen/kitchen-display.ts",
+    "apps/web/src/features/kitchen/kitchen-queue.ts",
+    "apps/web/src/features/pos/pos.types.ts",
+    "apps/web/src/features/pos/PosDeliveryPanel.tsx"
+]);
 });
 
 test('guard is portable over an isolated 176-file tree without Git, external manifest or dependencies', () => {

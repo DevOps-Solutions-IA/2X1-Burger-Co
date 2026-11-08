@@ -275,7 +275,7 @@ test('product notes and a long address remain visible in the delivery card', () 
   assert.match(textOf(view.render()), /Direccion de prueba/);
 });
 
-function workspaceView({ request, refresh, user = actor(), queryOverrides = {} } = {}) {
+function workspaceView({ request, refresh, onDelivered, user = actor(), queryOverrides = {} } = {}) {
   const h = hooks(), calls = [], queryConfigs = [], mutationConfigs = [];
   let onStreamEvent;
   let currentActor = user;
@@ -295,7 +295,7 @@ function workspaceView({ request, refresh, user = actor(), queryOverrides = {} }
       return request ? request(url, init) : { id: 'order/fixture', deliveryWorkflowStatus: 'DELIVERED' }; },
       subscribeOperationalStream: callback => { onStreamEvent = callback; return () => {}; } },
   });
-  const render = () => { h.reset(); return useDeliveryWorkspace(); };
+  const render = () => { h.reset(); return useDeliveryWorkspace(onDelivered); };
   return { render, calls, query, queryConfigs, mutationConfigs, setActor(value) { currentActor = value; },
     mountStream() { h.effects.find(effect => effect.toString().includes('subscribeOperationalStream'))(); },
     stream(event) { onStreamEvent(event); } };
@@ -459,7 +459,7 @@ test('a denied mutation cannot be resubmitted merely because a read still succee
   assert.equal(view.render().mutationDenied, true);
 });
 
-function pageView(user, orders, overrides = {}) {
+function pageView(user, orders, overrides = {}, historyOverrides = {}) {
   const h = hooks();
   const { default: Page } = load('../../app/(delivery)/delivery/page.tsx', {
     react: h.react, 'next/image': { default: 'img' },
@@ -468,6 +468,9 @@ function pageView(user, orders, overrides = {}) {
     '@/components/ui/status-banner': { StatusBanner: 'status-banner' },
     '@/features/auth/auth-provider': { useAuth: () => ({ logout: async () => {} }) },
     '@/features/delivery/DeliveryOrderCard': { DeliveryOrderCard: 'delivery-card' },
+    '@/features/delivery/DeliveryHistoryPanel': { DeliveryHistoryPanel: 'delivery-history' },
+    '@/features/delivery/useDeliveryHistory': { useDeliveryHistory: () => ({ refresh: async () => {},
+      query: { dataUpdatedAt: Date.now(), isFetching: false }, ...historyOverrides }) },
     '@/features/delivery/delivery-workspace': load('delivery-workspace.ts'),
     '@/features/delivery/useDeliveryWorkspace': { useDeliveryWorkspace: () => ({ user, orders,
       canRead: true, ready: true, online: true, notice: null, pendingOrderId: null, lockedOrderId: null,
@@ -505,4 +508,173 @@ test('delivery route never persists customer data or touches checkout/pricing en
   const page = readFileSync(new URL('../src/app/(delivery)/delivery/page.tsx', import.meta.url), 'utf8');
   assert.ok(!page.includes('CacheStorage.write'), 'customer delivery data must not be persisted by this route');
   assert.ok(!page.includes('patchDeliveryOrdersSnapshot'), 'stream events must refetch canonical data, not manufacture a delivered result');
+});
+
+const historyData = (overrides = {}) => ({ items: [{ id: 'done', number: 'DONE-1',
+  deliveryDeliveredAt: '2026-11-08T12:00:00.000Z', deliveryFee: '0.00', assignedRiderId: 'rider-test' }],
+  total: 51, page: 1, pageSize: 20, summary: { deliveredCount: 51, deliveryFeeTotal: '123456.75' },
+  period: { from: '2026-11-08', to: '2026-11-08', timeZone: 'America/Bogota' }, ...overrides });
+
+function historyView({ user = actor(), queryOverrides = {}, request } = {}) {
+  const h = hooks(), configs = [], calls = [];
+  let currentActor = user, streamCallback, refreshes = 0;
+  const query = { data: undefined, isSuccess: false, isError: false, isLoading: true, isFetching: true,
+    refetch: async () => { refreshes++; return { isError: false }; }, ...queryOverrides };
+  const { useDeliveryHistory } = load('useDeliveryHistory.ts', { react: h.react,
+    '@tanstack/react-query': { useQuery: config => { configs.push(config); return query; } },
+    '@/features/auth/auth-provider': { useAuth: () => ({ user: currentActor, loading: false }) },
+    '@/lib/api': { apiFetch: async (url, init) => { calls.push({ url, init }); return request ? request(url) : historyData(); },
+      subscribeOperationalStream: callback => { streamCallback = callback; return () => {}; } },
+  });
+  const render = () => { h.reset(); return useDeliveryHistory(); };
+  return { render, configs, calls, query, setActor(value) { currentActor = value; },
+    mountStream() { h.effects.find(effect => effect.toString().includes('subscribeOperationalStream'))(); },
+    stream(event) { streamCallback(event); }, get refreshes() { return refreshes; } };
+}
+
+test('history uses actor/authorization/period/page cache isolation, bounded reads and abort signals', async () => {
+  const view = historyView();
+  view.render();
+  const config = view.configs.at(-1), controller = new AbortController();
+  assert.equal(config.enabled, true);
+  assert.equal(config.gcTime, 0);
+  assert.equal(config.refetchInterval, 10000);
+  await config.queryFn({ signal: controller.signal });
+  assert.match(view.calls[0].url, /^\/delivery-rider\/history\?/);
+  assert.ok(!view.calls[0].url.includes('riderId='));
+  assert.equal(view.calls[0].init.signal, controller.signal);
+  view.setActor(actor({ sub: 'another-rider' })); view.render();
+  assert.notDeepEqual(view.configs.at(-1).queryKey, config.queryKey);
+  view.setActor(actor({ permissions: [] }));
+  assert.equal(view.render().data, null);
+  assert.equal(view.configs.at(-1).enabled, false);
+});
+
+test('history never exposes stale data on identity/permission/filter switches or read errors', async () => {
+  const view = historyView(); view.render();
+  view.query.data = await view.configs.at(-1).queryFn({ signal: new AbortController().signal });
+  Object.assign(view.query, { isSuccess: true, isLoading: false, isFetching: false });
+  assert.equal(view.render().data.summary.deliveredCount, 51);
+  view.setActor(actor({ sub: 'another-rider' }));
+  assert.equal(view.render().data, null, 'an old observer response cannot leak another actor');
+  view.setActor(actor());
+  view.render().setPeriod({ from: '2026-10-01', to: '2026-10-02' });
+  assert.equal(view.render().data, null, 'previous period earnings are not the new period');
+  Object.assign(view.query, { isError: true, error: { status: 403 } });
+  assert.equal(view.render().data, null);
+});
+
+test('history bounds local period/page inputs and resets pagination on period changes', () => {
+  const view = historyView(); view.render().setPage(3); view.render();
+  assert.ok(view.configs.at(-1).queryKey.includes(3));
+  view.render().setPeriod({ from: '2026-11-01', to: '2026-11-08' }); view.render();
+  assert.ok(view.configs.at(-1).queryKey.includes(1));
+  view.render().setPeriod({ from: '2025-01-01', to: '2026-11-08' });
+  assert.ok(view.render().periodError);
+  assert.equal(view.configs.at(-1).enabled, false);
+  assert.equal(view.render().data, null);
+});
+
+test('history validates responses instead of manufacturing earnings from malformed or paid-only rows', async () => {
+  for (const invalid of [{}, historyData({ summary: { deliveredCount: 51, deliveryFeeTotal: 123 } }),
+    historyData({ items: [{ id: 'x', deliveryFee: '1', deliveryDeliveredAt: null }] })]) {
+    const view = historyView({ request: async () => invalid }); view.render();
+    await assert.rejects(view.configs.at(-1).queryFn({ signal: new AbortController().signal }));
+  }
+});
+
+test('history refetches on canonical SSE and never turns events into local completed counts', async () => {
+  const view = historyView(); view.render(); view.mountStream();
+  view.stream({ type: 'delivery.workflow.updated' });
+  view.stream({ type: 'order.updated', orderType: 'DELIVERY', status: 'PAID' });
+  await Promise.resolve();
+  assert.equal(view.refreshes, 2);
+  assert.equal(view.render().data, null);
+  view.setActor(null); view.render();
+  view.stream({ type: 'delivery.workflow.updated' });
+  assert.equal(view.refreshes, 2);
+});
+
+test('confirmed DELIVERED refreshes history, invalid or late acknowledgements do not', async () => {
+  let completions = 0;
+  const view = workspaceView({ onDelivered: async () => { completions++; } });
+  await view.render().transition('order/fixture', 'DELIVERED');
+  assert.equal(completions, 1);
+  const invalid = workspaceView({ onDelivered: () => { completions++; }, request: async () => ({ ok: true }) });
+  await invalid.render().transition('order/fixture', 'DELIVERED');
+  assert.equal(completions, 1);
+  let resolve;
+  const late = workspaceView({ onDelivered: () => { completions++; }, request: () => new Promise(done => { resolve = done; }) });
+  const pending = late.render().transition('order/fixture', 'DELIVERED');
+  late.setActor(actor({ sub: 'new-rider' })); late.render();
+  resolve({ id: 'order/fixture', deliveryWorkflowStatus: 'DELIVERED' }); await pending;
+  assert.equal(completions, 1);
+});
+
+function historyPanel(state = {}) {
+  const h = hooks();
+  const { DeliveryHistoryPanel } = load('DeliveryHistoryPanel.tsx', { react: h.react,
+    '@/components/ui/button': { Button: 'button' }, '@/components/ui/skeleton': { Skeleton: 'div' },
+    '@/components/ui/status-banner': { StatusBanner: 'status-banner' },
+    '@/lib/money-format': load('../../lib/money-format.ts'),
+  });
+  return DeliveryHistoryPanel({ history: { period: historyData().period, page: 1, pageSize: 20,
+    data: null, periodError: null, canRead: true, query: { isLoading: true },
+    setPeriod() {}, setPage() {}, refresh() {}, ...state } });
+}
+
+test('history panel distinguishes loading, error and genuine empty states without stale earnings', () => {
+  assert.match(textOf(historyPanel()), /Cargando historial/);
+  const error = historyPanel({ query: { isError: true, error: { status: 503 } } });
+  assert.ok(elements(error, n => n.type === 'status-banner').some(n => /historial/.test(n.props.title)));
+  assert.ok(!textOf(error).includes('0 entregas'));
+  const empty = historyPanel({ data: historyData({ items: [], total: 0,
+    summary: { deliveredCount: 0, deliveryFeeTotal: '0.00' } }), query: { isSuccess: true } });
+  assert.match(textOf(empty), /No hay entregas realizadas/);
+});
+
+test('history displays whole-period persisted fee earnings (including zero), not order total or payout', () => {
+  const panel = historyPanel({ data: historyData(), query: { isSuccess: true } });
+  const text = textOf(panel);
+  assert.match(text, /51/);
+  assert.match(text, /123\.456,75/);
+  assert.match(text, /COP\s0/);
+  assert.match(text, /Importe de domicilios realizados/);
+  assert.match(text, /Tarifas registradas; no equivale a liquidación\./);
+  assert.match(text, /2026-11-08\s+al\s+2026-11-08/);
+  assert.match(text, /Página/);
+  assert.ok(!/America\/Bogota|responsable actual|mueve caja|cancelaci[oó]n|persistida|RepeatableRead/.test(text));
+  assert.match(text, /DONE-1/);
+  assert.ok(elements(panel, n => n.type === 'button').some(n => textOf(n).includes('Siguiente') && !n.props.disabled));
+});
+
+test('delivery page offers completed history without replacing active operations', () => {
+  const view = pageView(actor(), [order()]);
+  const button = elements(view.render(), n => n.type === 'button').find(n => /Realizadas/.test(textOf(n)));
+  assert.ok(button); button.props.onClick();
+  const tree = view.render();
+  assert.equal(elements(tree, n => n.type === 'delivery-history').length, 1);
+  assert.equal(elements(tree, n => n.type === 'delivery-card').length, 0);
+});
+
+test('history formats Decimal totals beyond JavaScript safe integer cents exactly', () => {
+  const text = textOf(historyPanel({ data: historyData({ summary: {
+    deliveredCount: 51, deliveryFeeTotal: '9007199254740993.25',
+  } }), query: { isSuccess: true } }));
+  assert.match(text, /9\.007\.199\.254\.740\.993,25/);
+});
+
+test('history header reports its own read status, not an unrelated active refresh', () => {
+  const view = pageView(actor(), [order()], { query: { isFetching: true, isSuccess: true } });
+  elements(view.render(), n => n.type === 'button').find(n => /Realizadas/.test(textOf(n))).props.onClick();
+  const statuses = elements(view.render(), n => n.props?.role === 'status').map(textOf).join(' ');
+  assert.ok(!statuses.includes('Actualizando'));
+  assert.match(statuses, /Ultima consulta|Última consulta/);
+});
+
+test('history period validation uses brief operational copy with correct accents', () => {
+  const { deliveryHistoryPeriodError } = load('delivery-history.ts');
+  assert.equal(deliveryHistoryPeriodError({ from: '', to: '2026-11-08' }), 'Selecciona fechas válidas.');
+  assert.equal(deliveryHistoryPeriodError({ from: '2026-11-09', to: '2026-11-08' }), 'La fecha inicial debe ser anterior o igual a la final.');
+  assert.equal(deliveryHistoryPeriodError({ from: '2025-01-01', to: '2026-11-08' }), 'Selecciona un período de hasta 366 días.');
 });

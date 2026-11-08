@@ -14,7 +14,7 @@ describe('OpenRouteServiceGeocodingProvider', () => {
         features: [
           {
             geometry: { coordinates: [-76.542, 3.258] },
-            properties: { label: 'Condados de la Alborada', confidence: 0.9, neighbourhood: 'Condados de la Alborada' },
+            properties: { label: 'Condados de la Alborada', layer: 'venue', confidence: 0.9, neighbourhood: 'Condados de la Alborada' },
           },
         ],
       }),
@@ -36,7 +36,7 @@ describe('OpenRouteServiceGeocodingProvider', () => {
     const fetchMock = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
-        features: [{ geometry: { coordinates: [-76.542, 3.258] }, properties: { label: 'Destino', confidence: 0.9 } }],
+        features: [{ geometry: { coordinates: [-76.542, 3.258] }, properties: { label: 'Destino', layer: 'venue', confidence: 0.9 } }],
       }),
     } as Response);
     global.fetch = fetchMock;
@@ -78,8 +78,8 @@ describe('OpenRouteServiceGeocodingProvider', () => {
       ok: true,
       json: async () => ({
         features: [
-          { geometry: { coordinates: [-76.542, 3.258] }, properties: { confidence: 0.62, label: 'A' } },
-          { geometry: { coordinates: [-76.543, 3.259] }, properties: { confidence: 0.58, label: 'B' } },
+          { geometry: { coordinates: [-76.542, 3.258] }, properties: { confidence: 0.90, layer: 'venue', label: 'Alborada A' } },
+          { geometry: { coordinates: [-76.543, 3.259] }, properties: { confidence: 0.88, layer: 'venue', label: 'Alborada B' } },
         ],
       }),
     } as Response);

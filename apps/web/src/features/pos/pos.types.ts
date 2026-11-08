@@ -206,6 +206,7 @@ export type ReplaceOrderItemsPayload = {
 };
 
 export type PosOrderMetadata = {
+  expectedDeliveryFee?: number;
   type: OrderType;
   status?: OrderStatus;
   tableId?: string;
@@ -271,7 +272,7 @@ export type DeliveryPricingEstimate = {
 };
 
 export type DeliveryLocationSuggestion = {
-  provider: 'google';
+  provider: 'google' | 'openrouteservice';
   placeId: string;
   label: string;
   mainText: string;
@@ -285,7 +286,7 @@ export type DeliveryLocationSearchResponse = {
 };
 
 export type DeliveryResolvedLocation = {
-  provider: 'google';
+  provider: 'google' | 'openrouteservice' | 'coordinates';
   placeId?: string | null;
   formattedAddress: string | null;
   latitude: number | null;

@@ -709,6 +709,66 @@
   ],
   "exceptions": [
     {
+      "path": "apps/api/src/delivery/delivery-location.service.ts",
+      "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "reviewedSha256": "62e85298b9920de5754a28a263c7cc5d2945b4e483296d35a7bcff04ccb10e6f"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/delivery-external-data.service.ts",
+      "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "reviewedSha256": "1480d8f7d3604c727b00c98d2f9817ca6972a91e6c8336610380365485289e66"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/openrouteservice-geocoding.provider.spec.ts",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "reviewedSha256": "54fb932f8f505c46a2953815f6af8b1c0ec48f857583ecea0866e9fabc5eaca3"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/openrouteservice-geocoding.provider.ts",
+      "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "reviewedSha256": "2b40c18d641f475c3d5bc535750782b054aedc365d0937df2ce41bdd52999d73"
+    },
+    {
+      "path": "apps/web/src/app/(app)/pos/page.tsx",
+      "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "reviewedSha256": "a55a306497ece774a243c8ff394d281a018266c1c4ecd392ebbf07412c56bdcb"
+    },
+    {
+      "path": "apps/web/src/app/(delivery)/delivery/page.tsx",
+      "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "reviewedSha256": "26266ee2a955c1798d04c31ae7b307ba74db430bbe9bc37644d1c92c51e77159"
+    },
+    {
+      "path": "apps/web/src/features/delivery/useDeliveryWorkspace.ts",
+      "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "reviewedSha256": "b98f21634c9245d2020cfc653e8b6334b5700df71a7600f8986eb560da8d6c80"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosDeliveryPanel.tsx",
+      "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "reviewedSha256": "317d3c81b53c496b47798322a18db86cb42e2669a8bae7887b62ecf9e978686f"
+    },
+    {
+      "path": "apps/web/src/features/pos/pos.types.ts",
+      "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "reviewedSha256": "e4eb54559da3c47de197ae1ce21b048c1060d9484012a718734009ddcd23c18d"
+    },
+    {
+      "path": "apps/web/tests/delivery-workspace.test.mjs",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "reviewedSha256": "37be44c91f99c8cd956d95c7102d302507bb839336c942b5e9655f6039d3d5a3"
+    },
+    {
       "path": "tests/e2e/fixtures/pdf-observer.ts",
       "classification": "BINARY_PDF_LENGTH_REGRESSION",
       "reason": "Replaces newline-based binary slicing with the tested exact-length reader. Actual native PDF observation and mandatory readable financial-text assertion remain unchanged.",
@@ -730,7 +790,7 @@
       "path": "apps/api/src/modules/orders/orders.service.ts",
       "classification": "ATOMIC_AUDIT_KDS_AND_CASH_FENCE",
       "reason": "Released waiter audit atomicity, per-ticket KDS blocking with exact protected reasons and no inferred preparation. Direct order reopen now locks/rechecks its cash session before stock or cash reversal; existing mutation guards and transport failures preserved.",
-      "reviewedSha256": "9b883a3187ee8601b88cc61ac313fb104210529ebabec236112e53cb0106fb19"
+      "reviewedSha256": "ad042a14bb0c165717547ef5ff5d890b933841bcbc61df3d943b33484b69f3a9"
     },
     {
       "path": "apps/api/src/modules/sales/sales.service.ts",
@@ -836,6 +896,150 @@
     }
   ],
   "supplements": [
+    {
+      "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.service.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "11a9dc4ce549695c77a1a68e50a87feddaea39954bec776c6a73c847acc23e78"
+    },
+    {
+      "path": "apps/api/src/delivery/dto/delivery-location.dto.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "815f0cfdf77e5de611f24b5f89078630b45cdcb897f4d05f595ff4f0914964b5"
+    },
+    {
+      "path": "apps/api/src/modules/orders/dto/create-order-ticket.dto.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "d72afe3ca317a57b0635541c31eabbaf2c7a04a0dcdb6d471dbb877c514ee83a"
+    },
+    {
+      "path": "apps/api/src/modules/orders/dto/update-order-ticket.dto.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "068b92d26b05a829c0d60a4c19c5d6da246803a15ff7887c2389c7e97d51f8db"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.module.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "93deb4b01edeb64d4f9c4020dca93b0f7fa3b52f9dd7c2f7e85a625cf5ebf9f7"
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-location.ors.spec.ts",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "b32891fd4ee48bfcc01337293992961b011cccb350fb27d179c1f6da3eb33bf7"
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.schedule.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "996a7511fc6c8ab17e418a2f18ab48d7db040204752d3c11a30542d48a78516b"
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.server-schedule.spec.ts",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "e075eac5ae2629cb1a671bf2fdf807364d55e4a5ac967c517180362c551e1212"
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-pricing/delivery-quote-fence.spec.ts",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "3cb919712722451ad7ee7ec9c5de6760070f28ec70ea0bc0906d36b70629673c"
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-pricing/delivery-quote-fence.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "ae97c16b2e3e04ebd3528142f65e297575ceeeab6be763236d441f8abb5e9f97"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/delivery-location-candidate.spec.ts",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "58e04506637dcca8ae0ed0b9b0df56783134c48ae0185dc7a28b4f02696536ea"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/delivery-location-candidate.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "3bf0ae1272ad4bf3f1baa269a67fbc38e5a283242156d7a52db1d7392c4142fa"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/delivery-selected-location.spec.ts",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "fdd6bc4727230f066517d6b045a99f0e6144fd19a7ea8b4b341732ce03da04d0"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/ors-geocoding-precision.spec.ts",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "a5b5e0e0fb7d470f62dd8af42cd6560184772def87e2538d0fb0b308245468cc"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/ors-geocoding-precision.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "c767e06ea3f02cc01b4e178b3210369ff2b4b7ec09dbdedfad8a1e7c91eff566"
+    },
+    {
+      "path": "apps/api/src/modules/orders/delivery-rider-history.controller.spec.ts",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "2a434321cd640315438998e1ac46c02f1da95a802879651bdadea18607fb5ad8"
+    },
+    {
+      "path": "apps/api/src/modules/orders/delivery-rider-history.controller.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "560ca6c21dcfc0e80c924cfe407c3a7f446da97abfdb2977dbf10baa42200ffb"
+    },
+    {
+      "path": "apps/api/src/modules/orders/delivery-rider-history.dto.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "7b24832794546bc53866793d7254c80c08a6f4f6052f3becedb91029fa5d666d"
+    },
+    {
+      "path": "apps/api/src/modules/orders/delivery-rider-history.service.spec.ts",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "17df8d835cc7b5d82cb13c045a9f22e91091c5ab5799d0182e430145692b5f68"
+    },
+    {
+      "path": "apps/api/src/modules/orders/delivery-rider-history.service.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "8978360eb6e88e643df161633a593e8c464b38e6c9ac3dc37333cc50640f8510"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.delivery-subtotal-parity.spec.ts",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "c77aa9d7830b8849925f41b16d850196c65b10cdb5626a174692f919afed5824"
+    },
+    {
+      "path": "apps/web/src/features/delivery/DeliveryHistoryPanel.tsx",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "e2ab5571c68a4aeffeafc0f3968828b4a802f6a460b5872db199fff230afecf6"
+    },
+    {
+      "path": "apps/web/src/features/delivery/delivery-history.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "6ef1dc7faa2dcba1c19e1719e795661e7dd369123bb517fb64067dbbdf1932d9"
+    },
+    {
+      "path": "apps/web/src/features/delivery/useDeliveryHistory.ts",
+      "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
+      "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
+      "sha256": "aaab3da9be97a8e0385767feaff30772dc3d99e1fc69034febd6ada8ecda47a1"
+    },
     {
       "path": "tests/e2e/fixtures/pdfkit-content.ts",
       "classification": "BINARY_PDF_LENGTH_REGRESSION",

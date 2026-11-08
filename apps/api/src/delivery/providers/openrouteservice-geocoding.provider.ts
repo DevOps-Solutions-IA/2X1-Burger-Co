@@ -2,16 +2,7 @@ import type { GeocodingProvider } from './geocoding-provider.interface';
 import { DeliveryProviderError } from './provider-errors';
 import { fetchJsonWithTimeout } from './provider-http';
 import type { GeocodeRequest, GeocodeResult, ReverseGeocodeRequest, ReverseGeocodeResult } from './provider-types';
-
-type OrsGeocodeFeature = {
-  geometry?: { coordinates?: [number, number] };
-  properties?: {
-    label?: string;
-    confidence?: number;
-    neighbourhood?: string;
-    locality?: string;
-  };
-};
+import { chooseOrsResult, preciseOrsResult, type OrsGeocodeFeature } from './ors-geocoding-precision';
 
 type OrsGeocodeResponse = {
   features?: OrsGeocodeFeature[];
@@ -36,7 +27,7 @@ export class OpenRouteServiceGeocodingProvider implements GeocodingProvider {
     let bestResult: GeocodeResult | null = null;
 
     for (const text of attempts) {
-      const result = await this.fetchGeocodeAttempt(text, request.focus);
+      const result = chooseOrsResult(await this.fetchFeatures(text, request.focus), request);
       if (result.matchQuality === 'EXACT' || result.matchQuality === 'STRONG') {
         return result;
       }
@@ -58,17 +49,25 @@ export class OpenRouteServiceGeocodingProvider implements GeocodingProvider {
     };
   }
 
-  private async fetchGeocodeAttempt(
+  async searchCandidates(request: GeocodeRequest): Promise<GeocodeResult[]> {
+    const text = buildGeocodeAttempts(request)[0];
+    if (!text) return [];
+    return (await this.fetchFeatures(text, request.focus)).map(feature => preciseOrsResult(feature, request))
+      .filter((result): result is GeocodeResult => result !== null).slice(0, 5);
+  }
+
+  private async fetchFeatures(
     text: string,
     requestedFocus?: { latitude: number; longitude: number } | null,
-  ): Promise<GeocodeResult> {
+  ): Promise<OrsGeocodeFeature[]> {
     if (!this.apiKey) {
       throw new DeliveryProviderError('OpenRouteService API key missing', 'PROVIDER_API_KEY_MISSING', this.providerName);
     }
 
     const url = new URL(`${this.baseUrl}/geocode/search`);
     url.searchParams.set('text', text);
-    url.searchParams.set('size', '3');
+    url.searchParams.set('size', '5');
+    url.searchParams.set('layers', 'address,venue');
     url.searchParams.set('boundary.country', 'COL');
     const focus = requestedFocus === undefined ? this.focus : requestedFocus;
     if (isValidCoordinate(focus?.latitude, focus?.longitude)) {
@@ -86,39 +85,7 @@ export class OpenRouteServiceGeocodingProvider implements GeocodingProvider {
       },
     );
 
-    const features = response.features ?? [];
-    const first = features[0];
-    if (!first?.geometry?.coordinates) {
-      return {
-        provider: this.providerName,
-        latitude: null,
-        longitude: null,
-        formattedAddress: null,
-        neighborhood: null,
-        matchQuality: 'NOT_FOUND',
-        confidence: 'LOW',
-        warnings: ['GEOCODING_NOT_FOUND'],
-        rawSummary: { count: features.length },
-      };
-    }
-
-    const confidenceScore = first.properties?.confidence ?? 0;
-    const secondConfidence = features[1]?.properties?.confidence ?? 0;
-    const ambiguous = secondConfidence > 0 && Math.abs(confidenceScore - secondConfidence) < 0.08;
-    const matchQuality = ambiguous ? 'AMBIGUOUS' : confidenceScore >= 0.85 ? 'EXACT' : confidenceScore >= 0.65 ? 'STRONG' : confidenceScore >= 0.4 ? 'PARTIAL' : 'AMBIGUOUS';
-    const [longitude, latitude] = first.geometry.coordinates;
-
-    return {
-      provider: this.providerName,
-      latitude,
-      longitude,
-      formattedAddress: first.properties?.label ?? null,
-      neighborhood: first.properties?.neighbourhood ?? first.properties?.locality ?? null,
-      matchQuality,
-      confidence: matchQuality === 'EXACT' || matchQuality === 'STRONG' ? 'HIGH' : matchQuality === 'PARTIAL' ? 'MEDIUM' : 'LOW',
-      warnings: matchQuality === 'AMBIGUOUS' ? ['GEOCODING_AMBIGUOUS'] : [],
-      rawSummary: { confidence: confidenceScore, label: first.properties?.label, queryParts: redactedQuerySummary(text) },
-    };
+    return Array.isArray(response.features) ? response.features : [];
   }
 
   async reverseGeocode(request: ReverseGeocodeRequest): Promise<ReverseGeocodeResult> {
@@ -168,16 +135,14 @@ function isValidCoordinate(latitude: number | null | undefined, longitude: numbe
 
 function buildGeocodeAttempts(request: GeocodeRequest) {
   const addressText = normalizePart(request.addressText);
+  if (!addressText) return [];
   const neighborhood = normalizePart(request.neighborhood);
-  const reference = normalizePart(request.reference);
   const city = normalizePart(request.city) || 'Jamundí';
   const state = normalizePart(request.state) || 'Valle del Cauca';
   const country = normalizePart(request.country) || 'Colombia';
   return uniqueNonEmpty([
     joinAddressParts(addressText, neighborhood, city, state, country),
     joinAddressParts(addressText, city, state, country),
-    joinAddressParts(neighborhood, city, state, country),
-    joinAddressParts(reference, neighborhood, city, state, country),
   ]);
 }
 
@@ -199,14 +164,4 @@ function scoreMatchQuality(quality: GeocodeResult['matchQuality']) {
   if (quality === 'PARTIAL') return 3;
   if (quality === 'AMBIGUOUS') return 2;
   return 1;
-}
-
-function redactedQuerySummary(text: string) {
-  const parts = text.split(',').map((part) => part.trim()).filter(Boolean);
-  return {
-    parts: parts.length,
-    city: parts.length >= 3 ? parts[parts.length - 3] : null,
-    state: parts.length >= 2 ? parts[parts.length - 2] : null,
-    country: parts.length >= 1 ? parts[parts.length - 1] : null,
-  };
 }

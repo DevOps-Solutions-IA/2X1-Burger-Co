@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -38,6 +39,7 @@ type PosDeliveryPanelProps = {
   selectedDeliveryLocation: DeliveryResolvedLocation | null;
   deliveryLocationSuggestions: DeliveryLocationSuggestion[];
   deliveryLocationSearchIsFetching: boolean;
+  deliveryLocationSearchUnavailable?: boolean;
   resolveDeliveryLocationPending: boolean;
   customerName: string;
   customerPhone: string;
@@ -50,6 +52,7 @@ type PosDeliveryPanelProps = {
   onDeliveryReferenceChange: (value: string) => void;
   onDeliveryNeighborhoodChange: (value: string) => void;
   onSelectDeliverySuggestion: (suggestion: DeliveryLocationSuggestion) => void;
+  onConfirmDeliveryCoordinates: (latitude: number, longitude: number) => void;
 };
 
 export function PosDeliveryPanel({
@@ -72,6 +75,7 @@ export function PosDeliveryPanel({
   selectedDeliveryLocation,
   deliveryLocationSuggestions,
   deliveryLocationSearchIsFetching,
+  deliveryLocationSearchUnavailable = false,
   resolveDeliveryLocationPending,
   customerName,
   customerPhone,
@@ -84,7 +88,14 @@ export function PosDeliveryPanel({
   onDeliveryReferenceChange,
   onDeliveryNeighborhoodChange,
   onSelectDeliverySuggestion,
+  onConfirmDeliveryCoordinates,
 }: PosDeliveryPanelProps) {
+  const [latitudeText, setLatitudeText] = useState('');
+  const [longitudeText, setLongitudeText] = useState('');
+  const latitude = Number(latitudeText.trim());
+  const longitude = Number(longitudeText.trim());
+  const validCoordinates = Boolean(deliveryReference.trim() && latitudeText.trim() && longitudeText.trim() &&
+    Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180);
   return (
     <>
       {showDeliveryDetails ? (
@@ -226,14 +237,14 @@ export function PosDeliveryPanel({
                 Dirección sugerida
               </p>
               <span className="text-[10px] font-semibold text-stone-400">
-                {deliveryLocationSearchIsFetching ? 'Buscando...' : selectedDeliveryLocation ? 'Seleccionada' : 'Google'}
+                {deliveryLocationSearchIsFetching ? 'Buscando...' : selectedDeliveryLocation ? 'Seleccionada' : 'Direcciones'}
               </span>
             </div>
             {selectedDeliveryLocation?.formattedAddress ? (
               <div className="mt-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2" data-testid="pos-delivery-place-selected">
                 <p className="text-[12px] font-bold text-emerald-900">{selectedDeliveryLocation.formattedAddress}</p>
                 <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
-                  Ubicación confiable
+                  {selectedDeliveryLocation.provider === 'coordinates' ? 'Punto confirmado por el operador' : 'Ubicación verificada por el proveedor'}
                 </p>
               </div>
             ) : deliveryLocationSuggestions.length ? (
@@ -254,7 +265,9 @@ export function PosDeliveryPanel({
               </div>
             ) : deliverySearchQuery.length >= 3 && !deliveryLocationSearchIsFetching ? (
               <p className="mt-2 text-[11px] font-semibold text-stone-500" data-testid="pos-delivery-no-suggestions">
-                Sin sugerencias. Agrega ciudad, barrio o punto de referencia.
+                {deliveryLocationSearchUnavailable
+                  ? 'La búsqueda de direcciones no está disponible. Reintenta antes de cotizar.'
+                  : 'Sin una dirección precisa. Incluye vía, número y ciudad; no se cotiza con el centro de la ciudad.'}
               </p>
             ) : (
               <p className="mt-2 text-[11px] font-semibold text-stone-500">
@@ -262,6 +275,16 @@ export function PosDeliveryPanel({
               </p>
             )}
           </div>
+          <details className="mt-3 border-t border-stone-200 pt-3">
+            <summary className="cursor-pointer text-[12px] font-bold text-stone-600">Usar coordenadas confirmadas del cliente</summary>
+            <p className="mt-2 text-[11px] text-stone-500">Solo el punto de entrega confirmado con el cliente. La tarifa se calcula con la ruta real, no manualmente.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <Field label="Latitud"><Input inputMode="decimal" value={latitudeText} onChange={event => setLatitudeText(event.target.value)} data-testid="pos-delivery-latitude" /></Field>
+              <Field label="Longitud"><Input inputMode="decimal" value={longitudeText} onChange={event => setLongitudeText(event.target.value)} data-testid="pos-delivery-longitude" /></Field>
+            </div>
+            <Button type="button" variant="secondary" className="mt-3" disabled={!validCoordinates}
+              onClick={() => onConfirmDeliveryCoordinates(latitude, longitude)} data-testid="pos-delivery-confirm-point">Confirmar punto de entrega</Button>
+          </details>
         </div>
         <div className="rounded-[1.25rem] border border-stone-200 bg-white p-4">
           <Field label="Barrio o sector">

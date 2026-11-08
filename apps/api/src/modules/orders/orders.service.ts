@@ -27,6 +27,7 @@ import {
   SaleStatus,
 } from '@prisma/client';
 import QRCode from 'qrcode';
+import { assertExpectedDeliveryFee } from '../../delivery/delivery-pricing/delivery-quote-fence';
 import { createHash } from 'node:crypto';
 import { renderDeliveryReceiptPdf } from './delivery-receipt.renderer';
 import { resolveReceiptOperator } from './receipt-operator';
@@ -1864,6 +1865,8 @@ export class OrdersService {
           const deliverySnapshot =
             type === OrderTicketType.DELIVERY
               ? await this.resolveDeliverySnapshot(tx, {
+                  orderSubtotal: toNumber(itemsSubtotal),
+                  expectedDeliveryFee: dto.expectedDeliveryFee,
                   customerName: dto.customerName,
                   customerPhone: dto.customerPhone,
                   deliveryReference: dto.deliveryReference,
@@ -1877,6 +1880,7 @@ export class OrdersService {
                 })
               : null;
           const subtotal = itemsSubtotal.add(deliverySnapshot?.deliveryFee ?? new Prisma.Decimal(0));
+          if (deliverySnapshot) assertExpectedDeliveryFee(dto.expectedDeliveryFee, toNumber(deliverySnapshot.deliveryFee));
 
           const created = await tx.orderTicket.create({
             data: {
@@ -2255,6 +2259,8 @@ export class OrdersService {
               coordinatePairDiscarded: false,
               coordinatePairDiscardedAxis: null,
             } : await this.resolveDeliverySnapshot(tx, {
+              orderSubtotal: toNumber(itemsSubtotal),
+              expectedDeliveryFee: dto.expectedDeliveryFee,
               customerName: dto.customerName === undefined ? current.customerName : dto.customerName,
               customerPhone: dto.customerPhone === undefined ? current.customerPhone : dto.customerPhone,
               deliveryReference:
@@ -2271,6 +2277,7 @@ export class OrdersService {
           : null;
       const oldFee = current.type === OrderTicketType.DELIVERY ? current.deliveryFee : new Prisma.Decimal(0);
       const nextFee = deliverySnapshot?.deliveryFee ?? new Prisma.Decimal(0);
+      if (nextType === OrderTicketType.DELIVERY) assertExpectedDeliveryFee(dto.expectedDeliveryFee, toNumber(nextFee));
       const reconciledCurrent = calculateOrderTotal(itemsSubtotal, oldFee, current);
       if (!reconciledCurrent.equals(current.subtotal) && !nextFee.equals(oldFee)) {
         throw new ConflictException({ code: 'FINANCIAL_REVIEW_REQUIRED' });
@@ -5362,6 +5369,8 @@ export class OrdersService {
   private async resolveDeliverySnapshot(
     tx: Prisma.TransactionClient,
     input: {
+      orderSubtotal: number;
+      expectedDeliveryFee?: number;
       customerName?: string | null;
       customerPhone?: string | null;
       deliveryReference?: string | null;
@@ -5468,6 +5477,7 @@ export class OrdersService {
     // `coordinatePairDiscardedAxis`) so both call sites (`create`/`update`) can write an audit
     // entry instead of this happening invisibly.
     const pricing = await this.deliveryPricingService.estimate({
+      orderSubtotal: input.orderSubtotal,
       addressText: rawReference,
       reference: rawReference,
       latitude,
@@ -5484,6 +5494,7 @@ export class OrdersService {
             }
           : null,
     });
+    assertExpectedDeliveryFee(input.expectedDeliveryFee, pricing.finalFee);
     // RULE 1/2 fix (fix/delivery-destination-rule1-rule2-reintegration-20261007): RULE 3 above
     // correctly discards stale coordinates when the reference-text change is classified
     // SPATIAL/AMBIGUOUS. But if THIS SAME turn supplies no genuinely new EXPLICIT_PAIR, the

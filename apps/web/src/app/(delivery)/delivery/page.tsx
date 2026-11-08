@@ -9,23 +9,28 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { useAuth } from '@/features/auth/auth-provider';
 import { DeliveryOrderCard } from '@/features/delivery/DeliveryOrderCard';
+import { DeliveryHistoryPanel } from '@/features/delivery/DeliveryHistoryPanel';
+import { useDeliveryHistory } from '@/features/delivery/useDeliveryHistory';
 import { canViewAllDeliveryOrders, deliveryErrorMessage } from '@/features/delivery/delivery-workspace';
 import { useDeliveryWorkspace } from '@/features/delivery/useDeliveryWorkspace';
 
 export default function DeliveryPanelPage() {
   const router = useRouter();
   const { logout } = useAuth();
-  const workspace = useDeliveryWorkspace();
+  const history = useDeliveryHistory();
+  const workspace = useDeliveryWorkspace(history.refresh);
   const { user, query, orders, ready, online, notice, pendingOrderId, lockedOrderId } = workspace;
-  const [view, setView] = useState<'all' | 'mine' | 'available'>('all');
+  const [view, setView] = useState<'all' | 'mine' | 'available' | 'history'>('all');
   const [loggingOut, setLoggingOut] = useState(false);
   const mine = orders.filter(order => order.assignedRiderId === user?.sub);
   const available = orders.filter(order => !order.assignedRiderId);
   const canViewAll = canViewAllDeliveryOrders(user);
-  const visibleView = view === 'all' && !canViewAll ? 'mine' : view;
+  const canViewHistory = user?.roles.some(role => ['delivery', 'admin', 'supervisor'].includes(role));
+  const visibleView = (view === 'all' && !canViewAll) || (view === 'history' && !canViewHistory) ? 'mine' : view;
   const visible = visibleView === 'all' ? orders : visibleView === 'mine' ? mine : available;
   const readOnly = !user?.permissions.includes('delivery.update') || workspace.mutationDenied;
-  const updatedLabel = query.dataUpdatedAt ? new Date(query.dataUpdatedAt).toLocaleTimeString('es-CO', {
+  const statusQuery = visibleView === 'history' ? history.query : query;
+  const updatedLabel = statusQuery.dataUpdatedAt ? new Date(statusQuery.dataUpdatedAt).toLocaleTimeString('es-CO', {
     hour: '2-digit', minute: '2-digit',
   }) : null;
 
@@ -55,46 +60,50 @@ export default function DeliveryPanelPage() {
 
       <section aria-label="Estado y actualización" className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-extrabold text-ink">{visibleView === 'all' ? 'Entregas del turno' : 'Tus entregas'}</h2>
+          <h2 className="text-lg font-extrabold text-ink">{visibleView === 'history' ? 'Historial de entregas' : visibleView === 'all' ? 'Entregas del turno' : 'Tus entregas activas'}</h2>
           <p role="status" className="mt-1 text-xs text-stone-600">
-            {!online ? 'Sin conexión' : query.isFetching ? 'Actualizando…' : updatedLabel ? 'Última consulta ' + updatedLabel : 'Esperando la primera consulta'}
+            {!online ? 'Sin conexión' : statusQuery.isFetching ? 'Actualizando…' : updatedLabel ? 'Última consulta ' + updatedLabel : 'Esperando la primera consulta'}
             {online && workspace.streamStatus !== 'open' ? ' · Consulta automática cada 10 s' : ''}
           </p>
         </div>
-        <Button type="button" variant="secondary" className="min-w-0 px-3" disabled={query.isFetching || !online || Boolean(pendingOrderId)}
-          onClick={() => { void workspace.refresh(); }}>
-          <RefreshCw aria-hidden="true" className={'h-4 w-4 ' + (query.isFetching ? 'motion-safe:animate-spin' : '')} />Actualizar
+        <Button type="button" variant="secondary" className="min-w-0 px-3" disabled={statusQuery.isFetching || !online || Boolean(pendingOrderId)}
+          onClick={() => { void workspace.refresh(); void history.refresh(); }}>
+          <RefreshCw aria-hidden="true" className={'h-4 w-4 ' + (statusQuery.isFetching ? 'motion-safe:animate-spin' : '')} />Actualizar
         </Button>
       </section>
 
-      {query.isError ? <StatusBanner tone="danger" title="No pudimos actualizar tus entregas"
+      {visibleView !== 'history' && query.isError ? <StatusBanner tone="danger" title="No pudimos actualizar tus entregas"
         description={deliveryErrorMessage(query.error)} action={<Button type="button" variant="secondary" disabled={query.isFetching || !online}
           onClick={() => { void workspace.refresh(); }}>Reintentar consulta</Button>} /> : null}
       {!online ? <StatusBanner tone="warning" title="Sin conexión"
         description="Puedes consultar el último estado recibido en esta sesión. Las actualizaciones de entrega están bloqueadas hasta recuperar la conexión." /> : null}
-      {online && !query.isError && !query.isLoading && !ready ? <StatusBanner tone="warning" title="Confirma el estado antes de continuar"
+      {visibleView !== 'history' && online && !query.isError && !query.isLoading && !ready ? <StatusBanner tone="warning" title="Confirma el estado antes de continuar"
         description="La lista necesita una consulta reciente. Actualiza para habilitar las acciones." /> : null}
-      {readOnly ? <StatusBanner tone="info" title="Acceso de consulta"
+      {visibleView !== 'history' && readOnly ? <StatusBanner tone="info" title="Acceso de consulta"
         description="Puedes revisar las entregas. Para tomar o actualizar una necesitas el permiso delivery.update." /> : null}
       {notice ? <StatusBanner tone={notice.tone} title={notice.tone === 'success' ? 'Estado confirmado' : 'Revisa el estado de la entrega'}
         description={notice.text} /> : null}
 
-      <div role="group" aria-label="Filtrar entregas" className={'grid gap-2 rounded-2xl bg-stone-100 p-1.5 ' + (canViewAll ? 'grid-cols-3' : 'grid-cols-2')}>
+      <div role="group" aria-label="Filtrar entregas" className="grid grid-cols-2 gap-2 rounded-2xl bg-stone-100 p-1.5 sm:flex sm:flex-wrap [&>button]:sm:flex-1">
         {canViewAll ? <button type="button" aria-pressed={visibleView === 'all'} onClick={() => setView('all')}
           className={'min-h-11 rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 ' + (visibleView === 'all' ? 'bg-brand-500 text-ink shadow-sm' : 'text-stone-600 hover:bg-white')}>
           Todos <span className="ml-1 tabular-nums">{orders.length}</span>
         </button> : null}
         <button type="button" aria-pressed={visibleView === 'mine'} onClick={() => setView('mine')}
           className={'min-h-11 rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 ' + (visibleView === 'mine' ? 'bg-brand-500 text-ink shadow-sm' : 'text-stone-600 hover:bg-white')}>
-          Mis entregas <span className="ml-1 tabular-nums">{mine.length}</span>
+          Mis activas <span className="ml-1 tabular-nums">{mine.length}</span>
         </button>
         <button type="button" aria-pressed={visibleView === 'available'} onClick={() => setView('available')}
           className={'min-h-11 rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 ' + (visibleView === 'available' ? 'bg-brand-500 text-ink shadow-sm' : 'text-stone-600 hover:bg-white')}>
           Por tomar <span className="ml-1 tabular-nums">{available.length}</span>
         </button>
+        {canViewHistory ? <button type="button" aria-pressed={visibleView === 'history'} onClick={() => setView('history')}
+          className={'min-h-11 rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 ' + (visibleView === 'history' ? 'bg-brand-500 text-ink shadow-sm' : 'text-stone-600 hover:bg-white')}>
+          Realizadas
+        </button> : null}
       </div>
 
-      <section aria-label={visibleView === 'all' ? 'Todas las entregas' : visibleView === 'mine' ? 'Mis entregas' : 'Entregas por tomar'} aria-busy={query.isLoading} className="grid items-start gap-3 md:grid-cols-2">
+      {visibleView === 'history' ? <DeliveryHistoryPanel history={history} /> : <section aria-label={visibleView === 'all' ? 'Todas las entregas' : visibleView === 'mine' ? 'Mis entregas' : 'Entregas por tomar'} aria-busy={query.isLoading} className="grid items-start gap-3 md:grid-cols-2">
         {query.isLoading ? Array.from({ length: 2 }, (_, index) => <div key={index} role="status" aria-label="Cargando entrega">
           <Skeleton className="h-72 rounded-2xl" />
         </div>) : null}
@@ -108,7 +117,7 @@ export default function DeliveryPanelPage() {
         {visible.map(order => <DeliveryOrderCard key={order.id} order={order} actor={user}
           disabled={!ready || workspace.mutationDenied || Boolean(pendingOrderId) || lockedOrderId === order.id} pending={pendingOrderId === order.id}
           onWorkflow={(orderId, status) => { void workspace.transition(orderId, status); }} />)}
-      </section>
+      </section>}
     </div>
   );
 }

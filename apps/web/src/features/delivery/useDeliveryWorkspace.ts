@@ -13,7 +13,7 @@ import {
 type Notice = { workspace: string; tone: 'success' | 'warning' | 'danger'; text: string };
 type WorkflowRequest = { workspace: string; orderId: string; workflowStatus: DeliveryAction };
 
-export function useDeliveryWorkspace() {
+export function useDeliveryWorkspace(onDelivered?: () => void | Promise<unknown>) {
   const { user, loading } = useAuth();
   const key = deliveryWorkspaceKey(user);
   const workspace = JSON.stringify(key);
@@ -56,8 +56,8 @@ export function useDeliveryWorkspace() {
   const canShowData = canRead && deniedRead.current?.workspace !== workspace;
   const ready = canRead && online && query.isSuccess && !query.isError && query.fetchStatus !== 'paused' &&
     canShowData && isDeliverySnapshotFresh(query.dataUpdatedAt, Math.max(now, Date.now()));
-  const current = useRef({ user, workspace, canRead, query, ready });
-  current.current = { user, workspace, canRead, query, ready };
+  const current = useRef({ user, workspace, canRead, query, ready, onDelivered });
+  current.current = { user, workspace, canRead, query, ready, onDelivered };
 
   const mutation = useMutation({
     retry: false,
@@ -110,6 +110,12 @@ export function useDeliveryWorkspace() {
     try {
       await mutation.mutateAsync(request);
       if (current.current.workspace !== request.workspace) return;
+      if (workflowStatus === 'DELIVERED' && current.current.onDelivered) {
+        // History is read-only; a failed refresh cannot undo a canonical delivery acknowledgement.
+        void Promise.resolve().then(() => {
+          if (current.current.workspace === request.workspace) return current.current.onDelivered?.();
+        }).catch(() => undefined);
+      }
       readLock.current = { workspace: request.workspace, orderId, since: Date.now() };
       const synced = await refresh();
       if (current.current.workspace !== request.workspace) return;

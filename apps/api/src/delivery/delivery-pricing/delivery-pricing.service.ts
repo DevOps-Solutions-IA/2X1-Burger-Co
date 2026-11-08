@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DeliveryExternalDataService } from '../providers/delivery-external-data.service';
 import { DeliveryPricingEngine } from './delivery-pricing.engine';
+import { resolveBogotaScheduleMode } from './delivery-pricing.schedule';
 import type { DeliveryPricingRequest, DeliveryPricingResult } from './delivery-pricing.types';
 
 @Injectable()
@@ -19,6 +20,10 @@ export class DeliveryPricingService {
   }
 
   async estimate(request: DeliveryPricingRequest) {
+    const requestedAt = new Date();
+    const operationalRequest: DeliveryPricingRequest = {
+      ...request, requestedAt, scheduleMode: resolveBogotaScheduleMode(requestedAt),
+    };
     const context = this.externalDataService
       ? await this.externalDataService.resolveDeliveryContext({
           customerId: request.customerId ?? undefined,
@@ -35,12 +40,12 @@ export class DeliveryPricingService {
           locationFormattedAddress: request.location?.formattedAddress ?? undefined,
           locationConfidence: request.location?.confidence ?? undefined,
           orderSubtotal: request.orderSubtotal,
-          requestedAt: request.requestedAt ? new Date(request.requestedAt) : undefined,
+          requestedAt,
         })
       : null;
-    const result = this.engine.quote({ ...request, context });
+    const result = this.engine.quote({ ...operationalRequest, context });
 
-    const auditId = await this.auditEstimate(request, result).catch(() => null);
+    const auditId = await this.auditEstimate(operationalRequest, result).catch(() => null);
 
     return { ...result, auditId };
   }

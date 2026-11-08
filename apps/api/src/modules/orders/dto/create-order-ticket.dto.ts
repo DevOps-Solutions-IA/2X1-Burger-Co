@@ -88,6 +88,12 @@ export class CreateOrderTicketDto {
   deliveryFee?: number;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  expectedDeliveryFee?: number;
+
+  @IsOptional()
   @IsString()
   notes?: string;
 

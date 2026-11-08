@@ -21,7 +21,7 @@ export class DeliveryLocationSearchDto {
 
 export class DeliveryLocationResolveDto {
   @IsOptional()
-  @IsIn(['google'])
+  @IsIn(['google', 'openrouteservice'])
   provider?: string;
 
   @IsOptional()
@@ -35,7 +35,7 @@ export class DeliveryLocationResolveDto {
 
 export class DeliveryEstimateLocationDto {
   @IsOptional()
-  @IsIn(['google'])
+  @IsIn(['google', 'openrouteservice', 'coordinates'])
   provider?: string;
 
   @IsOptional()
