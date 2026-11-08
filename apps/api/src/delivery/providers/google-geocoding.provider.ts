@@ -2,6 +2,7 @@ import type { GeocodingProvider } from './geocoding-provider.interface';
 import { DeliveryProviderError } from './provider-errors';
 import { fetchJsonWithTimeout } from './provider-http';
 import type { GeocodeRequest, GeocodeResult, ReverseGeocodeRequest, ReverseGeocodeResult } from './provider-types';
+import { geocodingFocusBounds } from './geocoding-focus';
 
 type GoogleGeocodeResponse = {
   status?: string;
@@ -43,6 +44,10 @@ export class GoogleGeocodingProvider implements GeocodingProvider {
     url.searchParams.set('components', 'country:CO');
     url.searchParams.set('language', 'es');
     url.searchParams.set('region', 'co');
+    const bounds = geocodingFocusBounds(request.focus);
+    if (bounds) {
+      url.searchParams.set('bounds', `${bounds.south},${bounds.west}|${bounds.north},${bounds.east}`);
+    }
     url.searchParams.set('key', this.apiKey);
 
     const response = await fetchJsonWithTimeout<GoogleGeocodeResponse>(

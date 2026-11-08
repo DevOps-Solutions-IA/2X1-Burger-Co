@@ -360,6 +360,55 @@ describe('DeliveryExternalDataService provider architecture', () => {
 
     expect(providers.geocodingProvider.geocodeAddress).toHaveBeenCalledTimes(1);
   });
+
+  it('uses the saved Settings origin for route requests instead of stale environment coordinates', async () => {
+    const providers = buildProviders();
+    const persistedOrigin = {
+      latitude: 3.2546323,
+      longitude: -76.5565635,
+      label: '2X1 Burger Co',
+      address: 'Cra 22 # 8A SUR - 04 Local 3',
+      configured: true,
+      source: 'settings' as const,
+    };
+    const service = DeliveryExternalDataService.createForTesting({
+      ...providers,
+      cache: new InMemoryExternalCache(),
+      providersEnabled: true,
+      originSettings: { resolve: jest.fn().mockResolvedValue(persistedOrigin) },
+    });
+
+    const result = await service.resolveDeliveryContext({ latitude: 3.258, longitude: -76.542 });
+
+    expect(providers.routingProvider.getRoute).toHaveBeenCalledWith(expect.objectContaining({
+      originLatitude: 3.2546323,
+      originLongitude: -76.5565635,
+    }));
+    expect(result.origin).toMatchObject({ latitude: 3.2546323, longitude: -76.5565635, configured: true });
+  });
+
+  it('uses the saved Settings origin as the geocoding focus instead of stale environment coordinates', async () => {
+    const providers = buildProviders();
+    const persistedOrigin = {
+      latitude: 3.2546323,
+      longitude: -76.5565635,
+      label: '2X1 Burger Co',
+      address: 'Cra 22 # 8A SUR - 04 Local 3',
+      configured: true,
+      source: 'settings' as const,
+    };
+    const service = DeliveryExternalDataService.createForTesting({
+      ...providers,
+      providersEnabled: true,
+      originSettings: { resolve: jest.fn().mockResolvedValue(persistedOrigin) },
+    });
+
+    await service.resolveDeliveryContext({ addressText: 'Carrera 22, Jamundí' });
+
+    expect(providers.geocodingProvider.geocodeAddress).toHaveBeenCalledWith(expect.objectContaining({
+      focus: { latitude: 3.2546323, longitude: -76.5565635 },
+    }));
+  });
 });
 
 describe('AUDIT-8G reset regression guards', () => {

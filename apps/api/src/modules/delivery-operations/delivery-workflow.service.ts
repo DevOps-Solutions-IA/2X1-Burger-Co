@@ -34,6 +34,7 @@ export class DeliveryWorkflowService {
       return this.policy.evaluate(current, command.toStatus, {
         fulfillment: snapshot.fulfillment,
         orderStatus: snapshot.orderStatus,
+        servedAt: snapshot.servedAt,
         hasAssignedRider: command.assignedRiderId === undefined
           ? snapshot.hasAssignedRider
           : command.assignedRiderId !== null,

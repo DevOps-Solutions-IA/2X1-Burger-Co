@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   CashSessionStatus,
   DiningTableStatus,
@@ -15,8 +15,13 @@ import { getDayRange, getRange } from '../../common/utils/date-range.util';
 import { toNumber } from '../../common/utils/decimal.util';
 import { CashReconciliationService } from '../cash-register/cash-reconciliation.service';
 import { SafeRemoteAssetFetcher } from '../../common/security/safe-remote-asset-fetcher';
+import { loadBrandLogo } from '../orders/delivery-receipt.renderer';
+import { resolveReceiptBusinessProfile } from '../orders/receipt-business-profile';
+import { renderCashCloseReportPdf } from './cash-close-report.renderer';
+import type { CashCloseReportData } from './cash-close-report.renderer';
 
 const DAILY_CLOSURE_TYPE = 'DAILY_CLOSURE';
+const CASH_SESSION_SNAPSHOT_PREFIX = 'cash-close-';
 
 // A67: same privilege tier that products.service.ts's COST_VISIBILITY_PERMISSION already gates
 // (see A65) — costPrice / cost-of-sales / margin / profit are the same underlying sensitive
@@ -35,8 +40,9 @@ type ReportPdfData = Omit<ClosurePayload, 'journey' | 'sales'> & {
   journey: Omit<ClosurePayload['journey'], 'status'> & {
     status: string;
   };
-  sales: Omit<ClosurePayload['sales'], 'adjustments'> & {
+  sales: Omit<ClosurePayload['sales'], 'adjustments' | 'manualCharges'> & {
     adjustments?: ClosurePayload['sales']['adjustments'];
+    manualCharges?: ClosurePayload['sales']['manualCharges'];
   };
   metadata?: {
     generatedAt?: string;
@@ -148,7 +154,9 @@ export class ReportsService {
       return {
         business: {
           name: '2x1 Burger Co',
+          taxId: '',
           phone: '',
+          email: '',
           address: '',
           currency: 'COP',
           logoUrl: null,
@@ -162,6 +170,8 @@ export class ReportsService {
           openedAt: null,
           closedAt: null,
           currentSessionId: null,
+          openedByName: null,
+          closedByName: null,
           responsibleUser: null,
           lastClosureId: latestClosure?.id ?? null,
           lastClosedPeriod: latestClosure?.periodStart.toISOString().slice(0, 10) ?? null,
@@ -206,6 +216,7 @@ export class ReportsService {
           bestSellers: [],
           leastSellers: [],
           nonMovingProducts: [],
+          manualCharges: { count: 0, total: 0, details: [] },
           commandasClosed: [],
           chargedOrders: [],
           details: [],
@@ -909,6 +920,12 @@ export class ReportsService {
       throw new BadRequestException('La sesión de caja debe estar cerrada antes de generar el cierre diario.');
     }
 
+    const existing = await this.prisma.reportSnapshot.findFirst({ where: {
+      type: DAILY_CLOSURE_TYPE,
+      payload: { path: ['journey', 'currentSessionId'], equals: session.id },
+    }, orderBy: { createdAt: 'asc' } });
+    if (existing) return { id: existing.id, ...(existing.payload as ClosurePayload) };
+
     const { start, end } = getDayRange(session.openedAt.toISOString().slice(0, 10));
     const payload = await this.buildSummary(start, end, {
       forcedObservations: observations ?? session.notes ?? undefined,
@@ -918,42 +935,29 @@ export class ReportsService {
 
     const dateLabel = start.toISOString().slice(0, 10);
 
-    const existing = await this.findDailyClosureSnapshot(start, end);
-    const snapshot = existing
-      ? await this.prisma.reportSnapshot.update({
-          where: { id: existing.id },
-          data: {
-            name: `Cierre diario ${dateLabel}`,
-            payload: payload as Prisma.InputJsonValue,
-            generatedById: actorId,
-          },
-        })
-      : await this.prisma.reportSnapshot.create({
-          data: {
-            name: `Cierre diario ${dateLabel}`,
-            type: DAILY_CLOSURE_TYPE,
-            periodStart: start,
-            periodEnd: end,
-            payload: payload as Prisma.InputJsonValue,
-            generatedById: actorId,
-          },
-        });
-
-    await this.auditService.log({
-      userId: actorId,
-      action: 'GENERATE',
-      module: 'reports',
-      entity: 'daily_closure',
-      entityId: snapshot.id,
-      newValues: {
-        sessionId,
-        period: payload.period,
-      },
+    // One immutable capture per session, including concurrent retries and multiple shifts per day.
+    const snapshot = await this.prisma.$transaction(async tx => {
+      const id = `${CASH_SESSION_SNAPSHOT_PREFIX}${session.id}`;
+      const inserted = await tx.reportSnapshot.createMany({
+        data: [{ id, name: `Cierre diario ${dateLabel}`, type: DAILY_CLOSURE_TYPE,
+          periodStart: start, periodEnd: end, payload: payload as Prisma.InputJsonValue, generatedById: actorId }],
+        skipDuplicates: true,
+      });
+      const stored = await tx.reportSnapshot.findUniqueOrThrow({ where: { id } });
+      const captured = stored.payload as ClosurePayload;
+      if (stored.type !== DAILY_CLOSURE_TYPE || captured?.journey?.currentSessionId !== session.id) {
+        throw new ConflictException('El cierre guardado no corresponde a esta sesion de caja.');
+      }
+      if (inserted.count === 1) await this.auditService.log({
+        userId: actorId, action: 'GENERATE', module: 'reports', entity: 'daily_closure', entityId: stored.id,
+        newValues: { sessionId, period: payload.period },
+      }, tx);
+      return stored;
     });
 
     return {
       id: snapshot.id,
-      ...payload,
+      ...(snapshot.payload as ClosurePayload),
     };
   }
 
@@ -964,17 +968,57 @@ export class ReportsService {
     // redacts those fields for non-cost-visible callers, so the PDF renderer (which just formats
     // whatever numbers it's given) inherits the redaction automatically.
     const data = await this.getDaily(date, viewerPermissions);
-    return this.renderDailyPdf(data);
+    return renderCashCloseReportPdf(await this.enrichCashCloseReportData(data), { logo: loadBrandLogo() ?? undefined });
   }
 
   async generateOperationalPdf(viewerPermissions?: string[]) {
     const data = await this.getOperational(viewerPermissions);
-    return this.renderDailyPdf(data);
+    return renderCashCloseReportPdf(await this.enrichCashCloseReportData(data), { logo: loadBrandLogo() ?? undefined });
   }
 
   async generateDailyClosurePdf(id: string, viewerPermissions?: string[]) {
     const data = await this.getDailyClosure(id, viewerPermissions);
-    return this.renderDailyPdf(data);
+    return renderCashCloseReportPdf(await this.enrichCashCloseReportData(data), { logo: loadBrandLogo() ?? undefined });
+  }
+
+  private async enrichCashCloseReportData(data: ReportPdfData): Promise<CashCloseReportData> {
+    const needsProfile = !data.business.taxId || !data.business.phone || !data.business.email || !data.business.address;
+    const needsActors = (!data.journey.openedByName || !data.journey.closedByName) && Boolean(data.journey.currentSessionId);
+    const profileModel = this.prisma?.setting;
+    const sessionModel = this.prisma?.cashSession;
+    const [profileSetting, session] = await Promise.all([
+      needsProfile && typeof profileModel?.findUnique === 'function'
+        ? profileModel.findUnique({ where: { key: 'business.profile' }, select: { value: true } })
+        : Promise.resolve(null),
+      needsActors && typeof sessionModel?.findUnique === 'function'
+        ? sessionModel.findUnique({
+            where: { id: data.journey.currentSessionId! },
+            select: {
+              openedBy: { select: { fullName: true } },
+              closedBy: { select: { fullName: true } },
+            },
+          })
+        : Promise.resolve(null),
+    ]);
+    const storedProfile = profileSetting?.value && typeof profileSetting.value === 'object' && !Array.isArray(profileSetting.value)
+      ? profileSetting.value as Record<string, unknown> : {};
+    const currentProfile = resolveReceiptBusinessProfile(storedProfile);
+
+    return {
+      ...data,
+      business: {
+        ...data.business,
+        taxId: data.business.taxId || currentProfile.taxId,
+        phone: data.business.phone || currentProfile.phone,
+        email: data.business.email || currentProfile.email,
+        address: data.business.address || currentProfile.address,
+      },
+      journey: {
+        ...data.journey,
+        openedByName: data.journey.openedByName ?? session?.openedBy?.fullName ?? null,
+        closedByName: data.journey.closedByName ?? session?.closedBy?.fullName ?? null,
+      },
+    };
   }
 
   private async buildSummary(
@@ -989,10 +1033,8 @@ export class ReportsService {
     const [sales, purchases, expenses, paymentMethods, sessions, settings, supply, activeProducts] = await Promise.all([
       this.prisma.sale.findMany({
         where: {
-          soldAt: {
-            gte: start,
-            lt: end,
-          },
+          ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId }
+            : { soldAt: { gte: start, lt: end } }),
           status: 'PAID',
         },
         include: {
@@ -1019,10 +1061,8 @@ export class ReportsService {
       }),
       this.prisma.purchase.findMany({
         where: {
-          purchasedAt: {
-            gte: start,
-            lt: end,
-          },
+          ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId }
+            : { purchasedAt: { gte: start, lt: end } }),
         },
         include: {
           supplier: true,
@@ -1042,10 +1082,8 @@ export class ReportsService {
       }),
       this.prisma.expense.findMany({
         where: {
-          spentAt: {
-            gte: start,
-            lt: end,
-          },
+          ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId }
+            : { spentAt: { gte: start, lt: end } }),
         },
         include: {
           paymentMethod: true,
@@ -1057,7 +1095,7 @@ export class ReportsService {
       }),
       this.prisma.paymentMethod.findMany({ where: { isActive: true } }),
       this.prisma.cashSession.findMany({
-        where: {
+        where: options?.forcedSessionId ? { id: options.forcedSessionId } : {
           openedAt: {
             lt: end,
           },
@@ -1095,28 +1133,32 @@ export class ReportsService {
 
     const businessProfile = (settings.find((item) => item.key === 'business.profile')?.value ?? {}) as {
       name?: string;
+      nit?: string;
+      taxId?: string;
       phone?: string;
       address?: string;
+      email?: string;
       currency?: string;
       logoUrl?: string;
     };
+    const receiptProfile = resolveReceiptBusinessProfile(businessProfile);
 
     const reportsConfig = (settings.find((item) => item.key === 'reports.daily-close')?.value ?? {}) as {
       printSignature?: boolean;
       timezone?: string;
     };
 
-    const selectedSession =
-      (options?.forcedSessionId
-        ? sessions.find((session) => session.id === options.forcedSessionId)
-        : undefined) ??
-      sessions[sessions.length - 1] ??
-      null;
+    const selectedSession = options?.forcedSessionId
+      ? sessions.find((session) => session.id === options.forcedSessionId) ?? null
+      : sessions[sessions.length - 1] ?? null;
+    if (options?.forcedSessionId && !selectedSession) {
+      throw new NotFoundException('No se encontro la sesion de caja del reporte.');
+    }
     const reconciliation = selectedSession
       ? await this.cashReconciliationService.buildForSession(selectedSession.id)
       : await this.cashReconciliationService.buildForPeriod(start, end);
 
-    const salesTotal = sales.reduce((acc, sale) => acc + toNumber(sale.total), 0);
+    const salesTotal = sales.reduce((acc, sale) => acc.add(sale.total), new Prisma.Decimal(0)).toNumber();
     const purchasesTotal = purchases.reduce((acc, purchase) => acc + toNumber(purchase.total), 0);
     const expensesTotal = expenses.reduce((acc, expense) => acc + toNumber(expense.amount), 0);
 
@@ -1124,12 +1166,12 @@ export class ReportsService {
       paymentMethod: paymentMethod.name,
       total: sales.reduce(
         (acc, sale) =>
-          acc +
+          acc.add(
           sale.payments
             .filter((payment) => payment.paymentMethodId === paymentMethod.id)
-            .reduce((innerAcc, payment) => innerAcc + toNumber(payment.amount), 0),
-        0,
-      ),
+            .reduce((innerAcc, payment) => innerAcc.add(payment.amount), new Prisma.Decimal(0))),
+        new Prisma.Decimal(0),
+      ).toNumber(),
     }));
 
     const salesByProduct = Object.values(
@@ -1145,7 +1187,7 @@ export class ReportsService {
         };
 
         current.quantity += toNumber(item.quantity);
-        current.total += toNumber(item.totalPrice);
+        current.total = new Prisma.Decimal(current.total).add(item.totalPrice).toNumber();
         current.cost += toNumber(item.estimatedCost);
         acc[item.productId] = current;
         return acc;
@@ -1194,16 +1236,16 @@ export class ReportsService {
     const [canceledCount, pendingCount] = await Promise.all([
       this.prisma.sale.count({
         where: {
-          soldAt: { gte: start, lt: end },
+          ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId }
+            : { soldAt: { gte: start, lt: end } }),
           status: SaleStatus.CANCELLED,
-          ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId } : {}),
         },
       }),
       this.prisma.sale.count({
         where: {
-          soldAt: { gte: start, lt: end },
+          ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId }
+            : { soldAt: { gte: start, lt: end } }),
           status: SaleStatus.PENDING,
-          ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId } : {}),
         },
       }),
     ]);
@@ -1232,7 +1274,7 @@ export class ReportsService {
             total: 0,
             count: 0,
           };
-          current.total += toNumber(sale.total);
+          current.total = new Prisma.Decimal(current.total).add(sale.total).toNumber();
           current.count += 1;
           acc[channel] = current;
           return acc;
@@ -1253,7 +1295,7 @@ export class ReportsService {
           const key = sale.tableLabel ?? 'Mesa';
           const current = acc[key] ?? { tableLabel: key, count: 0, total: 0 };
           current.count += 1;
-          current.total += toNumber(sale.total);
+          current.total = new Prisma.Decimal(current.total).add(sale.total).toNumber();
           acc[key] = current;
           return acc;
         }, {}),
@@ -1279,6 +1321,9 @@ export class ReportsService {
       deliveryReference: sale.deliveryReference,
       customerName: sale.customerName,
       subtotal: toNumber(sale.subtotal),
+      productsSubtotal: sale.items.reduce((acc, item) => acc.plus(item.totalPrice), new Prisma.Decimal(0)).toNumber(),
+      deliveryFee: toNumber(sale.deliveryFee),
+      manualCharge: toNumber(sale.manualCharge),
       discount: toNumber(sale.discount),
       total: toNumber(sale.total),
       createdBy: sale.createdBy.fullName,
@@ -1333,9 +1378,11 @@ export class ReportsService {
 
     return {
       business: {
-        name: businessProfile.name ?? '2x1 Burger Co',
-        phone: businessProfile.phone ?? '',
-        address: businessProfile.address ?? '',
+        name: receiptProfile.name,
+        taxId: receiptProfile.taxId,
+        phone: receiptProfile.phone,
+        email: receiptProfile.email,
+        address: receiptProfile.address,
         currency: businessProfile.currency ?? 'COP',
         logoUrl: businessProfile.logoUrl ?? null,
       },
@@ -1348,6 +1395,8 @@ export class ReportsService {
         openedAt: selectedSession?.openedAt?.toISOString() ?? null,
         closedAt: selectedSession?.closedAt?.toISOString() ?? null,
         currentSessionId: selectedSession?.id ?? null,
+        openedByName: selectedSession?.openedBy?.fullName ?? null,
+        closedByName: selectedSession?.closedBy?.fullName ?? null,
         responsibleUser:
           selectedSession?.closedBy?.fullName ?? selectedSession?.openedBy?.fullName ?? null,
       },
@@ -1404,8 +1453,13 @@ export class ReportsService {
         nonMovingProducts: rankedProductPerformance.filter((item) => item.quantity === 0).slice(0, 10),
         adjustments: {
           count: saleDetails.filter((sale) => sale.discount > 0).length,
-          total: saleDetails.reduce((acc, sale) => acc + sale.discount, 0),
+          total: sales.reduce((acc, sale) => acc.add(sale.discount), new Prisma.Decimal(0)).toNumber(),
           details: saleDetails.filter((sale) => sale.discount > 0),
+        },
+        manualCharges: {
+          count: saleDetails.filter((sale) => sale.manualCharge > 0).length,
+          total: sales.reduce((acc, sale) => acc.plus(sale.manualCharge ?? 0), new Prisma.Decimal(0)).toNumber(),
+          details: saleDetails.filter((sale) => sale.manualCharge > 0),
         },
         commandasClosed: saleDetails.filter((sale) => sale.orderTicketNumber),
         chargedOrders: saleDetails,
@@ -1503,6 +1557,7 @@ export class ReportsService {
         { label: 'Utilidad neta', value: this.formatCurrency(data.metrics.netProfit) },
         { label: 'Ventas totales', value: this.formatCurrency(data.sales.total) },
         { label: 'Ajuste total', value: this.formatCurrency(data.sales.adjustments?.total ?? 0) },
+        { label: 'Recargos manuales', value: this.formatCurrency(data.sales.manualCharges?.total ?? 0) },
       ],
       4,
       'compact',
@@ -1674,6 +1729,22 @@ export class ReportsService {
       ]),
       numericColumns: [2, 3, 4],
       emptyRow: ['Sin ajustes manuales', '—', '—', '—', '—'],
+    });
+
+    this.renderStyledTable(document, {
+      title: 'Ventas con recargo manual',
+      headers: ['Venta', 'Productos', 'Domicilio', 'Cargo', 'Desc.', 'Total'],
+      widths: [75, 90, 80, 80, 65, 85],
+      rows: (data.sales.manualCharges?.details ?? []).map((sale) => [
+        sale.number,
+        this.formatCurrency(sale.productsSubtotal),
+        this.formatCurrency(sale.deliveryFee),
+        this.formatCurrency(sale.manualCharge),
+        this.formatCurrency(sale.discount),
+        this.formatCurrency(sale.total),
+      ]),
+      numericColumns: [1, 2, 3, 4, 5],
+      emptyRow: ['Sin recargos manuales', '—', '—', '—', '—', '—'],
     });
 
     this.renderSectionTitle(
@@ -2518,6 +2589,8 @@ export class ReportsService {
     return this.prisma.reportSnapshot.findFirst({
       where: {
         type: DAILY_CLOSURE_TYPE,
+        // Session captures are not a calendar-day aggregate. Legacy snapshots stay unchanged.
+        NOT: { id: { startsWith: CASH_SESSION_SNAPSHOT_PREFIX } },
         periodStart: start,
         periodEnd: end,
       },
@@ -2587,7 +2660,8 @@ export class ReportsService {
     return new Intl.NumberFormat('es-CO', {
       style: 'currency',
       currency: 'COP',
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
     }).format(value ?? 0);
   }
 

@@ -38,6 +38,7 @@ export class PrismaDeliveryWorkflowRepository extends DeliveryWorkflowRepository
               id: true,
               type: true,
               status: true,
+              servedAt: true,
               assignedRiderId: true,
               deliveryWorkflowStatus: true,
               deliveryWorkflowVersion: true,
@@ -56,6 +57,7 @@ export class PrismaDeliveryWorkflowRepository extends DeliveryWorkflowRepository
             version: order.deliveryWorkflowVersion,
             fulfillment: order.type,
             orderStatus: order.status,
+            servedAt: order.servedAt,
             hasAssignedRider: order.assignedRiderId !== null,
             assignedRiderId: order.assignedRiderId,
           });

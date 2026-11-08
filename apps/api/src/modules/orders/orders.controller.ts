@@ -110,7 +110,7 @@ export class OrdersController {
   }
 
   @Post(':id/kitchen-transition')
-  @Roles('admin', 'cashier', 'supervisor')
+  @Roles('admin', 'cashier', 'supervisor', 'waiter')
   @Permissions('orders.update')
   transitionKitchen(
     @Param('id') id: string,

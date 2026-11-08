@@ -40,6 +40,7 @@ export type CompletedSale = {
   deliveryZoneLabel?: string | null;
   notes: string | null;
   subtotal: number | string;
+  manualCharge?: number | string;
   discount: number | string;
   total: number | string;
   items: Array<{
@@ -109,6 +110,8 @@ export type CartItem = {
   stock: number;
   quantity: number;
   usesCustomPrice: boolean;
+  notes?: string | null;
+  persistedLine?: { quantity: number; unitPrice: number; totalPrice: number };
 };
 
 export type PaymentRow = {
@@ -119,8 +122,10 @@ export type PaymentRow = {
 
 export type ActiveOrder = {
   id: string;
+  revision: number;
   number: string;
   status: OrderStatus | 'PAID' | 'CANCELLED';
+  servedAt?: string | null;
   type: OrderType;
   tableId: string | null;
   table: { id: string; label: string } | null;
@@ -165,11 +170,14 @@ export type ActiveOrder = {
   } | null;
   notes: string | null;
   subtotal: number | string;
+  manualCharge: number | string;
+  discount: number | string;
   updatedAt: string;
   items: Array<{
     productId: string;
     quantity: number | string;
     unitPrice: number | string;
+    totalPrice: number | string;
     notes: string | null;
     product: {
       name: string;
@@ -181,6 +189,44 @@ export type ActiveOrder = {
       };
     };
   }>;
+};
+
+export type OrderItemSnapshot = {
+  productId: string;
+  quantity: number;
+  unitPrice: number;
+  notes?: string;
+};
+
+export type ReplaceOrderItemsPayload = {
+  items: OrderItemSnapshot[];
+  desiredTotal?: number | null;
+  expectedRevision: number;
+  adjustmentRequestId?: string;
+};
+
+export type PosOrderMetadata = {
+  type: OrderType;
+  status?: OrderStatus;
+  tableId?: string;
+  customerName?: string;
+  customerPhone?: string;
+  deliveryReference?: string;
+  deliveryLatitude?: number;
+  deliveryLongitude?: number;
+  deliveryLocationProvider?: string;
+  deliveryLocationPlaceId?: string;
+  deliveryLocationFormattedAddress?: string;
+  deliveryLocationConfidence?: 'HIGH' | 'MEDIUM' | 'LOW';
+  notes?: string;
+};
+
+export type PosOrderSaveState = {
+  order: ActiveOrder | null;
+  creationUncertain?: boolean;
+  reloadRequired?: boolean;
+  pendingItems: { fingerprint: string; payload: ReplaceOrderItemsPayload } | null;
+  busy: boolean;
 };
 
 export type DeliveryPricingEstimate = {

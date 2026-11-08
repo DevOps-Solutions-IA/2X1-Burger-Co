@@ -494,7 +494,9 @@ export class CashRegisterService {
     const reconciliation = await this.cashReconciliationService.buildForSession(session.id, actualAmount ?? null);
     const expectedAmount = toDecimal(reconciliation.expectedPhysicalCash);
     const difference = reconciliation.cashDifference;
-    const adjustedSalesCount = paidSales.filter((sale) => toNumber(sale.discount) > 0).length;
+    const adjustedSalesCount = paidSales.filter(
+      (sale) => toNumber(sale.discount) > 0 || toNumber(sale.manualCharge) > 0,
+    ).length;
     const manualMovementsCount = session.movements.filter(
       (movement) =>
         movement.type === CashMovementType.OTHER_EXPENSE || movement.type === CashMovementType.OTHER_INCOME,

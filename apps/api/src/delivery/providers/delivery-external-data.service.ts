@@ -25,6 +25,7 @@ import { OpenRouteServiceRoutingProvider } from './openrouteservice-routing.prov
 import { OsrmRoutingProvider } from './osrm-routing.provider';
 import { PrismaExternalCache } from './prisma-external-cache';
 import { DeliveryProviderUsageService } from './delivery-provider-usage.service';
+import { DeliveryOriginSettingsService, type ResolvedDeliveryOrigin } from './delivery-origin-settings.service';
 
 const WEATHER_TTL_SECONDS = 15 * 60;
 const GEOCODE_TTL_SECONDS = 90 * 24 * 60 * 60;
@@ -39,6 +40,7 @@ type DeliveryExternalDataProviders = {
 type DeliveryExternalDataOptions = DeliveryExternalDataProviders & {
   cache?: ExternalCache;
   providersEnabled?: boolean;
+  originSettings?: Pick<DeliveryOriginSettingsService, 'resolve'>;
   origin?: {
     latitude?: number | null;
     longitude?: number | null;
@@ -55,11 +57,14 @@ export class DeliveryExternalDataService {
   private geocodingProvider?: GeocodingProvider;
   private routingProvider?: RoutingProvider;
   private originOverride?: DeliveryExternalDataOptions['origin'];
+  private originSettings?: Pick<DeliveryOriginSettingsService, 'resolve'>;
 
   constructor(
     @Optional() private readonly prismaExternalCache?: PrismaExternalCache,
     @Optional() private readonly providerUsage?: DeliveryProviderUsageService,
+    @Optional() originSettings?: DeliveryOriginSettingsService,
   ) {
+    this.originSettings = originSettings;
     this.configureFromEnvironment();
     if (process.env.DELIVERY_CACHE_ENABLED !== 'false' && this.prismaExternalCache) {
       this.cache = this.prismaExternalCache;
@@ -74,12 +79,14 @@ export class DeliveryExternalDataService {
     service.geocodingProvider = options.geocodingProvider;
     service.routingProvider = options.routingProvider;
     service.originOverride = options.origin;
+    service.originSettings = options.originSettings;
     return service;
   }
 
   async resolveDeliveryContext(request: DeliveryContextRequest): Promise<DeliveryContextResult> {
     const warnings = new Set<string>();
-    const origin = this.resolveOrigin();
+    const configuredOrigin = await this.resolveOrigin();
+    const origin = toDeliveryOriginContext(configuredOrigin);
     const localZoneMatch = matchLocalZone(request);
 
     if (!origin.configured) {
@@ -127,7 +134,7 @@ export class DeliveryExternalDataService {
 
     if (!hasDestinationCoordinates(destination) && request.addressText?.trim()) {
       geocodingAttempted = true;
-      geocodingResult = await this.resolveGeocoding(request, warnings);
+      geocodingResult = await this.resolveGeocoding(request, warnings, origin);
       if (geocodingResult?.matchQuality === 'EXACT' || geocodingResult?.matchQuality === 'STRONG') {
         destination.latitude = geocodingResult.latitude;
         destination.longitude = geocodingResult.longitude;
@@ -195,6 +202,28 @@ export class DeliveryExternalDataService {
     });
   }
 
+  async getConfiguration() {
+    const origin = await this.resolveOrigin();
+    const quoteReadiness = !origin.configured
+      ? origin.source === 'unavailable' ? 'ORIGIN_CONFIGURATION_UNAVAILABLE' : 'ORIGIN_COORDINATES_MISSING'
+      : !this.providersEnabled
+        ? 'EXTERNAL_PROVIDERS_DISABLED'
+        : !this.routingProvider
+          ? 'ROUTING_PROVIDER_UNAVAILABLE'
+          : 'READY_FOR_DESTINATION';
+
+    return {
+      origin,
+      providers: {
+        enabled: this.providersEnabled,
+        geocoding: this.geocodingProvider?.providerName ?? null,
+        routing: this.routingProvider?.providerName ?? null,
+        weather: this.weatherProvider?.providerName ?? null,
+      },
+      quoteReadiness,
+    };
+  }
+
   private configureFromEnvironment() {
     this.providersEnabled = process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true';
     if (!this.providersEnabled) {
@@ -242,22 +271,32 @@ export class DeliveryExternalDataService {
     }
   }
 
-  private resolveOrigin(): DeliveryOriginContext {
-    const configuredOrigin = this.originOverride ?? {
-      latitude: parseOptionalNumber(process.env.DELIVERY_ORIGIN_LAT),
-      longitude: parseOptionalNumber(process.env.DELIVERY_ORIGIN_LNG),
-      label: process.env.DELIVERY_ORIGIN_LABEL,
-      address: process.env.DELIVERY_ORIGIN_ADDRESS,
-    };
-    const latitude = configuredOrigin.latitude ?? null;
-    const longitude = configuredOrigin.longitude ?? null;
+  private async resolveOrigin(): Promise<ResolvedDeliveryOrigin> {
+    if (this.originOverride) {
+      const latitude = this.originOverride.latitude ?? null;
+      const longitude = this.originOverride.longitude ?? null;
+      return {
+        latitude,
+        longitude,
+        label: this.originOverride.label?.trim() || '2X1 Burger Co',
+        address: this.originOverride.address?.trim() || null,
+        configured: isValidCoordinate(latitude, longitude),
+        source: 'settings',
+      };
+    }
+    if (this.originSettings) return this.originSettings.resolve();
 
+    const latitude = parseOptionalNumber(process.env.DELIVERY_ORIGIN_LAT);
+    const longitude = parseOptionalNumber(process.env.DELIVERY_ORIGIN_LNG);
+    const hasAnyCoordinate = Boolean(process.env.DELIVERY_ORIGIN_LAT?.trim() || process.env.DELIVERY_ORIGIN_LNG?.trim());
+    const configured = isValidCoordinate(latitude, longitude);
     return {
-      latitude,
-      longitude,
-      label: configuredOrigin.label?.trim() || '2X1 Burger Co',
-      address: configuredOrigin.address?.trim() || null,
-      configured: isValidCoordinate(latitude, longitude),
+      latitude: configured ? latitude : null,
+      longitude: configured ? longitude : null,
+      label: process.env.DELIVERY_ORIGIN_LABEL?.trim() || '2X1 Burger Co',
+      address: process.env.DELIVERY_ORIGIN_ADDRESS?.trim() || null,
+      configured,
+      source: configured ? 'environment' : hasAnyCoordinate ? 'invalid' : 'missing',
     };
   }
 
@@ -344,13 +383,12 @@ export class DeliveryExternalDataService {
     };
   }
 
-  private async resolveGeocoding(request: DeliveryContextRequest, warnings: Set<string>) {
+  private async resolveGeocoding(request: DeliveryContextRequest, warnings: Set<string>, origin: DeliveryOriginContext) {
     if (!this.providersEnabled || !this.geocodingProvider) {
       warnings.add('EXTERNAL_PROVIDERS_DISABLED');
       return null;
     }
 
-    const origin = this.resolveOrigin();
     const city = request.city?.trim() || process.env.DELIVERY_DEFAULT_CITY?.trim() || 'Jamundí';
     const state = request.state?.trim() || process.env.DELIVERY_DEFAULT_STATE?.trim() || 'Valle del Cauca';
     const country = request.country?.trim() || process.env.DELIVERY_DEFAULT_COUNTRY?.trim() || 'Colombia';
@@ -388,6 +426,9 @@ export class DeliveryExternalDataService {
         country,
         neighborhood: request.neighborhood,
         reference: request.reference,
+        focus: origin.configured
+          ? { latitude: origin.latitude!, longitude: origin.longitude! }
+          : null,
       });
       await this.providerUsage?.recordSuccess(this.geocodingProvider.providerName, 'geocoding').catch(() => undefined);
       await this.writeCache(cacheEntry, result, GEOCODE_TTL_SECONDS, warnings);
@@ -558,6 +599,16 @@ function parseOptionalNumber(value: string | number | null | undefined) {
   if (value == null || value === '') return null;
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : null;
+}
+
+function toDeliveryOriginContext(origin: ResolvedDeliveryOrigin): DeliveryOriginContext {
+  return {
+    latitude: origin.latitude,
+    longitude: origin.longitude,
+    label: origin.label,
+    address: origin.address,
+    configured: origin.configured,
+  };
 }
 
 function isValidCoordinate(latitude: number | null | undefined, longitude: number | null | undefined) {

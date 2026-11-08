@@ -85,6 +85,8 @@ describe('OrdersService RULE 1/RULE 2 — delivery destination coordinate atomic
         deliveryLocationReceivedAt: TRUSTED_RECEIVED_AT,
         deliveryFee: 5_000,
         subtotal: 30_000,
+        // Preserve the spatial assertions while making the bill financially consistent.
+        items: { create: { productId: seed.burger.id, quantity: 1, unitPrice: 25_000, totalPrice: 25_000 } },
       },
     });
     return { seed, order, actor: actor(seed.adminUser) };

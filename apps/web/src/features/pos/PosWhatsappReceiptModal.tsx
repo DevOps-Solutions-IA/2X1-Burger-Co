@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { StatusBanner } from '@/components/ui/status-banner';
-import { formatCurrency } from '@/lib/format';
+import { formatMoney as formatCurrency } from '@/lib/money-format';
 import { formatReceiptNumber } from '@/lib/receipt-number';
 import type { ThermalReceiptData } from '@/lib/thermal-receipt';
 import type { WhatsappSessionStatus } from './pos.types';

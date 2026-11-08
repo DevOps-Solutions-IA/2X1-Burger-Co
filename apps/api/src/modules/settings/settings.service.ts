@@ -5,6 +5,11 @@ import { type Prisma as PrismaNamespace } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
+import { resolveReceiptBusinessProfile } from '../orders/receipt-business-profile';
+import { loadBrandLogo } from '../orders/delivery-receipt.renderer';
+import { resolveThermalPrinterSettings } from './thermal-printer-settings';
+import { renderThermalPrinterTestPdf } from './thermal-printer-test.renderer';
+import { normalizeDeliveryOriginSetting } from '../../delivery/providers/delivery-origin-settings.service';
 
 const BUSINESS_TIMEZONE = 'America/Bogota';
 const BACKUP_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}\.dump$/;
@@ -17,11 +22,48 @@ export class SettingsService {
     private readonly auditService: AuditService,
   ) {}
 
-  findAll() {
-    return this.prisma.setting.findMany({
+  async findAll() {
+    const settings = await this.prisma.setting.findMany({
       where: { key: { notIn: [...INTERNAL_SETTING_KEYS] } },
       orderBy: [{ category: 'asc' }, { key: 'asc' }],
     });
+    return settings
+      .filter(setting => !INTERNAL_SETTING_KEYS.includes(setting.key as (typeof INTERNAL_SETTING_KEYS)[number]))
+      .map(setting => {
+        if (setting.key === 'business.profile') {
+          const value = this.publicProfileValue(setting.value);
+          const profile = resolveReceiptBusinessProfile(value);
+          return { ...setting, value: { ...value, ...profile, nit: profile.taxId } };
+        }
+        if (setting.key === 'printing.thermal') {
+          return { ...setting, value: resolveThermalPrinterSettings(setting.value) };
+        }
+        return setting;
+      });
+  }
+
+  async getThermalPrinterSettings() {
+    const setting = await this.prisma.setting.findUnique({
+      where: { key: 'printing.thermal' }, select: { value: true },
+    });
+    return { ...resolveThermalPrinterSettings(setting?.value), status: 'DRIVER_NOT_VERIFIED' as const };
+  }
+
+  async generateThermalPrinterTestPdf(): Promise<Buffer> {
+    const [profile, thermal] = await Promise.all([
+      this.prisma.setting.findUnique({ where: { key: 'business.profile' }, select: { value: true } }),
+      this.prisma.setting.findUnique({ where: { key: 'printing.thermal' }, select: { value: true } }),
+    ]);
+    return renderThermalPrinterTestPdf({
+      businessProfile: resolveReceiptBusinessProfile(this.publicProfileValue(profile?.value)),
+      settings: resolveThermalPrinterSettings(thermal?.value),
+      logoBuffer: loadBrandLogo(),
+    });
+  }
+
+  private publicProfileValue(value: unknown): Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? value as Record<string, unknown> : {};
   }
 
   async getOperationsStatus() {
@@ -71,7 +113,17 @@ export class SettingsService {
     ))) {
       throw new ForbiddenException('SETTING_KEY_RESERVED');
     }
-    const operations = dto.items.map((item) =>
+    // Validate the complete batch before constructing any Prisma write operations.
+    const items = dto.items.map(item => {
+      if (item.key === 'printing.thermal') {
+        return { ...item, value: { ...resolveThermalPrinterSettings(item.value) } };
+      }
+      if (item.key === 'delivery.origin') {
+        return { ...item, value: normalizeDeliveryOriginSetting(item.value) };
+      }
+      return item;
+    });
+    const operations = items.map((item) =>
       {
         const normalizedValue =
           item.key === 'reports.daily-close'
@@ -105,7 +157,7 @@ export class SettingsService {
       action: 'UPDATE',
       module: 'settings',
       entity: 'setting',
-      newValues: dto.items,
+      newValues: items,
     });
 
     return updated;

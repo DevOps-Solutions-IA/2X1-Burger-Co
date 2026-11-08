@@ -106,10 +106,32 @@ describe('DeliveryWorkflowPolicy', () => {
     );
   });
 
+  it.each([OrderTicketStatus.PAID, OrderTicketStatus.PAYMENT_PENDING])('allows %s dispatch only with canonical served evidence', orderStatus => {
+    const paidReady = { ...readyDelivery, orderStatus,
+      servedAt: new Date('2026-11-05T03:00:00Z') };
+    expect(policy.evaluate(DeliveryWorkflowStatus.ASSIGNED, DeliveryWorkflowStatus.IN_TRANSIT, paidReady))
+      .toEqual({ allowed: true, noOp: false });
+    for (const servedAt of [null, undefined, new Date(NaN)]) {
+      expect(policy.evaluate(DeliveryWorkflowStatus.ASSIGNED, DeliveryWorkflowStatus.IN_TRANSIT,
+        { ...paidReady, servedAt })).toEqual({ allowed: false, reason: 'ORDER_NOT_READY' });
+    }
+    expect(policy.evaluate(DeliveryWorkflowStatus.ASSIGNED, DeliveryWorkflowStatus.IN_TRANSIT,
+      { ...paidReady, orderStatus: OrderTicketStatus.CANCELLED })).toEqual({ allowed: false, reason: 'ORDER_NOT_READY' });
+  });
+
   it('keeps ETA writes under the delivery pricing snapshot authority', () => {
     expect(canWriteDeliveryEta('DELIVERY_PRICING_SNAPSHOT')).toBe(true);
     expect(canWriteDeliveryEta('LIVE_LOCATION')).toBe(false);
     expect(canWriteDeliveryEta('RIDER')).toBe(false);
     expect(canWriteDeliveryEta('CLIENT')).toBe(false);
+  });
+
+  it('rejects new transitions from the transactional cancelled snapshot, including assignment and delivery', () => {
+    for (const [from, to] of [[DeliveryWorkflowStatus.PENDING_ASSIGNMENT, DeliveryWorkflowStatus.ASSIGNED],
+      [DeliveryWorkflowStatus.IN_TRANSIT, DeliveryWorkflowStatus.DELIVERED],
+      [DeliveryWorkflowStatus.ASSIGNED, DeliveryWorkflowStatus.ASSIGNED]] as const) {
+      expect(policy.evaluate(from, to, { ...readyDelivery, orderStatus: OrderTicketStatus.CANCELLED }))
+        .toEqual({ allowed: false, reason: 'ORDER_NOT_READY' });
+    }
   });
 });

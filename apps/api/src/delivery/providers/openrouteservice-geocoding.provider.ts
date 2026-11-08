@@ -36,7 +36,7 @@ export class OpenRouteServiceGeocodingProvider implements GeocodingProvider {
     let bestResult: GeocodeResult | null = null;
 
     for (const text of attempts) {
-      const result = await this.fetchGeocodeAttempt(text);
+      const result = await this.fetchGeocodeAttempt(text, request.focus);
       if (result.matchQuality === 'EXACT' || result.matchQuality === 'STRONG') {
         return result;
       }
@@ -58,7 +58,10 @@ export class OpenRouteServiceGeocodingProvider implements GeocodingProvider {
     };
   }
 
-  private async fetchGeocodeAttempt(text: string): Promise<GeocodeResult> {
+  private async fetchGeocodeAttempt(
+    text: string,
+    requestedFocus?: { latitude: number; longitude: number } | null,
+  ): Promise<GeocodeResult> {
     if (!this.apiKey) {
       throw new DeliveryProviderError('OpenRouteService API key missing', 'PROVIDER_API_KEY_MISSING', this.providerName);
     }
@@ -67,9 +70,10 @@ export class OpenRouteServiceGeocodingProvider implements GeocodingProvider {
     url.searchParams.set('text', text);
     url.searchParams.set('size', '3');
     url.searchParams.set('boundary.country', 'COL');
-    if (isValidCoordinate(this.focus?.latitude, this.focus?.longitude)) {
-      url.searchParams.set('focus.point.lat', String(this.focus!.latitude));
-      url.searchParams.set('focus.point.lon', String(this.focus!.longitude));
+    const focus = requestedFocus === undefined ? this.focus : requestedFocus;
+    if (isValidCoordinate(focus?.latitude, focus?.longitude)) {
+      url.searchParams.set('focus.point.lat', String(focus!.latitude));
+      url.searchParams.set('focus.point.lon', String(focus!.longitude));
     }
 
     const response = await fetchJsonWithTimeout<OrsGeocodeResponse>(

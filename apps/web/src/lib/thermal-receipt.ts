@@ -1,4 +1,4 @@
-import { formatCurrency } from './format';
+import { formatMoney as formatCurrency } from './money-format';
 import { formatReceiptNumber } from './receipt-number';
 
 export type ThermalReceiptItem = {
@@ -31,6 +31,8 @@ export type ThermalReceiptData = {
   items: ThermalReceiptItem[];
   payments: ThermalReceiptPayment[];
   subtotal: number;
+  manualCharge?: number;
+  deliveryFee?: number;
   discount: number;
   total: number;
 };
@@ -56,6 +58,11 @@ function formatReceiptDate(value: string) {
 
 function buildReceiptHtml(data: ThermalReceiptData, qrCodeDataUrl: string | null) {
   const receiptNumber = formatReceiptNumber(data.saleNumber);
+  const manualCharge = data.manualCharge ?? 0;
+  const deliveryFee = data.deliveryFee ?? 0;
+  const hasFinancialBreakdown = manualCharge > 0 || deliveryFee > 0;
+  // Item snapshots describe products; saved subtotal/total retain legacy financial semantics.
+  const itemsSubtotal = data.items.reduce((sum, item) => sum + item.total, 0);
   const itemRows = data.items
     .map(
       (item) => `
@@ -259,7 +266,10 @@ function buildReceiptHtml(data: ThermalReceiptData, qrCodeDataUrl: string | null
         </section>
 
         <section class="totals">
-          <div class="summary-row"><span>${data.discount > 0 ? 'Subtotal base' : 'Subtotal'}</span><strong>${formatCurrency(data.subtotal)}</strong></div>
+          <div class="summary-row"><span>${hasFinancialBreakdown ? 'Subtotal productos' : data.discount > 0 ? 'Subtotal base' : 'Subtotal'}</span><strong>${formatCurrency(hasFinancialBreakdown ? itemsSubtotal : data.subtotal)}</strong></div>
+          ${deliveryFee > 0 ? `<div class="summary-row"><span>Tarifa de domicilio</span><strong>${formatCurrency(deliveryFee)}</strong></div>` : ''}
+          ${manualCharge > 0 ? `<div class="summary-row"><span>Recargo manual</span><strong>${formatCurrency(manualCharge)}</strong></div>` : ''}
+          ${hasFinancialBreakdown && data.discount > 0 ? `<div class="summary-row"><span>Subtotal base</span><strong>${formatCurrency(data.subtotal)}</strong></div>` : ''}
           ${
             data.discount > 0
               ? `<div class="summary-row"><span>Ajuste aplicado</span><strong>${formatCurrency(data.discount)}</strong></div>`
@@ -336,6 +346,8 @@ export async function printThermalReceipt(data: ThermalReceiptData) {
 }
 
 export function buildReceiptWhatsAppMessage(data: ThermalReceiptData) {
+  const manualCharge = data.manualCharge ?? 0;
+  const deliveryFee = data.deliveryFee ?? 0;
   const lines = [
     `${data.businessName}`,
     `Comprobante ${formatReceiptNumber(data.saleNumber)}`,
@@ -356,6 +368,15 @@ export function buildReceiptWhatsAppMessage(data: ThermalReceiptData) {
   data.items.forEach((item) => {
     lines.push(`- ${item.name} x${item.quantity} · ${formatCurrency(item.total)}`);
   });
+
+  if (manualCharge > 0 || deliveryFee > 0) {
+    lines.push('', `Subtotal productos: ${formatCurrency(data.items.reduce((sum, item) => sum + item.total, 0))}`);
+    if (deliveryFee > 0) lines.push(`Tarifa de domicilio: ${formatCurrency(deliveryFee)}`);
+    if (manualCharge > 0) lines.push(`Recargo manual: ${formatCurrency(manualCharge)}`);
+  }
+  if (data.discount > 0) {
+    lines.push(`Subtotal base: ${formatCurrency(data.subtotal)}`, `Ajuste aplicado: ${formatCurrency(data.discount)}`);
+  }
 
   lines.push('', `Total: ${formatCurrency(data.total)}`);
 

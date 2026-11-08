@@ -28,11 +28,14 @@ import {
 } from '@prisma/client';
 import QRCode from 'qrcode';
 import { createHash } from 'node:crypto';
-import {
-  normalizeReceiptBusinessAddress,
-  normalizeReceiptBusinessPhone,
-  renderDeliveryReceiptPdf,
-} from './delivery-receipt.renderer';
+import { renderDeliveryReceiptPdf } from './delivery-receipt.renderer';
+import { resolveReceiptOperator } from './receipt-operator';
+import { resolveReceiptBusinessProfile } from './receipt-business-profile';
+import { assertRecoveryFinancialEvidence, assertRecoverySaleCycle, recoveryFinancialEvidenceSelect, requireRecoveryReason } from './order-recovery.policy';
+import { resolveThermalPrinterSettings } from '../settings/thermal-printer-settings';
+import { kitchenTvModifiers, kitchenTvNote } from './kitchen-tv-privacy';
+import { kitchenTvPaidScope } from './kitchen-tv-scope';
+import { captureKitchenServedSnapshot, kitchenPreparationKey, pendingKitchenPreparation } from './kitchen-preparation-progress';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { toDecimal, toNumber } from '../../common/utils/decimal.util';
@@ -59,6 +62,7 @@ import { resolveAtomicCoordinatePair } from '../../delivery/destination-state/de
 import { DeliveryWorkflowService } from '../delivery-operations/delivery-workflow.service';
 import { DeliveryLocationPolicy } from '../delivery-operations/delivery-location.policy';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service';
+import { assertMoney, calculateOrderTotal, resolveDesiredOrderTotal } from './order-total-adjustment';
 
 const ACTIVE_ORDER_STATUSES: OrderTicketStatus[] = [
   OrderTicketStatus.OPEN,
@@ -72,6 +76,10 @@ const KITCHEN_MANAGED_STATUSES = new Set<OrderTicketStatus>([
   OrderTicketStatus.IN_PREPARATION,
   OrderTicketStatus.SERVED,
 ]);
+
+const KITCHEN_PREPARATION_PRODUCTS: Prisma.ProductWhereInput = {
+  OR: [{ kind: ProductKind.PREPARED }, { category: { slug: 'hamburguesas' } }],
+};
 
 const orderInclude = {
   table: true,
@@ -207,6 +215,7 @@ const waiterOrderSelect = {
   number: true,
   revision: true,
   status: true,
+  servedAt: true,
   type: true,
   tableId: true,
   assignedWaiterId: true,
@@ -277,6 +286,7 @@ const waiterOrderSelect = {
       productId: true,
       quantity: true,
       unitPrice: true,
+      notes: true,
       product: {
         select: {
           name: true,
@@ -310,6 +320,8 @@ const deliveryOrderSelect = {
   deliveryDispatchedAt: true,
   deliveryDeliveredAt: true,
   deliveryIssueAt: true,
+  servedAt: true,
+  openedAt: true,
   customerName: true,
   customerPhone: true,
   deliveryReference: true,
@@ -418,6 +430,7 @@ const deliveryOrderSelect = {
       productId: true,
       quantity: true,
       unitPrice: true,
+      notes: true,
       product: {
         select: {
           name: true,
@@ -722,10 +735,12 @@ export class OrdersService {
   }
 
   async findWaiterActive(actor: AuthUser) {
+    const paidScope = await this.kitchenTvPaidScope();
     const where: Prisma.OrderTicketWhereInput = {
-      status: {
-        in: ACTIVE_ORDER_STATUSES,
-      },
+      OR: [
+        { status: { in: ACTIVE_ORDER_STATUSES } },
+        { status: OrderTicketStatus.PAID, servedAt: null, AND: [paidScope] },
+      ],
     };
 
     if (actor.roles.includes('waiter') && !this.isPrivilegedOrderOperator(actor)) {
@@ -751,7 +766,7 @@ export class OrdersService {
       where: {
         type: OrderTicketType.DELIVERY,
         status: {
-          in: ACTIVE_ORDER_STATUSES,
+          in: [...ACTIVE_ORDER_STATUSES, OrderTicketStatus.PAID],
         },
         deliveryWorkflowStatus: {
           in: ACTIVE_DELIVERY_WORKFLOW_STATUSES,
@@ -866,6 +881,70 @@ export class OrdersService {
   }
 
   async listKitchenQueue(query: ListOperationalOrdersDto) {
+    if (query.station && query.view !== 'tv') {
+      throw new BadRequestException({ code: 'KITCHEN_STATION_REQUIRES_TV_VIEW' });
+    }
+    if (query.view === 'tv') {
+      // Catalog burgers may be DIRECT_STOCK; kind alone would silently hide them.
+      // Keep this opt-in: cashier/waiter serving panels still need the complete ticket.
+      const preparationProducts: Prisma.ProductWhereInput | undefined = query.station === 'preparation'
+        ? KITCHEN_PREPARATION_PRODUCTS
+        : undefined;
+      const complete = query.snapshot === 'complete';
+      if (preparationProducts && !complete) throw new BadRequestException({ code: 'KITCHEN_STATION_REQUIRES_COMPLETE_SNAPSHOT' });
+      if (complete && query.page !== 1) throw new BadRequestException({ code: 'KITCHEN_SNAPSHOT_FIRST_PAGE_REQUIRED' });
+      const paidScope = await this.kitchenTvPaidScope();
+      // Same ticket authority and queue, but no customer, price or payment payload on a TV.
+      const where: Prisma.OrderTicketWhereInput = {
+        AND: [paidScope],
+        servedAt: null,
+        status: { in: [OrderTicketStatus.OPEN, OrderTicketStatus.IN_PREPARATION,
+          OrderTicketStatus.PAYMENT_PENDING, OrderTicketStatus.PAID] },
+        ...(query.type ? { type: query.type } : {}),
+        ...(preparationProducts ? { items: { some: { product: preparationProducts } } } : {}),
+      };
+      const [total, items] = await this.prisma.$transaction([
+        this.prisma.orderTicket.count({ where }),
+        this.prisma.orderTicket.findMany({ where,
+          select: { id: true, number: true, revision: true, status: true, type: true,
+            servedAt: true, openedAt: true, updatedAt: true, notes: true,
+            ...(preparationProducts ? { kitchenServedSnapshot: true, kitchenPendingSince: true } : {}),
+            customerName: true,
+            table: { select: { label: true } },
+            assignedWaiter: { select: { fullName: true } },
+            items: { ...(preparationProducts ? { where: { product: preparationProducts } } : {}),
+              select: { id: true, productId: true, quantity: true, notes: true,
+              modifiersSnapshot: true, product: { select: { name: true, code: true } } },
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+          orderBy: [{ openedAt: 'asc' }, { id: 'asc' }],
+          skip: complete ? 0 : (query.page - 1) * query.limit, take: complete ? 10001 : query.limit,
+        }),
+      ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+      if (complete && (total > 10000 || items.length !== total)) {
+        throw new ConflictException({ code: 'KITCHEN_COMPLETE_SNAPSHOT_UNAVAILABLE' });
+      }
+      const pending = items.map(ticket => ({ ...ticket,
+        items: preparationProducts
+          ? pendingKitchenPreparation(ticket.items, ticket.kitchenServedSnapshot) : ticket.items,
+      })).filter(ticket => !preparationProducts || ticket.items.length > 0);
+      if (preparationProducts) pending.sort((a, b) => {
+        const time = (a.kitchenPendingSince ?? a.openedAt).getTime() - (b.kitchenPendingSince ?? b.openedAt).getTime();
+        return time || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+      });
+      return { items: pending.map(ticket => ({
+        id: ticket.id, number: ticket.number, revision: ticket.revision, status: ticket.status,
+        type: ticket.type, servedAt: ticket.servedAt, openedAt: ticket.openedAt, updatedAt: ticket.updatedAt,
+        ...(preparationProducts ? { kitchenPendingSince: ticket.kitchenPendingSince,
+          kitchenRoundId: `${ticket.id}:${(ticket.kitchenPendingSince ?? ticket.openedAt).toISOString()}` } : {}),
+        table: ticket.table,
+        assignedWaiter: ticket.assignedWaiter ? { fullName: kitchenTvNote(ticket.assignedWaiter.fullName) ?? 'Mesero' } : null,
+        notes: kitchenTvNote(ticket.notes, ticket.customerName),
+        items: ticket.items.map(item => ({ id: item.id, productId: item.productId,
+          quantity: item.quantity, product: item.product, notes: kitchenTvNote(item.notes, ticket.customerName),
+          modifiersSnapshot: kitchenTvModifiers(item.modifiersSnapshot, ticket.customerName) })),
+      })), page: query.page, limit: complete ? 10000 : query.limit, total: preparationProducts ? pending.length : total,
+        ...(complete ? { snapshotComplete: true } : {}) };
+    }
     const where: Prisma.OrderTicketWhereInput = {
       ...this.operationalOrderWhere(query),
       status: query.status ?? { in: [OrderTicketStatus.OPEN, OrderTicketStatus.IN_PREPARATION] },
@@ -917,6 +996,7 @@ export class OrdersService {
   }
 
   async transitionKitchen(id: string, dto: KitchenTransitionDto, actor: AuthUser) {
+    if (dto.action === 'MARK_SERVED') return this.markOrderServed(id, dto.expectedRevision, actor);
     if (!this.isPrivilegedOrderOperator(actor) || !actor.permissions.includes('orders.update')) {
       throw new ForbiddenException({ code: 'KITCHEN_TRANSITION_FORBIDDEN' });
     }
@@ -941,6 +1021,10 @@ export class OrdersService {
     this.assertKitchenTransitionPolicy(order.status, nextStatus);
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      const servedSnapshot = nextStatus === OrderTicketStatus.SERVED
+        ? captureKitchenServedSnapshot(await tx.orderTicketItem.findMany({ where: {
+          orderTicketId: id, product: KITCHEN_PREPARATION_PRODUCTS,
+        } })) : undefined;
       const result = await tx.orderTicket.updateMany({
         where: {
           id,
@@ -950,6 +1034,7 @@ export class OrdersService {
         data: {
           status: nextStatus,
           servedAt: nextStatus === OrderTicketStatus.SERVED ? new Date() : undefined,
+          ...(servedSnapshot ? { kitchenServedSnapshot: servedSnapshot, kitchenPendingSince: null } : {}),
           revision: { increment: 1 },
         },
       });
@@ -988,6 +1073,106 @@ export class OrdersService {
     });
     this.realtimeService.publishOperationalRefresh('orders');
     return canViewOrderCost(actor.permissions) ? updated : this.stripOrderItemsCost(updated);
+  }
+
+  private async kitchenTvPaidScope() {
+    const setting = await this.prisma.setting.findUnique({
+      where: { key: 'operations.kitchen-tv-scope' }, select: { value: true },
+    });
+    return kitchenTvPaidScope(setting?.value);
+  }
+
+  private async kitchenProgressAfterEdit(
+    tx: Prisma.TransactionClient,
+    current: { id: string; status: OrderTicketStatus; servedAt: Date | null;
+      openedAt: Date; kitchenServedSnapshot?: Prisma.JsonValue | null; kitchenPendingSince?: Date | null },
+    items: Array<{ productId: string; quantity: Prisma.Decimal; notes?: string | null;
+      modifiersSnapshot?: Prisma.InputJsonValue }>,
+    expectedRevision?: number,
+  ): Promise<{ kitchenPendingSince?: Date | null; servedAt?: null; status?: OrderTicketStatus }> {
+    if (expectedRevision === undefined) throw new ConflictException({ code: 'EXPECTED_ORDER_REVISION_REQUIRED' });
+    // Unknown historical evidence is not a zero-served baseline.
+    if (current.kitchenServedSnapshot == null) {
+      throw new ConflictException({ code: 'KITCHEN_SERVED_BASELINE_REQUIRED',
+        message: 'La comanda anterior no tiene registro verificable de preparacion servida. No se reenviara a cocina por inferencia.' });
+    }
+    const products = await tx.product.findMany({ where: {
+      AND: [KITCHEN_PREPARATION_PRODUCTS, { id: { in: items.map(item => item.productId) } }],
+    }, select: { id: true } });
+    const ids = new Set(products.map(product => product.id));
+    const after = pendingKitchenPreparation(items.filter(item => ids.has(item.productId)), current.kitchenServedSnapshot);
+    const previous = await tx.orderTicketItem.findMany({ where: {
+      orderTicketId: current.id, product: KITCHEN_PREPARATION_PRODUCTS,
+    } });
+    const before = pendingKitchenPreparation(previous, current.kitchenServedSnapshot);
+    const hasPending = after.length > 0;
+    return {
+      kitchenPendingSince: hasPending
+        ? before.length > 0 ? current.kitchenPendingSince ?? current.openedAt
+          : new Date(Math.max(Date.now(), (current.servedAt?.getTime() ?? 0) + 1))
+        : null,
+      ...(hasPending && (current.servedAt || current.status === OrderTicketStatus.SERVED)
+        ? { servedAt: null, status: current.status === OrderTicketStatus.SERVED ? OrderTicketStatus.OPEN : current.status }
+        : {}),
+    };
+  }
+
+  private async markOrderServed(id: string, expectedRevision: number, actor: AuthUser) {
+    const privileged = this.isPrivilegedOrderOperator(actor);
+    if ((!privileged && !actor.roles.includes('waiter')) || !actor.permissions.includes('orders.update')) {
+      throw new ForbiddenException({ code: 'KITCHEN_TRANSITION_FORBIDDEN' });
+    }
+    if (!Number.isInteger(expectedRevision) || expectedRevision < 0) {
+      throw new BadRequestException({ code: 'EXPECTED_ORDER_REVISION_REQUIRED' });
+    }
+    const result = await this.prisma.$transaction(async tx => {
+      // Serialize with checkout/reopen/item updates; serving never rewrites their snapshots.
+      await tx.$queryRaw`SELECT id FROM order_tickets WHERE id = ${id} FOR UPDATE`;
+      const current = await tx.orderTicket.findUnique({ where: { id }, select: {
+        id: true, status: true, revision: true, servedAt: true, type: true,
+        kitchenPendingSince: true,
+        items: { where: { product: KITCHEN_PREPARATION_PRODUCTS }, select: {
+          productId: true, quantity: true, notes: true, modifiersSnapshot: true,
+        } },
+        tableId: true, createdById: true, assignedWaiterId: true,
+      } });
+      if (!current) throw new NotFoundException({ code: 'ORDER_TICKET_NOT_FOUND' });
+      if (!privileged) {
+        if (current.type !== OrderTicketType.DINE_IN) throw new ForbiddenException({ code: 'WAITER_TABLE_ONLY' });
+        this.assertWaiterOrderWriteAccess(current, actor);
+        await this.tablesService.assertWaiterCanOperateTable(actor, current.tableId, tx);
+      }
+      if (current.status === OrderTicketStatus.CANCELLED) throw new ConflictException({ code: 'KITCHEN_TRANSITION_BLOCKED' });
+      if (current.servedAt || current.status === OrderTicketStatus.SERVED) {
+        if (expectedRevision !== current.revision && expectedRevision + 1 !== current.revision) {
+          throw new ConflictException({ code: 'STALE_ORDER_REVISION' });
+        }
+        return { id: current.id, status: current.status, revision: current.revision,
+          servedAt: current.servedAt, alreadyServed: true, type: current.type };
+      }
+      if (current.revision !== expectedRevision) throw new ConflictException({ code: 'STALE_ORDER_REVISION' });
+      const status = current.status === OrderTicketStatus.PAID || current.status === OrderTicketStatus.PAYMENT_PENDING
+        ? current.status : OrderTicketStatus.SERVED;
+      const servedSnapshot = captureKitchenServedSnapshot(current.items ?? []);
+      const updated = await tx.orderTicket.update({ where: { id }, data: {
+        status, servedAt: new Date(Math.max(Date.now(), current.kitchenPendingSince?.getTime() ?? 0)),
+        kitchenServedSnapshot: servedSnapshot,
+        kitchenPendingSince: null, revision: { increment: 1 },
+      }, select: { id: true, status: true, revision: true, servedAt: true, type: true } });
+      await this.auditService.log({ userId: actor.sub, action: 'KITCHEN_TRANSITION', module: 'orders',
+        entity: 'order_ticket', entityId: id,
+        oldValues: { status: current.status, revision: current.revision, servedAt: null },
+        newValues: { status: updated.status, revision: updated.revision,
+          servedAt: updated.servedAt, kitchenServedSnapshot: servedSnapshot, action: 'MARK_SERVED' },
+      }, tx);
+      return { ...updated, alreadyServed: false };
+    });
+    if (!result.alreadyServed) {
+      this.realtimeService.publishOrderUpdated({ entityId: result.id, status: result.status,
+        orderType: result.type, actorId: actor.sub });
+      this.realtimeService.publishOperationalRefresh('orders');
+    }
+    return result;
   }
 
   private assertKitchenStatusIsNotChangedOutsideKitchenAuthority(
@@ -1056,10 +1241,7 @@ export class OrdersService {
       throw new BadRequestException('Solo las comandas de domicilio usan este flujo.');
     }
 
-    if (
-      order.status === OrderTicketStatus.PAID ||
-      order.status === OrderTicketStatus.CANCELLED
-    ) {
+    if (order.status === OrderTicketStatus.CANCELLED) {
       throw new BadRequestException('La comanda ya está cerrada.');
     }
   }
@@ -1274,6 +1456,7 @@ export class OrdersService {
       number: string;
       type: OrderTicketType;
       status: OrderTicketStatus;
+      subtotal: Prisma.Decimal;
       customerName: string | null;
       customerPhone: string | null;
       deliveryReference: string | null;
@@ -1346,7 +1529,7 @@ export class OrdersService {
     const settings = await this.prisma.setting.findMany({
       where: {
         key: {
-          in: ['business.profile', 'pos.defaults'],
+          in: ['business.profile', 'pos.defaults', 'printing.thermal'],
         },
       },
     });
@@ -1355,21 +1538,12 @@ export class OrdersService {
     const businessProfile = settingsMap.get('business.profile') ?? {};
     const posDefaults = settingsMap.get('pos.defaults') ?? {};
 
-    const businessName =
-      typeof businessProfile.name === 'string' && businessProfile.name.trim()
-        ? businessProfile.name.trim()
-        : '2X1 Burger Co.';
-    const address = normalizeReceiptBusinessAddress(
-      typeof businessProfile.address === 'string' ? businessProfile.address : '',
-    );
-    const phone = normalizeReceiptBusinessPhone(
-      typeof businessProfile.phone === 'string' ? businessProfile.phone : '',
-    );
+    const profile = resolveReceiptBusinessProfile(businessProfile);
     const receiptFooter =
       typeof posDefaults.receiptFooter === 'string' && posDefaults.receiptFooter.trim()
         ? posDefaults.receiptFooter.trim()
         : 'Gracias por tu pedido';
-    const whatsappUrl = this.buildWhatsAppUrl(phone);
+    const whatsappUrl = this.buildWhatsAppUrl(profile.phone);
     const qrBuffer = whatsappUrl
       ? await QRCode.toBuffer(whatsappUrl, {
           margin: 1,
@@ -1382,18 +1556,22 @@ export class OrdersService {
       : null;
 
     const version = await this.getDeliveryCommercialVersion(id);
-    const itemsSubtotal = order.items.reduce((acc, item) => acc + Number(item.totalPrice), 0);
+    const itemsSubtotal = order.items.reduce((acc, item) => acc.add(item.totalPrice), new Prisma.Decimal(0)).toNumber();
     const payment = resolveDeliveryReceiptPayment(order.whatsappDeliveryOrder?.paymentMethod);
 
     const pdf = await renderDeliveryReceiptPdf({
-      businessName,
-      businessAddress: address || null,
-      businessPhone: phone || null,
+      paperWidthMm: resolveThermalPrinterSettings(settingsMap.get('printing.thermal')).paperWidthMm,
+      businessName: profile.name,
+      businessAddress: profile.address,
+      businessPhone: profile.phone,
+      businessTaxId: profile.taxId,
+      businessEmail: profile.email,
       receiptFooter,
       updated: Boolean(options?.updated),
       orderNumber: order.number,
       version,
       generatedAt: new Date(),
+      operator: resolveReceiptOperator(order),
       customerName: order.customerName,
       deliveryReference: order.deliveryReference,
       notes: order.notes,
@@ -1408,6 +1586,8 @@ export class OrdersService {
       })),
       itemsSubtotal,
       deliveryFee: Number(order.deliveryFee),
+      manualCharge: Number(order.manualCharge),
+      discount: Number(order.discount),
       total: Number(order.subtotal),
       qrBuffer,
     });
@@ -1684,6 +1864,7 @@ export class OrdersService {
 
           const created = await tx.orderTicket.create({
             data: {
+              kitchenServedSnapshot: captureKitchenServedSnapshot([]),
               number: await this.generateOrderNumber(tx, type),
               type,
               tableId: table?.id,
@@ -1873,6 +2054,7 @@ export class OrdersService {
 
       const order = await tx.orderTicket.create({
         data: {
+          kitchenServedSnapshot: captureKitchenServedSnapshot([]),
           number: await this.generateOrderNumber(tx, checkout.fulfillment),
           type: checkout.fulfillment,
           customerName,
@@ -1972,7 +2154,7 @@ export class OrdersService {
       dto.status as OrderTicketStatus | undefined,
     );
 
-    const access = this.assertWaiterOrderWriteAccess(current, actor);
+    this.assertWaiterOrderWriteAccess(current, actor);
     const requestedType = dto.type as OrderTicketType | undefined;
     if (
       requestedType !== undefined &&
@@ -1991,6 +2173,13 @@ export class OrdersService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe('SELECT id FROM order_tickets WHERE id = $1 FOR UPDATE', id);
+      const current = await tx.orderTicket.findUniqueOrThrow({ where: { id } });
+      if (current.status === OrderTicketStatus.PAID || current.status === OrderTicketStatus.CANCELLED) {
+        throw new BadRequestException('Las comandas cerradas no se pueden modificar.');
+      }
+      this.assertKitchenStatusIsNotChangedOutsideKitchenAuthority(current.status, dto.status as OrderTicketStatus | undefined);
+      const access = this.assertWaiterOrderWriteAccess(current, actor);
       const nextType = (dto.type as OrderTicketType | undefined) ?? current.type;
       const nextTableId = dto.tableId === undefined ? current.tableId : dto.tableId || null;
       const table = await this.resolveTableForOrder(tx, nextTableId, nextType, current.id);
@@ -2006,9 +2195,50 @@ export class OrdersService {
         select: { totalPrice: true },
       });
       const itemsSubtotal = currentItems.reduce((acc, item) => acc.add(item.totalPrice), new Prisma.Decimal(0));
+      const nextReference = dto.deliveryReference === undefined ? current.deliveryReference : dto.deliveryReference;
+      const normalizedCurrentReference = current.deliveryReference ? normalizeAddrForCustomer(normalizeAddrForCustomer(current.deliveryReference)) : null;
+      const normalizedNextReference = nextReference ? normalizeAddrForCustomer(normalizeAddrForCustomer(nextReference)) : null;
+      const sameDestination = normalizedNextReference === normalizedCurrentReference ||
+        (normalizedNextReference != null && normalizedCurrentReference != null &&
+          classifyReferenceTextChange(normalizedCurrentReference, normalizedNextReference).classification === 'NON_SPATIAL');
+      const canonicalCheckout = await tx.orderCheckout.findUnique({ where: { orderTicketId: id }, select: { id: true } });
+      if (canonicalCheckout && (nextType !== current.type || nextTableId !== current.tableId ||
+        normalizedNextReference !== normalizedCurrentReference ||
+        (dto.customerPhone !== undefined && this.normalizeDeliveryPhone(dto.customerPhone) !== this.normalizeDeliveryPhone(current.customerPhone)) ||
+        dto.deliveryLatitude !== undefined || dto.deliveryLongitude !== undefined)) {
+        throw new ConflictException({ code: 'CANONICAL_CHECKOUT_COMMERCIAL_CHANGE_BLOCKED' });
+      }
+      const preserveDeliveryQuote = current.type === OrderTicketType.DELIVERY && nextType === current.type &&
+        sameDestination && dto.deliveryLatitude === undefined && dto.deliveryLongitude === undefined &&
+        (dto.deliveryReference === undefined || canonicalCheckout != null || ['LOCAL_FREE', 'AUTO_PRICED'].includes(current.deliveryPricingStatus ?? ''));
+      let frozenCustomerId = current.deliveryCustomerId;
+      if (preserveDeliveryQuote) {
+        const phone = this.normalizeDeliveryPhone(dto.customerPhone === undefined ? current.customerPhone : dto.customerPhone);
+        if (!phone) throw new BadRequestException('Los domicilios necesitan un número de teléfono válido.');
+        const customer = await tx.deliveryCustomer.upsert({
+          where: { phone },
+          update: {
+            fullName: (dto.customerName ?? current.customerName)?.trim() || undefined,
+            defaultAddress: nextReference?.trim() || undefined,
+            defaultReference: nextReference?.trim() || undefined,
+          },
+          create: {
+            phone, fullName: (dto.customerName ?? current.customerName)?.trim() || null,
+            defaultAddress: nextReference?.trim() || null, defaultReference: nextReference?.trim() || null,
+          },
+        });
+        frozenCustomerId = customer.id;
+      }
       const deliverySnapshot =
         nextType === OrderTicketType.DELIVERY
-          ? await this.resolveDeliverySnapshot(tx, {
+          ? preserveDeliveryQuote ? {
+              ...current,
+              deliveryCustomerId: frozenCustomerId,
+              deliveryAddressNormalized: nextReference ? normalizeAddrForCustomer(nextReference) : current.deliveryAddressNormalized,
+              deliveryPricingAuditId: null,
+              coordinatePairDiscarded: false,
+              coordinatePairDiscardedAxis: null,
+            } : await this.resolveDeliverySnapshot(tx, {
               customerName: dto.customerName === undefined ? current.customerName : dto.customerName,
               customerPhone: dto.customerPhone === undefined ? current.customerPhone : dto.customerPhone,
               deliveryReference:
@@ -2023,7 +2253,14 @@ export class OrdersService {
               existing: current,
             })
           : null;
-      const subtotal = itemsSubtotal.add(deliverySnapshot?.deliveryFee ?? new Prisma.Decimal(0));
+      const oldFee = current.type === OrderTicketType.DELIVERY ? current.deliveryFee : new Prisma.Decimal(0);
+      const nextFee = deliverySnapshot?.deliveryFee ?? new Prisma.Decimal(0);
+      const reconciledCurrent = calculateOrderTotal(itemsSubtotal, oldFee, current);
+      if (!reconciledCurrent.equals(current.subtotal) && !nextFee.equals(oldFee)) {
+        throw new ConflictException({ code: 'FINANCIAL_REVIEW_REQUIRED' });
+      }
+      // Metadata edits must not silently repair rounding in a historical bill.
+      const subtotal = nextFee.equals(oldFee) ? current.subtotal : calculateOrderTotal(itemsSubtotal, nextFee, current);
 
       const result = await tx.orderTicket.updateMany({
         where: {
@@ -2034,10 +2271,10 @@ export class OrdersService {
           type: nextType,
           status: nextStatus,
           tableId: table?.id ?? null,
-          customerName: dto.customerName === undefined ? undefined : dto.customerName.trim() || null,
-          customerPhone: dto.customerPhone === undefined ? undefined : dto.customerPhone.trim() || null,
+          customerName: dto.customerName === undefined ? undefined : dto.customerName?.trim() || null,
+          customerPhone: dto.customerPhone === undefined ? undefined : dto.customerPhone?.trim() || null,
           deliveryReference:
-            dto.deliveryReference === undefined ? undefined : dto.deliveryReference.trim() || null,
+            dto.deliveryReference === undefined ? undefined : dto.deliveryReference?.trim() || null,
           deliveryAddressNormalized: nextType === OrderTicketType.DELIVERY ? deliverySnapshot?.deliveryAddressNormalized ?? null : null,
           deliveryLatitude: nextType === OrderTicketType.DELIVERY ? deliverySnapshot?.deliveryLatitude ?? null : null,
           deliveryLongitude: nextType === OrderTicketType.DELIVERY ? deliverySnapshot?.deliveryLongitude ?? null : null,
@@ -2060,7 +2297,7 @@ export class OrdersService {
           deliveryLocationReceivedAt:
             nextType === OrderTicketType.DELIVERY ? deliverySnapshot?.deliveryLocationReceivedAt ?? null : null,
           deliveryCustomerId: nextType === OrderTicketType.DELIVERY ? deliverySnapshot?.deliveryCustomerId ?? null : null,
-          notes: dto.notes === undefined ? undefined : dto.notes.trim() || null,
+          notes: dto.notes === undefined ? undefined : dto.notes?.trim() || null,
           subtotal,
           servedAt:
             nextStatus === OrderTicketStatus.SERVED && !current.servedAt ? new Date() : undefined,
@@ -2165,6 +2402,13 @@ export class OrdersService {
   }
 
   async replaceItems(id: string, dto: ReplaceOrderTicketItemsDto, actor: AuthUser) {
+    const adjustsTotal = dto.desiredTotal !== undefined;
+    if (adjustsTotal && !this.isPrivilegedOrderOperator(actor)) {
+      throw new ForbiddenException('No tienes permiso para ajustar el total de la comanda.');
+    }
+    if (adjustsTotal && (dto.expectedRevision === undefined || !dto.adjustmentRequestId?.trim())) {
+      throw new BadRequestException('El ajuste requiere la revisión vigente y una identidad de operación.');
+    }
     const current = await this.prisma.orderTicket.findUnique({
       where: { id },
         include: {
@@ -2184,6 +2428,9 @@ export class OrdersService {
     if (!current) {
       throw new NotFoundException('No se encontró la comanda.');
     }
+    // Compatibility for older API clients: capture before taking the lock, then
+    // compare-and-swap. Versioned clients (including POS/waiter) remain stricter.
+    const expectedRevision = dto.expectedRevision ?? current.revision;
 
     if (
       current.status === OrderTicketStatus.PAID ||
@@ -2201,10 +2448,40 @@ export class OrdersService {
     }
 
     const updateResult = await this.prisma.$transaction(async (tx) => {
+      // All bill mutations and checkout share this lock before reading financial facts.
+      await tx.$queryRawUnsafe('SELECT id FROM order_tickets WHERE id = $1 FOR UPDATE', id);
+      const locked = await tx.orderTicket.findUniqueOrThrow({ where: { id } });
+      if (locked.status === OrderTicketStatus.PAID || locked.status === OrderTicketStatus.CANCELLED) {
+        throw new BadRequestException('Las comandas cerradas no se pueden modificar.');
+      }
+      this.assertWaiterOrderWriteAccess(locked, actor);
+      const adjustmentKey = adjustsTotal
+        ? `order-adjustment:${createHash('sha256').update(`${id}:${dto.adjustmentRequestId}`).digest('hex')}`
+        : undefined;
+      const payloadHash = createHash('sha256').update(JSON.stringify({
+        items: dto.items, desiredTotal: dto.desiredTotal, expectedRevision: dto.expectedRevision,
+      })).digest('hex');
+      if (adjustmentKey) {
+        const previous = await tx.auditLog.findFirst({ where: { idempotencyKey: adjustmentKey } });
+        if (previous) {
+          const metadata = previous.metadata as { payloadHash?: string; revision?: number } | null;
+          if (previous.userId !== actor.sub || metadata?.payloadHash !== payloadHash || metadata.revision !== locked.revision) {
+            throw new ConflictException('La identidad del ajuste ya fue utilizada o la comanda cambió.');
+          }
+          return { order: await tx.orderTicket.findUniqueOrThrow({ where: { id }, include: orderInclude }), commercialChanged: false };
+        }
+      }
+      if (locked.revision !== expectedRevision) {
+        throw new ConflictException('La comanda cambió. Recárgala antes de guardar de nuevo.');
+      }
+      const canonicalCheckout = await tx.orderCheckout.findUnique({ where: { orderTicketId: id }, select: { id: true } });
+      const whatsappOrder = adjustsTotal
+        ? await tx.whatsappDeliveryOrder.findUnique({ where: { orderTicketId: id }, select: { id: true } }) : null;
       const { items, priceOverrides } = await this.buildOrderItems(tx, dto.items, {
         trustProvidedUnitPrice: this.isPrivilegedOrderOperator(actor),
+        existingItems: await tx.orderTicketItem.findMany({ where: { orderTicketId: id } }),
       });
-      const itemsSubtotal = items.reduce((acc, item) => acc.add(item.totalPrice), new Prisma.Decimal(0));
+      let itemsSubtotal = items.reduce((acc, item) => acc.add(item.totalPrice), new Prisma.Decimal(0));
       const currentOrder = await tx.orderTicket.findUniqueOrThrow({
         where: { id },
         select: {
@@ -2247,11 +2524,33 @@ export class OrdersService {
               unitPrice: true,
               totalPrice: true,
               notes: true,
+              modifiersSnapshot: true,
             },
           },
         },
       });
-      if (this.areCommercialItemsEqual(currentOrder.items, items)) {
+      const itemsUnchanged = this.areCommercialItemsEqual(
+        currentOrder.items.map((item) => ({ ...item, totalPrice: 0 })),
+        items.map((item) => ({ ...item, totalPrice: 0 })),
+      );
+      if (itemsUnchanged) {
+        // Preserve historical line snapshots, including their original rounding.
+        itemsSubtotal = currentOrder.items.reduce((sum, item) => sum.add(item.totalPrice), new Prisma.Decimal(0));
+      }
+      const preservedDeliveryFee = currentOrder.type === OrderTicketType.DELIVERY
+        ? new Prisma.Decimal(currentOrder.deliveryFee ?? 0) : new Prisma.Decimal(0);
+      const adjustment = adjustsTotal
+        ? resolveDesiredOrderTotal(itemsSubtotal, preservedDeliveryFee, dto.desiredTotal ?? null)
+        : { manualCharge: locked.manualCharge, discount: locked.discount };
+      const subtotal = calculateOrderTotal(itemsSubtotal, preservedDeliveryFee, adjustment);
+      const adjustmentChanged = !adjustment.manualCharge.equals(locked.manualCharge) || !adjustment.discount.equals(locked.discount);
+      if (canonicalCheckout && (!itemsUnchanged || adjustmentChanged || !subtotal.equals(locked.subtotal))) {
+        throw new ConflictException({ code: 'CANONICAL_CHECKOUT_COMMERCIAL_CHANGE_BLOCKED' });
+      }
+      if (whatsappOrder && adjustmentChanged) {
+        throw new ConflictException({ code: 'WHATSAPP_COMMERCIAL_SNAPSHOT_CHANGE_BLOCKED' });
+      }
+      if (itemsUnchanged && !adjustmentChanged) {
         await this.auditService.log(
           {
             userId: actor.sub,
@@ -2262,6 +2561,8 @@ export class OrdersService {
             result: 'NO_OP',
             reasonCode: 'ORDER_ITEMS_UNCHANGED',
             newValues: dto,
+            idempotencyKey: adjustmentKey,
+            metadata: { payloadHash, revision: locked.revision },
           },
           tx,
         );
@@ -2274,19 +2575,22 @@ export class OrdersService {
         };
       }
 
-      const preservedDeliveryFee =
-        currentOrder.type === OrderTicketType.DELIVERY
-          ? new Prisma.Decimal(currentOrder.deliveryFee ?? 0)
-          : new Prisma.Decimal(0);
-      const subtotal = itemsSubtotal.add(preservedDeliveryFee);
+      if (!subtotal.greaterThan(0)) {
+        throw new BadRequestException('El ajuste no puede dejar la comanda sin importe cobrable.');
+      }
+
+      const kitchenProgress = !itemsUnchanged
+        ? await this.kitchenProgressAfterEdit(tx, locked, items, expectedRevision) : {};
 
       const result = await tx.orderTicket.updateMany({
         where: {
           id,
-          ...(dto.expectedRevision === undefined ? {} : { revision: dto.expectedRevision }),
+          revision: expectedRevision,
         },
         data: {
           subtotal,
+          manualCharge: adjustment.manualCharge,
+          discount: adjustment.discount,
           deliveryAddressNormalized:
             currentOrder.type === OrderTicketType.DELIVERY ? currentOrder.deliveryAddressNormalized ?? null : null,
           deliveryLatitude:
@@ -2330,6 +2634,7 @@ export class OrdersService {
           deliveryCustomerId:
             currentOrder.type === OrderTicketType.DELIVERY ? currentOrder.deliveryCustomerId ?? null : null,
           ...(access.shouldAssign ? this.getWaiterAssignmentSnapshot(actor) : {}),
+          ...kitchenProgress,
           revision: {
             increment: 1,
           },
@@ -2342,20 +2647,23 @@ export class OrdersService {
         );
       }
 
-      await tx.orderTicketItem.deleteMany({
-        where: { orderTicketId: id },
-      });
+      if (!itemsUnchanged) {
+        await tx.orderTicketItem.deleteMany({
+          where: { orderTicketId: id },
+        });
 
-      await tx.orderTicketItem.createMany({
-        data: items.map((item) => ({
-          orderTicketId: id,
-          productId: item.productId,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          totalPrice: item.totalPrice,
-          notes: item.notes,
-        })),
-      });
+        await tx.orderTicketItem.createMany({
+          data: items.map((item) => ({
+            orderTicketId: id,
+            productId: item.productId,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            totalPrice: item.totalPrice,
+            notes: item.notes,
+            modifiersSnapshot: item.modifiersSnapshot,
+          })),
+        });
+      }
 
       const updatedOrder = await tx.orderTicket.findUniqueOrThrow({
           where: { id },
@@ -2370,19 +2678,25 @@ export class OrdersService {
           entity: 'order_ticket',
           entityId: id,
           oldValues: {
-            subtotal: current.subtotal,
-            revision: current.revision,
+            subtotal: toNumber(locked.subtotal),
+            revision: locked.revision,
+            manualCharge: toNumber(locked.manualCharge),
+            discount: toNumber(locked.discount),
           },
           newValues: {
-            subtotal: updatedOrder.subtotal,
+            subtotal: toNumber(updatedOrder.subtotal),
             revision: updatedOrder.revision,
             items: dto.items,
+            manualCharge: toNumber(adjustment.manualCharge),
+            discount: toNumber(adjustment.discount),
           },
+          idempotencyKey: adjustmentKey,
+          metadata: { payloadHash, revision: updatedOrder.revision },
         },
         tx,
       );
 
-      await this.auditItemPriceOverrides(tx, actor, id, priceOverrides);
+      if (!itemsUnchanged) await this.auditItemPriceOverrides(tx, actor, id, priceOverrides);
 
       let receiptVersion: number | null = null;
       if (updatedOrder.type === OrderTicketType.DELIVERY) {
@@ -2403,10 +2717,10 @@ export class OrdersService {
             module: 'orders',
             entity: 'order_ticket',
             entityId: id,
-            oldValues: { previousTotal: current.subtotal },
+            oldValues: { previousTotal: toNumber(locked.subtotal) },
             newValues: {
-              newTotal: updatedOrder.subtotal,
-              deliveryFee: updatedOrder.deliveryFee,
+              newTotal: toNumber(updatedOrder.subtotal),
+              deliveryFee: toNumber(updatedOrder.deliveryFee),
               receiptVersion,
               receiptRegenerated: true,
               message: 'Pedido actualizado. Nueva cuenta generada con total vigente.',
@@ -2425,8 +2739,8 @@ export class OrdersService {
             newValues: {
               receiptVersion,
               status: 'ACTIVE',
-              previousTotal: current.subtotal,
-              newTotal: updatedOrder.subtotal,
+              previousTotal: toNumber(locked.subtotal),
+              newTotal: toNumber(updatedOrder.subtotal),
             },
           },
           tx,
@@ -2465,6 +2779,18 @@ export class OrdersService {
     return canViewOrderCost(actor.permissions) ? updated : this.stripOrderItemsCost(updated);
   }
 
+  private assertWaiterReceiptContext(receipt: { userId: string; orderTicket: {
+    id: string; tableId: string | null; cashSessionId: string;
+  } }, dto: SyncWaiterOrderDto, actor: AuthUser) {
+    if (receipt.userId !== actor.sub || receipt.orderTicket.tableId !== dto.tableId ||
+      (dto.orderId && receipt.orderTicket.id !== dto.orderId)) {
+      throw new ConflictException({ code: 'WAITER_SYNC_RECEIPT_CONTEXT_MISMATCH' });
+    }
+    if (dto.expectedCashSessionId && receipt.orderTicket.cashSessionId !== dto.expectedCashSessionId) {
+      throw new ConflictException({ code: 'WAITER_CASH_SESSION_CHANGED' });
+    }
+  }
+
   async syncWaiterOrder(dto: SyncWaiterOrderDto, actor: AuthUser) {
     const cachedReceipt = await this.prisma.waiterOrderSyncReceipt.findUnique({
       where: { clientMutationId: dto.clientMutationId },
@@ -2476,9 +2802,7 @@ export class OrdersService {
     });
 
     if (cachedReceipt) {
-      if (cachedReceipt.userId !== actor.sub) {
-        throw new ConflictException('La operación pendiente pertenece a otra sesión.');
-      }
+      this.assertWaiterReceiptContext(cachedReceipt, dto, actor);
 
       // A73 (CRITICAL, blind red-team finding): same gate as the fresh-write paths below — an
       // idempotent replay must not leak `costPrice` any more than the original write did.
@@ -2488,6 +2812,9 @@ export class OrdersService {
     }
 
     const session = await this.getCurrentCashSession();
+    if (dto.expectedCashSessionId && dto.expectedCashSessionId !== session.id) {
+      throw new ConflictException({ code: 'WAITER_CASH_SESSION_CHANGED' });
+    }
 
     try {
       const result = await this.prisma.$transaction(async (tx) => {
@@ -2501,11 +2828,19 @@ export class OrdersService {
         });
 
         if (existingReceipt) {
-          if (existingReceipt.userId !== actor.sub) {
-            throw new ConflictException('La operación pendiente pertenece a otra sesión.');
-          }
+          this.assertWaiterReceiptContext(existingReceipt, dto, actor);
 
           return { order: existingReceipt.orderTicket, action: 'SYNC_IDEMPOTENT' as const };
+        }
+
+        if (dto.expectedCashSessionId) {
+          // Closing cash updates the same row. Hold its shared lock through the
+          // write so a verified C1 operation can never be applied under C2.
+          const lockedCash = await tx.$queryRawUnsafe<Array<{ id: string; status: CashSessionStatus }>>(
+            'SELECT id, status FROM cash_sessions WHERE id = $1 FOR SHARE', dto.expectedCashSessionId);
+          if (lockedCash[0]?.id !== session.id || lockedCash[0]?.status !== CashSessionStatus.OPEN) {
+            throw new ConflictException({ code: 'WAITER_CASH_SESSION_CHANGED' });
+          }
         }
 
         let current = dto.orderId
@@ -2526,6 +2861,10 @@ export class OrdersService {
               },
             })
           : null;
+
+        if (dto.orderId && !current) {
+          throw new NotFoundException({ code: 'WAITER_ORDER_NOT_FOUND' });
+        }
 
         if (!current) {
           current = await tx.orderTicket.findFirst({
@@ -2552,10 +2891,49 @@ export class OrdersService {
           });
         }
 
+        const observedRevision = dto.expectedRevision ?? current?.revision;
+        if (current) {
+          await tx.$queryRawUnsafe('SELECT id FROM order_tickets WHERE id = $1 FOR UPDATE', current.id);
+          current = await tx.orderTicket.findUniqueOrThrow({
+            where: { id: current.id },
+            include: {
+              table: true,
+              createdBy: { select: { fullName: true } },
+              assignedWaiter: { select: { fullName: true } },
+            },
+          });
+          if (dto.expectedCashSessionId && current.cashSessionId !== dto.expectedCashSessionId) {
+            throw new ConflictException({ code: 'WAITER_CASH_SESSION_CHANGED' });
+          }
+          if (dto.expectedCashSessionId && (!dto.orderId || current.tableId !== dto.tableId)) {
+            throw new ConflictException({ code: 'WAITER_TABLE_WORKSPACE_CHANGED' });
+          }
+          if (await tx.orderCheckout.findUnique({ where: { orderTicketId: current.id }, select: { id: true } })) {
+            throw new ConflictException({ code: 'CANONICAL_CHECKOUT_COMMERCIAL_CHANGE_BLOCKED' });
+          }
+          if (observedRevision === undefined || current.revision !== observedRevision) {
+            const receipt = await tx.waiterOrderSyncReceipt.findUnique({ where: { clientMutationId: dto.clientMutationId } });
+            if (receipt?.userId === actor.sub && receipt.orderTicketId === current.id) {
+              return { order: await tx.orderTicket.findUniqueOrThrow({ where: { id: current.id }, include: orderInclude }),
+                action: 'SYNC_IDEMPOTENT' as const };
+            }
+            throw new ConflictException({ code: 'STALE_ORDER_REVISION' });
+          }
+        }
+        const persistedItems = current ? await tx.orderTicketItem.findMany({ where: { orderTicketId: current.id } }) : undefined;
         const { items, priceOverrides } = await this.buildOrderItems(tx, dto.items, {
           trustProvidedUnitPrice: this.isPrivilegedOrderOperator(actor),
+          existingItems: persistedItems,
         });
-        const subtotal = items.reduce((acc, item) => acc.add(item.totalPrice), new Prisma.Decimal(0));
+        const productsSubtotal = items.reduce((acc, item) => acc.add(item.totalPrice), new Prisma.Decimal(0));
+        const inputsUnchanged = current && persistedItems && this.areCommercialItemsEqual(persistedItems, items);
+        const subtotal = current && inputsUnchanged ? current.subtotal : calculateOrderTotal(productsSubtotal, new Prisma.Decimal(0), {
+          manualCharge: current?.manualCharge ?? new Prisma.Decimal(0),
+          discount: current?.discount ?? new Prisma.Decimal(0),
+        });
+        if (!inputsUnchanged && !subtotal.greaterThan(0)) {
+          throw new BadRequestException('La comanda debe conservar un importe cobrable.');
+        }
 
         if (current) {
           if (
@@ -2570,15 +2948,18 @@ export class OrdersService {
           const table = await this.resolveTableForOrder(tx, dto.tableId, OrderTicketType.DINE_IN, current.id);
           await this.tablesService.assertWaiterCanOperateTable(actor, table?.id, tx);
           const nextStatus = (dto.status as OrderTicketStatus | undefined) ?? current.status;
+          const kitchenProgress: { status?: OrderTicketStatus; servedAt?: null; kitchenPendingSince?: Date | null } = !inputsUnchanged
+            ? await this.kitchenProgressAfterEdit(tx, current, items, observedRevision) : {};
           this.assertKitchenStatusIsNotChangedOutsideKitchenAuthority(
             current.status,
-            dto.status as OrderTicketStatus | undefined,
+            current.status === OrderTicketStatus.SERVED && kitchenProgress.status === OrderTicketStatus.OPEN
+              && dto.status === 'OPEN' ? undefined : dto.status as OrderTicketStatus | undefined,
           );
 
           const result = await tx.orderTicket.updateMany({
             where: {
               id: current.id,
-              ...(dto.expectedRevision === undefined ? {} : { revision: dto.expectedRevision }),
+              revision: observedRevision,
             },
             data: {
               type: OrderTicketType.DINE_IN,
@@ -2591,6 +2972,7 @@ export class OrdersService {
               servedAt:
                 nextStatus === OrderTicketStatus.SERVED && !current.servedAt ? new Date() : undefined,
               ...(access.shouldAssign ? this.getWaiterAssignmentSnapshot(actor) : {}),
+              ...kitchenProgress,
               revision: {
                 increment: 1,
               },
@@ -2603,20 +2985,23 @@ export class OrdersService {
             );
           }
 
-          await tx.orderTicketItem.deleteMany({
-            where: { orderTicketId: current.id },
-          });
+          if (!inputsUnchanged) {
+            await tx.orderTicketItem.deleteMany({
+              where: { orderTicketId: current.id },
+            });
 
-          await tx.orderTicketItem.createMany({
-            data: items.map((item) => ({
-              orderTicketId: current!.id,
-              productId: item.productId,
-              quantity: item.quantity,
-              unitPrice: item.unitPrice,
-              totalPrice: item.totalPrice,
-              notes: item.notes,
-            })),
-          });
+            await tx.orderTicketItem.createMany({
+              data: items.map((item) => ({
+                orderTicketId: current!.id,
+                productId: item.productId,
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                totalPrice: item.totalPrice,
+                notes: item.notes,
+                modifiersSnapshot: item.modifiersSnapshot,
+              })),
+            });
+          }
 
           const order = await tx.orderTicket.findUniqueOrThrow({
             where: { id: current.id },
@@ -2651,6 +3036,7 @@ export class OrdersService {
         }
         const order = await tx.orderTicket.create({
           data: {
+            kitchenServedSnapshot: captureKitchenServedSnapshot([]),
             number: await this.generateOrderNumber(tx, OrderTicketType.DINE_IN),
             type: OrderTicketType.DINE_IN,
             status: (dto.status as OrderTicketStatus | undefined) ?? OrderTicketStatus.OPEN,
@@ -2766,6 +3152,7 @@ export class OrdersService {
             },
           },
         });
+        this.assertWaiterReceiptContext(receipt, dto, actor);
         return canViewOrderCost(actor.permissions)
           ? receipt.orderTicket
           : this.stripOrderItemsCost(receipt.orderTicket);
@@ -3455,93 +3842,108 @@ export class OrdersService {
   }
 
   async checkout(id: string, dto: CheckoutOrderTicketDto, actorId: string, viewerPermissions?: string[]) {
-    const current = await this.prisma.orderTicket.findUnique({
-      where: { id },
-      include: {
-        table: true,
-        items: true,
-        orderCheckout: {
-          include: {
-            paymentIntents: {
-              where: { status: PaymentIntentStatus.SUCCEEDED },
-              orderBy: { completedAt: 'desc' },
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe('SELECT id FROM order_tickets WHERE id = $1 FOR UPDATE', id);
+      const current = await tx.orderTicket.findUnique({
+        where: { id },
+        include: {
+          table: true,
+          items: true,
+          orderCheckout: {
+            include: {
+              paymentIntents: {
+                where: { status: PaymentIntentStatus.SUCCEEDED },
+                orderBy: { completedAt: 'desc' },
+              },
             },
           },
         },
-      },
-    });
+      });
 
-    if (!current) {
-      throw new NotFoundException('No se encontró la comanda.');
-    }
-
-    if (
-      current.status === OrderTicketStatus.PAID ||
-      current.status === OrderTicketStatus.CANCELLED
-    ) {
-      throw new BadRequestException('La comanda ya está cerrada.');
-    }
-
-    if (!current.items.length) {
-      throw new BadRequestException('La comanda no tiene productos.');
-    }
-
-    const session = await this.prisma.cashSession.findFirst({
-      where: {
-        id: current.cashSessionId,
-        status: CashSessionStatus.OPEN,
-      },
-    });
-
-    if (!session) {
-      throw new BadRequestException('La sesión de caja asociada a esta comanda ya no está abierta.');
-    }
-
-    this.assertDeliveryCheckoutAllowed(current);
-
-    const canonicalPaymentIntent = current.orderCheckout?.paymentPreference === 'ONLINE'
-      ? current.orderCheckout.paymentIntents[0] ?? null
-      : null;
-    if (current.orderCheckout?.paymentPreference === 'ONLINE') {
-      if (
-        current.orderCheckout.paymentIntents.length !== 1 ||
-        !canonicalPaymentIntent ||
-        !canonicalPaymentIntent.amount.equals(current.subtotal) ||
-        canonicalPaymentIntent.currency !== 'COP'
-      ) {
-        throw new ConflictException({ code: 'CANONICAL_PAYMENT_NOT_VERIFIED' });
+      if (!current) {
+        throw new NotFoundException('No se encontró la comanda.');
       }
-    }
 
-    const salePayload: CreateSaleDto = {
-      baseSubtotal: dto.baseSubtotal,
-      channel: this.mapOrderTypeToSaleChannel(current.type),
-      tableLabel: current.table?.label ?? undefined,
-      deliveryReference: current.deliveryReference ?? undefined,
-      customerName: current.customerName ?? undefined,
-      customerPhone: current.customerPhone ?? undefined,
-      deliveryFee: toNumber(current.deliveryFee ?? 0),
-      deliveryFeeSuggested: current.deliveryFeeSuggested != null ? toNumber(current.deliveryFeeSuggested) : undefined,
-      deliveryFeeEdited: current.deliveryFeeEdited ?? false,
-      deliveryFeeEditReason: current.deliveryFeeEditReason ?? undefined,
-      deliveryDistanceKm: current.deliveryDistanceKm != null ? toNumber(current.deliveryDistanceKm) : undefined,
-      deliveryZoneLabel: current.deliveryZoneLabel ?? undefined,
-      deliveryPricingBreakdown: current.deliveryPricingBreakdown ?? undefined,
-      deliveryCalculationVersion: current.deliveryCalculationVersion ?? undefined,
-      notes: dto.notes?.trim() || current.notes || undefined,
-      items: current.items.map((item) => ({
-        productId: item.productId,
-        quantity: toNumber(item.quantity),
-        unitPrice: toNumber(item.unitPrice),
-        notes: item.notes ?? undefined,
-      })),
-      payments: dto.payments,
-    };
+      if (
+        current.status === OrderTicketStatus.PAID ||
+        current.status === OrderTicketStatus.CANCELLED
+      ) {
+        throw new BadRequestException('La comanda ya está cerrada.');
+      }
 
-    const result = await this.prisma.$transaction(async (tx) => {
+      if (!current.items.length) {
+        throw new BadRequestException('La comanda no tiene productos.');
+      }
+
+      if (dto.expectedRevision !== undefined && current.revision !== dto.expectedRevision) {
+        throw new ConflictException('La comanda cambió. Recárgala antes de cobrar.');
+      }
+      const productsSubtotal = current.items.reduce((sum, item) => sum.add(item.totalPrice), new Prisma.Decimal(0));
+      if (!calculateOrderTotal(productsSubtotal, current.deliveryFee, current).equals(current.subtotal)) {
+        throw new ConflictException({ code: 'FINANCIAL_REVIEW_REQUIRED' });
+      }
+      if (current.orderCheckout && (!current.orderCheckout.total.equals(current.subtotal) ||
+        ['FINANCIAL_REVIEW_REQUIRED', 'CANCELLED', 'EXPIRED'].includes(current.orderCheckout.status))) {
+        throw new ConflictException({ code: 'CANONICAL_CHECKOUT_COMMERCIAL_CHANGE_BLOCKED' });
+      }
+
+      const session = await tx.cashSession.findFirst({
+        where: {
+          id: current.cashSessionId,
+          status: CashSessionStatus.OPEN,
+        },
+      });
+
+      if (!session) {
+        throw new BadRequestException('La sesión de caja asociada a esta comanda ya no está abierta.');
+      }
+
+      this.assertDeliveryCheckoutAllowed(current);
+
+      const canonicalPaymentIntent = current.orderCheckout?.paymentPreference === 'ONLINE'
+        ? current.orderCheckout.paymentIntents[0] ?? null
+        : null;
+      if (current.orderCheckout?.paymentPreference === 'ONLINE') {
+        if (
+          current.orderCheckout.paymentIntents.length !== 1 ||
+          !canonicalPaymentIntent ||
+          !canonicalPaymentIntent.amount.equals(current.subtotal) ||
+          canonicalPaymentIntent.currency !== 'COP'
+        ) {
+          throw new ConflictException({ code: 'CANONICAL_PAYMENT_NOT_VERIFIED' });
+        }
+      }
+
+      const salePayload: CreateSaleDto = {
+        baseSubtotal: dto.baseSubtotal,
+        channel: this.mapOrderTypeToSaleChannel(current.type),
+        tableLabel: current.table?.label ?? undefined,
+        deliveryReference: current.deliveryReference ?? undefined,
+        customerName: current.customerName ?? undefined,
+        customerPhone: current.customerPhone ?? undefined,
+        deliveryFee: toNumber(current.deliveryFee ?? 0),
+        deliveryFeeSuggested: current.deliveryFeeSuggested != null ? toNumber(current.deliveryFeeSuggested) : undefined,
+        deliveryFeeEdited: current.deliveryFeeEdited ?? false,
+        deliveryFeeEditReason: current.deliveryFeeEditReason ?? undefined,
+        deliveryDistanceKm: current.deliveryDistanceKm != null ? toNumber(current.deliveryDistanceKm) : undefined,
+        deliveryZoneLabel: current.deliveryZoneLabel ?? undefined,
+        deliveryPricingBreakdown: current.deliveryPricingBreakdown ?? undefined,
+        deliveryCalculationVersion: current.deliveryCalculationVersion ?? undefined,
+        notes: dto.notes?.trim() || current.notes || undefined,
+        items: current.items.map((item) => ({
+          productId: item.productId,
+          quantity: toNumber(item.quantity),
+          unitPrice: toNumber(item.unitPrice),
+          notes: item.notes ?? undefined,
+        })),
+        payments: dto.payments,
+      };
+
       const sale = await this.salesService.createInTransaction(tx, salePayload, actorId, session.id, {
         orderTicketId: current.id,
         paymentIntentId: canonicalPaymentIntent?.id,
+        orderAdjustment: { manualCharge: current.manualCharge, discount: current.discount },
+        orderItemTotals: current.items.map((item) => item.totalPrice),
       });
 
       if (current.type === OrderTicketType.DELIVERY) {
@@ -3660,7 +4062,7 @@ export class OrdersService {
   }
 
   async reopen(id: string, dto: ReopenOrderTicketDto, actorId: string, viewerPermissions?: string[]) {
-    const reason = dto.reason.trim();
+    const reason = requireRecoveryReason(dto.reason);
 
     const current = await this.prisma.orderTicket.findUnique({
       where: { id },
@@ -3721,18 +4123,24 @@ export class OrdersService {
       const lockedOrder = await tx.orderTicket.findUnique({
         where: { id },
         select: {
+          ...recoveryFinancialEvidenceSelect,
           status: true,
           sale: {
-            select: { status: true },
+            select: { id: true, status: true },
           },
         },
       });
       if (!lockedOrder || lockedOrder.status !== OrderTicketStatus.PAID) {
         throw new BadRequestException('Solo una comanda ya cobrada se puede reabrir.');
       }
+      assertRecoveryFinancialEvidence(lockedOrder);
       if (!lockedOrder.sale || lockedOrder.sale.status !== SaleStatus.PAID) {
         throw new BadRequestException('La comanda no tiene una venta pagada activa para revertir.');
       }
+      if (lockedOrder.sale.id !== currentSale.id) {
+        throw new ConflictException('La venta vinculada cambió. Recarga la comanda antes de reabrir.');
+      }
+      await assertRecoverySaleCycle(tx, id, lockedOrder.sale.id, dto.expectedSaleId);
 
       const session = await tx.cashSession.findFirst({
         where: {
@@ -3875,6 +4283,7 @@ export class OrdersService {
       throw new BadRequestException('Las comandas en mesa requieren una mesa asignada.');
     }
 
+    await tx.$queryRawUnsafe('SELECT id FROM dining_tables WHERE id = $1 FOR UPDATE', tableId);
     const table = await tx.diningTable.findUnique({
       where: { id: tableId },
       include: {
@@ -3932,8 +4341,8 @@ export class OrdersService {
    * `deliveryFeeEdited`/`deliveryFeeEditReason` audit pattern used for delivery-fee overrides.
    *
    * `trustProvidedUnitPrice`:
-   *  - `false` (waiter, or any non-privileged role): `item.unitPrice` is ALWAYS ignored;
-   *    `product.salePrice` is the sole source of truth for the persisted/charged price.
+   *  - `false` (waiter, or any non-privileged role): client `item.unitPrice` is ignored;
+   *    keep an existing server-approved snapshot, or use the catalog for a new product.
    *  - `true` (admin/cashier/supervisor via `create`/`replaceItems`/`syncWaiterOrder`, OR the
    *    internal `createFromCanonicalCheckout` call whose `itemSnapshots` are already
    *    server-derived from `product.persistedPrice` by SOFIA's commercial authority, never raw
@@ -3948,7 +4357,17 @@ export class OrdersService {
       notes?: string;
       modifiersSnapshot?: Prisma.InputJsonValue;
     }>,
-    options: { trustProvidedUnitPrice: boolean },
+    options: {
+      trustProvidedUnitPrice: boolean;
+      existingItems?: Array<{
+        productId: string;
+        quantity: Prisma.Decimal;
+        unitPrice: Prisma.Decimal;
+        totalPrice: Prisma.Decimal;
+        notes: string | null;
+        modifiersSnapshot?: Prisma.JsonValue;
+      }>;
+    },
   ) {
     const result: Array<{
       productId: string;
@@ -3983,8 +4402,28 @@ export class OrdersService {
         options.trustProvidedUnitPrice && item.unitPrice !== undefined && item.unitPrice !== null
           ? toDecimal(item.unitPrice)
           : null;
-      const unitPrice = providedUnitPrice ?? catalogUnitPrice;
-      const totalPrice = quantity.mul(unitPrice);
+      const candidates = options.existingItems?.filter((existing) => existing.productId === item.productId) ?? [];
+      const matching = candidates.filter((existing) => (existing.notes ?? '').trim() === (item.notes ?? '').trim());
+      if (new Set(matching.map(kitchenPreparationKey)).size > 1) {
+        throw new ConflictException({ code: 'KITCHEN_PREPARATION_VARIANT_REQUIRES_REVIEW' });
+      }
+      let persisted = matching.length === 1 ? matching[0] : candidates.length === 1 ? candidates[0] : undefined;
+      if (matching.length > 1 && matching.every(line => line.unitPrice.equals(matching[0]!.unitPrice))) {
+        persisted = { ...matching[0]!,
+          quantity: matching.reduce((sum, line) => sum.add(line.quantity), new Prisma.Decimal(0)),
+          totalPrice: matching.reduce((sum, line) => sum.add(line.totalPrice), new Prisma.Decimal(0)),
+        };
+      }
+      if (!options.trustProvidedUnitPrice && candidates.length > 1 && !persisted) {
+        throw new ConflictException({ code: 'FINANCIAL_REVIEW_REQUIRED' });
+      }
+      const unitPrice = providedUnitPrice ?? persisted?.unitPrice ?? catalogUnitPrice;
+      assertMoney(unitPrice);
+      if (!quantity.isFinite() || !quantity.greaterThan(0) || quantity.decimalPlaces() > 3) {
+        throw new BadRequestException('La cantidad debe ser positiva y tener como máximo tres decimales.');
+      }
+      const totalPrice = persisted && quantity.equals(persisted.quantity) && unitPrice.equals(persisted.unitPrice)
+        ? persisted.totalPrice : quantity.mul(unitPrice).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
       if (providedUnitPrice && !providedUnitPrice.equals(catalogUnitPrice)) {
         priceOverrides.push({
@@ -4008,8 +4447,8 @@ export class OrdersService {
         quantity,
         unitPrice,
         totalPrice,
-        notes: item.notes,
-        modifiersSnapshot: item.modifiersSnapshot,
+        notes: item.notes === undefined ? persisted?.notes ?? undefined : item.notes,
+        modifiersSnapshot: item.modifiersSnapshot ?? (persisted?.modifiersSnapshot ?? matching[0]?.modifiersSnapshot) as Prisma.InputJsonValue | undefined,
       });
     }
 
@@ -4104,6 +4543,7 @@ export class OrdersService {
       number: string;
       type: OrderTicketType;
       status: OrderTicketStatus;
+      subtotal: Prisma.Decimal;
       customerName: string | null;
       customerPhone: string | null;
       deliveryReference: string | null;
@@ -4185,8 +4625,7 @@ export class OrdersService {
         entityId: updatedOrder.id,
         oldValues: {
           locationPresent: Boolean(order.deliveryLatitude && order.deliveryLongitude),
-          subtotal: order.items.reduce((sum, item) => sum.add(item.totalPrice), new Prisma.Decimal(0))
-            .add(order.deliveryFee ?? 0),
+          subtotal: order.subtotal,
           deliveryFee: order.deliveryFee,
         },
         newValues: {

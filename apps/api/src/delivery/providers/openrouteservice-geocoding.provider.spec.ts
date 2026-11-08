@@ -32,6 +32,47 @@ describe('OpenRouteServiceGeocodingProvider', () => {
     expect(result.matchQuality).toBe('EXACT');
   });
 
+  it('uses the current settings focus and suppresses a stale constructor focus', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        features: [{ geometry: { coordinates: [-76.542, 3.258] }, properties: { label: 'Destino', confidence: 0.9 } }],
+      }),
+    } as Response);
+    global.fetch = fetchMock;
+    const provider = new OpenRouteServiceGeocodingProvider(3000, 'test-key', undefined, {
+      latitude: 3.2606,
+      longitude: -76.5397,
+    });
+
+    await provider.geocodeAddress({
+      addressText: 'Destino, Jamundí',
+      focus: { latitude: 3.2546323, longitude: -76.5565635 },
+    });
+
+    const url = new URL(fetchMock.mock.calls[0]![0] as string);
+    expect(url.searchParams.get('focus.point.lat')).toBe('3.2546323');
+    expect(url.searchParams.get('focus.point.lon')).toBe('-76.5565635');
+  });
+
+  it('does not resurrect the constructor focus when settings explicitly clear the origin', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ features: [] }),
+    } as Response);
+    global.fetch = fetchMock;
+    const provider = new OpenRouteServiceGeocodingProvider(3000, 'test-key', undefined, {
+      latitude: 3.2606,
+      longitude: -76.5397,
+    });
+
+    await provider.geocodeAddress({ addressText: 'Destino, Jamundí', focus: null });
+
+    const url = new URL(fetchMock.mock.calls[0]![0] as string);
+    expect(url.searchParams.has('focus.point.lat')).toBe(false);
+    expect(url.searchParams.has('focus.point.lon')).toBe(false);
+  });
+
   it('marks close results as ambiguous', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,

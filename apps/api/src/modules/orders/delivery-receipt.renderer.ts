@@ -1,6 +1,8 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import PDFDocument from 'pdfkit';
+import type { SaleStatus } from '@prisma/client';
+import type { ReceiptOperator } from './receipt-operator';
 
 /**
  * Renderer puro de la cuenta de domicilio (térmica 58 mm, impresión negra).
@@ -20,7 +22,11 @@ export type DeliveryReceiptRenderData = {
   businessName: string;
   businessAddress?: string | null;
   businessPhone?: string | null;
+  businessTaxId?: string | null;
+  businessEmail?: string | null;
+  paperWidthMm?: 58 | 80;
   receiptFooter?: string | null;
+  operator?: ReceiptOperator | null;
   updated: boolean;
   orderNumber: string;
   version: number;
@@ -33,14 +39,28 @@ export type DeliveryReceiptRenderData = {
   items: DeliveryReceiptItem[];
   itemsSubtotal: number;
   deliveryFee: number;
+  manualCharge?: number;
+  discount?: number;
   total: number;
   qrBuffer?: Buffer | null;
   logoBuffer?: Buffer | null;
 };
 
+export type SaleReceiptRenderData = Omit<DeliveryReceiptRenderData,
+  'updated' | 'orderNumber' | 'version' | 'paymentMethodLabel' | 'paymentTarget'> & {
+  documentNumber: string;
+  channelLabel: string;
+  referenceLabel?: string | null;
+  customerPhone?: string | null;
+  saleStatus: SaleStatus;
+  basis: 'ITEMS' | 'LEGACY_BASE' | 'RECORDED_REVIEW';
+  baseSubtotal: number;
+  referenceProductsSubtotal?: number;
+  payments: Array<{ name: string; amount: number; receivedAmount?: number | null; changeAmount?: number | null }>;
+};
+
 const PAGE_WIDTH = 58 * 2.83465; // 58 mm térmico
 const MARGIN = 11;
-const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 const BLACK = '#000000';
 const PLACEHOLDER_BUSINESS_ADDRESSES = new Set(['bogota, colombia', 'bogotá, colombia']);
 const PLACEHOLDER_BUSINESS_PHONE_DIGITS = new Set(['573000000000', '3000000000']);
@@ -82,7 +102,8 @@ function formatCop(value: number): string {
   return new Intl.NumberFormat('es-CO', {
     style: 'currency',
     currency: 'COP',
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
 }
 
@@ -144,25 +165,50 @@ function isMissingFileError(error: unknown): boolean {
 }
 
 export async function renderDeliveryReceiptPdf(data: DeliveryReceiptRenderData): Promise<Buffer> {
+  return renderReceiptPdf(data);
+}
+
+export async function renderSaleReceiptPdf(sale: SaleReceiptRenderData): Promise<Buffer> {
+  return renderReceiptPdf({ ...sale, orderNumber: sale.documentNumber, version: 0, updated: false }, sale);
+}
+
+async function renderReceiptPdf(data: DeliveryReceiptRenderData, sale?: SaleReceiptRenderData): Promise<Buffer> {
+  const pageWidth = data.paperWidthMm === 80 ? 80 * 2.83465 : PAGE_WIDTH;
   /* Página única alta: el papel térmico es continuo, no debe haber saltos. */
-  const measure = new PDFDocument({ size: [PAGE_WIDTH, 4000], margin: MARGIN });
-  const estimatedHeight = layoutReceipt(measure, data, true);
+  const measure = new PDFDocument({ size: [pageWidth, 4000], margin: MARGIN });
+  // Measure text without drawing/paginating: native text() resets y at a page break.
+  measure.text = ((text: string, xOrOptions?: number | PDFKit.Mixins.TextOptions,
+    yOrOptions?: number | PDFKit.Mixins.TextOptions, options?: PDFKit.Mixins.TextOptions) => {
+    const x = typeof xOrOptions === 'number' ? xOrOptions : measure.x;
+    const y = typeof yOrOptions === 'number' ? yOrOptions : measure.y;
+    const opts = typeof xOrOptions === 'object' ? xOrOptions
+      : typeof yOrOptions === 'object' ? yOrOptions : options ?? {};
+    measure.x = x;
+    measure.y = y;
+    const height = measure.heightOfString(text, opts);
+    measure.y = opts.lineBreak === false ? y : y + height;
+    if (opts.lineBreak === false) measure.x = x + measure.widthOfString(text, opts);
+    return measure;
+  }) as PDFKit.PDFDocument['text'];
+  measure.resume();
+  const estimatedHeight = layoutReceipt(measure, data, true, sale);
   measure.end();
 
   const document = new PDFDocument({
-    size: [PAGE_WIDTH, Math.max(360, estimatedHeight + 26)],
+    size: [pageWidth, Math.max(360, estimatedHeight + 26)],
     margin: MARGIN,
   });
   const chunks: Buffer[] = [];
   document.on('data', (chunk) => chunks.push(chunk));
-  layoutReceipt(document, data, false);
+  layoutReceipt(document, data, false, sale);
   document.end();
   return await new Promise<Buffer>((resolve) => {
     document.on('end', () => resolve(Buffer.concat(chunks)));
   });
 }
 
-function layoutReceipt(doc: PDFKit.PDFDocument, data: DeliveryReceiptRenderData, measureOnly: boolean): number {
+function layoutReceipt(doc: PDFKit.PDFDocument, data: DeliveryReceiptRenderData, measureOnly: boolean, sale?: SaleReceiptRenderData): number {
+  const CONTENT_WIDTH = doc.page.width - MARGIN * 2;
   const logo = data.logoBuffer ?? loadBrandLogo();
   const businessAddress = normalizeReceiptBusinessAddress(data.businessAddress);
   const businessPhone = normalizeReceiptBusinessPhone(data.businessPhone);
@@ -184,32 +230,33 @@ function layoutReceipt(doc: PDFKit.PDFDocument, data: DeliveryReceiptRenderData,
   }
 
   doc.font('Helvetica-Bold').fontSize(8.4).text(
-    data.updated ? 'CUENTA ACTUALIZADA DE DOMICILIO' : 'CUENTA DE DOMICILIO',
+    sale ? 'COMPROBANTE OPERATIVO POS' : data.updated ? 'CUENTA ACTUALIZADA DE DOMICILIO' : 'CUENTA DE DOMICILIO',
     MARGIN,
     doc.y + 1,
     { width: CONTENT_WIDTH, align: 'center', characterSpacing: 0.3 },
   );
-
-  if (businessAddress || businessPhone) {
-    doc.font('Helvetica').fontSize(6.4);
-    if (businessAddress) {
-      doc.text(businessAddress, MARGIN, doc.y + 2, { width: CONTENT_WIDTH, align: 'center' });
-    }
-    if (businessPhone) {
-      doc.text(businessPhone, MARGIN, doc.y + 1, { width: CONTENT_WIDTH, align: 'center' });
-    }
-  }
 
   doc.moveDown(0.5);
   rule(doc, measureOnly);
 
   /* ---- Datos del pedido ---- */
   doc.moveDown(0.4);
-  metaRow(doc, 'Pedido', sanitizeForReceipt(data.orderNumber), true);
-  metaRow(doc, 'Versión', `VERSIÓN ${data.version}`, true);
-  metaRow(doc, 'Estado', 'VIGENTE', true);
+  metaRow(doc, sale ? 'Comprobante' : 'Pedido', sanitizeForReceipt(data.orderNumber), true);
+  if (sale) {
+    metaRow(doc, 'Canal', sanitizeForReceipt(sale.channelLabel));
+    metaRow(doc, 'Estado', ({ PAID: 'Venta registrada', PENDING: 'PENDIENTE',
+      CANCELLED: 'ANULADO', REFUNDED: 'REEMBOLSADO' })[sale.saleStatus], true);
+    if (sale.referenceLabel) metaRow(doc, 'Referencia', sanitizeForReceipt(sale.referenceLabel));
+  } else {
+    metaRow(doc, 'Versión', `VERSIÓN ${data.version}`, true);
+    metaRow(doc, 'Estado', 'VIGENTE', true);
+  }
   metaRow(doc, 'Fecha', formatDateTime(data.generatedAt));
+  if (data.operator && sanitizeForReceipt(data.operator.name)) {
+    metaRow(doc, data.operator.label, sanitizeForReceipt(data.operator.name));
+  }
   if (data.customerName) metaRow(doc, 'Cliente', sanitizeForReceipt(data.customerName));
+  if (sale?.customerPhone) metaRow(doc, 'Telefono', sanitizeForReceipt(sale.customerPhone));
   if (data.deliveryReference) metaRow(doc, 'Dirección', sanitizeForReceipt(data.deliveryReference));
   if (data.notes) metaRow(doc, 'Referencia', sanitizeForReceipt(data.notes));
   if (data.paymentMethodLabel) {
@@ -255,9 +302,22 @@ function layoutReceipt(doc: PDFKit.PDFDocument, data: DeliveryReceiptRenderData,
   rule(doc, measureOnly);
 
   /* ---- Totales ---- */
+  const manualCharge = data.manualCharge ?? 0;
+  const discount = data.discount ?? 0;
   doc.moveDown(0.4);
-  metaRow(doc, 'Subtotal productos', formatCop(data.itemsSubtotal));
-  metaRow(doc, 'Tarifa de domicilio', formatCop(data.deliveryFee));
+  metaRow(doc, sale && sale.basis !== 'ITEMS' ? 'Subtotal base registrado' : 'Subtotal productos',
+    formatCop(sale?.referenceProductsSubtotal ?? data.itemsSubtotal));
+  if (!sale || data.deliveryFee > 0) metaRow(doc, 'Tarifa de domicilio', formatCop(data.deliveryFee));
+  if (manualCharge > 0) metaRow(doc, 'Recargo manual', formatCop(manualCharge));
+  if (discount > 0) metaRow(doc, 'Descuento', formatCop(-discount));
+  if (sale?.basis === 'LEGACY_BASE') {
+    doc.moveDown(0.3);
+    doc.font('Helvetica').fontSize(6.3).text('El descuento ya esta incluido en los precios del detalle.', MARGIN, doc.y, { width: CONTENT_WIDTH });
+  }
+  if (sale?.basis === 'RECORDED_REVIEW') {
+    doc.moveDown(0.3);
+    doc.font('Helvetica-Bold').fontSize(6.3).text('Importes registrados: diferencia con el detalle pendiente de revision.', MARGIN, doc.y, { width: CONTENT_WIDTH });
+  }
 
   doc.moveDown(0.3);
   rule(doc, measureOnly, 1.4);
@@ -265,7 +325,7 @@ function layoutReceipt(doc: PDFKit.PDFDocument, data: DeliveryReceiptRenderData,
 
   const totalY = doc.y;
   doc.font('Helvetica-Bold').fontSize(8.8);
-  doc.text('TOTAL A PAGAR', MARGIN, totalY + 1, { width: CONTENT_WIDTH * 0.56, lineBreak: false });
+  doc.text(sale ? 'TOTAL' : 'TOTAL A PAGAR', MARGIN, totalY + 1, { width: CONTENT_WIDTH * 0.56, lineBreak: false });
   doc.fontSize(10.2).text(formatCop(data.total), MARGIN + CONTENT_WIDTH * 0.56, totalY, {
     width: CONTENT_WIDTH * 0.44,
     align: 'right',
@@ -275,6 +335,17 @@ function layoutReceipt(doc: PDFKit.PDFDocument, data: DeliveryReceiptRenderData,
   rule(doc, measureOnly, 1.4);
 
   /* ---- Notas logísticas ---- */
+  if (sale) {
+    doc.moveDown(0.4);
+    doc.font('Helvetica-Bold').fontSize(7).text('PAGOS', MARGIN, doc.y, { width: CONTENT_WIDTH });
+    for (const payment of sale.payments) {
+      metaRow(doc, sanitizeForReceipt(payment.name), formatCop(payment.amount));
+      if (payment.receivedAmount != null && payment.receivedAmount !== payment.amount) {
+        metaRow(doc, 'Recibido', formatCop(payment.receivedAmount));
+      }
+      if (payment.changeAmount != null && payment.changeAmount > 0) metaRow(doc, 'Cambio', formatCop(payment.changeAmount));
+    }
+  } else {
   doc.moveDown(0.5);
   doc.font('Helvetica').fontSize(6.3).text(
     'La tarifa de domicilio corresponde al valor calculado por el sistema para esta orden.',
@@ -296,6 +367,7 @@ function layoutReceipt(doc: PDFKit.PDFDocument, data: DeliveryReceiptRenderData,
       doc.y,
       { width: CONTENT_WIDTH, align: 'center' },
     );
+  }
   }
 
   /* ---- QR de contacto ---- */
@@ -319,26 +391,39 @@ function layoutReceipt(doc: PDFKit.PDFDocument, data: DeliveryReceiptRenderData,
     width: CONTENT_WIDTH,
     align: 'center',
   });
+  doc.moveDown(0.4);
+  rule(doc, measureOnly);
+  const contacts = [
+    data.businessTaxId ? `NIT: ${sanitizeForReceipt(data.businessTaxId)}` : '',
+    sanitizeForReceipt(data.businessEmail), businessAddress,
+    businessPhone ? `Domicilios: ${businessPhone}` : '',
+  ].filter(Boolean);
+  for (const line of contacts) {
+    doc.font('Helvetica').fontSize(6.3).text(line, MARGIN, doc.y + 2, { width: CONTENT_WIDTH, align: 'center' });
+  }
 
   return doc.y;
 }
 
 function metaRow(doc: PDFKit.PDFDocument, label: string, value: string, bold = false) {
+  const CONTENT_WIDTH = doc.page.width - MARGIN * 2;
   const labelWidth = CONTENT_WIDTH * 0.42;
   const valueWidth = CONTENT_WIDTH * 0.58;
   const rowY = doc.y;
-  doc.font('Helvetica').fontSize(6.8).text(label, MARGIN, rowY, { width: labelWidth });
+  doc.font('Helvetica').fontSize(6.8);
+  const labelHeight = doc.heightOfString(label, { width: labelWidth });
+  doc.text(label, MARGIN, rowY, { width: labelWidth });
   doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(6.8);
   const valueHeight = doc.heightOfString(value, { width: valueWidth });
   doc.text(value, MARGIN + labelWidth, rowY, { width: valueWidth, align: 'right' });
-  doc.y = rowY + Math.max(valueHeight, 8.4);
+  doc.y = rowY + Math.max(labelHeight, valueHeight, 8.4);
 }
 
 function rule(doc: PDFKit.PDFDocument, measureOnly: boolean, thickness = 0.7) {
   if (!measureOnly) {
     doc
       .moveTo(MARGIN, doc.y)
-      .lineTo(MARGIN + CONTENT_WIDTH, doc.y)
+      .lineTo(doc.page.width - MARGIN, doc.y)
       .lineWidth(thickness)
       .strokeColor(BLACK)
       .stroke();

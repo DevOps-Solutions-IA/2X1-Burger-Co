@@ -836,6 +836,7 @@ model Sale {
   deliveryCalculationVersion String?         @map("delivery_calculation_version")
   customerName               String?
   subtotal                   Decimal         @default(0) @db.Decimal(12, 2)
+  manualCharge               Decimal         @default(0) @map("manual_charge") @db.Decimal(12, 2)
   tax                        Decimal         @default(0) @db.Decimal(12, 2)
   discount                   Decimal         @default(0) @db.Decimal(12, 2)
   total                      Decimal         @default(0) @db.Decimal(12, 2)
@@ -1194,8 +1195,12 @@ model OrderTicket {
   deliveryIssueAt              DateTime?                @map("delivery_issue_at")
   notes                        String?
   subtotal                     Decimal                  @default(0) @db.Decimal(12, 2)
+  manualCharge                 Decimal                  @default(0) @map("manual_charge") @db.Decimal(12, 2)
+  discount                     Decimal                  @default(0) @db.Decimal(12, 2)
   openedAt                     DateTime                 @default(now())
   servedAt                     DateTime?
+  kitchenServedSnapshot        Json?                    @map("kitchen_served_snapshot")
+  kitchenPendingSince          DateTime?                @map("kitchen_pending_since")
   paidAt                       DateTime?
   cancelledAt                  DateTime?
   createdAt                    DateTime                 @default(now())
@@ -1874,26 +1879,26 @@ model SofiaCommercialRuleEvent {
 }
 
 model SofiaAutoSafeDecisionEvent {
-  id                     String               @id @default(cuid())
-  conversationId         String?              @map("conversation_id")
-  customerMemoryId       String?              @map("customer_memory_id")
-  promptVersionId        String?              @map("prompt_version_id")
+  id                     String                    @id @default(cuid())
+  conversationId         String?                   @map("conversation_id")
+  customerMemoryId       String?                   @map("customer_memory_id")
+  promptVersionId        String?                   @map("prompt_version_id")
   status                 String
-  riskLevel              String               @map("risk_level")
-  approved               Boolean              @default(false)
-  shouldSend             Boolean              @default(false) @map("should_send")
-  reasonCodesJson        Json                 @map("reason_codes_json")
-  blockingReasonsJson    Json?                @map("blocking_reasons_json")
-  warningsJson           Json?                @map("warnings_json")
-  inputSummaryJson       Json?                @map("input_summary_json")
-  outputSummaryJson      Json?                @map("output_summary_json")
-  safetyGuardSummaryJson Json?                @map("safety_guard_summary_json")
-  finalReplyPreview      String?              @map("final_reply_preview")
-  channelMode            String?              @map("channel_mode")
-  isSandbox              Boolean              @default(true) @map("is_sandbox")
-  createdAt              DateTime             @default(now()) @map("created_at")
-  customerMemory         SofiaCustomerMemory? @relation(fields: [customerMemoryId], references: [id], onDelete: SetNull)
-  promptVersion          SofiaPromptVersion?  @relation(fields: [promptVersionId], references: [id], onDelete: SetNull)
+  riskLevel              String                    @map("risk_level")
+  approved               Boolean                   @default(false)
+  shouldSend             Boolean                   @default(false) @map("should_send")
+  reasonCodesJson        Json                      @map("reason_codes_json")
+  blockingReasonsJson    Json?                     @map("blocking_reasons_json")
+  warningsJson           Json?                     @map("warnings_json")
+  inputSummaryJson       Json?                     @map("input_summary_json")
+  outputSummaryJson      Json?                     @map("output_summary_json")
+  safetyGuardSummaryJson Json?                     @map("safety_guard_summary_json")
+  finalReplyPreview      String?                   @map("final_reply_preview")
+  channelMode            String?                   @map("channel_mode")
+  isSandbox              Boolean                   @default(true) @map("is_sandbox")
+  createdAt              DateTime                  @default(now()) @map("created_at")
+  customerMemory         SofiaCustomerMemory?      @relation(fields: [customerMemoryId], references: [id], onDelete: SetNull)
+  promptVersion          SofiaPromptVersion?       @relation(fields: [promptVersionId], references: [id], onDelete: SetNull)
   outboundMessages       WhatsappOutboundMessage[]
 
   @@index([conversationId, createdAt])
@@ -2025,38 +2030,38 @@ model WhatsappInboundEvent {
 }
 
 model WhatsappOutboundMessage {
-  id                    String                       @id @default(cuid())
-  conversationId        String                       @map("conversation_id")
-  inboundMessageId      String?                      @map("inbound_message_id")
-  provider              String
-  providerMessageId     String?                      @map("provider_message_id")
-  localMessageId        String                       @unique @map("local_message_id")
-  body                  String
-  mediaUrl              String?                      @map("media_url")
-  status                String                       @default("QUEUED")
-  attempts              Int                          @default(0)
-  nextRetryAt           DateTime?                    @map("next_retry_at")
-  lastError             String?                      @map("last_error")
-  idempotencyKey        String                       @unique @map("idempotency_key")
-  createdAt             DateTime                     @default(now()) @map("created_at")
-  sentAt                DateTime?                    @map("sent_at")
-  approvedById          String?                      @map("approved_by_id")
-  approvedAt            DateTime?                    @map("approved_at")
-  rawPayload            Json?                        @map("raw_payload")
-  accountId             String?                      @map("account_id")
-  secureCommandId       String?                      @unique @map("secure_command_id")
-  recipientIdentityHash String?                      @map("recipient_identity_hash")
-  purpose               String?                      @map("purpose")
-  unknownResult         Boolean                      @default(false) @map("unknown_result")
-  autoSafeDecisionEventId String?                    @map("auto_safe_decision_event_id")
-  conversation          WhatsappConversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  inboundMessage        WhatsappMessage?             @relation(fields: [inboundMessageId], references: [id], onDelete: SetNull)
-  approvedBy            User?                        @relation("WhatsappOutboundApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
-  account               WhatsappProviderAccount?     @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  secureCommand         SofiaCommand?                @relation(fields: [secureCommandId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  autoSafeDecisionEvent SofiaAutoSafeDecisionEvent?  @relation(fields: [autoSafeDecisionEventId], references: [id], onDelete: SetNull)
-  statusEvents          WhatsappMessageStatusEvent[]
-  notificationIntent    NotificationIntent?
+  id                      String                       @id @default(cuid())
+  conversationId          String                       @map("conversation_id")
+  inboundMessageId        String?                      @map("inbound_message_id")
+  provider                String
+  providerMessageId       String?                      @map("provider_message_id")
+  localMessageId          String                       @unique @map("local_message_id")
+  body                    String
+  mediaUrl                String?                      @map("media_url")
+  status                  String                       @default("QUEUED")
+  attempts                Int                          @default(0)
+  nextRetryAt             DateTime?                    @map("next_retry_at")
+  lastError               String?                      @map("last_error")
+  idempotencyKey          String                       @unique @map("idempotency_key")
+  createdAt               DateTime                     @default(now()) @map("created_at")
+  sentAt                  DateTime?                    @map("sent_at")
+  approvedById            String?                      @map("approved_by_id")
+  approvedAt              DateTime?                    @map("approved_at")
+  rawPayload              Json?                        @map("raw_payload")
+  accountId               String?                      @map("account_id")
+  secureCommandId         String?                      @unique @map("secure_command_id")
+  recipientIdentityHash   String?                      @map("recipient_identity_hash")
+  purpose                 String?                      @map("purpose")
+  unknownResult           Boolean                      @default(false) @map("unknown_result")
+  autoSafeDecisionEventId String?                      @map("auto_safe_decision_event_id")
+  conversation            WhatsappConversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  inboundMessage          WhatsappMessage?             @relation(fields: [inboundMessageId], references: [id], onDelete: SetNull)
+  approvedBy              User?                        @relation("WhatsappOutboundApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  account                 WhatsappProviderAccount?     @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  secureCommand           SofiaCommand?                @relation(fields: [secureCommandId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  autoSafeDecisionEvent   SofiaAutoSafeDecisionEvent?  @relation(fields: [autoSafeDecisionEventId], references: [id], onDelete: SetNull)
+  statusEvents            WhatsappMessageStatusEvent[]
+  notificationIntent      NotificationIntent?
 
   @@index([conversationId, createdAt])
   @@index([inboundMessageId])

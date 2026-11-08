@@ -2,7 +2,8 @@
 
 import { ReceiptText, ShoppingCart, Store, WalletCards } from 'lucide-react';
 import { MetricCard } from '@/components/ui/metric-card';
-import { formatCurrency, formatNumber } from '@/lib/format';
+import { formatNumber } from '@/lib/format';
+import { formatMoney as formatCurrency } from '@/lib/money-format';
 
 type PosOperationalMetricsProps = {
   isCashOpen: boolean;

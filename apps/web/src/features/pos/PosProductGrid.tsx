@@ -2,7 +2,8 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatCurrency, formatNumber } from '@/lib/format';
+import { formatNumber } from '@/lib/format';
+import { formatMoney as formatCurrency } from '@/lib/money-format';
 import type { Product } from './pos.types';
 
 export function PosProductGrid({

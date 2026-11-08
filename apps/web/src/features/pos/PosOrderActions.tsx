@@ -3,7 +3,7 @@
 import { useState, type ComponentProps } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
-import { formatCurrency } from '@/lib/format';
+import { formatMoney as formatCurrency } from '@/lib/money-format';
 
 export function CancelOrderButton({
   disabled,

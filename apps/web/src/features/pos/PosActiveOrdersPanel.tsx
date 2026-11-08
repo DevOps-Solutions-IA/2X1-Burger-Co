@@ -4,8 +4,10 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatCurrency, formatDateTime } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
+import { formatMoney as formatCurrency } from '@/lib/money-format';
 import { getOperationalOrderDisplayCode } from '@/lib/order-display';
+import type { KitchenTvOrder } from '@/features/kitchen/kitchen-queue';
 import { getOrderTypeVisual, orderStatusLabels } from './pos.helpers';
 import type { ActiveOrder, OrderStatus } from './pos.types';
 
@@ -40,25 +42,41 @@ export function PosActiveOrdersPanel({
   isLoading,
   activeOrderId,
   onSelectOrder,
+  pendingServiceOrders = [],
+  onSelectPaidOrder,
+  serviceQueueUnavailable = false,
 }: {
   orders: ActiveOrder[] | undefined;
   isLoading: boolean;
   activeOrderId: string | null;
   onSelectOrder: (order: ActiveOrder) => void;
+  pendingServiceOrders?: KitchenTvOrder[];
+  onSelectPaidOrder?: (orderId: string) => void;
+  serviceQueueUnavailable?: boolean;
 }) {
+  const seen = new Set(orders?.map(order => order.id));
+  const paidOrders = pendingServiceOrders.filter(order => {
+    if (order.status !== 'PAID' || order.servedAt || seen.has(order.id)) return false;
+    seen.add(order.id);
+    return true;
+  });
+  const count = (orders?.length ?? 0) + paidOrders.length;
   return (
     <Card data-testid="pos-open-orders">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold lg:text-[1.12rem]">Pedidos abiertos</h2>
           <p className="mt-1 text-[13px] leading-6 text-stone-500">
-            {Number(orders?.length ?? 0) > 10
+            {count > 10
               ? 'Las comandas siguen disponibles con scroll interno.'
               : 'Retoma o cobra una comanda sin perder el contexto del POS.'}
           </p>
         </div>
-        <Badge tone="default">{orders?.length ?? 0}</Badge>
+        <Badge tone="default">{count}</Badge>
       </div>
+      {serviceQueueUnavailable ? <p role="alert" className="mt-3 text-sm font-semibold text-danger">
+        No se pudo actualizar el estado de entrega de las comandas pagadas. Verifica la comanda antes de servir.
+      </p> : null}
 
       <div className="hide-scrollbar mt-6 max-h-[54rem] overflow-y-auto pr-1">
         <div className="grid gap-3 lg:grid-cols-2">
@@ -68,7 +86,7 @@ export function PosActiveOrdersPanel({
               ))
             : null}
 
-          {!isLoading && !orders?.length ? (
+          {!isLoading && count === 0 ? (
             <div className="lg:col-span-2">
               <EmptyState
                 title="No hay pedidos abiertos ahora."
@@ -147,6 +165,27 @@ export function PosActiveOrdersPanel({
             </button>
               );
             })()
+          ))}
+          {paidOrders.map(order => (
+            <button key={order.id} type="button" onClick={() => onSelectPaidOrder?.(order.id)}
+              disabled={!onSelectPaidOrder}
+              data-testid={`order-card-${order.number.toLowerCase()}`}
+              aria-pressed={activeOrderId === order.id}
+              className={`flex min-h-[9.5rem] min-w-0 flex-col rounded-[1.5rem] border p-4 text-left transition ${
+                activeOrderId === order.id
+                  ? 'border-brand-400 bg-brand-50 shadow-[0_8px_24px_rgba(255,159,28,0.12)]'
+                  : 'border-stone-200 bg-white hover:border-brand-300 hover:shadow-soft'
+              }`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-bold text-ink">{order.number}</p>
+                  <span className={getOrderTypeVisual(order.type).pillClass}>{getOrderTypeVisual(order.type).label}</span>
+                  {order.table ? <p className="mt-1 text-[13px] font-bold text-ink">{order.table.label}</p> : null}
+                </div>
+                <Badge tone="success">Pagada</Badge>
+              </div>
+              <p className="mt-auto pt-4 text-[12px] text-stone-500">Pendiente de servir</p>
+            </button>
           ))}
         </div>
       </div>

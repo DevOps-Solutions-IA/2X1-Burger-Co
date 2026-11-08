@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { formatCurrency } from '@/lib/format';
+import { formatMoney as formatCurrency } from '@/lib/money-format';
 import type {
   DeliveryLocationSuggestion,
   DeliveryPricingEstimate,
@@ -111,7 +111,7 @@ export function PosDeliveryPanel({
                   </span>
                 ) : null}
               </div>
-              <p className="mt-2 text-[13px] font-semibold leading-5 text-stone-600 truncate" data-testid="pos-delivery-message">
+              <p className="mt-2 break-words text-[13px] font-semibold leading-5 text-stone-600" data-testid="pos-delivery-message">
                 {deliveryVisualState.message}
               </p>
               {deliveryPrimaryWarning ? (

@@ -19,6 +19,7 @@ export interface DeliveryWorkflowSnapshot {
   version: number;
   fulfillment: OrderTicketType;
   orderStatus: OrderTicketStatus;
+  servedAt?: Date | null;
   hasAssignedRider: boolean;
   assignedRiderId: string | null;
 }

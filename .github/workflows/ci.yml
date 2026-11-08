@@ -348,6 +348,12 @@ jobs:
         # step must keep running on every CI build — removing it would let the
         # unsafe fail-by-accident behavior regress silently.
         run: bash infra/scripts/__tests__/wait-for-postgres.test.sh
+      - name: POS adjustment integrity (isolated job-local database)
+        run: |
+          node --test infra/testing/pos-adjustment-ci.test.mjs infra/testing/pos-adjustment-migration40.test.mjs
+          node infra/testing/pos-adjustment-ci.mjs
+          pnpm --dir apps/web exec node --test tests/*.test.mjs
+          pnpm --dir apps/api exec tsx --test ../web/src/lib/thermal-receipt.test.ts
       - name: Generate CycloneDX SBOM
         run: SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD) node infra/release/generate-sbom.mjs --output .release/sbom.cdx.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -7,6 +7,7 @@ import { fetchJsonWithTimeout } from './providers/provider-http';
 import { GoogleGeocodingProvider } from './providers/google-geocoding.provider';
 import type { DeliveryLocationResolveResult, DeliveryLocationSuggestion } from './providers/provider-types';
 import { matchLocalZone } from './providers/local-zone-match';
+import { DeliveryOriginSettingsService } from './providers/delivery-origin-settings.service';
 
 const PLACE_SEARCH_TTL_SECONDS = 7 * 24 * 60 * 60;
 const PLACE_DETAILS_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -29,6 +30,7 @@ export class DeliveryLocationService {
   constructor(
     @Optional() private readonly cache?: PrismaExternalCache,
     @Optional() private readonly providerUsage?: DeliveryProviderUsageService,
+    @Optional() private readonly originSettings?: DeliveryOriginSettingsService,
   ) {}
 
   async search(input: {
@@ -52,6 +54,8 @@ export class DeliveryLocationService {
       return { suggestions: [], warnings: ['EXTERNAL_PROVIDERS_DISABLED'] };
     }
 
+    const origin = await this.originSettings?.resolve();
+
     const cacheEntry: ExternalCacheLookup = {
       provider: 'google',
       cacheType: 'PLACE_SEARCH',
@@ -61,6 +65,7 @@ export class DeliveryLocationService {
         normalizeCachePart(input.city || 'Jamundí'),
         normalizeCachePart(input.state || 'Valle del Cauca'),
         normalizeCachePart(input.country || 'Colombia'),
+        origin?.configured ? `origin:${origin.latitude!.toFixed(5)}:${origin.longitude!.toFixed(5)}` : 'origin:missing',
       ].join(':'),
     };
     const cached = await this.readCache<DeliveryLocationSuggestion[]>(cacheEntry, warnings);
@@ -92,15 +97,14 @@ export class DeliveryLocationService {
             languageCode: 'es-CO',
             regionCode: 'CO',
             pageSize: 5,
-            locationBias: {
-              circle: {
-                center: {
-                  latitude: Number(process.env.DELIVERY_ORIGIN_LAT ?? 3.2606),
-                  longitude: Number(process.env.DELIVERY_ORIGIN_LNG ?? -76.5397),
+            ...(origin?.configured ? {
+              locationBias: {
+                circle: {
+                  center: { latitude: origin.latitude!, longitude: origin.longitude! },
+                  radius: 12000,
                 },
-                radius: 12000,
               },
-            },
+            } : {}),
           }),
         },
       );
@@ -170,13 +174,20 @@ export class DeliveryLocationService {
     }
 
     if (input.fallbackText?.trim()) {
-      return this.resolveByFallbackText(input.fallbackText.trim(), warnings);
+      const origin = await this.originSettings?.resolve();
+      return this.resolveByFallbackText(input.fallbackText.trim(), warnings, origin?.configured
+        ? { latitude: origin.latitude!, longitude: origin.longitude! }
+        : null);
     }
 
     return blockedResolve(['DESTINATION_MISSING']);
   }
 
-  private async resolveByFallbackText(fallbackText: string, warnings: Set<string>) {
+  private async resolveByFallbackText(
+    fallbackText: string,
+    warnings: Set<string>,
+    focus: { latitude: number; longitude: number } | null,
+  ) {
     try {
       const quota = await this.beforeGoogleCall('geocoding');
       quota.warnings.forEach((warning) => warnings.add(warning));
@@ -187,6 +198,7 @@ export class DeliveryLocationService {
         city: 'Jamundí',
         state: 'Valle del Cauca',
         country: 'Colombia',
+        focus,
       });
       if (result.latitude == null || result.longitude == null || result.confidence === 'LOW') {
         return blockedResolve(['GEOCODING_NOT_FOUND']);
@@ -209,11 +221,14 @@ export class DeliveryLocationService {
   }
 
   private googlePlacesEnabled() {
-    return process.env.DELIVERY_PLACES_PROVIDER === 'google' && process.env.DELIVERY_GOOGLE_PLACES_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY);
+    return process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
+      process.env.DELIVERY_PLACES_PROVIDER === 'google' &&
+      process.env.DELIVERY_GOOGLE_PLACES_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY);
   }
 
   private googleResolveEnabled() {
-    return process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY);
+    return process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
+      process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY);
   }
 
   private apiKeyOrThrow() {

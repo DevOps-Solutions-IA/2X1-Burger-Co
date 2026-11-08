@@ -4,6 +4,18 @@ import { DeliveryWorkflowStatus, OrderTicketStatus, OrderTicketType } from '@pri
 
 export class ListOperationalOrdersDto {
   @IsOptional()
+  @IsIn(['tv'])
+  view?: 'tv';
+
+  @IsOptional()
+  @IsIn(['preparation'])
+  station?: 'preparation';
+
+  @IsOptional()
+  @IsIn(['complete'])
+  snapshot?: 'complete';
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
