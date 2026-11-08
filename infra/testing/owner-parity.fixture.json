@@ -709,10 +709,16 @@
   ],
   "exceptions": [
     {
+      "path": "tests/e2e/fixtures/pdf-observer.ts",
+      "classification": "BINARY_PDF_LENGTH_REGRESSION",
+      "reason": "Replaces newline-based binary slicing with the tested exact-length reader. Actual native PDF observation and mandatory readable financial-text assertion remain unchanged.",
+      "reviewedSha256": "04a181fd073e7aca217a84e07dc1e32b98747f3284d6795b4ab6ffe1b0f1d673"
+    },
+    {
       "path": ".github/workflows/ci.yml",
       "classification": "CI_COVERAGE_AND_RETENTION",
       "reason": "Released CI source: owner parity/source-identity guards, exact discovery of 36 owner regression suites including shared lock, writer fences, cash race and historical health tests; one-day release-bundle retention with unchanged recovery runbook. Added only the immutable patched container-base contract step.",
-      "reviewedSha256": "5ecb95c7453adc9bab375d5635714ced7d5bfce3e900468e9794e9b00f5129b7"
+      "reviewedSha256": "daf3e2d2680835c3ef4271f1929c06fdf1493cf01f2ea01e7a8e2e70383b1b61"
     },
     {
       "path": "apps/api/src/modules/cash-register/cash-register.service.ts",
@@ -830,6 +836,18 @@
     }
   ],
   "supplements": [
+    {
+      "path": "tests/e2e/fixtures/pdfkit-content.ts",
+      "classification": "BINARY_PDF_LENGTH_REGRESSION",
+      "reason": "Test-only reader uses exact direct or indirect stream lengths, preserving compressed trailing CR bytes and rejecting corrupt Flate content. No application runtime or financial assertion changed.",
+      "sha256": "c4811bc4db208fe26cdc117bc236678f2b40c52983f43d18c2f10eb6a46cf680"
+    },
+    {
+      "path": "tests/e2e/fixtures/pdfkit-content.test.ts",
+      "classification": "BINARY_PDF_LENGTH_REGRESSION",
+      "reason": "Eight deterministic regressions reproduce trailing CR truncation and cover exact indirect references, malformed lengths, corrupt compression and multiple pages without removing financial assertions.",
+      "sha256": "9fbeb3611f8ad72586c7872c37f08ad9546bc4bde0dd02fb6251c4a541b4bb11"
+    },
     {
       "path": "package.json",
       "classification": "SECURITY_DEPENDENCY_RECONCILIATION",

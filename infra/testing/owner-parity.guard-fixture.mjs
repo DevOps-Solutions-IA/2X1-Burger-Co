@@ -23,6 +23,7 @@ const exceptions = new Map([
   ['tests/e2e/ephemeral/kitchen-tv-served.spec.ts', 'E2E_OBSERVED_SOURCE_IDENTITY'],
   ['tests/e2e/ephemeral/pos-global-adjustment.spec.ts', 'E2E_OBSERVED_SOURCE_IDENTITY'],
   ['tests/e2e/ephemeral/pos-receipt-recovery-printer.spec.ts', 'E2E_OBSERVED_SOURCE_IDENTITY'],
+  ['tests/e2e/fixtures/pdf-observer.ts', 'BINARY_PDF_LENGTH_REGRESSION'],
 ]);
 
 const supplements = new Map([
@@ -39,6 +40,8 @@ const supplements = new Map([
   ['apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts', 'REGRESSION_TEST'],
   ['apps/api/src/modules/reports/reports.period-reconciliation.spec.ts', 'REGRESSION_TEST'],
   ['tests/e2e/fixtures/run-source-identity.test.ts', 'E2E_SOURCE_IDENTITY_REGRESSION'],
+  ['tests/e2e/fixtures/pdfkit-content.ts', 'BINARY_PDF_LENGTH_REGRESSION'],
+  ['tests/e2e/fixtures/pdfkit-content.test.ts', 'BINARY_PDF_LENGTH_REGRESSION'],
   ['infra/testing/run-ephemeral-e2e.sh', 'E2E_SOURCE_IDENTITY_AND_EVIDENCE'],
   ['docs/runbooks/ci-artifact-retention.md', 'CI_RETENTION_RECOVERY_RUNBOOK'],
   ['apps/api/src/modules/expenses/expenses.service.ts', 'ATOMIC_EXPENSE_AND_CASH_FENCE'],

@@ -1,16 +1,12 @@
-import { inflateSync } from 'node:zlib';
 import { expect, type Page } from '@playwright/test';
+import { readPdfKitContent } from './pdfkit-content';
 
 type PdfObservation = { url: string; blob: Blob };
 type ObservedWindow = Window & { __e2eReceiptPdf?: PdfObservation | null };
 
 // These receipts use PDFKit's built-in Helvetica fonts and hex-encoded content streams.
 export function extractPdfKitContent(pdf: Buffer) {
-  const drawing = [...pdf.toString('latin1').matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].flatMap(match => {
-    try { return [inflateSync(Buffer.from(match[1]!, 'latin1')).toString('latin1')]; }
-    catch { return []; }
-  }).filter(stream => stream.includes('BT')).join('');
-  const text = [...drawing.matchAll(/<([0-9a-f]+)>/gi)].map(part => Buffer.from(part[1]!, 'hex').toString('latin1')).join('');
+  const { drawing, text } = readPdfKitContent(pdf);
   expect(text, 'The actual PDF must contain readable PDFKit receipt text.').not.toBe('');
   return { drawing, text };
 }

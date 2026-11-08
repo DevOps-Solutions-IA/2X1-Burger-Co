@@ -79,6 +79,8 @@ jobs:
         run: pnpm test:e2e:typecheck
       - name: Ephemeral source identity guards (no runtime)
         run: pnpm --dir apps/api exec tsx --test ../../tests/e2e/fixtures/run-source-identity.test.ts
+      - name: Binary PDF receipt extraction regression
+        run: pnpm --dir apps/api exec tsx --test ../../tests/e2e/fixtures/pdfkit-content.test.ts
       - run: pnpm --filter @inventory-fastfood/api typecheck
       - run: pnpm --filter @inventory-fastfood/api build
       - run: pnpm --filter @inventory-fastfood/web typecheck
