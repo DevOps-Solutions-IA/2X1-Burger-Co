@@ -2,27 +2,31 @@ import { ConflictException, type INestApplication } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { requireOpenCashSession } from '../../common/utils/cash-session-lock.util';
 import { closeTestApp, createTestApp } from '../../tests/helpers/test-app';
+import { resetDatabase } from '../../tests/helpers/test-data';
 import { createGlobalAdjustmentActor, useGlobalAdjustmentTestDatabase }
   from '../../tests/helpers/global-adjustment.fixture';
 import { CashRegisterService } from './cash-register.service';
 
-const RACE_DATABASE = 'pos_global_adjustment_cash_race_20261108_test';
-
-describe('manual movement fences a stale OPEN read after cash close (isolated PostgreSQL, no reset)', () => {
+describe('manual movement fences a stale OPEN read after cash close (guarded isolated PostgreSQL)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let cash: CashRegisterService;
+  let databaseVerified = false;
 
   beforeAll(async () => {
     const databaseName = useGlobalAdjustmentTestDatabase();
-    if (databaseName !== RACE_DATABASE) throw new Error('This race test requires its dedicated cash-race database.');
     const testApp = await createTestApp();
     app = testApp.app; prisma = testApp.prisma;
     cash = app.get(CashRegisterService);
     const [database] = await prisma.$queryRaw<Array<{ name: string }>>`SELECT current_database() AS name`;
-    if (database?.name !== RACE_DATABASE) throw new Error('Cash-race database identity mismatch.');
+    if (database?.name !== databaseName) throw new Error('Cash-race database identity mismatch.');
+    databaseVerified = true;
   });
   afterAll(async () => closeTestApp(app));
+  beforeEach(async () => {
+    if (!databaseVerified) throw new Error('Fixture reset requires verified isolated database identity.');
+    await resetDatabase(prisma);
+  });
   afterEach(() => jest.restoreAllMocks());
 
   it('waits for a writer holding FOR SHARE and includes its committed income in closing and snapshot', async () => {

@@ -48,11 +48,14 @@ const supplements = new Map([
   ['apps/api/src/modules/health/migration-identity-forward-bridge.spec.ts', 'HISTORICAL_MIGRATION_FRONTIER_TEST'],
   ['apps/api/src/common/utils/cash-session-lock.util.ts', 'CANONICAL_CASH_SESSION_WRITE_FENCE'],
   ['apps/api/src/common/utils/cash-session-lock.util.spec.ts', 'REGRESSION_TEST'],
-  ['apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts', 'REGRESSION_TEST'],
+  ['apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts', 'PORTABLE_GUARDED_RACE_FIXTURE'],
   ['apps/api/src/modules/expenses/expenses.cash-session-fence.spec.ts', 'REGRESSION_TEST'],
   ['apps/api/src/modules/purchases/purchases.cash-session-fence.spec.ts', 'REGRESSION_TEST'],
   ['apps/api/src/modules/sales/sales.cash-session-fence.spec.ts', 'REGRESSION_TEST'],
   ['apps/api/src/modules/orders/orders.reopen-cash-fence.spec.ts', 'REGRESSION_TEST'],
+  ['infra/docker/Dockerfile.api', 'CONTAINER_OS_SECURITY_PATCH'],
+  ['infra/docker/Dockerfile.web', 'CONTAINER_OS_SECURITY_PATCH'],
+  ['infra/release/container-base-security.test.mjs', 'CONTAINER_OS_SECURITY_PATCH'],
 ]);
 
 // Explicit exact-path policy, never globs. Counts follow the reviewed list, not observed drift.

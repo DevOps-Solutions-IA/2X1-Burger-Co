@@ -130,7 +130,8 @@ test('all owner test files remain mandatory and cannot be emptied under an excep
 
 test('every explicit supplemental regression test is mandatory, not exempted from existence checks', () => {
   const paths = Object.entries(reviewPolicy.supplements)
-    .filter(([, classification]) => classification === 'REGRESSION_TEST')
+    .filter(([, classification]) => classification === 'REGRESSION_TEST' ||
+      classification === 'PORTABLE_GUARDED_RACE_FIXTURE')
     .map(([path]) => path);
   assert.ok(paths.length > 0);
   for (const path of paths) {
@@ -138,6 +139,26 @@ test('every explicit supplemental regression test is mandatory, not exempted fro
     bytes.delete(path);
     assert.ok(inspectParity(snapshot, read).failures.some(entry =>
       entry.path === path && entry.code === 'MISSING_OR_UNREADABLE'), path);
+  }
+});
+
+test('container OS security patches pin exactly both Dockerfiles and their required contract', () => {
+  const paths = Object.entries(reviewPolicy.supplements)
+    .filter(([, classification]) => classification === 'CONTAINER_OS_SECURITY_PATCH')
+    .map(([path]) => path);
+  assert.deepEqual(paths, [
+    'infra/docker/Dockerfile.api',
+    'infra/docker/Dockerfile.web',
+    'infra/release/container-base-security.test.mjs',
+  ]);
+  for (const path of paths) {
+    const { snapshot, bytes, read } = isolatedTree();
+    bytes.delete(path);
+    assert.ok(inspectParity(snapshot, read).failures.some(entry =>
+      entry.path === path && entry.code === 'MISSING_OR_UNREADABLE'), path);
+    bytes.set(path, Buffer.from('unreviewed container security input'));
+    assert.ok(inspectParity(snapshot, read).failures.some(entry =>
+      entry.path === path && entry.code === 'HASH_MISMATCH'), path);
   }
 });
 

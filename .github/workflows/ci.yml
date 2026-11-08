@@ -53,6 +53,8 @@ jobs:
         run: ./infra/release/secret-scan.sh
       - name: Patched Zod and login resolver compatibility
         run: node --test infra/testing/zod-form-resolver-compatibility.test.mjs
+      - name: Immutable patched container base contract
+        run: node --test infra/release/container-base-security.test.mjs
       - name: Owner parity coverage guard
         # Required contract supplied by the owner-parity sidecar; missing is a failure.
         run: node --test infra/testing/owner-parity.test.mjs

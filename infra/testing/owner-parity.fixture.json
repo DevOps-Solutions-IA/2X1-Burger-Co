@@ -711,8 +711,8 @@
     {
       "path": ".github/workflows/ci.yml",
       "classification": "CI_COVERAGE_AND_RETENTION",
-      "reason": "Released CI source: owner parity/source-identity guards, exact discovery of 36 owner regression suites including shared lock, writer fences, cash race and historical health tests; one-day release-bundle retention with unchanged recovery runbook.",
-      "reviewedSha256": "a03a5eeea63fddf19f5c18bdfd07ef587d79d24b14d99e6c804f90b09ac2e9bf"
+      "reason": "Released CI source: owner parity/source-identity guards, exact discovery of 36 owner regression suites including shared lock, writer fences, cash race and historical health tests; one-day release-bundle retention with unchanged recovery runbook. Added only the immutable patched container-base contract step.",
+      "reviewedSha256": "5ecb95c7453adc9bab375d5635714ced7d5bfce3e900468e9794e9b00f5129b7"
     },
     {
       "path": "apps/api/src/modules/cash-register/cash-register.service.ts",
@@ -964,9 +964,9 @@
     },
     {
       "path": "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
-      "classification": "REGRESSION_TEST",
-      "reason": "Required released PG regression covers writer-first shared-lock inclusion in immutable close and close-first rejection of a paused stale manual writer. Explicit database identity is enforced; PG execution remains separate from source-parity evidence.",
-      "sha256": "eeb3b2396fe52f0bbd572fd438b6d719a83ef75098e93a388755ade32ca648e7"
+      "classification": "PORTABLE_GUARDED_RACE_FIXTURE",
+      "reason": "Released portable PG race fixture removes only the date-specific DB name restriction. The existing loopback/port/test-name guard remains mandatory; current_database must equal the guarded name before databaseVerified permits standard fixture reset. Both lock-order regressions remain required. No Prisma reset or source-parity claim of PG execution.",
+      "sha256": "90cdb8d599f81049208441bae4ff8dc87d945c3ffce50ebc39540485ea27ee23"
     },
     {
       "path": "apps/api/src/modules/expenses/expenses.cash-session-fence.spec.ts",
@@ -991,6 +991,24 @@
       "classification": "REGRESSION_TEST",
       "reason": "Required pure regressions keep the pre-lock OPEN read deliberately stale and run the real SQL fence before direct order reopen. Closed evidence prevents stock/cash/order/audit writes; OPEN reversal preserves its original cash binding.",
       "sha256": "894b75a897d838b856dc4e1f03af9f76991cce68be5618ccd282626aa2d39eda"
+    },
+    {
+      "path": "infra/docker/Dockerfile.api",
+      "classification": "CONTAINER_OS_SECURITY_PATCH",
+      "reason": "Only the two Node 22 / Alpine 3.24 FROM digests change to immutable index 0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 for the released OS patch. Existing build/runtime hardening is unchanged; fresh image scan is separate evidence.",
+      "sha256": "f61942a52326e2475a2a11eb6360f96db122dcb4aad358be8318979686ca5c47"
+    },
+    {
+      "path": "infra/docker/Dockerfile.web",
+      "classification": "CONTAINER_OS_SECURITY_PATCH",
+      "reason": "Only the two Node 22 / Alpine 3.24 FROM digests change to immutable index 0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 for the released OS patch. No application dependency, publication or normal runtime change is implied.",
+      "sha256": "ff74b5680005d8131e14f2264825f859af19884bb2da7bba600bbd06d1af805b"
+    },
+    {
+      "path": "infra/release/container-base-security.test.mjs",
+      "classification": "CONTAINER_OS_SECURITY_PATCH",
+      "reason": "Required pure contract pins the same reviewed immutable base for API/web builder/runtime stages and retains non-root, frozen-lockfile and npm-removal hardening checks. This source contract does not certify vulnerability scan results.",
+      "sha256": "4c02519e99294397717a2678282f05a9d5cc0f9a830c9f8af781d77e90f95077"
     }
   ]
 }
