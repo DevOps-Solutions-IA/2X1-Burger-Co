@@ -15,6 +15,7 @@ const kitchenTvOrderSchema = z.object({
   openedAt: timestamp,
   kitchenPendingSince: z.string().datetime({ offset: true }).nullable().optional(),
   kitchenRoundId: z.string().min(1).nullable().optional(),
+  preparationBlocked: z.enum(['KITCHEN_BASELINE_INVALID', 'KITCHEN_SERVED_QUANTITY_PROTECTED']).optional(),
   updatedAt: timestamp,
   notes: z.string().nullable(),
   table: z.object({ label: z.string() }).nullable(),
@@ -27,6 +28,9 @@ const kitchenTvOrderSchema = z.object({
     modifiersSnapshot: z.unknown(),
     product: z.object({ name: z.string(), code: z.string() }),
   })),
+}).refine(order => !order.preparationBlocked || order.items.length === 0, {
+  message: 'Una comanda bloqueada no puede incluir cantidades de preparacion.',
+  path: ['items'],
 });
 
 export type KitchenTvOrder = z.infer<typeof kitchenTvOrderSchema>;

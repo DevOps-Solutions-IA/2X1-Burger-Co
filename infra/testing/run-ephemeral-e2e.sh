@@ -8,7 +8,10 @@ RUN_ID="${EPHEMERAL_TEST_RUN_ID:-run-$(date -u +%Y%m%d%H%M%S)-$(openssl rand -he
 [[ "$RUN_ID" =~ ^[a-z0-9-]{8,64}$ ]] || { printf '[error] invalid run id\n' >&2; exit 2; }
 PROJECT="inventory-e2e-${RUN_ID}"
 RUN_ROOT="${EPHEMERAL_RUN_ROOT:-/tmp/inventory-ephemeral}/${RUN_ID}"
-EVIDENCE_DIR="${EPHEMERAL_EVIDENCE_ROOT:-$ROOT_DIR/.engineering/evidence/phase-2-3/runs}/${RUN_ID}"
+PUBLISHED_EVIDENCE_DIR="${EPHEMERAL_EVIDENCE_ROOT:-$ROOT_DIR/.engineering/evidence/phase-2-3/runs}/${RUN_ID}"
+# Keep generated evidence out of git status while source identity is under test.
+# Publish to the existing artifact path only after the guarded runtime stops.
+EVIDENCE_DIR="$RUN_ROOT/evidence"
 ENV_FILE="$RUN_ROOT/runtime.env"
 MANIFEST_FILE="$RUN_ROOT/release-manifest.json"
 COMPOSE_FILE="$ROOT_DIR/infra/testing/docker-compose.ephemeral.yml"
@@ -63,9 +66,12 @@ cleanup() {
   printf '{"composeDownExit":%s,"containers":%s,"volumes":%s,"networks":%s}\n' \
     "$compose_status" "$orphan_count" "$volume_count" "$network_count" >"$EVIDENCE_DIR/cleanup.json"
   rm -f "$ENV_FILE"
+  local evidence_status=0
+  mkdir -p "$PUBLISHED_EVIDENCE_DIR" && chmod 700 "$PUBLISHED_EVIDENCE_DIR" &&
+    cp -a "$EVIDENCE_DIR/." "$PUBLISHED_EVIDENCE_DIR/" || evidence_status=$?
   CLEANUP_DONE=true
   set -e
-  if (( compose_status != 0 || orphan_count != 0 || volume_count != 0 || network_count != 0 )); then
+  if (( compose_status != 0 || orphan_count != 0 || volume_count != 0 || network_count != 0 || evidence_status != 0 )); then
     printf '[error] cleanup failed for %s\n' "$RUN_ID" >&2
     return 1
   fi
@@ -80,7 +86,20 @@ on_exit() {
 }
 trap on_exit EXIT INT TERM
 
-HEAD_COMMIT="$(git rev-parse HEAD)"
+# Source identity is observed, never supplied by an override or fabricated from an artifact.
+read_source_identity() {
+  node <<'NODE'
+const { execFileSync } = require('node:child_process');
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+process.stdout.write(JSON.stringify({
+  head: git('rev-parse', 'HEAD'), sourceRoot: git('rev-parse', '--show-toplevel'),
+  branch: git('branch', '--show-current'), dirtyBuild: Boolean(git('status', '--porcelain')),
+}));
+NODE
+}
+SOURCE_IDENTITY_JSON="$(read_source_identity)"
+HEAD_COMMIT="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).head)' "$SOURCE_IDENTITY_JSON")"
+SOURCE_DIRTY_BUILD="$(node -e 'process.stdout.write(String(JSON.parse(process.argv[1]).dirtyBuild))' "$SOURCE_IDENTITY_JSON")"
 API_IMAGE="${EPHEMERAL_API_IMAGE:-}"
 WEB_IMAGE="${EPHEMERAL_WEB_IMAGE:-}"
 if [[ -z "$API_IMAGE" || -z "$WEB_IMAGE" ]]; then
@@ -151,9 +170,9 @@ EOF
 chmod 600 "$ENV_FILE" "$MANIFEST_FILE.original"
 chmod 644 "$MANIFEST_FILE"
 
-EXPECTED_DIRTY_BUILD="${EPHEMERAL_EXPECT_DIRTY_BUILD:-false}"
+EXPECTED_DIRTY_BUILD="${EPHEMERAL_EXPECT_DIRTY_BUILD:-$SOURCE_DIRTY_BUILD}"
 ACTUAL_DIRTY_BUILD="$(node -p "String(require('$MANIFEST_FILE').dirtyBuild)")"
-[[ "$ACTUAL_DIRTY_BUILD" == "$EXPECTED_DIRTY_BUILD" ]] || {
+[[ "$ACTUAL_DIRTY_BUILD" == "$SOURCE_DIRTY_BUILD" && "$EXPECTED_DIRTY_BUILD" == "$SOURCE_DIRTY_BUILD" ]] || {
   printf '[error] artifact dirty-build identity mismatch\n' >&2
   exit 5
 }
@@ -169,9 +188,20 @@ node --test infra/testing/db-guard.test.mjs >"$EVIDENCE_DIR/db-guard-tests.log"
 EPHEMERAL_RBAC_SOURCE_OUTPUT="$EVIDENCE_DIR/rbac-source-audit.json" \
   node infra/testing/rbac-source-audit.mjs >"$EVIDENCE_DIR/rbac-source-audit.log"
 
-cat >"$EVIDENCE_DIR/snapshot.json" <<EOF
-{"runId":"$RUN_ID","project":"$PROJECT","head":"$HEAD_COMMIT","apiImage":"$API_IMAGE","webImage":"$WEB_IMAGE","apiDigest":"$API_DIGEST","webDigest":"$WEB_DIGEST","ports":{"db":$DB_PORT,"api":$API_PORT,"web":$WEB_PORT},"operationalResourcesMounted":false,"realSessionsMounted":false,"externalProvidersEnabled":false}
-EOF
+[[ "$(read_source_identity)" == "$SOURCE_IDENTITY_JSON" ]] || {
+  printf '[error] source identity changed while preparing the run\n' >&2
+  exit 5
+}
+node - "$SOURCE_IDENTITY_JSON" "$EVIDENCE_DIR/snapshot.json" "$RUN_ID" "$PROJECT" \
+  "$API_IMAGE" "$WEB_IMAGE" "$API_DIGEST" "$WEB_DIGEST" "$DB_PORT" "$API_PORT" "$WEB_PORT" <<'NODE'
+const fs = require('node:fs');
+const [identity, output, runId, project, apiImage, webImage, apiDigest, webDigest, db, api, web] = process.argv.slice(2);
+fs.writeFileSync(output, JSON.stringify({
+  ...JSON.parse(identity), runId, project, apiImage, webImage, apiDigest, webDigest,
+  ports: { db: Number(db), api: Number(api), web: Number(web) },
+  operationalResourcesMounted: false, realSessionsMounted: false, externalProvidersEnabled: false,
+}) + '\n');
+NODE
 
 compose=(docker compose --project-name "$PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
 "${compose[@]}" config >"$EVIDENCE_DIR/compose-sanitized.yml"
@@ -350,4 +380,4 @@ EOF
 
 cleanup 0
 trap - EXIT INT TERM
-printf 'EPHEMERAL_RUN=%s STATUS=PASS EVIDENCE=%s\n' "$RUN_ID" "$EVIDENCE_DIR"
+printf 'EPHEMERAL_RUN=%s STATUS=PASS EVIDENCE=%s\n' "$RUN_ID" "$PUBLISHED_EVIDENCE_DIR"

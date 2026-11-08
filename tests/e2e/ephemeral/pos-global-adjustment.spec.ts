@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type APIRequestContext, type Page, type Response } from '@playwright/test';
 import { clearObservedPdf, extractPdfKitContent, observeNativePdfBlobs, readActualOpenedPdf } from '../fixtures/pdf-observer';
 
-// Run only inside the official ephemeral runner, using the dirty DEV artifacts.
+// Run only inside the official ephemeral runner, using artifacts matching its source identity.
 // No SQL writes, auth injection, response mocks, operational sessions or fixture resets.
 type Product = { id: string; code: string; name: string; salePrice: string | number };
 type Item = { productId: string; quantity: string | number; unitPrice: string | number; totalPrice: string | number };
@@ -21,6 +21,7 @@ type Line = { code: string; quantity: number; unitPrice: number; totalPrice: num
 type Financials = { products: number; charge: number; discount: number; total: number };
 type Session = { catalog: Product[]; cashMethodId: string; get: <T>(endpoint: string) => Promise<T> };
 type RunSnapshot = {
+  sourceRoot: string; branch: string; dirtyBuild: boolean;
   runId: string; project: string; head: string; ports: { api: number; web: number; db: number };
   operationalResourcesMounted: boolean; realSessionsMounted: boolean; externalProvidersEnabled: boolean;
 };
@@ -64,6 +65,12 @@ async function assertIsolatedRuntime(request: APIRequestContext, baseURL: string
   expect(snapshot.operationalResourcesMounted).toBe(false);
   expect(snapshot.realSessionsMounted).toBe(false);
   expect(snapshot.externalProvidersEnabled).toBe(false);
+  expect(execFileSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).trim()).toBe(snapshot.branch);
+  expect(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()).toBe(snapshot.head);
+  expect(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()).toBe(snapshot.sourceRoot);
+  expect(typeof snapshot.branch).toBe('string');
+  expect(typeof snapshot.dirtyBuild).toBe('boolean');
+  expect(Boolean(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim())).toBe(snapshot.dirtyBuild);
 
   const api = new URL(requiredEnv('EPHEMERAL_API_BASE_URL'));
   const web = new URL(requiredEnv('EPHEMERAL_WEB_BASE_URL'));
@@ -80,7 +87,7 @@ async function assertIsolatedRuntime(request: APIRequestContext, baseURL: string
   const manifest = await readJson<{ dirtyBuild: boolean; commitSha: string; buildId: string; environment: string }>(
     path.join(process.env.EPHEMERAL_RUN_ROOT ?? '/tmp/inventory-ephemeral', runId, 'release-manifest.json'),
   );
-  expect(manifest.dirtyBuild, 'Clean fallback artifacts do not contain this dirty POS implementation.').toBe(true);
+  expect(manifest.dirtyBuild, 'Artifact must match the actual run source clean/dirty state.').toBe(snapshot.dirtyBuild);
   expect(manifest.environment).toBe('test');
   expect(manifest.commitSha).toBe(snapshot.head);
   // Check the web proxy too: a loopback web server must not forward mutations to owner API.

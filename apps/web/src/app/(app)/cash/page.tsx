@@ -251,6 +251,7 @@ export default function CashPage() {
   const [manualAmountError, setManualAmountError] = useState('');
   const manualAmountInput = useRef<HTMLInputElement>(null);
   const manualAmountCaret = useRef<number | null>(null);
+  const manualAmountSelection = useRef<{ start: number | null; end: number | null }>({ start: null, end: null });
   const [manualClassification, setManualClassification] = useState(manualMovementClasses[0] ?? 'Retiro de caja');
   const [manualDescription, setManualDescription] = useState('');
   const [confirmedClosingAmount, setConfirmedClosingAmount] = useState<number | null>(null);
@@ -991,8 +992,19 @@ export default function CashPage() {
                   type="text"
                   inputMode="decimal"
                   value={manualAmount}
+                  onKeyDown={(event) => {
+                    manualAmountSelection.current = {
+                      start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd,
+                    };
+                  }}
                   onChange={(event) => {
-                    const result = editCashAmount(event.target.value, event.target.selectionStart ?? event.target.value.length);
+                    const result = editCashAmount(event.target.value, event.target.selectionStart ?? event.target.value.length, {
+                      previousValue: manualAmount,
+                      inputType: event.nativeEvent && 'inputType' in event.nativeEvent ? String(event.nativeEvent.inputType) : '',
+                      selectionStart: manualAmountSelection.current.start,
+                      selectionEnd: manualAmountSelection.current.end,
+                    });
+                    manualAmountSelection.current = { start: null, end: null };
                     manualAmountCaret.current = result.caret;
                     setManualAmount(result.value);
                     setManualAmountError(result.error);

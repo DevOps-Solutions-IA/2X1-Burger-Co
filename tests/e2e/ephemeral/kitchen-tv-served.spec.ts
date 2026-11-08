@@ -45,6 +45,7 @@ type KitchenOrder = Pick<Order, 'id' | 'number' | 'type' | 'status' | 'revision'
 };
 type Queue = { items: KitchenOrder[]; total: number; page: number; limit: number; snapshotComplete: boolean };
 type Snapshot = {
+  sourceRoot: string; branch: string; dirtyBuild: boolean;
   runId: string; project: string; head: string; ports: { api: number; web: number; db: number };
   operationalResourcesMounted: boolean; realSessionsMounted: boolean; externalProvidersEnabled: boolean;
 };
@@ -83,7 +84,6 @@ async function readJson<T>(file: string): Promise<T> {
 }
 
 async function assertIsolatedRuntime(request: APIRequestContext, baseURL: string | undefined) {
-  expect(await realpath(process.cwd())).toBe('/home/wundah/inventario-phase8-crm-v2');
   expect(process.env.EPHEMERAL_TEST_MODE).toBe('true');
   const runId = requiredEnv('EPHEMERAL_TEST_RUN_ID');
   expect(runId).toMatch(/^[a-z0-9-]{8,64}$/);
@@ -102,9 +102,14 @@ async function assertIsolatedRuntime(request: APIRequestContext, baseURL: string
   expect(snapshot.operationalResourcesMounted).toBe(false);
   expect(snapshot.realSessionsMounted).toBe(false);
   expect(snapshot.externalProvidersEnabled).toBe(false);
+  expect(await realpath(process.cwd())).toBe(snapshot.sourceRoot);
   expect(execFileSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).trim())
-    .toBe('fix/pos-global-total-adjustment');
+    .toBe(snapshot.branch);
   expect(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()).toBe(snapshot.head);
+  expect(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()).toBe(snapshot.sourceRoot);
+  expect(typeof snapshot.branch).toBe('string');
+  expect(typeof snapshot.dirtyBuild).toBe('boolean');
+  expect(Boolean(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim())).toBe(snapshot.dirtyBuild);
   const api = new URL(requiredEnv('EPHEMERAL_API_BASE_URL'));
   const web = new URL(requiredEnv('EPHEMERAL_WEB_BASE_URL'));
   for (const [url, port] of [[api, snapshot.ports.api], [web, snapshot.ports.web]] as const) {
@@ -120,7 +125,7 @@ async function assertIsolatedRuntime(request: APIRequestContext, baseURL: string
   const manifest = await readJson<{ dirtyBuild: boolean; commitSha: string; buildId: string; environment: string }>(
     path.join(process.env.EPHEMERAL_RUN_ROOT ?? '/tmp/inventory-ephemeral', runId, 'release-manifest.json'),
   );
-  expect(manifest.dirtyBuild, 'A clean fallback artifact cannot validate this in-progress implementation.').toBe(true);
+  expect(manifest.dirtyBuild, 'Artifact must match the actual run source clean/dirty state.').toBe(snapshot.dirtyBuild);
   expect(manifest.commitSha).toBe(snapshot.head);
   expect(manifest.environment).toBe('test');
   expect(manifest.buildId).toBeTruthy();

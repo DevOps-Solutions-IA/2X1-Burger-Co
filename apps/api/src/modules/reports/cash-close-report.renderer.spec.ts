@@ -272,7 +272,7 @@ describe('Cash close A4 report (pure renderer, no database)', () => {
     const logo = readFileSync(join(__dirname, '../../assets/brand-logo.png'));
     const pdf = await renderCashCloseReportPdf(fixture(), { logo });
     expect(pdf.toString('latin1')).toContain('/Subtype /Image');
-    expect(streams(pdf).some(stream => stream.includes('42 40 68 68 re'))).toBe(true);
+    expect(streams(pdf).some(stream => stream.includes('42 40 96 96 re'))).toBe(true);
     expect(streams(pdf).some(stream => /36 [\d.]+ 523\.28 24 re/.test(stream))).toBe(true);
     const fills = streams(pdf).flatMap(stream => [...stream.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) scn/g)]
       .map(match => match.slice(1).map(Number)));

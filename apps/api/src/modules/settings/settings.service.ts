@@ -123,8 +123,9 @@ export class SettingsService {
       }
       return item;
     });
-    const operations = items.map((item) =>
-      {
+    return this.prisma.$transaction(async (tx) => {
+      const updated = [];
+      for (const item of items) {
         const normalizedValue =
           item.key === 'reports.daily-close'
             ? {
@@ -133,7 +134,7 @@ export class SettingsService {
               }
             : item.value;
 
-        return this.prisma.setting.upsert({
+        const setting = await tx.setting.upsert({
           where: { key: item.key },
           update: {
             value: normalizedValue as PrismaNamespace.InputJsonValue,
@@ -147,20 +148,19 @@ export class SettingsService {
             description: item.description,
           },
         });
+        updated.push(setting);
       }
-    );
 
-    const updated = await this.prisma.$transaction(operations);
+      await this.auditService.log({
+        userId: actorId,
+        action: 'UPDATE',
+        module: 'settings',
+        entity: 'setting',
+        newValues: items,
+      }, tx);
 
-    await this.auditService.log({
-      userId: actorId,
-      action: 'UPDATE',
-      module: 'settings',
-      entity: 'setting',
-      newValues: items,
+      return updated;
     });
-
-    return updated;
   }
 
   private async readLatestBackup() {

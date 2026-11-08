@@ -30,6 +30,41 @@ const order = (id, overrides = {}) => ({
   ...overrides,
 });
 const page = (items, current = 1, total = items.length) => ({ items, page: current, limit: 100, total });
+const blockedReasons = ['KITCHEN_BASELINE_INVALID', 'KITCHEN_SERVED_QUANTITY_PROTECTED'];
+
+for (const preparationBlocked of blockedReasons) test(`blocked preparation survives complete/paginated snapshots with exact reason ${preparationBlocked}`, async () => {
+  const { parseCompleteKitchenSnapshot, fetchAllKitchenTvPages } = load('kitchen-queue');
+  const blocked = order('blocked', { preparationBlocked, items: [] });
+  const valid = order('valid');
+  const snapshot = (items) => ({ items, total: items.length, page: 1, limit: 10000, snapshotComplete: true });
+  const before = JSON.stringify([blocked, valid]);
+  const complete = parseCompleteKitchenSnapshot(snapshot([blocked, valid]));
+  assert.deepEqual(complete, [blocked, valid]);
+  assert.equal(complete[0].preparationBlocked, preparationBlocked);
+  assert.equal('preparationBlocked' in complete[1], false);
+  assert.deepEqual(parseCompleteKitchenSnapshot(snapshot([blocked])), [blocked]);
+  const first = Array.from({ length: 100 }, (_, index) => order(`valid-${index}`));
+  const paged = await fetchAllKitchenTvPages(async number => page(number === 1 ? first : [blocked], number, 101));
+  assert.deepEqual(paged, [...first, blocked]);
+  assert.equal(JSON.stringify([blocked, valid]), before);
+});
+
+test('blocked preparation flags cannot smuggle quantities, unknown flags or malformed notes', async () => {
+  const { parseCompleteKitchenSnapshot, fetchAllKitchenTvPages } = load('kitchen-queue');
+  for (const overrides of [
+    { preparationBlocked: 'KITCHEN_BASELINE_INVALID' },
+    { preparationBlocked: 'KITCHEN_SERVED_QUANTITY_PROTECTED' },
+    { preparationBlocked: 'UNKNOWN', items: [] },
+    { preparationBlocked: true, items: [] },
+    { preparationBlocked: null, items: [] },
+    { preparationBlocked: 'KITCHEN_BASELINE_INVALID', items: [], notes: { instruction: 'Preparar 99' } },
+    { preparationBlocked: 'KITCHEN_SERVED_QUANTITY_PROTECTED', items: [], notes: { instruction: 'Preparar 99' } },
+  ]) {
+    const items = [order('bad', overrides), order('valid')];
+    assert.throws(() => parseCompleteKitchenSnapshot({ items, total: 2, page: 1, limit: 10000, snapshotComplete: true }), /snapshot/i);
+    await assert.rejects(fetchAllKitchenTvPages(async () => page(items)), /respuesta/i);
+  }
+});
 
 test('round FIFO uses pending time while preserving original openedAt and optional legacy fields', () => {
   const { parseCompleteKitchenSnapshot, kitchenQueueOpenedAt } = load('kitchen-queue');

@@ -28,6 +28,7 @@ type Thermal = {
   status: 'DRIVER_NOT_VERIFIED'; printerName?: string;
 };
 type RunSnapshot = {
+  sourceRoot: string; branch: string; dirtyBuild: boolean;
   runId: string; project: string; head: string; ports: { api: number; web: number; db: number };
   operationalResourcesMounted: boolean; realSessionsMounted: boolean; externalProvidersEnabled: boolean;
 };
@@ -73,8 +74,12 @@ async function assertIsolatedRuntime(request: APIRequestContext, baseURL: string
   expect(snapshot.realSessionsMounted).toBe(false);
   expect(snapshot.externalProvidersEnabled).toBe(false);
   expect(execFileSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).trim())
-    .toBe('fix/pos-global-total-adjustment');
+    .toBe(snapshot.branch);
   expect(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()).toBe(snapshot.head);
+  expect(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()).toBe(snapshot.sourceRoot);
+  expect(typeof snapshot.branch).toBe('string');
+  expect(typeof snapshot.dirtyBuild).toBe('boolean');
+  expect(Boolean(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim())).toBe(snapshot.dirtyBuild);
 
   const api = new URL(requiredEnv('EPHEMERAL_API_BASE_URL'));
   const web = new URL(requiredEnv('EPHEMERAL_WEB_BASE_URL'));
@@ -91,7 +96,7 @@ async function assertIsolatedRuntime(request: APIRequestContext, baseURL: string
   const manifest = await readJson<{ dirtyBuild: boolean; commitSha: string; buildId: string; environment: string }>(
     path.join(process.env.EPHEMERAL_RUN_ROOT ?? '/tmp/inventory-ephemeral', runId, 'release-manifest.json'),
   );
-  expect(manifest.dirtyBuild, 'Clean fallback artifacts do not contain the in-progress implementation.').toBe(true);
+  expect(manifest.dirtyBuild, 'Artifact must match the actual run source clean/dirty state.').toBe(snapshot.dirtyBuild);
   expect(manifest.environment).toBe('test');
   expect(manifest.commitSha).toBe(snapshot.head);
   expect(manifest.buildId).toBeTruthy();

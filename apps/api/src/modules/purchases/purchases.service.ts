@@ -3,6 +3,7 @@ import { CashMovementType, CashSessionStatus, InventoryMovementType, Prisma } fr
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { toDecimal } from '../../common/utils/decimal.util';
+import { requireOpenCashSession } from '../../common/utils/cash-session-lock.util';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 
 @Injectable()
@@ -107,6 +108,7 @@ export class PurchasesService {
     }
 
     const purchase = await this.prisma.$transaction(async (tx) => {
+      if (currentSession) await requireOpenCashSession(tx, currentSession.id);
       const lineItems = await Promise.all(
         dto.items.map(async (item) => {
           if ((item.ingredientId && item.productId) || (!item.ingredientId && !item.productId)) {

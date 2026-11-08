@@ -27,23 +27,29 @@ const NO_ATTESTATIONS: ReleaseManifest['migrationAttestations'] = [];
 
 function repositoryFrontier38Inventory(): ReleaseManifest['migrationInventory'] {
   const root = path.resolve(process.cwd(), '../../prisma/migrations');
-  const inventory = readdirSync(root, { withFileTypes: true })
+  const names = readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter((name) => name !== MIGRATION_39_NAME)
-    .sort()
+    .sort();
+  const frontierIndex = names.indexOf(MIGRATION_38_NAME);
+  expect(frontierIndex).toBe(37);
+  const inventory = names.slice(0, frontierIndex + 1)
     .map((name) => ({
       name,
       // eslint-disable-next-line security/detect-non-literal-fs-filename
       checksum: createHash('sha256').update(readFileSync(path.join(root, name, 'migration.sql'))).digest('hex'),
     }));
   expect(inventory).toHaveLength(38);
-  expect(inventory.at(-1)?.name).toBe(MIGRATION_38_NAME);
+  expect(inventory.at(-1)).toEqual({ name: MIGRATION_38_NAME, checksum: MIGRATION_38_CHECKSUM });
   return inventory;
 }
 
 function repositoryFrontier37Inventory(): ReleaseManifest['migrationInventory'] {
-  return repositoryFrontier38Inventory().filter((migration) => migration.name !== MIGRATION_38_NAME);
+  const inventory = repositoryFrontier38Inventory().slice(0, -1);
+  expect(inventory).toHaveLength(37);
+  expect(inventory.at(-1)).toEqual({ name: '20260809030000_sofia_live_operations_recovery_core',
+    checksum: '038a8e5cb101af603efee7b7b10eaf1445af8ada421cf330e498420f9aa1ee70' });
+  return inventory;
 }
 
 function appliedRepositoryRows(inventory: ReleaseManifest['migrationInventory']): AppliedMigration[] {

@@ -14,6 +14,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { toDecimal, toNumber } from '../../common/utils/decimal.util';
+import { requireOpenCashSession } from '../../common/utils/cash-session-lock.util';
 import { formatReceiptNumber } from '../../common/utils/receipt-number.util';
 import { ConvertSaleToOrderDto } from './dto/convert-sale-to-order.dto';
 import { CreateSaleDto } from './dto/create-sale.dto';
@@ -207,6 +208,7 @@ export class SalesService {
       if (!sale.cashSession || sale.cashSession.status !== CashSessionStatus.OPEN) {
         throw new BadRequestException('Solo puedes convertir ventas de una caja que sigue abierta.');
       }
+      await requireOpenCashSession(tx, sale.cashSessionId!);
 
       const table = await this.resolveTableForConvertedOrder(tx, dto.tableId, type);
       const orderItems = sale.items.map((item) => ({
@@ -450,6 +452,7 @@ export class SalesService {
       orderItemTotals?: Prisma.Decimal[];
     },
   ) {
+    await requireOpenCashSession(tx, cashSessionId);
     if (options?.orderItemTotals && (!options.orderTicketId || options.orderItemTotals.length !== dto.items.length)) {
       throw new ConflictException('El snapshot de productos no coincide con la comanda.');
     }
@@ -1010,8 +1013,12 @@ export class SalesService {
       if (!sourceSale.cashSession || sourceSale.cashSession.status !== CashSessionStatus.OPEN) {
         throw new BadRequestException('Solo puedes reabrir la comanda si la caja original sigue abierta.');
       }
+      await requireOpenCashSession(tx, sourceSale.cashSessionId!);
 
       const order = sourceSale.conversion.orderTicket;
+      if (order.cashSessionId !== sourceSale.cashSessionId) {
+        await requireOpenCashSession(tx, order.cashSessionId!);
+      }
       const evidence = await tx.orderTicket.findUniqueOrThrow({
         where: { id: order.id }, select: recoveryFinancialEvidenceSelect,
       });

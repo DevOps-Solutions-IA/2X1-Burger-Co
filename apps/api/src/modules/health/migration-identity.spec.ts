@@ -240,12 +240,14 @@ function unsafeAttestations(value: unknown): ReleaseManifest['migrationAttestati
 
 function repositoryFrontier37Inventory(): ReleaseManifest['migrationInventory'] {
   const root = path.resolve(process.cwd(), '../../prisma/migrations');
-  const inventory = readdirSync(root, { withFileTypes: true })
+  const frontier = '20260809030000_sofia_live_operations_recovery_core';
+  const names = readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter((name) => name !== '20260812130000_sofia_crm_product_core')
-    .filter((name) => name !== '20260817120000_sofia_ai_suggestion_correlation')
-    .sort()
+    .sort();
+  const frontierIndex = names.indexOf(frontier);
+  expect(frontierIndex).toBe(36);
+  const inventory = names.slice(0, frontierIndex + 1)
     .map((name) => ({
       name,
       // Test inventory is constrained to the repository migration directory above.
@@ -253,7 +255,8 @@ function repositoryFrontier37Inventory(): ReleaseManifest['migrationInventory'] 
       checksum: createHash('sha256').update(readFileSync(path.join(root, name, 'migration.sql'))).digest('hex'),
     }));
   expect(inventory).toHaveLength(37);
-  expect(inventory.at(-1)?.name).toBe('20260809030000_sofia_live_operations_recovery_core');
+  expect(inventory.at(-1)).toEqual({ name: frontier,
+    checksum: '038a8e5cb101af603efee7b7b10eaf1445af8ada421cf330e498420f9aa1ee70' });
   return inventory;
 }
 

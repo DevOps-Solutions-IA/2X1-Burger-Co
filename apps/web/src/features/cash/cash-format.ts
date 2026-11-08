@@ -21,7 +21,19 @@ export function requireCashAmount(value: string, error = ''): number {
   return amount;
 }
 
-export function editCashAmount(raw: string, caret = raw.length) {
+export function editCashAmount(raw: string, caret = raw.length, edit?: {
+  previousValue: string; inputType: string; selectionStart?: number | null; selectionEnd?: number | null;
+}) {
+  const noSelection = edit?.selectionStart != null && edit.selectionStart === edit.selectionEnd;
+  const removedGroup = edit && noSelection && edit.previousValue.length === raw.length + 1 &&
+    edit.previousValue[caret] === '.' &&
+    edit.previousValue.slice(0, caret) + edit.previousValue.slice(caret + 1) === raw;
+  if (removedGroup && edit.inputType === 'deleteContentBackward' && caret > 0) {
+    raw = raw.slice(0, caret - 1) + raw.slice(caret);
+    caret--;
+  } else if (removedGroup && edit.inputType === 'deleteContentForward') {
+    raw = raw.slice(0, caret) + raw.slice(caret + 1);
+  }
   if (raw === '') return { value: '', caret: 0, error: '' };
   const [whole = '', fraction] = raw.split(',');
   const digits = whole.replaceAll('.', '');

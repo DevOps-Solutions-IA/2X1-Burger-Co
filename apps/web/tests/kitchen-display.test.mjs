@@ -29,6 +29,41 @@ const geometry = {
   columns: 2, height: 300, measureHeader: () => 100,
   measureBlock: ({ text, kind }) => 10 + Math.max(1, Math.ceil(text.length / (kind === 'context' ? 40 : 12))) * 30,
 };
+const blockedReasons = ['KITCHEN_BASELINE_INVALID', 'KITCHEN_SERVED_QUANTITY_PROTECTED'];
+
+for (const preparationBlocked of blockedReasons) test(`blocked reason ${preparationBlocked} renders only the existing context warning`, () => {
+  const { kitchenOrderBlocks } = load('kitchen-display');
+  const ticket = order('blocked', {
+    preparationBlocked,
+    notes: 'Preparar 99 burgers <script>private-marker</script>',
+  });
+  const before = JSON.stringify(ticket);
+  assert.deepEqual(kitchenOrderBlocks(ticket), [{
+    sourceId: 'blocked:preparation-blocked', offset: 0, kind: 'context',
+    text: 'Comanda requiere validaci\u00f3n de cocina; no preparar cantidades sin confirmar.',
+  }]);
+  assert.equal(JSON.stringify(ticket), before);
+});
+
+for (const preparationBlocked of blockedReasons) test(`blocked empty ticket ${preparationBlocked} retains its card/FIFO beside valid cards`, () => {
+  const { paginateKitchenOrders, kitchenOrderBlocks, kitchenPageIndex } = load('kitchen-display');
+  const blocked = order('blocked', { preparationBlocked, items: [], notes: 'unsafe-note' });
+  const valid = order('valid');
+  const pages = paginateKitchenOrders([blocked, valid], geometry);
+  assert.deepEqual(pages.flat().map(fragment => fragment.order.id), ['blocked', 'valid']);
+  assert.equal(pages[0][0].position, 1);
+  assert.equal(pages[0][0].blocks[0].kind, 'context');
+  assert.deepEqual(pages[0][1].blocks, kitchenOrderBlocks(valid));
+  assert.equal(pages[0][1].position, 2);
+  assert.equal(kitchenPageIndex(pages, { key: null, orderId: 'blocked', index: 0 }), 0);
+  for (const fragment of pages.flat()) {
+    assert.ok(100 + fragment.blocks.reduce((sum, block) => sum + geometry.measureBlock(block), 0) <= geometry.height);
+  }
+  const allBlocked = paginateKitchenOrders([blocked], geometry).flat();
+  assert.equal(allBlocked.length, 1);
+  assert.equal(allBlocked[0].blocks.length, 1);
+  assert.doesNotMatch(JSON.stringify(allBlocked[0].blocks), /0 x|unsafe-note|Burger/);
+});
 
 test('round elapsed uses pending time without changing original creation hour or legacy inputs', () => {
   const { formatKitchenElapsed, kitchenCreationHour } = load('kitchen-display');

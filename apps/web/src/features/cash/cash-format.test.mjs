@@ -22,6 +22,18 @@ function load(relative, mocks = {}) {
 }
 const cash = load('features/cash/cash-format.ts');
 
+test('deleting a generated separator edits the adjacent digit without trapping the caret', () => {
+  assert.equal(cash.editCashAmount('1234', 1, {
+    previousValue: '1.234', inputType: 'deleteContentBackward', selectionStart: 2, selectionEnd: 2,
+  }).value, '234');
+  assert.equal(cash.editCashAmount('1234', 1, {
+    previousValue: '1.234', inputType: 'deleteContentForward', selectionStart: 1, selectionEnd: 1,
+  }).value, '134');
+  assert.equal(cash.editCashAmount('1234', 1, {
+    previousValue: '1.234', inputType: 'deleteContentBackward', selectionStart: 1, selectionEnd: 2,
+  }).value, '1.234');
+});
+
 test('typing whole COP formats every keystroke without changing the amount or multiplying by ten', () => {
   for (const digits of ['20000', '200000', '1234567890']) {
     let value = '';

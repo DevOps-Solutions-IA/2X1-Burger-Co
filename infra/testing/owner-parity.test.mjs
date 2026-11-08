@@ -1,0 +1,183 @@
+// Run from any directory: node --test <checkout>/infra/testing/owner-parity.test.mjs
+// Node built-ins only. This checks source integrity, not runtime/DB/provider health.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { inspectParity, reviewPolicy } from './owner-parity.guard-fixture.mjs';
+
+const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
+const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
+const sha256 = value => createHash('sha256').update(value).digest('hex');
+const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
+const supplementCount = Object.keys(reviewPolicy.supplements).length;
+
+function readRepository(path) {
+  const target = resolve(root, path);
+  if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
+  const inside = relative(root, realpathSync(target));
+  if (inside === '..' || inside.startsWith(`..${sep}`) || resolve(root, inside) !== target) {
+    throw new Error('OUTSIDE_CHECKOUT');
+  }
+  return readFileSync(target);
+}
+
+// Synthetic bytes keep fault injection independent of Git, source worktrees and application dependencies.
+function isolatedTree() {
+  const snapshot = structuredClone(fixture);
+  const bytes = new Map();
+  for (const entry of snapshot.files) {
+    bytes.set(entry.path, Buffer.from(`synthetic owner source: ${entry.path}`));
+    entry.sha256 = sha256(bytes.get(entry.path));
+  }
+  for (const entry of snapshot.exceptions) {
+    bytes.set(entry.path, Buffer.from(`synthetic reviewed source: ${entry.path}`));
+    entry.reviewedSha256 = sha256(bytes.get(entry.path));
+  }
+  for (const entry of snapshot.supplements) {
+    bytes.set(entry.path, Buffer.from(`synthetic reviewed supplement: ${entry.path}`));
+    entry.sha256 = sha256(bytes.get(entry.path));
+  }
+  const read = path => {
+    if (!bytes.has(path)) throw new Error('ENOENT');
+    return bytes.get(path);
+  };
+  return { snapshot, bytes, read };
+}
+
+test('snapshot176 inventory has its independent original path/hash fingerprint and no source metadata', () => {
+  assert.equal(fixture.files.length, 176);
+  assert.equal(new Set(fixture.files.map(entry => entry.path)).size, 176);
+  assert.equal(sha256(JSON.stringify(fixture.files)), '1e6bfb8b2e9776622774a63ea2af64335166b67528d5d028ea47f496504a4e25');
+  assert.deepEqual(Object.keys(fixture).sort(), ['baseline', 'exceptions', 'files', 'schemaVersion', 'supplements']);
+  for (const entry of fixture.files) assert.deepEqual(Object.keys(entry).sort(), ['path', 'sha256']);
+  for (const entry of fixture.exceptions) assert.deepEqual(Object.keys(entry).sort(), ['classification', 'path', 'reason', 'reviewedSha256']);
+  for (const entry of fixture.supplements) assert.deepEqual(Object.keys(entry).sort(), ['classification', 'path', 'reason', 'sha256']);
+  assert.doesNotMatch(JSON.stringify(fixture), /\/home\/|\/Users\/|[A-Za-z]:\\|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i);
+});
+
+test('all 176 owner paths and explicit-policy supplements exist with only explicitly pinned changes', () => {
+  const result = inspectParity(fixture, readRepository);
+  assert.deepEqual(result.failures, [], 'Unreviewed source drift; do not regenerate pins to make this pass.');
+  assert.equal(result.checkedOwner, 176);
+  assert.equal(result.exact + result.reviewed, 176);
+  assert.equal(result.supplemental, supplementCount);
+});
+
+test('interface exceptions are limited to the reviewed cash page and two KDS helpers', () => {
+  const interfaces = fixture.files.filter(({ path }) => path.startsWith('apps/web/src/') && (
+    path.includes('/app/') || /\/features\/(kitchen|pos|delivery|waiter)\//.test(path)
+  ));
+  assert.ok(interfaces.length > 40);
+  const exceptionPaths = new Set(fixture.exceptions.map(entry => entry.path));
+  assert.deepEqual(interfaces.filter(entry => exceptionPaths.has(entry.path)).map(entry => entry.path), [
+    'apps/web/src/app/(app)/cash/page.tsx',
+    'apps/web/src/features/kitchen/kitchen-display.ts',
+    'apps/web/src/features/kitchen/kitchen-queue.ts',
+  ]);
+});
+
+test('guard is portable over an isolated 176-file tree without Git, external manifest or dependencies', () => {
+  const { snapshot, read } = isolatedTree();
+  assert.deepEqual(inspectParity(snapshot, read), {
+    checkedOwner: fixture.files.length, exact: fixture.files.length - exceptionCount,
+    reviewed: exceptionCount, supplemental: supplementCount, failures: [],
+  });
+});
+
+for (const group of ['files', 'exceptions', 'supplements']) {
+  test(`missing ${group} path fails closed, including reviewed files`, () => {
+    const { snapshot, bytes, read } = isolatedTree();
+    const path = snapshot[group][0].path;
+    bytes.delete(path);
+    assert.ok(inspectParity(snapshot, read).failures.some(entry => entry.path === path && entry.code === 'MISSING_OR_UNREADABLE'));
+  });
+}
+
+test('unreviewed interface edits fail even when the file still exists', () => {
+  for (const path of [
+    'apps/web/src/app/(kitchen)/TV/page.tsx',
+    'apps/web/src/app/(app)/pos/page.tsx',
+    'apps/web/src/app/(app)/settings/page.tsx',
+    'apps/web/src/app/(delivery)/delivery/page.tsx',
+    'apps/web/src/app/(waiter)/waiter/page.client.tsx',
+  ]) {
+    const { snapshot, bytes, read } = isolatedTree();
+    bytes.set(path, Buffer.from('changed interface'));
+    assert.ok(inspectParity(snapshot, read).failures.some(entry => entry.path === path && entry.code === 'HASH_MISMATCH'), path);
+  }
+});
+
+test('every exception and supplement rejects additional changes, not just missing files', () => {
+  for (const entry of [...fixture.exceptions, ...fixture.supplements]) {
+    const { snapshot, bytes, read } = isolatedTree();
+    bytes.set(entry.path, Buffer.from('unreviewed replacement'));
+    assert.ok(inspectParity(snapshot, read).failures.some(failure => failure.path === entry.path && failure.code === 'HASH_MISMATCH'), entry.path);
+  }
+});
+
+test('all owner test files remain mandatory and cannot be emptied under an exception', () => {
+  const ownerTests = fixture.files.filter(({ path }) => /\.(spec|test)\.(ts|mjs)$/.test(path));
+  assert.ok(ownerTests.length > 50);
+  for (const { path } of ownerTests) {
+    const { snapshot, bytes, read } = isolatedTree();
+    bytes.set(path, Buffer.alloc(0));
+    assert.ok(inspectParity(snapshot, read).failures.some(entry => entry.path === path && entry.code === 'HASH_MISMATCH'), path);
+  }
+});
+
+test('every explicit supplemental regression test is mandatory, not exempted from existence checks', () => {
+  const paths = Object.entries(reviewPolicy.supplements)
+    .filter(([, classification]) => classification === 'REGRESSION_TEST')
+    .map(([path]) => path);
+  assert.ok(paths.length > 0);
+  for (const path of paths) {
+    const { snapshot, bytes, read } = isolatedTree();
+    bytes.delete(path);
+    assert.ok(inspectParity(snapshot, read).failures.some(entry =>
+      entry.path === path && entry.code === 'MISSING_OR_UNREADABLE'), path);
+  }
+});
+
+test('restoring exact owner bytes is parity, but never waives supplemental regressions', () => {
+  const { snapshot, bytes, read } = isolatedTree();
+  for (const entry of snapshot.exceptions) bytes.set(entry.path, Buffer.from(`synthetic owner source: ${entry.path}`));
+  const result = inspectParity(snapshot, read);
+  assert.deepEqual(result.failures, []);
+  assert.equal(result.exact, 176);
+  assert.equal(result.reviewed, 0);
+  assert.equal(result.supplemental, supplementCount);
+});
+
+test('a raw reader error cannot expose local paths, credentials or source contents', () => {
+  const result = inspectParity(fixture, () => { throw new Error('sensitive-reader-detail'); });
+  assert.equal(result.failures.length, fixture.files.length + supplementCount);
+  assert.doesNotMatch(JSON.stringify(result), /sensitive-reader-detail/);
+});
+
+test('malformed inventory and blanket/unclassified/unpinned exceptions are rejected before reads', () => {
+  const mutations = [
+    s => s.files.pop(),
+    s => { s.files[1] = s.files[0]; },
+    s => { s.files[0].path = '../outside'; },
+    s => { s.files[0].sha256 = 'not-a-hash'; },
+    s => { s.exceptions[0].path = 'apps/api/**'; },
+    s => { s.exceptions[0].path = 'apps/web/src/app/(app)/pos/page.tsx'; },
+    s => { s.exceptions[0].classification = 'ANY_CHANGE'; },
+    s => { s.exceptions[0].reason = ''; },
+    s => { delete s.exceptions[0].reviewedSha256; },
+    s => s.exceptions.push(s.exceptions[0]),
+    s => { s.supplements[0].path = 'package*'; },
+    s => { s.supplements[0].path = 'apps/api/src/modules/sales/sales.service.ts'; },
+    s => { s.supplements[0].sha256 = ''; },
+    s => s.supplements.pop(),
+    s => { s.source = 'forbidden-source-metadata'; },
+  ];
+  for (const mutate of mutations) {
+    const snapshot = structuredClone(fixture);
+    mutate(snapshot);
+    assert.throws(() => inspectParity(snapshot, () => assert.fail('must validate before reading')), /OWNER_PARITY_FIXTURE/);
+  }
+});

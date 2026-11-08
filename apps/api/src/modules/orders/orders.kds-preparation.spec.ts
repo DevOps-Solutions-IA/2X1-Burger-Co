@@ -62,11 +62,28 @@ it('unknown station values fail DTO validation rather than widening the projecti
 
 it('unknown historical served evidence cannot be published as zero served', async () => {
   const { service, prisma } = setup();
-  prisma.orderTicket.count.mockResolvedValue(1);
-  prisma.orderTicket.findMany.mockResolvedValue([{ id: 'legacy', kitchenServedSnapshot: null, items: [] }]);
-  await expect(service.listKitchenQueue(Object.assign(new ListOperationalOrdersDto(), {
+  const line = { id: 'line', productId: 'burger', quantity: 3, notes: 'Sin cebolla', modifiersSnapshot: [],
+    product: { name: 'Burger', code: 'BG' } };
+  const legacy = { id: 'legacy', number: 'CMD-LEGACY', revision: 2, status: 'OPEN', type: 'DINE_IN',
+    servedAt: null, openedAt: new Date('2026-11-04T11:00:00Z'), updatedAt: new Date('2026-11-04T12:00:00Z'),
+    kitchenPendingSince: null, kitchenServedSnapshot: null,
+    table: { label: 'Mesa 08' }, assignedWaiter: null, notes: null, items: [line] };
+  const valid = { ...legacy, id: 'valid', number: 'CMD-VALID',
+    kitchenServedSnapshot: captureKitchenServedSnapshot([{ ...line, quantity: 2 }]) };
+  prisma.orderTicket.count.mockResolvedValue(2);
+  prisma.orderTicket.findMany.mockResolvedValue([legacy, valid]);
+  const result = await service.listKitchenQueue(Object.assign(new ListOperationalOrdersDto(), {
     view: 'tv', station: 'preparation', snapshot: 'complete', limit: 100,
-  }))).rejects.toMatchObject({ status: 409 });
+  }));
+  expect(result).toMatchObject({ total: 2, snapshotComplete: true });
+  expect(result.items.map(item => item.id)).toEqual(['legacy', 'valid']);
+  expect(result.items[0]).toMatchObject({ id: 'legacy', revision: 2,
+    preparationBlocked: 'KITCHEN_BASELINE_INVALID', items: [] });
+  expect(result.items[1]).not.toHaveProperty('preparationBlocked');
+  expect(result.items[1]!.items).toHaveLength(1);
+  expect(String(result.items[1]!.items[0]!.quantity)).toBe('1');
+  expect(legacy.kitchenServedSnapshot).toBeNull();
+  expect(legacy.items[0]!.quantity).toBe(3);
 });
 
 it('only TV receives the unserved quantity and stable round identity, never the stored baseline', async () => {

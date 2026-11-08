@@ -53,6 +53,9 @@ jobs:
         run: ./infra/release/secret-scan.sh
       - name: Patched Zod and login resolver compatibility
         run: node --test infra/testing/zod-form-resolver-compatibility.test.mjs
+      - name: Owner parity coverage guard
+        # Required contract supplied by the owner-parity sidecar; missing is a failure.
+        run: node --test infra/testing/owner-parity.test.mjs
       - name: Generate Prisma client
         run: PRISMA_GENERATE_SKIP_AUTOINSTALL=1 pnpm exec prisma generate --schema prisma/schema.prisma
       - name: Validate Prisma schema
@@ -72,6 +75,8 @@ jobs:
           pnpm test:e2e:lint
       - name: Typecheck ephemeral UI contracts
         run: pnpm test:e2e:typecheck
+      - name: Ephemeral source identity guards (no runtime)
+        run: pnpm --dir apps/api exec tsx --test ../../tests/e2e/fixtures/run-source-identity.test.ts
       - run: pnpm --filter @inventory-fastfood/api typecheck
       - run: pnpm --filter @inventory-fastfood/api build
       - run: pnpm --filter @inventory-fastfood/web typecheck
@@ -356,6 +361,69 @@ jobs:
           node infra/testing/pos-adjustment-ci.mjs
           pnpm --dir apps/web exec node --test tests/*.test.mjs
           pnpm --dir apps/api exec tsx --test ../web/src/lib/thermal-receipt.test.ts
+      - name: Owner cash closure, receipts, origin and KDS regression suites
+        # The POS harness above creates/migrates this disposable database. Resolve
+        # its exact guarded target, never relax fixtures or change job-global URLs.
+        # Receipt financials/renderers and thermal/settings already run in that
+        # harness; frontend KDS/served/receipt contracts run in tests/*.test.mjs.
+        run: |
+          set -euo pipefail
+          OWNER_TEST_DATABASE_URL="$(node --input-type=module -e "import { qualityDatabaseTarget } from './infra/testing/pos-adjustment-ci.mjs'; process.stdout.write(qualityDatabaseTarget(process.env).url);")"
+          SPEC_FILES=(
+            src/common/utils/cash-session-lock.util.spec.ts
+            src/modules/cash-register/cash-register.service.spec.ts
+            src/modules/cash-register/cash-register.close-atomicity.spec.ts
+            src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts
+            src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts
+            src/modules/expenses/expenses.cash-session-fence.spec.ts
+            src/modules/purchases/purchases.cash-session-fence.spec.ts
+            src/modules/sales/sales.cash-session-fence.spec.ts
+            src/modules/orders/orders.reopen-cash-fence.spec.ts
+            src/modules/health/health.service.spec.ts
+            src/modules/health/migration-identity.spec.ts
+            src/modules/health/migration-identity-forward-bridge.spec.ts
+            src/modules/reports/reports.cash-session.integration.spec.ts
+            src/modules/reports/reports.session-scope.spec.ts
+            src/modules/reports/reports.period-reconciliation.spec.ts
+            src/modules/reports/reports.cash-close.spec.ts
+            src/modules/reports/cash-close-report.renderer.spec.ts
+            src/modules/reports/cash-close-report.renderer.owner-parity.spec.ts
+            src/modules/orders/receipt-operator.spec.ts
+            src/modules/sales/sale-receipt.operator.spec.ts
+            src/delivery/providers/delivery-origin-settings.service.spec.ts
+            src/modules/settings/settings.controller.spec.ts
+            src/modules/orders/kitchen-preparation-progress.spec.ts
+            src/modules/orders/kitchen-tv-privacy.spec.ts
+            src/modules/orders/kitchen-tv-scope.spec.ts
+            src/modules/orders/orders.kitchen-tv-privacy.spec.ts
+            src/modules/orders/orders.kds-preparation.spec.ts
+            src/modules/orders/orders.kds-blocked-baseline.spec.ts
+            src/modules/orders/orders.kds-snapshot.spec.ts
+            src/modules/orders/orders.kitchen-rounds.integration.spec.ts
+            src/modules/orders/orders.served-tv.integration.spec.ts
+            src/modules/orders/orders.waiter-workspace.integration.spec.ts
+            src/modules/orders/orders.delivery-paid-scope.spec.ts
+            src/modules/orders/orders.delivery-paid.integration.spec.ts
+            src/modules/orders/orders.waiter-sync-audit.spec.ts
+            src/modules/sales/sales.conversion-baseline.spec.ts
+          )
+          DISCOVERED_SPECS=$(pnpm --dir apps/api exec jest \
+            --runTestsByPath "${SPEC_FILES[@]}" --listTests --json --runInBand)
+          node - "$DISCOVERED_SPECS" "${SPEC_FILES[@]}" <<'NODE'
+          const { resolve } = require('node:path');
+          const discovered = JSON.parse(process.argv[2]).sort();
+          const expected = process.argv.slice(3).map((file) => resolve('apps/api', file)).sort();
+          if (discovered.length !== expected.length ||
+              discovered.some((file, index) => file !== expected[index])) {
+            throw new Error('Jest must discover every exact owner regression suite.');
+          }
+          console.log(`Owner regression suites discovered: ${discovered.length}/${expected.length}.`);
+          NODE
+          DATABASE_URL="$OWNER_TEST_DATABASE_URL" TEST_DATABASE_URL="$OWNER_TEST_DATABASE_URL" \
+            pnpm --dir apps/api exec jest --runTestsByPath "${SPEC_FILES[@]}" --runInBand --detectOpenHandles
+      - name: Owner frontend cash formatter regression
+        # src/features is outside the existing tests/*.test.mjs glob.
+        run: pnpm --dir apps/web exec node --test src/features/cash/cash-format.test.mjs
       - name: Generate CycloneDX SBOM
         run: SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD) node infra/release/generate-sbom.mjs --output .release/sbom.cdx.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -396,7 +464,9 @@ jobs:
           name: release-metadata-${{ github.sha }}
           path: ${{ runner.temp }}/release-artifacts
           compression-level: 0
-          retention-days: 30
+          # Large image bundles are needed only by downstream jobs in this run.
+          # Expired bundle recovery: docs/runbooks/ci-artifact-retention.md
+          retention-days: 1
 
   ephemeral-e2e:
     needs: [quality, artifact]

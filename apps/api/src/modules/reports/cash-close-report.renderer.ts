@@ -6,7 +6,7 @@ type StockRow = { currentStock: number; stockMin?: number | null; unit?: string 
 type IngredientAlert = StockRow & { ingredientId?: string; ingredientName: string };
 type ProductAlert = StockRow & { productId?: string; productName: string };
 
-// Structural subset of buildSummary: never consume costs, users, contacts or supplier details.
+// Structural subset of buildSummary: only explicit business identity and session actors, never costs or supplier details.
 export interface CashCloseReportData {
   business: {
     name: string;
@@ -23,6 +23,7 @@ export interface CashCloseReportData {
     closedAt?: string | null;
     openedByName?: string | null;
     closedByName?: string | null;
+    responsibleUser?: string | null;
   };
   cash: {
     openingAmount: number;
@@ -135,54 +136,55 @@ class ReportLayout {
     if (this.y + height > this.bottom) this.newPage();
   }
 
+  private drawLines(value: string, width: number, bold = false, size = 9, x = MARGIN) {
+    const lineHeight = Math.max(LINE_HEIGHT, size * 1.125);
+    for (const line of this.wrap(value, width, bold, size)) {
+      this.ensure(lineHeight);
+      this.text(line, x, this.y, width, bold, size);
+      this.y += lineHeight;
+    }
+  }
+
   header(data: CashCloseReportData, assets: CashCloseReportAssets) {
     let offset = 14;
     let logoBottom = this.y;
     if (assets.logo) {
       try {
-        this.doc.rect(MARGIN + 6, this.y + 4, 68, 68).fill(BRAND.white);
-        this.doc.image(assets.logo, MARGIN + 10, this.y + 8, { fit: [60, 60], align: 'center', valign: 'center' });
-        offset = 84;
-        logoBottom = this.y + 72;
+        this.doc.rect(MARGIN + 6, this.y + 4, 96, 96).fill(BRAND.white);
+        this.doc.image(assets.logo, MARGIN + 10, this.y + 8, { fit: [88, 88], align: 'center', valign: 'center' });
+        offset = 112;
+        logoBottom = this.y + 100;
       } catch {
         // A corrupt optional logo must not prevent downloading the closing report.
       }
     }
     const detailX = MARGIN + offset;
     const detailWidth = this.width - offset - 12;
-    const names = this.wrap(data.business.name, detailWidth, true, 16).slice(0, 2);
-    let detailY = this.y + 8;
-    names.forEach((name) => {
-      this.text(name, detailX, detailY, detailWidth, true, 16);
-      detailY += 18;
-    });
+    this.y += 8;
+    this.drawLines(data.business.name || 'Negocio', detailWidth, true, 16, detailX);
     const legalDetails = [
       data.business.taxId?.trim() ? `NIT ${clean(data.business.taxId)}` : '',
       data.business.phone?.trim() ? `Domicilios ${clean(data.business.phone)}` : '',
     ].filter(Boolean).join('   |   ');
     if (legalDetails) {
-      for (const line of this.wrap(legalDetails, detailWidth, true, 8.5)) {
-        this.text(line, detailX, detailY, detailWidth, true, 8.5);
-        detailY += 12;
-      }
+      this.drawLines(legalDetails, detailWidth, true, 8.5, detailX);
     }
     const contactDetails = [data.business.email, data.business.address]
       .filter((value): value is string => Boolean(value?.trim()))
       .map(value => clean(value.trim()));
     for (const detail of contactDetails) {
-      for (const line of this.wrap(detail, detailWidth, false, 8)) {
-        this.text(line, detailX, detailY, detailWidth, false, 8);
-        detailY += 11;
-      }
+      this.drawLines(detail, detailWidth, false, 8, detailX);
     }
-    const titleY = Math.max(logoBottom, detailY) + 6;
+    this.y = Math.max(logoBottom, this.y) + 6;
+    this.ensure(57);
+    const titleY = this.y;
     this.doc.rect(MARGIN, titleY, this.width, 24).fill(BRAND.orange);
     this.text('CIERRE DE CAJA', MARGIN + 12, titleY + 7, this.width - 24, true, 10);
     this.y = titleY + 33;
     const status = data.journey.status === 'CERRADA' ? 'Cerrada' : data.journey.status === 'ABIERTA' ? 'Abierta' : 'Pendiente de apertura';
-    this.text(`${data.period.start}${data.period.end !== data.period.start ? ` / ${data.period.end}` : ''}  |  ${status}`,
-      MARGIN, this.y, this.width, true, 8.5);
-    this.y += 15;
+    this.drawLines(`${data.period.start}${data.period.end !== data.period.start ? ` / ${data.period.end}` : ''}  |  ${status}`,
+      this.width, true, 8.5);
+    this.y += 3;
     const events = [
       data.journey.openedAt
         ? `Apertura: ${dateLabel(data.journey.openedAt, data.settings?.timezone)}  |  Abrió: ${clean(data.journey.openedByName?.trim() || 'No registrado')}`
@@ -192,8 +194,12 @@ class ReportLayout {
         : '',
     ].filter(Boolean);
     for (const event of events) {
-      this.text(event, MARGIN, this.y, this.width, true, 8.5);
-      this.y += 18;
+      this.drawLines(event, this.width, true, 8.5);
+      this.y += 6;
+    }
+    if (!data.journey.openedByName?.trim() && !data.journey.closedByName?.trim() && data.journey.responsibleUser?.trim()) {
+      this.drawLines(`Responsable hist\u00f3rico: ${clean(data.journey.responsibleUser)}`, this.width, true, 8.5);
+      this.y += 6;
     }
   }
 
@@ -260,9 +266,11 @@ class ReportLayout {
   }
 
   observations(value?: string) {
-    this.ensure(44);
+    this.ensure(56);
     this.text('Observaciones de cierre', MARGIN, this.y, this.width, true, 11);
     this.y += 22;
+    this.drawLines('Uso interno. Notas preservadas; pueden contener datos personales. No es un documento an\u00f3nimo.',
+      this.width, false, 7);
     for (const line of this.wrap(value?.trim() || 'Sin observaciones.', this.width)) {
       this.ensure(LINE_HEIGHT);
       this.text(line, MARGIN, this.y, this.width);

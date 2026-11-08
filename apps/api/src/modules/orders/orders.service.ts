@@ -39,6 +39,7 @@ import { captureKitchenServedSnapshot, kitchenPreparationKey, pendingKitchenPrep
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { toDecimal, toNumber } from '../../common/utils/decimal.util';
+import { requireOpenCashSession } from '../../common/utils/cash-session-lock.util';
 import type { AuthUser } from '../../common/types/auth-user.type';
 import { CreateSaleDto } from '../sales/dto/create-sale.dto';
 import { SalesService } from '../sales/sales.service';
@@ -923,10 +924,24 @@ export class OrdersService {
       if (complete && (total > 10000 || items.length !== total)) {
         throw new ConflictException({ code: 'KITCHEN_COMPLETE_SNAPSHOT_UNAVAILABLE' });
       }
-      const pending = items.map(ticket => ({ ...ticket,
-        items: preparationProducts
-          ? pendingKitchenPreparation(ticket.items, ticket.kitchenServedSnapshot) : ticket.items,
-      })).filter(ticket => !preparationProducts || ticket.items.length > 0);
+      const pending = items.map(ticket => {
+        let preparationBlocked: 'KITCHEN_BASELINE_INVALID' | 'KITCHEN_SERVED_QUANTITY_PROTECTED' | undefined;
+        let preparationItems = ticket.items;
+        if (preparationProducts) {
+          try {
+            preparationItems = pendingKitchenPreparation(ticket.items, ticket.kitchenServedSnapshot);
+          } catch (error) {
+            const response = error instanceof ConflictException ? error.getResponse() : null;
+            if (!response || typeof response !== 'object' || !('code' in response) ||
+                (response.code !== 'KITCHEN_BASELINE_INVALID' &&
+                 response.code !== 'KITCHEN_SERVED_QUANTITY_PROTECTED')) throw error;
+            // Unverifiable evidence blocks this ticket without hiding it or relabeling the reason.
+            preparationBlocked = response.code;
+            preparationItems = [];
+          }
+        }
+        return { ...ticket, items: preparationItems, preparationBlocked };
+      }).filter(ticket => !preparationProducts || ticket.preparationBlocked || ticket.items.length > 0);
       if (preparationProducts) pending.sort((a, b) => {
         const time = (a.kitchenPendingSince ?? a.openedAt).getTime() - (b.kitchenPendingSince ?? b.openedAt).getTime();
         return time || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -936,6 +951,7 @@ export class OrdersService {
         type: ticket.type, servedAt: ticket.servedAt, openedAt: ticket.openedAt, updatedAt: ticket.updatedAt,
         ...(preparationProducts ? { kitchenPendingSince: ticket.kitchenPendingSince,
           kitchenRoundId: `${ticket.id}:${(ticket.kitchenPendingSince ?? ticket.openedAt).toISOString()}` } : {}),
+        ...(ticket.preparationBlocked ? { preparationBlocked: ticket.preparationBlocked } : {}),
         table: ticket.table,
         assignedWaiter: ticket.assignedWaiter ? { fullName: kitchenTvNote(ticket.assignedWaiter.fullName) ?? 'Mesero' } : null,
         notes: kitchenTvNote(ticket.notes, ticket.customerName),
@@ -2818,6 +2834,21 @@ export class OrdersService {
 
     try {
       const result = await this.prisma.$transaction(async (tx) => {
+        const auditSync = async (orderId: string, action: string) => {
+          await this.auditService.log({
+            userId: actor.sub,
+            action,
+            module: 'orders',
+            entity: 'order_ticket',
+            entityId: orderId,
+            newValues: {
+              tableId: dto.tableId,
+              itemCount: dto.items.length,
+              status: dto.status ?? 'OPEN',
+              clientMutationId: dto.clientMutationId,
+            },
+          }, tx);
+        };
         const existingReceipt = await tx.waiterOrderSyncReceipt.findUnique({
           where: { clientMutationId: dto.clientMutationId },
           include: {
@@ -3018,6 +3049,8 @@ export class OrdersService {
 
           await this.auditItemPriceOverrides(tx, actor, order.id, priceOverrides);
 
+          await auditSync(order.id, access.shouldAssign ? 'WAITER_SYNC_CLAIM' : 'WAITER_SYNC_UPDATE');
+
           return {
             order,
             action: access.shouldAssign ? ('WAITER_SYNC_CLAIM' as const) : ('WAITER_SYNC_UPDATE' as const),
@@ -3072,21 +3105,9 @@ export class OrdersService {
 
         await this.auditItemPriceOverrides(tx, actor, order.id, priceOverrides);
 
-        return { order, action: 'WAITER_SYNC_CREATE' as const };
-      });
+        await auditSync(order.id, 'WAITER_SYNC_CREATE');
 
-    await this.auditService.log({
-      userId: actor.sub,
-      action: result.action,
-        module: 'orders',
-        entity: 'order_ticket',
-        entityId: result.order.id,
-        newValues: {
-          tableId: dto.tableId,
-          itemCount: dto.items.length,
-          status: dto.status ?? 'OPEN',
-          clientMutationId: dto.clientMutationId,
-        },
+        return { order, action: 'WAITER_SYNC_CREATE' as const };
       });
 
       if (actor.roles.includes('waiter')) {
@@ -4152,6 +4173,8 @@ export class OrdersService {
       if (!session) {
         throw new BadRequestException('La caja asociada a esta comanda ya no está abierta.');
       }
+
+      await requireOpenCashSession(tx, current.cashSessionId);
 
       if (current.type === OrderTicketType.DINE_IN && current.tableId) {
         await this.resolveTableForOrder(tx, current.tableId, current.type, current.id);

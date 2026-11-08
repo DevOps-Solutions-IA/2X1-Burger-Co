@@ -1,0 +1,996 @@
+{
+  "schemaVersion": 1,
+  "baseline": "owner-source-snapshot-20261108",
+  "files": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "b51a0106102efa51ff15a0dfcd40bbe5adac807cb5ac84c887a656cdb80a7d4f"
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-location.service.spec.ts",
+      "sha256": "ed1a014e11eb94f1b286bff52110eaf1d08db2543ae27bae589bf6214d967326"
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-location.service.ts",
+      "sha256": "6d86bae5a86d4994baa19f101dfab75948369186969bb321ab1b3ca77cf813fd"
+    },
+    {
+      "path": "apps/api/src/delivery/delivery.module.ts",
+      "sha256": "89410923df3ad3ba2d106477dd8911cb08d38c18a3bc44567a3fad06603bd4c9"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/delivery-external-data.service.spec.ts",
+      "sha256": "09ce1845973252619e7036a973032ef4eb4731b3b40326d3b1c442af0b272cc1"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/delivery-external-data.service.ts",
+      "sha256": "9572c43aa24bdf9ebe48de0d7307ef18c8a996dcdfb38a7af6f89eafc1f95416"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/delivery-origin-settings.service.spec.ts",
+      "sha256": "b330fa6141b59e0cbbca04f40c80d90919bedfac69e4a81015c30fca48811caa"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/delivery-origin-settings.service.ts",
+      "sha256": "82bbb7f93e49e6f8fa281beb513d267e4a82a89943c28f2dfb78cb3b9fa1d848"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/geocoding-focus.ts",
+      "sha256": "ed9d8688b3acdd09742454958ea8354a3275b64607c1fca7fb40bc5b23377754"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-geocoding.provider.spec.ts",
+      "sha256": "3ed96574cf531d00e8be326ad88ae1f7a2239af92c85ffbe807cd77af86e93fd"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-geocoding.provider.ts",
+      "sha256": "45769eb95d8d0444f6593ec8809daf6a99b8db6c75eb857c729cb99214d1aa98"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/nominatim-geocoding.provider.spec.ts",
+      "sha256": "c6c2f2ce6bbf549b2bcabb033ea78f643f993ce8d18383e0f1cbc5f02958306d"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/nominatim-geocoding.provider.ts",
+      "sha256": "368f89a881ef34320c56b95ee5e41da6df22bb0b1ce561f071535af685cdb00e"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/openrouteservice-geocoding.provider.spec.ts",
+      "sha256": "28d11956f2fd94afee7e26c9d7a95a8b1b30224909255af9343c86262e3fb4e0"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/openrouteservice-geocoding.provider.ts",
+      "sha256": "b9f73080e10949c0d832c14edbba7866670dd5577a593480ea319629437dbeb7"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/provider-types.ts",
+      "sha256": "b641a529966df8b5080b566a50146ba25750c46d0754a6973d50b14d8b9f5034"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+      "sha256": "83930c70f099c7b274a6faeff6568ac4e6dd01dc280d994ca3e669261ae4e9a6"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.service.ts",
+      "sha256": "ca5ba338571c64e299b80f3cf4b2a2957754b8502724593bad4afd5252fb1296"
+    },
+    {
+      "path": "apps/api/src/modules/delivery-operations/delivery-workflow.policy.spec.ts",
+      "sha256": "18518cd06de22787db0ecd2f06c70e59cea2a34b732a7447246545077e1ff7ff"
+    },
+    {
+      "path": "apps/api/src/modules/delivery-operations/delivery-workflow.policy.ts",
+      "sha256": "55e9428bca2f953e51748fe7f6dd5048777aab2c6826940ef9f89c8106ca9741"
+    },
+    {
+      "path": "apps/api/src/modules/delivery-operations/delivery-workflow.service.ts",
+      "sha256": "0196546756921eb28d400073df8f2479cacff7d694c971fbdfd8399fa6bc07a9"
+    },
+    {
+      "path": "apps/api/src/modules/delivery-operations/persistence/delivery-workflow.repository.ts",
+      "sha256": "bb15f54ed125a7c6b0365d27fc04d5b25f35f0d524c1fb554ee2e927a6d329d9"
+    },
+    {
+      "path": "apps/api/src/modules/delivery-operations/persistence/prisma-delivery-workflow.repository.ts",
+      "sha256": "8a3dbc0b77609edcb6e6e0e49a2fbbccea3ea4a8e6934b570f096f7eb8f8a17a"
+    },
+    {
+      "path": "apps/api/src/modules/orders/delivery-receipt.adjustments.spec.ts",
+      "sha256": "f2308469866a6fc96a8a769377fd7b4c381baace5433ebdbc40d34e66f86e2f2"
+    },
+    {
+      "path": "apps/api/src/modules/orders/delivery-receipt.renderer.ts",
+      "sha256": "ae61b06735991d028cd5510ba4af39987b3b26eb221c56fefdd7c2b3129f8de8"
+    },
+    {
+      "path": "apps/api/src/modules/orders/dto/checkout-order-ticket.dto.ts",
+      "sha256": "68810970c29b8c9c69da17a3b5860947a4349810ca4e7cfc62be35b22a046c58"
+    },
+    {
+      "path": "apps/api/src/modules/orders/dto/kitchen-transition.dto.ts",
+      "sha256": "09aa709eabc33d60e8b68e4c11697f0d462cea0f66226014b3c2b2cb7d0914ca"
+    },
+    {
+      "path": "apps/api/src/modules/orders/dto/list-operational-orders.dto.ts",
+      "sha256": "7cd4599e80adada5008b248dabcdcb467662ffe8d534bdc546051850b1d44a5d"
+    },
+    {
+      "path": "apps/api/src/modules/orders/dto/reopen-order-ticket.dto.ts",
+      "sha256": "47b320c715742bf84d88a785797dbfff48b3f2c94eb44a834c491ac658e6637a"
+    },
+    {
+      "path": "apps/api/src/modules/orders/dto/replace-order-ticket-items.dto.ts",
+      "sha256": "59e3b29c9e57a702c68a2f80065dc9be6a165e479d8881216f32fc02cfc10c56"
+    },
+    {
+      "path": "apps/api/src/modules/orders/dto/sync-waiter-order.dto.ts",
+      "sha256": "7c576aecf807a431c7f3e98cc1688227720342a56bbdb50b476334dfd180c6b1"
+    },
+    {
+      "path": "apps/api/src/modules/orders/kitchen-preparation-progress.spec.ts",
+      "sha256": "c87a790c181ff1057e098bf9d3c7c8aa3ebad62765476ee11f4e7cd9821856e8"
+    },
+    {
+      "path": "apps/api/src/modules/orders/kitchen-preparation-progress.ts",
+      "sha256": "b0ed7d25e65e895e1933a17b1f153906f5af504a8cbf9da53c7d5e705451d942"
+    },
+    {
+      "path": "apps/api/src/modules/orders/kitchen-tv-privacy.spec.ts",
+      "sha256": "bbc8aff3f505e86a86e1e886b9bfe26701e87b40eb11e3c2a1ba97d99faceca6"
+    },
+    {
+      "path": "apps/api/src/modules/orders/kitchen-tv-privacy.ts",
+      "sha256": "0e4c68ade3908906e0995728d944dafa6b33f337f8f881e8b09df21495b299ab"
+    },
+    {
+      "path": "apps/api/src/modules/orders/kitchen-tv-scope.spec.ts",
+      "sha256": "80c9bf8609d28cae84677f080b5c19e3fde12de083e8bdd3dc3579cb94e60146"
+    },
+    {
+      "path": "apps/api/src/modules/orders/kitchen-tv-scope.ts",
+      "sha256": "b8d407348a4f60849f18ccb5e25e20c1b691d7543df15a258d3301b4bf4b6626"
+    },
+    {
+      "path": "apps/api/src/modules/orders/order-recovery.policy.spec.ts",
+      "sha256": "f32b83c8fadefcccbe5e14ef458a0689aa1d52e698a775404206709181c53f95"
+    },
+    {
+      "path": "apps/api/src/modules/orders/order-recovery.policy.ts",
+      "sha256": "963c8bf9feb9ed6014dd6aba034205b66276e85317e7552af6aad3d9706974de"
+    },
+    {
+      "path": "apps/api/src/modules/orders/order-total-adjustment.spec.ts",
+      "sha256": "6d37ec514e118bf293dc33168fa8d8e7f2a3b4f09355a0b623c3a73da0e03201"
+    },
+    {
+      "path": "apps/api/src/modules/orders/order-total-adjustment.ts",
+      "sha256": "31108342064fc1da6e9e8fc52c818ad68635736052434f9af84c3576e88b82b5"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.controller.ts",
+      "sha256": "e14a81c9a074d6767664f30361202e759afc0b1ad2f92f13b220bd0568d8d564"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.delivery-paid-scope.spec.ts",
+      "sha256": "ae15c80951b867983fb9a363bb54b01f1356b4872936ed258f683f76679b6f1e"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.delivery-paid.integration.spec.ts",
+      "sha256": "fd37e855a3130d9b518c80f3b7bac01e62492c25a1636faca06aeaaa243f580e"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.global-adjustment.integration.spec.ts",
+      "sha256": "37347e0eafffcc49fee68f2573f5ada9ae800b3289a5b11f1f29440c0a94bfee"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.kds-preparation.spec.ts",
+      "sha256": "67a95f0a52bffbb08de95232ec4b02b10bd3025752d410727a05f05b14b7c6dc"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.kds-snapshot.spec.ts",
+      "sha256": "abfe8556ba769a29f26067d5dccd7f7c26805eaea6a0fc923f2ef57c3bff9b69"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.kitchen-rounds.integration.spec.ts",
+      "sha256": "2a541d30c8da4bde22113b399a7ba0bf84186e49ef1f0d40a7cfaf2e7e915b20"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.kitchen-tv-privacy.spec.ts",
+      "sha256": "a49a59ff6877c1b4b114fd752582c78e1c98b2b053196ff014043e4a10118f03"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.recovery-financial-safety.spec.ts",
+      "sha256": "8b5410549f4ff2cbe752acced3137a62c7fb893ae989390736f342dd538ce527"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.rule1-rule2-coordinate-atomicity.spec.ts",
+      "sha256": "8357c20855ea2c7357142899c154669e4efae52edc5ad8705969de595346dfd8"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.rule3-destination-toctou.spec.ts",
+      "sha256": "d50b11ccb652a9c3e6a0deac3fdf4ad7a826db27f26027f6530a956e8c69a137"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.served-tv.integration.spec.ts",
+      "sha256": "cab1061c1f682c5ee63eccd71505f5901602faf872769a4b16df3e1707e50a9a"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.service.ts",
+      "sha256": "abfba65e3dfa17a01f7fc32fab2d19eea24cf75dee90e9e8155c735453478df8"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.waiter-workspace.integration.spec.ts",
+      "sha256": "d1da9f2fcd32a79b0aa92c9f9af8bf3309a009a71367aafb389b410615d5a476"
+    },
+    {
+      "path": "apps/api/src/modules/orders/receipt-business-profile.spec.ts",
+      "sha256": "8d3be8067efc40f7a43f624bb23efd5ecb0e332ba0edc99113671eb0c2a47b8b"
+    },
+    {
+      "path": "apps/api/src/modules/orders/receipt-business-profile.ts",
+      "sha256": "132f6a1f8bd43eaf3e7658878606b4d40135b0a7f732e79be38d965481e650e5"
+    },
+    {
+      "path": "apps/api/src/modules/orders/receipt-operator.spec.ts",
+      "sha256": "525e766f2c1fa9d1a04d61ab827f34e84399bf55fca8881858aaf8823863e030"
+    },
+    {
+      "path": "apps/api/src/modules/orders/receipt-operator.ts",
+      "sha256": "6a369479f398768de9a6fa807fea0c424820fc7c5df600150186a689d7e87595"
+    },
+    {
+      "path": "apps/api/src/modules/reports/cash-close-report.renderer.spec.ts",
+      "sha256": "1f1194b8c15479ac0a74b052e1722877d0c2c1c2bc08bc5b1d7fb4428cc95bbe"
+    },
+    {
+      "path": "apps/api/src/modules/reports/cash-close-report.renderer.ts",
+      "sha256": "8ab63dc9efc5f766af2a92d2a8d383c03d58a6041d14cc401fc8073fb59147a6"
+    },
+    {
+      "path": "apps/api/src/modules/reports/reports.adjustments.spec.ts",
+      "sha256": "55a435ff32ef83cd33851c280adec874f5344ba13608fde82d738d03942ff3c7"
+    },
+    {
+      "path": "apps/api/src/modules/reports/reports.cash-close.spec.ts",
+      "sha256": "7c8b64a31c2862dc293a39196a0458b038706a3be7ba05f551197c9b6f35a7e6"
+    },
+    {
+      "path": "apps/api/src/modules/reports/reports.cash-session.integration.spec.ts",
+      "sha256": "045e3ac439a81f15a73f62c5b7f2dcb7492030eda043da60e3f0d7776c42b4c2"
+    },
+    {
+      "path": "apps/api/src/modules/reports/reports.service.ts",
+      "sha256": "7e1953a30aaa21ec024889a4a209b6955b3cd08716ff4baaa789b482c08b978b"
+    },
+    {
+      "path": "apps/api/src/modules/reports/reports.session-scope.spec.ts",
+      "sha256": "fb7cbc4a7e6117045adad80a1fcd68fa802ac46f2681f5095402ed2604faac79"
+    },
+    {
+      "path": "apps/api/src/modules/sales/dto/reopen-converted-sale.dto.ts",
+      "sha256": "6e0764708c6e8e819e492225fd1c0359572b7ff2162a8a7b4ab80ea8be169631"
+    },
+    {
+      "path": "apps/api/src/modules/sales/sale-receipt.financials.spec.ts",
+      "sha256": "cc1e94dfd22225f47a2cbeca90ff5bd7ef9581d4ef9c0db8f5c3092e035f531d"
+    },
+    {
+      "path": "apps/api/src/modules/sales/sale-receipt.financials.ts",
+      "sha256": "a76bacd875d42d87fc359b1f0586483784aed8bcc9380cf99f3bae527af43055"
+    },
+    {
+      "path": "apps/api/src/modules/sales/sale-receipt.operator.spec.ts",
+      "sha256": "9e3f9f0996b1b420903f22d6fa3fbe2c9ab90769a1a4cb7e55cdff4f70839436"
+    },
+    {
+      "path": "apps/api/src/modules/sales/sale-receipt.renderer.spec.ts",
+      "sha256": "98ff616ba7006433ae62e5d61f843e0a2d99806460d23d9cdf4ce6edd5a6b05b"
+    },
+    {
+      "path": "apps/api/src/modules/sales/sales.global-adjustment.integration.spec.ts",
+      "sha256": "5345a4a3a2d8c36aab51aa98e462b85b19574ee5f152115cfdfa303a65748cbe"
+    },
+    {
+      "path": "apps/api/src/modules/sales/sales.service.ts",
+      "sha256": "8538e0ec9ac3a2322ca7d0dfd9833207e4ffdba581a04f734d0863e35ff7bb15"
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.controller.spec.ts",
+      "sha256": "c1ed513e3e47acd042fa9423bb0f8c7ca565423ad9889375c1673cb93b7de32f"
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.controller.ts",
+      "sha256": "476cbf173a1badb96054bd110b5f23845bfd233e81169a1cbbdcce9b4b6eb1bb"
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.module.ts",
+      "sha256": "d0a71f068b75fa6f8ee794c183ac5de767641de68dff79c601c4c58f8164de0d"
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.service.spec.ts",
+      "sha256": "d45548d323b30b20606bd730f469797ff4fc326922b5c73ac149bc964866d379"
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.service.ts",
+      "sha256": "2aa20c5b987fc15b55ca215ccdeaf417d7b0f5fe7622dd74521a8e9a66a6e007"
+    },
+    {
+      "path": "apps/api/src/modules/settings/thermal-printer-settings.spec.ts",
+      "sha256": "6a9732c69a33381f4bdd185858407a648258cb2c75a4b03b48ec30f77368b6f6"
+    },
+    {
+      "path": "apps/api/src/modules/settings/thermal-printer-settings.ts",
+      "sha256": "23eae158bd3724ad527170d5f2129d987f2ebc8aba3c9ca60d9c1359908abfc8"
+    },
+    {
+      "path": "apps/api/src/modules/settings/thermal-printer-test.renderer.spec.ts",
+      "sha256": "51a652c8da8a4229f06c8a68ffc0bbac3edb76b176ad53e7b8b23e8b1a2d5e90"
+    },
+    {
+      "path": "apps/api/src/modules/settings/thermal-printer-test.renderer.ts",
+      "sha256": "e7e80c6f14e748808b4b8d43d95e93f6a948c8f295d512a5aa42619931ea7043"
+    },
+    {
+      "path": "apps/api/src/tests/helpers/global-adjustment.fixture.ts",
+      "sha256": "fccdba09943b683b676b525ffbb5a801e31a982694d01534acf5d10548d59c53"
+    },
+    {
+      "path": "apps/web/src/app/(app)/cash/page.tsx",
+      "sha256": "d394f0883f4f2ef7e3945cebaaeed10c8b3d738ccf4e5a155ac8574a4b641885"
+    },
+    {
+      "path": "apps/web/src/app/(app)/pos/page.tsx",
+      "sha256": "01fc507f77aaa822cde0f05ef316f1354a2489379be52e7244302e68878973f0"
+    },
+    {
+      "path": "apps/web/src/app/(app)/settings/page.tsx",
+      "sha256": "637e80188c0c48a7578d7f8aaa487006853534f8c6a1c9848be27d247f5e91c4"
+    },
+    {
+      "path": "apps/web/src/app/(delivery)/delivery-layout.client.tsx",
+      "sha256": "e2d4ec6b7af195ff03c9a73364df4a1e166a8686f58dad9f199acf25d563f201"
+    },
+    {
+      "path": "apps/web/src/app/(delivery)/delivery/page.tsx",
+      "sha256": "92a6940af33749adff52048e3336f4673568b9d66e850687310f8dcb682b6e35"
+    },
+    {
+      "path": "apps/web/src/app/(kitchen)/cocina/page.tsx",
+      "sha256": "c021dc98bf3a60f17334ddfa805436e2ed2cbaf3d0138839012e5eec237da1b4"
+    },
+    {
+      "path": "apps/web/src/app/(kitchen)/layout.tsx",
+      "sha256": "48a8de3a3ebded7463f73008ab8084875c79d03e909810e9637123e7f6267206"
+    },
+    {
+      "path": "apps/web/src/app/(kitchen)/TV/page.tsx",
+      "sha256": "b9130eea02d577ae5d1eeb03df5a4954aaed2b3c5d892490902452a778608a5e"
+    },
+    {
+      "path": "apps/web/src/app/(waiter)/waiter/page.client.tsx",
+      "sha256": "0a1e08b359a4a73cde0f723eb1366fbe89a468531d068b5b3e39e13f91776f56"
+    },
+    {
+      "path": "apps/web/src/features/cash/cash-format.test.mjs",
+      "sha256": "eb5c9b66f07d00066d6ff3919a034bb0dfeda9bbf49955c7a33d21123447f199"
+    },
+    {
+      "path": "apps/web/src/features/cash/cash-format.ts",
+      "sha256": "ef71c5c5f602a5eb2972813e2852447506be450c0fe552f0365946dbcc5657d8"
+    },
+    {
+      "path": "apps/web/src/features/cash/sale-recovery.ts",
+      "sha256": "da404b25760728efdeb522dab006fcca714e674ebbe23b4c5932396a137bd655"
+    },
+    {
+      "path": "apps/web/src/features/delivery/delivery-workspace.ts",
+      "sha256": "ce98247a2f5c0f14a508fc1c812fae5dfad8363e3febf03762ce8a06d52244a7"
+    },
+    {
+      "path": "apps/web/src/features/delivery/DeliveryOrderCard.tsx",
+      "sha256": "b4a299fa28696c2ff17cd3d7d08306635ccd18355e616a55f5390cd79c7de542"
+    },
+    {
+      "path": "apps/web/src/features/delivery/useDeliveryWorkspace.ts",
+      "sha256": "5163c6e5b1745c74c8cecb11116b1f41f09ce646b6575069d3da45dbca48360e"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/index.ts",
+      "sha256": "5796eed1c57a9b76b3f8e85f6fa9ceb16c8352b4e79c438df17940d985383669"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-arrival.ts",
+      "sha256": "09784db0728e2453347d632f930c10d6010ae135c031e60d9982d1c83d955a93"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-audio.ts",
+      "sha256": "3affef9cb4e39f35904c838c5b5e4f08880da423cb33039b12aaeaf267429a90"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-board.ts",
+      "sha256": "a43545ca448a3f75c81f96e85fc4cb7783ef66645efc4b9177011bacd25a8fc8"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-display.module.css",
+      "sha256": "b51a35b82f2ef1b21c37c7fa481ad5e91d4994d19bd04162b32a71b0b6a92814"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-display.ts",
+      "sha256": "0cfb160aedf9b9b6a3091fd2c5ff423a8ba3fa21a79ab0861c2c095ed42fc572"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-query-keys.ts",
+      "sha256": "1200af0a4a15bcd4c4d0952a62483b7588012a5615b9649741147cda8282b43e"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-queue.ts",
+      "sha256": "520b8a0c640a41bd6c9a7b58a4ab95ce2c5acb9fcede9ed495e776cf0a517ab4"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/KitchenTvDisplay.tsx",
+      "sha256": "6c56f517246f9e59492a4fe03a3582f433afc10240f5a57bc7b56a7c0acafbab"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/KitchenTvPage.tsx",
+      "sha256": "52d17c585317fb338f34f86b0eed2104943d1bc6d86ed248df832599b9d0eb65"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/PaidPendingServicePanel.tsx",
+      "sha256": "d3a055cf7ff6801c5d1c2450ec31730b160310c4008a501114a523f351132c59"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/ServeOrderButton.tsx",
+      "sha256": "1d0dee91af63a016afb69932b26c7fcc5e894b5b2f475b8e1386d90f3290576f"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/useKitchenAlerts.ts",
+      "sha256": "870d4897eeae1825dbcbaeb113c467b7679b71702b283dc614671c56bbd1ee34"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/useKitchenBoardMotion.ts",
+      "sha256": "400e4487bbda4c7bbc0ed9b155cda195e87a79afe44c4eacf9e9bce815f4c697"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/useKitchenDisplay.ts",
+      "sha256": "9892af2c54ae91900604c5bee37078fc2f99449f5e73f2bd4b96dba5ccb43d29"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/useKitchenTvQueue.ts",
+      "sha256": "9e911e6da6bdecd59c42d50a3b61a9e8dc4c02f9830017a21ae7054c96d74c9a"
+    },
+    {
+      "path": "apps/web/src/features/pos/delivery-availability.ts",
+      "sha256": "27fe64dc712596d5fa5d1d8ceef1837d50c49d1d3d678373150e984263b95d1c"
+    },
+    {
+      "path": "apps/web/src/features/pos/hooks/usePosCheckoutOrchestrator.ts",
+      "sha256": "0f1a3be848c0e7dd519bfc4e9f5ec8d78d365f1a2e64db85fbf313ad24472de8"
+    },
+    {
+      "path": "apps/web/src/features/pos/pos.helpers.ts",
+      "sha256": "f971246c62ee429306a7d0d55c5e1768d06e111fee44acf530a937ea29e05386"
+    },
+    {
+      "path": "apps/web/src/features/pos/pos.types.ts",
+      "sha256": "fd22e1fb6b18d55d4e4d4f2d2ee3d4c3303fb72c8d90e1829ec13c0cca7cec96"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosActiveOrdersPanel.tsx",
+      "sha256": "f76845b2989dd9a5cf86b226d2a56e7e37e582455585ee9227cf5aee1e5bbd17"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosCartPanel.tsx",
+      "sha256": "8b26b87cbce0ccb5e1b0c861c0c65d2261096b221d8f6d8dd40e0903efe53284"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosDeliveryPanel.tsx",
+      "sha256": "5bfa1a98196bbfbca5a199b0543d545edf6f6592d57eec31c9da7661d20c15bb"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosLastReceiptPanel.tsx",
+      "sha256": "5b5545a362369709faad9295b7af34c7b4b164ea2eaf63cc792368f351954edf"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosOperationalMetrics.tsx",
+      "sha256": "b79276142cb68c49a46f2ebfe9ea6035aea788ec54a341a1c481c689dd868d85"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosOrderActions.tsx",
+      "sha256": "cfff873e8f0af3d2175b01ec55b465548da32f0979239a887f2e56f9521cc7cf"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosOrderCommitActions.tsx",
+      "sha256": "8de49100561ac7cac07814cb48a0088938351355ed5a5212f596c755eccb50f5"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosOrderMetadataPanel.tsx",
+      "sha256": "1eda2dd51fe0077c3e999f97dea4b94655f0ceaea83ced6808b62fe7709d4aea"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosPaidOrderDetails.tsx",
+      "sha256": "f6a4d4168f9de0db5ee77d9b699e3af154029249eefaf15a4a0bb13145abbba8"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosPaymentPanel.tsx",
+      "sha256": "6832b8dd6541297fa1c1f8e2a5b9cc44a656e722cfcd5e9d56c217eac5eeaf65"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosProductGrid.tsx",
+      "sha256": "c2e50803ff1410530536b6ffb66bb805483dbf198b5bf77911f2138e3e4a4c18"
+    },
+    {
+      "path": "apps/web/src/features/pos/PosWhatsappReceiptModal.tsx",
+      "sha256": "3b1472e4bb95ef8a1dc184b846208f70cb5ee1ab6f0b6f6055edd4e3b9d003aa"
+    },
+    {
+      "path": "apps/web/src/features/waiter/waiter-workspace-state.ts",
+      "sha256": "eaa7aa39c2d9cf61e331a28abbac9050aadb3b50c5faffa79eaeb227183fc595"
+    },
+    {
+      "path": "apps/web/src/lib/api.ts",
+      "sha256": "a5c5401781657c76d22d4220a2ce2a076c45ef1746ef89d8104b79bc5f7d76a2"
+    },
+    {
+      "path": "apps/web/src/lib/money-format.ts",
+      "sha256": "2480b452b269ad6b07e8af77d8582625340ac77b09f9e844e3d87f5097b29f86"
+    },
+    {
+      "path": "apps/web/src/lib/sale-receipt-preview.ts",
+      "sha256": "8e7114114a2db9442129387fa8d62ee85e2ca655ecc4bc5e8bc26b4669e1af9a"
+    },
+    {
+      "path": "apps/web/src/lib/thermal-receipt.test.ts",
+      "sha256": "f3e716c4dfde7fd4015c228f87999a55d2c70c5953b20010133503516fa60d76"
+    },
+    {
+      "path": "apps/web/src/lib/thermal-receipt.ts",
+      "sha256": "2172d691c981e5f271c9fa26e72a2dc1803964bbc424744ee4c39b41511f51c7"
+    },
+    {
+      "path": "apps/web/tests/cash-recovery.test.mjs",
+      "sha256": "457a7719a99892f75a061fe9196bf461d9e48afbe99275d3adb68b340b678ba0"
+    },
+    {
+      "path": "apps/web/tests/delivery-workspace.test.mjs",
+      "sha256": "c66d8890b1f853d5615142410318b43a92b52d62127204f699b8e577aa02ddeb"
+    },
+    {
+      "path": "apps/web/tests/kitchen-arrival.test.mjs",
+      "sha256": "123f3a5052923eace28deae1aa7374588d7f5199bc6e7e0b5e5c4158945c9976"
+    },
+    {
+      "path": "apps/web/tests/kitchen-audio.test.mjs",
+      "sha256": "f064defaae208553e8b3c8319a9a31d2689e3f2210f1808892994433257cebf0"
+    },
+    {
+      "path": "apps/web/tests/kitchen-board-hook.test.mjs",
+      "sha256": "a511fb08bb3e55737fb9e495c7501155e7da2730f141acb868ce86adfa195577"
+    },
+    {
+      "path": "apps/web/tests/kitchen-board.test.mjs",
+      "sha256": "c36a2ccc719afd48e5b0cd8d346cc16f377cd99ccb6c2e8f9f6dacca568e6008"
+    },
+    {
+      "path": "apps/web/tests/kitchen-display.test.mjs",
+      "sha256": "a93ebb17326c017ad3b5d57e9766fbb7395d73414200ef78feccefc3b27d8379"
+    },
+    {
+      "path": "apps/web/tests/kitchen-motion.test.mjs",
+      "sha256": "e59ea6c7b0660b762e5c11b58360fa3645ec3607f4fb25215767089999b1a7de"
+    },
+    {
+      "path": "apps/web/tests/kitchen-query-auth.test.mjs",
+      "sha256": "03ca24895a756de42fb236b541d3c8c2a9e5d919b8f9ac5379aac35504ceb999"
+    },
+    {
+      "path": "apps/web/tests/kitchen-queue.test.mjs",
+      "sha256": "d395c44b0303504f690111e0d4416cd4afb4a45f85e088b0ef3defe6ccd74bd4"
+    },
+    {
+      "path": "apps/web/tests/kitchen-recovery.test.mjs",
+      "sha256": "2d000862889f7ed8b6f123e9b8270e656c34fc5b1399274f7c9e3e5c9b0b872c"
+    },
+    {
+      "path": "apps/web/tests/kitchen-serve.test.mjs",
+      "sha256": "81b29069316b8c67018ee5f9a89e31470eb46c34490a4e1a6c179273b3e91ecb"
+    },
+    {
+      "path": "apps/web/tests/kitchen-ui.test.mjs",
+      "sha256": "ec4d57b4ec2bd7e2a4acb8950916d3d9125c5a71b1646111f4d559e408aa23c6"
+    },
+    {
+      "path": "apps/web/tests/pos-delivery-availability.test.mjs",
+      "sha256": "7aaac95c6d68cf8f3107abaedc47c98d92315d8651c6fb744b05bd96e38cd26b"
+    },
+    {
+      "path": "apps/web/tests/pos-global-adjustment.test.mjs",
+      "sha256": "07cb46f2e7442f351f0af1e0057d64dda6c72f1800aab1024577e2912bd315bf"
+    },
+    {
+      "path": "apps/web/tests/pos-money-parity.test.mjs",
+      "sha256": "f306c3f2b41369f06c4bd4da3beefc150f45ece3485004bfe9eefe47f2515ef4"
+    },
+    {
+      "path": "apps/web/tests/pos-paid-service.test.mjs",
+      "sha256": "e9c20d23cc868719786c1a72584dc23f9716f33077405447714c781c945231db"
+    },
+    {
+      "path": "apps/web/tests/receipt-business-settings.test.mjs",
+      "sha256": "8443b9c08216e9b499269a709e66957bcb00362dc36e83ca9543abc4edd77759"
+    },
+    {
+      "path": "apps/web/tests/sale-receipt-preview.test.mjs",
+      "sha256": "b268f3022da6593b1b107a5671af9248c9c30c550aed8cdb32386134bd388f57"
+    },
+    {
+      "path": "apps/web/tests/waiter-cart-notes.test.mjs",
+      "sha256": "b95da0c42ad5bf16cf453c0c58b385b7e89a053aa67af16a4ae1bc47055f1707"
+    },
+    {
+      "path": "apps/web/tests/waiter-served.test.mjs",
+      "sha256": "07758d5bd8362e9dc1c58acc6800a39ea5cd1a7638ba7350b28b984224109771"
+    },
+    {
+      "path": "apps/web/tests/waiter-workspace-state.test.mjs",
+      "sha256": "b248932c50b6d1a46406d5c59c0464719df538d50d81cd1db48040de589f163e"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-01-pos-global-adjustment.md",
+      "sha256": "2d78448aa9d62ee47324679a0d80ea8dacf6259a6940d6b2c7cd3f24f2bdf316"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-04-kds-autonomous.md",
+      "sha256": "857bc1f82d58e0d2338d179c38ff3802e9a6efdcfee479f273251887b3fbb454"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-04-kds-dense-board.md",
+      "sha256": "b5a23134ea8b9a4e9e33ad379063d14e99602b15734823cfc8be956d15831f92"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-04-kds-incremental-preparation.md",
+      "sha256": "94ab444315b9356ee21145a862fce68632cbb14141300e3f22d862a04b642f84"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-04-kitchen-tv-served.md",
+      "sha256": "f0675bf26734a366c135568f3dc2af728feba4166cc344da1e42587dd8a83767"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-04-pos-receipts-and-recovery.md",
+      "sha256": "604d085450d46b19c2038e0f2a086034f8ae65782627c3fecfc5735b14218ef7"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-05-operational-receipts-delivery.md",
+      "sha256": "dde562058b559b585d5671d4f1cdf53bec826760a380a44076ca96abd689bede"
+    },
+    {
+      "path": "infra/testing/pos-adjustment-ci.mjs",
+      "sha256": "bba7f29f3c14446ec31036e904debebaafefbc725afd96f233cfc4620caaebf1"
+    },
+    {
+      "path": "infra/testing/pos-adjustment-ci.test.mjs",
+      "sha256": "81780f8b3de1d76d9febeebb12d1e48aa43cda53bac61c50ac4c5f2996b421c5"
+    },
+    {
+      "path": "infra/testing/pos-adjustment-migration40.mjs",
+      "sha256": "1e5c55361dff47fd163952a35696f980bc628a0736e561392a6936388e0b854e"
+    },
+    {
+      "path": "infra/testing/pos-adjustment-migration40.test.mjs",
+      "sha256": "d571d69ea0ef19ebfb223c8c4a3fed8d3a175e582f6cafed638cfaecf4d48b1a"
+    },
+    {
+      "path": "prisma/migrations/20261102010000_pos_global_total_adjustment/migration.sql",
+      "sha256": "10e67624acea36f0d6ddb5865f6d53c159ccb3ad16f6313b4ce519ae0cee6f06"
+    },
+    {
+      "path": "prisma/migrations/20261104020000_kds_incremental_preparation/migration.sql",
+      "sha256": "7e0d474df42da8204c90244bc8c69b4a64c779c6ac352eb16d56be5b523d8eff"
+    },
+    {
+      "path": "prisma/schema.prisma",
+      "sha256": "22639d82e3bfb05112efe18028f51c0238be9da252d9fd3e46b910d8e391664e"
+    },
+    {
+      "path": "tests/e2e/ephemeral/kitchen-tv-served.spec.ts",
+      "sha256": "440f2a20889e863a4e9ddeb30427ac8c821cf35a42a2188bc5e8f80919956dd5"
+    },
+    {
+      "path": "tests/e2e/ephemeral/pos-global-adjustment.spec.ts",
+      "sha256": "e61e97636ab3d36d77d0e3bdf5988129881a09d48d248a3565817112008deb89"
+    },
+    {
+      "path": "tests/e2e/ephemeral/pos-receipt-recovery-printer.spec.ts",
+      "sha256": "8aa977f6e2dd939f725ece3b711b8d2266a1f613526faee8e6f39b28e0ba9774"
+    },
+    {
+      "path": "tests/e2e/fixtures/pdf-observer.ts",
+      "sha256": "79144430b228910ad930faddf5dd7f5d944773f52b812317d1d72fe98244ba21"
+    }
+  ],
+  "exceptions": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "classification": "CI_COVERAGE_AND_RETENTION",
+      "reason": "Released CI source: owner parity/source-identity guards, exact discovery of 36 owner regression suites including shared lock, writer fences, cash race and historical health tests; one-day release-bundle retention with unchanged recovery runbook.",
+      "reviewedSha256": "a03a5eeea63fddf19f5c18bdfd07ef587d79d24b14d99e6c804f90b09ac2e9bf"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.service.ts",
+      "classification": "ATOMIC_CASH_CLOSURE_AND_WRITE_FENCE",
+      "reason": "Atomic close retains row lock, canonical reconciliation, audit, immutable snapshot and operational-session revocation in one transaction. Released manual-movement path now runs the canonical FOR SHARE/OPEN fence before writes, without changing amounts.",
+      "reviewedSha256": "489ba598484934f2022a001a78a0077fe663c69fd4de6b4bed8f85ad1875124a"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.service.ts",
+      "classification": "ATOMIC_AUDIT_KDS_AND_CASH_FENCE",
+      "reason": "Released waiter audit atomicity, per-ticket KDS blocking with exact protected reasons and no inferred preparation. Direct order reopen now locks/rechecks its cash session before stock or cash reversal; existing mutation guards and transport failures preserved.",
+      "reviewedSha256": "9b883a3187ee8601b88cc61ac313fb104210529ebabec236112e53cb0106fb19"
+    },
+    {
+      "path": "apps/api/src/modules/sales/sales.service.ts",
+      "classification": "CASH_SESSION_WRITE_FENCE",
+      "reason": "Original snapshot176 path retained with its original hash. Released canonical cash fence now precedes sale creation, conversion and converted-order reopen, including the distinct reversal session when applicable; no amount, stock or pricing formulas changed.",
+      "reviewedSha256": "19bd96c67dff4a634f8decc85f94948d5bd3041faae81727770ec6ac49e8f7aa"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.kds-preparation.spec.ts",
+      "classification": "KDS_BLOCKED_BASELINE_REGRESSION",
+      "reason": "Reviewed replacement of whole-queue rejection with explicit blocked legacy ticket beside valid incremental preparation; owner test cases and read-only/no-baseline-mutation assertions retained.",
+      "reviewedSha256": "bd26a7d07f3ece72c569a8e6d8d89aab0e3332293da1d1267c56002a976d3e61"
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.service.ts",
+      "classification": "ATOMIC_AUDIT",
+      "reason": "Setting upserts and sanitized audit share one transaction; internal keys, strict thermal validation and origin normalization are preserved.",
+      "reviewedSha256": "046d2410fa299c396de5dafbaf6093cc0c7b68d4886c4b767de9d7b99e816c9c"
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.service.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Owner settings tests retained with transaction-client assertions and added audit-failure, sanitization and fiscal-profile regressions.",
+      "reviewedSha256": "a5b772d0a3a9d063d172b31d44197c2c719ed81afe6ffebf02e950ce998b1a29"
+    },
+    {
+      "path": "apps/api/src/modules/reports/cash-close-report.renderer.ts",
+      "classification": "CASH_REPORT_OWNER_PARITY",
+      "reason": "Reviewed report layout preserves owner identity, full text and session actors, with historical responsible-user fallback and internal-notes warning.",
+      "reviewedSha256": "b02efb66c079ef69cc41d306beee866e639800600bbec6c2d33b631596d7970e"
+    },
+    {
+      "path": "apps/api/src/modules/reports/cash-close-report.renderer.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Owner report cases retained; expected trusted-logo frame updated from 68 to 96 to match the reviewed layout.",
+      "reviewedSha256": "a4bc785dc21e54477bdf3b9a9cea7da9f9acd4f42caa4caa817dc7d4bf1ebc61"
+    },
+    {
+      "path": "apps/api/src/modules/reports/reports.service.ts",
+      "classification": "ATOMIC_CLOSURE_AND_CALENDAR_SCOPE",
+      "reason": "Reviewed transaction-bound closure reads, snapshot and audit; standalone capture keeps its transaction. Calendar reports reconcile by period, explicit session reports by session; no mixing session physical counts into calendar totals.",
+      "reviewedSha256": "119651a5296e1b902d16875409dcc24ac8dc9e171e2dc12ea9e06bf70caacdcd"
+    },
+    {
+      "path": "apps/web/src/app/(app)/cash/page.tsx",
+      "classification": "CASH_INPUT_CARET",
+      "reason": "Only reviewed manual-amount selection/caret wiring changed; canonical cash payloads and the rest of the owner interface remain pinned.",
+      "reviewedSha256": "a25412870e5a53bd0c2d3edbaf5d3776abce3d0cc6c24c664078066996976402"
+    },
+    {
+      "path": "apps/web/src/features/cash/cash-format.ts",
+      "classification": "CASH_INPUT_CARET",
+      "reason": "Reviewed separator deletion handles adjacent digits without trapping the caret or changing authoritative monetary semantics.",
+      "reviewedSha256": "b9cbecba08511f027ca02af8f869a804b30acbd42ac3f0226d2d000dca5ea6d4"
+    },
+    {
+      "path": "apps/web/src/features/cash/cash-format.test.mjs",
+      "classification": "REGRESSION_TEST",
+      "reason": "Owner monetary and canonical-payload cases retained with one added separator-deletion regression.",
+      "reviewedSha256": "3252517220b4af89d273399b9635d009b27addfbf8fe6e0c8f1883511e64878a"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-display.ts",
+      "classification": "KDS_BLOCKED_BASELINE_DISPLAY",
+      "reason": "Reviewed minimal warning-only block for the two exact protected-baseline reasons. No unsafe quantities, notes or modifiers rendered; normal cards, measured pagination and FIFO unchanged.",
+      "reviewedSha256": "524c0d82e126720f0d93f70d52394f940439d601362c4cc85c303c541c089629"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-queue.ts",
+      "classification": "KDS_BLOCKED_BASELINE_SCHEMA",
+      "reason": "Reviewed exact two-code preparationBlocked union with mandatory empty items when blocked; unknown/malformed flags fail closed. Existing complete-snapshot integrity and normal order schema preserved.",
+      "reviewedSha256": "bdf183d651c66780ad8cb527a7ad10bd063c9f03872235e98046f29f0b45f4ea"
+    },
+    {
+      "path": "apps/web/tests/kitchen-display.test.mjs",
+      "classification": "KDS_BLOCKED_BASELINE_REGRESSION",
+      "reason": "Reviewed additional pure regressions for both blocked reasons: warning only, retained all-blocked card, FIFO/pagination and no mutation. Original owner display test cases retained.",
+      "reviewedSha256": "4523ef87762a6f690ab92f60cf6c406fa78d566d7d02a2b0045154f3e9c3aa4e"
+    },
+    {
+      "path": "apps/web/tests/kitchen-queue.test.mjs",
+      "classification": "KDS_BLOCKED_BASELINE_REGRESSION",
+      "reason": "Reviewed additional pure regressions for both exact blocked reasons through complete and paginated queues; rejects quantities, unknown flags and malformed notes. Original owner queue tests retained.",
+      "reviewedSha256": "b86678668db2364ace69f2e0e2a9b06fa3e8a3a66d5a010589eaca55aa8d8742"
+    },
+    {
+      "path": "tests/e2e/ephemeral/kitchen-tv-served.spec.ts",
+      "classification": "E2E_OBSERVED_SOURCE_IDENTITY",
+      "reason": "Reviewed pre-mutation comparison of observed checkout root, branch, HEAD and clean/dirty boolean with run evidence and artifact manifest. Allows truthful detached HEAD; no fabricated dirty flag or weakening of isolation.",
+      "reviewedSha256": "65875e97a81d96cf8f537319093746ded8967dde4aa931dcd1116f576473b90c"
+    },
+    {
+      "path": "tests/e2e/ephemeral/pos-global-adjustment.spec.ts",
+      "classification": "E2E_OBSERVED_SOURCE_IDENTITY",
+      "reason": "Reviewed pre-mutation comparison of observed checkout root, branch, HEAD and clean/dirty boolean with run evidence and artifact manifest; preserves actual endpoint and isolation checks.",
+      "reviewedSha256": "28f97e34f42a9a3647cd178d8c71229bd6e5cb5d34358f37996cbe781446cb3e"
+    },
+    {
+      "path": "tests/e2e/ephemeral/pos-receipt-recovery-printer.spec.ts",
+      "classification": "E2E_OBSERVED_SOURCE_IDENTITY",
+      "reason": "Reviewed pre-mutation comparison of observed checkout root, branch, HEAD and clean/dirty boolean with run evidence and artifact manifest; preserves real PDF and isolation checks.",
+      "reviewedSha256": "f2caad6624202b7d558776f0bc4887ab1004122dbb060087373f2fa5ca0a5adf"
+    }
+  ],
+  "supplements": [
+    {
+      "path": "package.json",
+      "classification": "SECURITY_DEPENDENCY_RECONCILIATION",
+      "reason": "Root package and dependency-security overrides pinned as an integration-review supplement, not part of snapshot176.",
+      "sha256": "28213864f26ec88bb06f91a087219fe72995bebb18be4dcd5bad1e8bde034e85"
+    },
+    {
+      "path": "apps/api/package.json",
+      "classification": "SECURITY_DEPENDENCY_RECONCILIATION",
+      "reason": "Reviewed exact API dependency pins; package is outside snapshot176.",
+      "sha256": "579b74f15a665f175490274adce8109af5982b112bd433310a7fd7c44a1ba779"
+    },
+    {
+      "path": "apps/web/package.json",
+      "classification": "SECURITY_DEPENDENCY_RECONCILIATION",
+      "reason": "Reviewed exact Next/Zod/resolver versions; package is outside snapshot176.",
+      "sha256": "9aa389c749220f6c5461125b2002b27ebb8995c9a27d520bc3b5f5087098f8dd"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "classification": "SECURITY_DEPENDENCY_RECONCILIATION",
+      "reason": "Reviewed lockfile reconciles exact dependency pins and patched transitive resolutions; outside snapshot176.",
+      "sha256": "62f7d3cc7bdf9dcd232f51350350cdd7ea4b7ff4adb54c1c22f8accd637fe407"
+    },
+    {
+      "path": "apps/api/src/modules/auth/auth.refresh-concurrency.integration.spec.ts",
+      "classification": "AUTH_TEST_COMMENT",
+      "reason": "Actual auth test path: reviewed CI-pool explanatory comment only. No auth.service.spec.ts exists in the candidate or snapshot176.",
+      "sha256": "6ca059f7861aa9ed87f070c343cc9fcb134969f1479c33d216a085351c81e6d6"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.waiter-sync-audit.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Added transaction-audit regression suite must not disappear; supplemental file, not an owner snapshot entry.",
+      "sha256": "3a337d5ccee14582f73bbba6b83955f36a4b0b56914513895c5843cc43e09694"
+    },
+    {
+      "path": "apps/api/src/modules/reports/cash-close-report.renderer.owner-parity.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Added owner report parity regressions must not disappear; supplemental file, not an owner snapshot entry.",
+      "sha256": "3142cce7635ccad0a94f054c4ff56b2ca9b5f217d6642a32e80d0f6d60620baf"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.kds-blocked-baseline.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Added pure per-ticket blocked-baseline regressions: both exact reasons, valid neighbors, no writes/PII/inferred preparation, unchanged default TV and DB/overflow transport failures.",
+      "sha256": "209f037f5474d9949a6676420ec5c54a9567e953b540eef7da3254ea97cba741"
+    },
+    {
+      "path": "apps/api/src/modules/sales/sales.conversion-baseline.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Preserves original conversion baseline and duplicate-conversion cases. Released SQL transport fixture returns the selected OPEN cash row for the real shared helper, without mocking away the lock or changing financial snapshot assertions.",
+      "sha256": "dacdb7285ff4aab215160374563e1da492abd58cbf257a69fc9b98068883fb5a"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Added pure failure-injection regressions using real close/report/audit services over a modeled transaction: snapshot, revocation and audit failure rollback, retry and immutable replay.",
+      "sha256": "113a045073b2034b310cfdc0b97b5dced1954817fe2aff36b212550d0b3f9874"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Released PostgreSQL regression suite reviewed statically: concurrent close has one winner; failed snapshot/revocation audit rolls back all consequences and retries once. Database execution is separate evidence.",
+      "sha256": "7423bb12255d07851f2344847d9aa37be6318a632337686355022f771eeae362"
+    },
+    {
+      "path": "apps/api/src/modules/reports/reports.period-reconciliation.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Added pure regression verifying matching sales/reconciliation scope for calendar and explicit session reports, without false physical counts or session differences in calendar reports.",
+      "sha256": "22607c915aeb00de58c17641aaf7230e6c3d9991479f0d52a14a9f88f376bce3"
+    },
+    {
+      "path": "tests/e2e/fixtures/run-source-identity.test.ts",
+      "classification": "E2E_SOURCE_IDENTITY_REGRESSION",
+      "reason": "Added no-runtime tests executing actual E2E pre-mutation guard functions with isolated I/O; protects observed root, branch, HEAD and clean/dirty comparisons, including detached HEAD.",
+      "sha256": "0b7190ef66caef92cf9445b9d17d0e92b65fdde2166aaec6f26d764c24c0e665"
+    },
+    {
+      "path": "infra/testing/run-ephemeral-e2e.sh",
+      "classification": "E2E_SOURCE_IDENTITY_AND_EVIDENCE",
+      "reason": "Reviewed observed source identity, before-runtime consistency and dirty-boolean comparison; evidence generated outside the source tree and copied after teardown. No dirty-content fingerprint is claimed; source stays outside snapshot176.",
+      "sha256": "f1adb22b88f760e04103891e3ad7234062beba35f29e43bfe39aa29249de1670"
+    },
+    {
+      "path": "docs/runbooks/ci-artifact-retention.md",
+      "classification": "CI_RETENTION_RECOVERY_RUNBOOK",
+      "reason": "Byte-identical 193ac63 retention recovery runbook: rerun all jobs for the exact candidate after bundle expiry; no alternate SHA, skipped checks or production activation.",
+      "sha256": "baa8afdc1cbfa77b043bae309058c988b9937345a339990865676432627e7950"
+    },
+    {
+      "path": "apps/api/src/modules/expenses/expenses.service.ts",
+      "classification": "ATOMIC_EXPENSE_AND_CASH_FENCE",
+      "reason": "Released optional-session create/update fences use the real shared helper inside the transaction before mutation. Expense create and update include their linked ledger writes and audits in the same transaction; unlinked operations and amount semantics preserved.",
+      "sha256": "78174246d895d34d81a20e6011d65dfe6d9518c1253b0806723b45f0bca39c39"
+    },
+    {
+      "path": "apps/api/src/modules/purchases/purchases.service.ts",
+      "classification": "CASH_SESSION_WRITE_FENCE",
+      "reason": "Released optional selected-session fence runs inside the existing transaction before item locks or any stock/financial write, even without a payment method. Existing stock arithmetic, supplier validation, receipt, audit and no-session behavior retained.",
+      "sha256": "005ea0c4b2fb95359a58214d9ff1248c211ff48828fec23bbbc13283c9e9cdc0"
+    },
+    {
+      "path": "apps/api/src/modules/health/health.service.spec.ts",
+      "classification": "HISTORICAL_MIGRATION_FRONTIER_TEST",
+      "reason": "Historical frontier-37 fixture now slices repository migration names at the exact known frontier, asserts its index/count/checksum and excludes later migrations without changing runtime health or migration acceptance logic.",
+      "sha256": "af0ebb0eca1922d324107236d732a948fc815dc1b4a67d682f36bd085da513a8"
+    },
+    {
+      "path": "apps/api/src/modules/health/migration-identity.spec.ts",
+      "classification": "HISTORICAL_MIGRATION_FRONTIER_TEST",
+      "reason": "Historical frontier-37 fixture uses the exact known frontier index and checksum rather than assuming every future migration belongs to that historical snapshot. Existing identity attestation tests retained; no runtime or migration change.",
+      "sha256": "1823c9eb01b95ccfed6dcb6c0df616fdc41008ea7a90acdade12d142c5e23951"
+    },
+    {
+      "path": "apps/api/src/modules/health/migration-identity-forward-bridge.spec.ts",
+      "classification": "HISTORICAL_MIGRATION_FRONTIER_TEST",
+      "reason": "Historical frontier-38 and frontier-37 fixtures use exact named boundaries, counts and known checksums so future migrations cannot corrupt historical bridge cases. Runtime identity evaluator and migration files unchanged.",
+      "sha256": "79594ed19f41efb3eb7be77ecdd663515542d6999516984d83b779b980b9410b"
+    },
+    {
+      "path": "apps/api/src/common/utils/cash-session-lock.util.ts",
+      "classification": "CANONICAL_CASH_SESSION_WRITE_FENCE",
+      "reason": "Released canonical financial-write fence executes parameterized SELECT id/status FOR SHARE on the transaction client and accepts exactly one matching OPEN cash row; missing, closed or mismatched evidence fails closed and DB errors propagate.",
+      "sha256": "601802f5a8a3c6438586ba44370dc3ffc1fb93e5322a4e1c10a153f877972607"
+    },
+    {
+      "path": "apps/api/src/common/utils/cash-session-lock.util.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Required pure regressions exercise the real shared helper: SQL lock and exact ID, OPEN evidence, absent/closed/mismatched rows and propagated database failure. No mocked helper bypass.",
+      "sha256": "67b24c66327bece87babd9c7f0bc379d0a373d4deac11436f7ce8bf56850496b"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Required released PG regression covers writer-first shared-lock inclusion in immutable close and close-first rejection of a paused stale manual writer. Explicit database identity is enforced; PG execution remains separate from source-parity evidence.",
+      "sha256": "eeb3b2396fe52f0bbd572fd438b6d719a83ef75098e93a388755ade32ca648e7"
+    },
+    {
+      "path": "apps/api/src/modules/expenses/expenses.cash-session-fence.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Required pure regressions use real fence/audit services over modeled DB transport: stale session rejection, lock-before-write, create/update audit rollback, exact transaction context, ledger sync and optional no-session behavior.",
+      "sha256": "e8fad80fdb704cc429f747d5f438f0c2024a0608aa2754031c2b94417ac3aa72"
+    },
+    {
+      "path": "apps/api/src/modules/purchases/purchases.cash-session-fence.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Required pure regressions run the real shared fence over transactional SQL transport: stale/absent/mismatched session rejection before stock writes, DB failure propagation, preserved ingredient/product amounts and no-session behavior.",
+      "sha256": "5e5350a6d36e2442f7a92857b1eb221609484c5cea3241eb90bc045bab860b78"
+    },
+    {
+      "path": "apps/api/src/modules/sales/sales.cash-session-fence.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Required pure regressions exercise real shared fence before sale create, conversion and converted reopen, including a distinct reversal session. Stale closed evidence blocks all writes; valid amounts/stock/cash binding remain asserted.",
+      "sha256": "3931ecad903571514409b75d7d1c7bdfaf538e096629b24699eba28002ce9ac9"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.reopen-cash-fence.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "reason": "Required pure regressions keep the pre-lock OPEN read deliberately stale and run the real SQL fence before direct order reopen. Closed evidence prevents stock/cash/order/audit writes; OPEN reversal preserves its original cash binding.",
+      "sha256": "894b75a897d838b856dc4e1f03af9f76991cce68be5618ccd282626aa2d39eda"
+    }
+  ]
+}

@@ -513,9 +513,9 @@ export class ReportsService {
     };
   }
 
-  async getSupplyAlerts(viewerPermissions?: string[]) {
+  async getSupplyAlerts(viewerPermissions?: string[], db: Prisma.TransactionClient = this.prisma) {
     const [rawProducts, rawIngredients, purchaseItems] = await Promise.all([
-      this.prisma.product.findMany({
+      db.product.findMany({
         where: {
           isActive: true,
           trackStock: true,
@@ -526,12 +526,12 @@ export class ReportsService {
         },
         orderBy: { currentStock: 'asc' },
       }),
-      this.prisma.ingredient.findMany({
+      db.ingredient.findMany({
         where: { isActive: true },
         include: { unit: true },
         orderBy: { currentStock: 'asc' },
       }),
-      this.prisma.purchaseItem.findMany({
+      db.purchaseItem.findMany({
         where: {
           ingredientId: { not: null },
         },
@@ -907,8 +907,13 @@ export class ReportsService {
     return notification;
   }
 
-  async captureDailyClosure(sessionId: string, actorId: string, observations?: string) {
-    const session = await this.prisma.cashSession.findUnique({
+  async captureDailyClosure(
+    sessionId: string, actorId: string, observations?: string, tx?: Prisma.TransactionClient,
+  ): Promise<ClosurePayload & { id: string }> {
+    if (!tx) {
+      return this.prisma.$transaction(client => this.captureDailyClosure(sessionId, actorId, observations, client));
+    }
+    const session = await tx.cashSession.findUnique({
       where: { id: sessionId },
     });
 
@@ -920,7 +925,7 @@ export class ReportsService {
       throw new BadRequestException('La sesión de caja debe estar cerrada antes de generar el cierre diario.');
     }
 
-    const existing = await this.prisma.reportSnapshot.findFirst({ where: {
+    const existing = await tx.reportSnapshot.findFirst({ where: {
       type: DAILY_CLOSURE_TYPE,
       payload: { path: ['journey', 'currentSessionId'], equals: session.id },
     }, orderBy: { createdAt: 'asc' } });
@@ -931,29 +936,26 @@ export class ReportsService {
       forcedObservations: observations ?? session.notes ?? undefined,
       forcedSessionId: session.id,
       forceJourneyStatus: 'CERRADA',
-    });
+    }, tx);
 
     const dateLabel = start.toISOString().slice(0, 10);
 
     // One immutable capture per session, including concurrent retries and multiple shifts per day.
-    const snapshot = await this.prisma.$transaction(async tx => {
-      const id = `${CASH_SESSION_SNAPSHOT_PREFIX}${session.id}`;
-      const inserted = await tx.reportSnapshot.createMany({
-        data: [{ id, name: `Cierre diario ${dateLabel}`, type: DAILY_CLOSURE_TYPE,
-          periodStart: start, periodEnd: end, payload: payload as Prisma.InputJsonValue, generatedById: actorId }],
-        skipDuplicates: true,
-      });
-      const stored = await tx.reportSnapshot.findUniqueOrThrow({ where: { id } });
-      const captured = stored.payload as ClosurePayload;
-      if (stored.type !== DAILY_CLOSURE_TYPE || captured?.journey?.currentSessionId !== session.id) {
-        throw new ConflictException('El cierre guardado no corresponde a esta sesion de caja.');
-      }
-      if (inserted.count === 1) await this.auditService.log({
-        userId: actorId, action: 'GENERATE', module: 'reports', entity: 'daily_closure', entityId: stored.id,
-        newValues: { sessionId, period: payload.period },
-      }, tx);
-      return stored;
+    const id = `${CASH_SESSION_SNAPSHOT_PREFIX}${session.id}`;
+    const inserted = await tx.reportSnapshot.createMany({
+      data: [{ id, name: `Cierre diario ${dateLabel}`, type: DAILY_CLOSURE_TYPE,
+        periodStart: start, periodEnd: end, payload: payload as Prisma.InputJsonValue, generatedById: actorId }],
+      skipDuplicates: true,
     });
+    const snapshot = await tx.reportSnapshot.findUniqueOrThrow({ where: { id } });
+    const captured = snapshot.payload as ClosurePayload;
+    if (snapshot.type !== DAILY_CLOSURE_TYPE || captured?.journey?.currentSessionId !== session.id) {
+      throw new ConflictException('El cierre guardado no corresponde a esta sesion de caja.');
+    }
+    if (inserted.count === 1) await this.auditService.log({
+      userId: actorId, action: 'GENERATE', module: 'reports', entity: 'daily_closure', entityId: snapshot.id,
+      newValues: { sessionId, period: payload.period },
+    }, tx);
 
     return {
       id: snapshot.id,
@@ -1029,9 +1031,10 @@ export class ReportsService {
       forcedObservations?: string;
       forceJourneyStatus?: 'ABIERTA' | 'CERRADA' | 'PENDIENTE_APERTURA';
     },
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     const [sales, purchases, expenses, paymentMethods, sessions, settings, supply, activeProducts] = await Promise.all([
-      this.prisma.sale.findMany({
+      db.sale.findMany({
         where: {
           ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId }
             : { soldAt: { gte: start, lt: end } }),
@@ -1059,7 +1062,7 @@ export class ReportsService {
           soldAt: 'asc',
         },
       }),
-      this.prisma.purchase.findMany({
+      db.purchase.findMany({
         where: {
           ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId }
             : { purchasedAt: { gte: start, lt: end } }),
@@ -1080,7 +1083,7 @@ export class ReportsService {
           purchasedAt: 'asc',
         },
       }),
-      this.prisma.expense.findMany({
+      db.expense.findMany({
         where: {
           ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId }
             : { spentAt: { gte: start, lt: end } }),
@@ -1093,8 +1096,8 @@ export class ReportsService {
           spentAt: 'asc',
         },
       }),
-      this.prisma.paymentMethod.findMany({ where: { isActive: true } }),
-      this.prisma.cashSession.findMany({
+      db.paymentMethod.findMany({ where: { isActive: true } }),
+      db.cashSession.findMany({
         where: options?.forcedSessionId ? { id: options.forcedSessionId } : {
           openedAt: {
             lt: end,
@@ -1115,15 +1118,15 @@ export class ReportsService {
           openedAt: 'asc',
         },
       }),
-      this.prisma.setting.findMany({
+      db.setting.findMany({
         where: {
           key: {
             in: ['business.profile', 'reports.daily-close'],
           },
         },
       }),
-      this.getSupplyAlerts(),
-      this.prisma.product.findMany({
+      this.getSupplyAlerts(undefined, db),
+      db.product.findMany({
         where: { isActive: true },
         include: {
           category: true,
@@ -1154,9 +1157,12 @@ export class ReportsService {
     if (options?.forcedSessionId && !selectedSession) {
       throw new NotFoundException('No se encontro la sesion de caja del reporte.');
     }
-    const reconciliation = selectedSession
-      ? await this.cashReconciliationService.buildForSession(selectedSession.id)
-      : await this.cashReconciliationService.buildForPeriod(start, end);
+    const reconciler = db === this.prisma ? this.cashReconciliationService
+      : new CashReconciliationService(db as PrismaService);
+    const reconciliation = options?.forcedSessionId
+      ? await reconciler.buildForSession(options.forcedSessionId)
+      : await reconciler.buildForPeriod(start, end);
+    const cashSession = options?.forcedSessionId ? selectedSession : null;
 
     const salesTotal = sales.reduce((acc, sale) => acc.add(sale.total), new Prisma.Decimal(0)).toNumber();
     const purchasesTotal = purchases.reduce((acc, purchase) => acc + toNumber(purchase.total), 0);
@@ -1234,14 +1240,14 @@ export class ReportsService {
 
     const itemsSold = salesByProduct.reduce((acc, item) => acc + item.quantity, 0);
     const [canceledCount, pendingCount] = await Promise.all([
-      this.prisma.sale.count({
+      db.sale.count({
         where: {
           ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId }
             : { soldAt: { gte: start, lt: end } }),
           status: SaleStatus.CANCELLED,
         },
       }),
-      this.prisma.sale.count({
+      db.sale.count({
         where: {
           ...(options?.forcedSessionId ? { cashSessionId: options.forcedSessionId }
             : { soldAt: { gte: start, lt: end } }),
@@ -1401,13 +1407,13 @@ export class ReportsService {
           selectedSession?.closedBy?.fullName ?? selectedSession?.openedBy?.fullName ?? null,
       },
       cash: {
-        openingAmount: toNumber(selectedSession?.openingAmount),
+        openingAmount: reconciliation.openingCash,
         incomesTotal: cashIncomes,
         outcomesTotal: cashOutcomes,
         expectedAmount: expectedCash,
-        actualAmount: selectedSession?.closingAmount != null ? toNumber(selectedSession.closingAmount) : null,
+        actualAmount: cashSession?.closingAmount != null ? toNumber(cashSession.closingAmount) : null,
         difference:
-          selectedSession?.difference != null ? toNumber(selectedSession.difference) : reconciliation.cashDifference,
+          cashSession?.difference != null ? toNumber(cashSession.difference) : reconciliation.cashDifference,
         physical: {
           openingCash: reconciliation.openingCash,
           cashRevenue: reconciliation.cashRevenue,

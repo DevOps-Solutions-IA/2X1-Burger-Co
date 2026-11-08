@@ -3,6 +3,7 @@ import { CashMovementType, CashSessionStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { toDecimal } from '../../common/utils/decimal.util';
+import { requireOpenCashSession } from '../../common/utils/cash-session-lock.util';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 
@@ -54,48 +55,51 @@ export class ExpensesService {
       orderBy: { openedAt: 'desc' },
     });
 
-    const expense = await this.prisma.expense.create({
-      data: {
-        concept: dto.concept,
-        classification: dto.classification?.trim() || dto.concept.trim(),
-        description: dto.description,
-        amount: toDecimal(dto.amount),
-        spentAt,
-        paymentMethodId: dto.paymentMethodId,
-        cashSessionId: currentSession?.id,
-        createdById: actorId,
-      },
-      include: {
-        paymentMethod: true,
-        cashSession: true,
-      },
-    });
-
-    if (currentSession) {
-      await this.prisma.cashMovement.create({
+    return this.prisma.$transaction(async (tx) => {
+      if (currentSession) await requireOpenCashSession(tx, currentSession.id);
+      const expense = await tx.expense.create({
         data: {
-          cashSessionId: currentSession.id,
-          type: CashMovementType.EXPENSE,
+          concept: dto.concept,
+          classification: dto.classification?.trim() || dto.concept.trim(),
+          description: dto.description,
           amount: toDecimal(dto.amount),
-          description: dto.concept,
+          spentAt,
           paymentMethodId: dto.paymentMethodId,
-          referenceType: 'expense',
-          referenceId: expense.id,
+          cashSessionId: currentSession?.id,
           createdById: actorId,
         },
+        include: {
+          paymentMethod: true,
+          cashSession: true,
+        },
       });
-    }
 
-    await this.auditService.log({
-      userId: actorId,
-      action: 'CREATE',
-      module: 'expenses',
-      entity: 'expense',
-      entityId: expense.id,
-      newValues: dto,
+      if (currentSession) {
+        await tx.cashMovement.create({
+          data: {
+            cashSessionId: currentSession.id,
+            type: CashMovementType.EXPENSE,
+            amount: toDecimal(dto.amount),
+            description: dto.concept,
+            paymentMethodId: dto.paymentMethodId,
+            referenceType: 'expense',
+            referenceId: expense.id,
+            createdById: actorId,
+          },
+        });
+      }
+
+      await this.auditService.log({
+        userId: actorId,
+        action: 'CREATE',
+        module: 'expenses',
+        entity: 'expense',
+        entityId: expense.id,
+        newValues: dto,
+      }, tx);
+
+      return expense;
     });
-
-    return expense;
   }
 
   async update(id: string, dto: UpdateExpenseDto, actorId: string) {
@@ -115,6 +119,7 @@ export class ExpensesService {
     }
 
     const expense = await this.prisma.$transaction(async (tx) => {
+      if (existing.cashSessionId) await requireOpenCashSession(tx, existing.cashSessionId);
       const updatedExpense = await tx.expense.update({
         where: { id },
         data: {
@@ -146,17 +151,17 @@ export class ExpensesService {
         });
       }
 
-      return updatedExpense;
-    });
+      await this.auditService.log({
+        userId: actorId,
+        action: 'UPDATE',
+        module: 'expenses',
+        entity: 'expense',
+        entityId: id,
+        oldValues: existing,
+        newValues: dto,
+      }, tx);
 
-    await this.auditService.log({
-      userId: actorId,
-      action: 'UPDATE',
-      module: 'expenses',
-      entity: 'expense',
-      entityId: id,
-      oldValues: existing,
-      newValues: dto,
+      return updatedExpense;
     });
 
     return expense;

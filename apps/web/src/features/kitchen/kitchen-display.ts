@@ -36,6 +36,11 @@ export function kitchenBogotaTime(value: string | Date, seconds = false) {
 export function kitchenCreationHour(openedAt: string) { return kitchenBogotaTime(openedAt); }
 
 export function kitchenOrderBlocks(order: KitchenTvOrder): KitchenBlock[] {
+  if (order.preparationBlocked === 'KITCHEN_BASELINE_INVALID' ||
+    order.preparationBlocked === 'KITCHEN_SERVED_QUANTITY_PROTECTED') {
+    return [{ sourceId: `${order.id}:preparation-blocked`, offset: 0, kind: 'context',
+      text: 'Comanda requiere validaci\u00f3n de cocina; no preparar cantidades sin confirmar.' }];
+  }
   const blocks: KitchenBlock[] = [];
   const add = (sourceId: string, kind: KitchenBlock['kind'], text: string, itemContext?: string) =>
     blocks.push({ sourceId, kind, text, offset: 0, itemContext });

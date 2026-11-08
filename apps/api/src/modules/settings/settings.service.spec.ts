@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
-import type { AuditService } from '../audit/audit.service';
+import { AuditService } from '../audit/audit.service';
+import type { AuditContextService } from '../audit/audit-context.service';
 import { SettingsService } from './settings.service';
 import { resolveReceiptBusinessProfile } from '../orders/receipt-business-profile';
 
@@ -10,6 +11,7 @@ describe('SettingsService reserved internal settings', () => {
   const upsert = jest.fn();
   const transaction = jest.fn();
   const auditLog = jest.fn();
+  const tx = { setting: { upsert } };
   const prisma = {
     setting: { findMany, findUnique, upsert },
     $transaction: transaction,
@@ -22,7 +24,7 @@ describe('SettingsService reserved internal settings', () => {
     findMany.mockResolvedValue([]);
     findUnique.mockResolvedValue(null);
     upsert.mockResolvedValue({ key: 'business.profile', value: {} });
-    transaction.mockImplementation((operations) => Promise.all(operations));
+    transaction.mockImplementation(work => work(tx));
     auditLog.mockResolvedValue({ id: 'audit-1' });
   });
 
@@ -167,7 +169,7 @@ describe('SettingsService reserved internal settings', () => {
       },
     });
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ userId: 'admin-1', module: 'settings', action: 'UPDATE' }));
+    expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ userId: 'admin-1', module: 'settings', action: 'UPDATE' }), tx);
   });
 
   it('rejects an invalid delivery origin before writing or auditing any settings', async () => {
@@ -205,5 +207,122 @@ describe('SettingsService reserved internal settings', () => {
     expect(upsert).not.toHaveBeenCalled();
     expect(transaction).not.toHaveBeenCalled();
     expect(auditLog).not.toHaveBeenCalled();
+  });
+});
+
+describe('SettingsService atomic update and audit (in-memory transaction boundary)', () => {
+  const originalProfile = { name: 'Owner business', taxId: 'fixture-tax-id', custom: { preserved: true } };
+  let committed: Map<string, unknown>;
+  let committedAudits: unknown[];
+  let failAudit: boolean;
+  let failSetting: string | undefined;
+  let rootWrites: jest.Mock;
+  let service: SettingsService;
+
+  beforeEach(() => {
+    committed = new Map([['business.profile', originalProfile]]);
+    committedAudits = [];
+    failAudit = false;
+    failSetting = undefined;
+    const client = (settings: Map<string, unknown>, audits: unknown[]) => ({
+      setting: {
+        upsert: async ({ where, create, update }: {
+          where: { key: string }; create: { value: unknown }; update: { value: unknown };
+        }) => {
+          if (where.key === failSetting) throw new Error('setting write failed');
+          const row = { key: where.key, value: settings.has(where.key) ? update.value : create.value };
+          settings.set(where.key, row.value);
+          return row;
+        },
+      },
+      auditLog: {
+        create: async ({ data }: { data: unknown }) => {
+          if (failAudit) throw new Error('audit write failed');
+          audits.push(data);
+          return { id: 'audit-1', ...data as object };
+        },
+      },
+    });
+    const root = client(committed, committedAudits);
+    rootWrites = jest.fn(root.setting.upsert);
+    const prisma = {
+      ...root,
+      setting: { upsert: rootWrites },
+      $transaction: async (work: unknown) => {
+        // Model only the commit boundary; this is not evidence of PostgreSQL rollback.
+        if (typeof work !== 'function') return Promise.all(work as Promise<unknown>[]);
+        const pending = new Map(committed);
+        const pendingAudits = [...committedAudits];
+        const result = await work(client(pending, pendingAudits));
+        committed = pending;
+        committedAudits = pendingAudits;
+        return result;
+      },
+    } as unknown as PrismaService;
+    const audit = new AuditService(prisma, { current: () => undefined } as unknown as AuditContextService);
+    service = new SettingsService(prisma, audit);
+  });
+
+  const items = [
+    { key: 'printing.thermal', value: { paperWidthMm: 58, printerName: ' USB ' } },
+    { key: 'delivery.origin', value: { latitude: 3.25, longitude: -76.55, label: ' Owner ' } },
+  ];
+
+  it('does not commit any setting when the real audit service fails to persist the audit', async () => {
+    failAudit = true;
+    await expect(service.update({ items }, 'admin-1')).rejects.toThrow('audit write failed');
+    expect([...committed]).toEqual([['business.profile', originalProfile]]);
+    expect(committedAudits).toEqual([]);
+    expect(rootWrites).not.toHaveBeenCalled();
+  });
+
+  it('does not commit the first setting or audit when a later setting write fails', async () => {
+    failSetting = 'delivery.origin';
+    await expect(service.update({ items }, 'admin-1')).rejects.toThrow('setting write failed');
+    expect([...committed]).toEqual([['business.profile', originalProfile]]);
+    expect(committedAudits).toEqual([]);
+    expect(rootWrites).not.toHaveBeenCalled();
+  });
+
+  it('does not commit settings when audit sanitization rejects an oversized batch', async () => {
+    const oversizedItems = Array.from({ length: 40 }, (_, index) => ({
+      key: `fixture.setting.${index}`, value: { text: 'x'.repeat(512) },
+    }));
+    await expect(service.update({ items: oversizedItems }, 'admin-1')).rejects.toBeInstanceOf(BadRequestException);
+    expect([...committed]).toEqual([['business.profile', originalProfile]]);
+    expect(committedAudits).toEqual([]);
+    expect(rootWrites).not.toHaveBeenCalled();
+  });
+
+  it('preserves all submitted owner fiscal fields and the daily-close timezone rule', async () => {
+    const profile = {
+      ...originalProfile, taxId: 'fixture-updated-tax-id', nit: 'fixture-owner-nit',
+      address: 'Fixture owner address', legalName: 'Fixture owner legal name',
+    };
+    await service.update({ items: [
+      { key: 'business.profile', value: profile },
+      { key: 'reports.daily-close', value: { timezone: 'UTC', custom: true } },
+    ] }, 'admin-1');
+    expect(committed.get('business.profile')).toEqual(profile);
+    expect(committed.get('reports.daily-close')).toEqual({ timezone: 'America/Bogota', custom: true });
+    expect(committedAudits).toHaveLength(1);
+    expect(rootWrites).not.toHaveBeenCalled();
+  });
+
+  it('commits normalized thermal and origin settings with one sanitized audit and preserves owner data', async () => {
+    const expected = [
+      { key: 'printing.thermal', value: { enabled: true, paperWidthMm: 58, mode: 'browser', printerName: 'USB' } },
+      { key: 'delivery.origin', value: { latitude: 3.25, longitude: -76.55, label: 'Owner', address: null } },
+    ];
+    await expect(service.update({ items }, 'admin-1')).resolves.toEqual(expected);
+    expect([...committed]).toEqual([
+      ['business.profile', originalProfile],
+      ...expected.map(row => [row.key, row.value]),
+    ]);
+    expect(committedAudits).toHaveLength(1);
+    expect(committedAudits[0]).toMatchObject({
+      userId: 'admin-1', action: 'UPDATE', module: 'settings', entity: 'setting', newValues: expected,
+    });
+    expect(rootWrites).not.toHaveBeenCalled();
   });
 });
