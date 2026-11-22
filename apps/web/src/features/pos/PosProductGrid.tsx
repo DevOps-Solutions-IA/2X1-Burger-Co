@@ -2,6 +2,7 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { commercialProductName, sortCatalogProducts } from '@/lib/catalog-product-order';
 import { formatNumber } from '@/lib/format';
 import { formatMoney as formatCurrency } from '@/lib/money-format';
 import type { Product } from './pos.types';
@@ -10,10 +11,12 @@ export function PosProductGrid({
   products,
   isLoading,
   onAddToCart,
+  availabilityByProductId,
 }: {
   products: Product[];
   isLoading: boolean;
   onAddToCart: (product: Product) => void;
+  availabilityByProductId?: Record<string, boolean>;
 }) {
   return (
     <div className="grid grid-cols-1 gap-3.5 p-6 sm:max-h-[29.25rem] sm:grid-cols-2 sm:overflow-y-auto sm:pr-4 sm:[scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -23,13 +26,14 @@ export function PosProductGrid({
           ))
         : null}
 
-      {products.map((product) => {
+      {sortCatalogProducts(products).map((product) => {
         const isLowStock =
           product.kind === 'DIRECT_STOCK' &&
           Number(product.stockMin) > 0 &&
           Number(product.currentStock) <= Number(product.stockMin);
         const outOfStock =
-          product.kind === 'DIRECT_STOCK' && Number(product.currentStock) <= 0;
+          (product.kind === 'DIRECT_STOCK' && Number(product.currentStock) <= 0) ||
+          (product.kind === 'PREPARED' && availabilityByProductId?.[product.id] === false);
 
         return (
           <button
@@ -46,7 +50,7 @@ export function PosProductGrid({
                   {product.kind === 'DIRECT_STOCK' ? 'Stock directo' : 'Preparado'}
                 </Badge>
                 {isLowStock ? <Badge tone="danger">Stock bajo</Badge> : null}
-                {outOfStock ? <Badge tone="danger">Sin stock</Badge> : null}
+                {outOfStock ? <Badge tone="danger">{product.kind === 'PREPARED' ? 'Sin ingredientes' : 'Sin stock'}</Badge> : null}
               </div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-stone-400">
                 {product.category.name}
@@ -54,7 +58,7 @@ export function PosProductGrid({
             </div>
 
             <div className="mt-3 flex-1">
-              <p className="line-clamp-2 text-[1rem] font-semibold leading-tight text-ink lg:text-[1.05rem]">{product.name}</p>
+              <p className="line-clamp-2 text-[1rem] font-semibold leading-tight text-ink lg:text-[1.05rem]">{commercialProductName(product)}</p>
               <p className="mt-1 text-[12px] font-medium text-stone-500">{product.code}</p>
             </div>
 

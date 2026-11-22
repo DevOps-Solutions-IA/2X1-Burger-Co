@@ -28,6 +28,8 @@ export type SaleChannel = 'MOSTRADOR' | 'PARA_LLEVAR' | 'MESA' | 'DOMICILIO';
 
 export type CompletedSale = {
   id: string;
+  status: 'PAID' | 'PENDING' | 'CANCELLED' | 'REFUNDED';
+  createdById: string;
   number: string;
   soldAt: string;
   channel: SaleChannel;
@@ -137,6 +139,7 @@ export type ActiveOrder = {
     fullName: string;
     accessName?: string | null;
   } | null;
+  createdBy?: { id?: string; fullName: string; accessName?: string | null } | null;
   customerName: string | null;
   customerPhone: string | null;
   deliveryReference: string | null;
@@ -189,6 +192,23 @@ export type ActiveOrder = {
       };
     };
   }>;
+};
+
+export type PosPendingServiceOrder = {
+  id: string;
+  number: string;
+  type: OrderType;
+  status: 'PAID';
+  revision: number;
+  servedAt: string | null;
+  openedAt: string;
+  updatedAt: string;
+  customerName: string | null;
+  waiterNameSnapshot: string | null;
+  table: { label: string } | null;
+  createdBy: { fullName: string } | null;
+  assignedWaiter: { fullName: string } | null;
+  items: Array<{ quantity: number | string; product: { name: string } }>;
 };
 
 export type OrderItemSnapshot = {

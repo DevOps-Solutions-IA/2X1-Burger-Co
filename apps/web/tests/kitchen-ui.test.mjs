@@ -41,18 +41,11 @@ function view({ user = actor, loading = false, query = {}, audioStatus = 'ready'
       // Static React cannot measure DOM. Exercise the real paginator with deterministic sizes;
       // browser geometry is a separate integration gate, not implied by this renderer.
       if (dependency === './useKitchenDisplay') return { useKitchenDisplay: (orders) => {
-        const count = Math.min(12, orders.length);
-        const columns = count <= 3 ? count : count === 4 ? 2 : count <= 6 || count === 9 ? 3 : 4;
-        const rows = Math.ceil(count / columns);
+        const layout = load('kitchen-card-layout.ts').fitKitchenCards(orders, { width: 1880, height: 960, scale: 1,
+          measure: (order, position, blocks) => ({ header: 120, content: blocks.reduce((sum, block) => sum + 32 * Math.max(1, Math.ceil(block.text.length / 40)), 0) }),
+        });
         return {
-          cards: orders.slice(0, count).map((order, index) => ({
-            order, position: index + 1,
-            fragments: load('kitchen-display.ts').paginateKitchenOrders([order], {
-              height: 900, columns: 1, measureHeader: () => 120,
-              measureBlock: (block) => 32 * Math.max(1, Math.ceil(block.text.length / 40)),
-            }).flat().map((fragment) => ({ ...fragment, position: index + 1 })),
-          })),
-          columns, rows, capacity: columns * rows, waitingCount: orders.length - count,
+          ...layout,
           viewportRef: { current: null }, measurementRef: { current: null }, ready: true, error: null,
         };
       } };
@@ -113,32 +106,60 @@ test('cocina is the canonical route and legacy TV redirects without duplicating 
   assert.doesNotMatch(legacy, /<KitchenTvPage/);
 });
 
-test('TV renders real queue details read-only, all types, notes and no financial/customer fields', () => {
+test('TV renders projected queue details read-only, all types, notes and no financial/contact fields', () => {
   const screen = view({ query: { data: ['DINE_IN', 'COUNTER', 'TAKEAWAY', 'DELIVERY']
     .map((type, i) => ({ ...order(String(i), i === 0 ? 'PAID' : 'OPEN', type),
       table: type === 'DINE_IN' ? { label: 'Mesa08' } : null,
       assignedWaiter: { fullName: 'Ana Operadora' } })) } });
   const html = screen.render('KitchenTvPage');
   assert.deepEqual(screen.queueOptions, [{ preparationOnly: true }]);
-  for (const text of ['CMD-0', 'CMD-3', 'Burger doble', 'Sin cebolla', 'Sin salsa', 'Extra queso',
-    'Mesa08', 'Mostrador', 'Domicilio', 'Ana Operadora', 'Turno 1']) assert.ok(html.includes(text), text);
+  for (const text of ['Burger doble', 'Sin cebolla', 'Sin salsa', 'Extra queso',
+    'Mesa08', 'Mostrador', 'Para llevar', 'Domicilio', 'Ana Operadora', 'Turno 1']) assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /Referencia|CMD-[0-3]/);
   for (const text of ['SECRET_CUSTOMER', 'SECRET_PHONE', '999999']) assert.ok(!html.includes(text), text);
   assert.equal(screen.serveProps.length, 0);
   assert.ok(!html.includes('AppShell'));
   assert.match(html, /<time dateTime="2026-11-04T12:00:00Z"/);
 });
 
-test('TV uses exact POS title, distinct small reference and static second-ticket badge', () => {
+test('TV uses exact table title without redundant references and keeps the second-ticket badge', () => {
   const html = view({ query: { data: [
     { ...order('first', 'OPEN', 'DINE_IN'), table: { label: '08' }, assignedWaiter: { fullName: 'Laura Perez' } },
     order('second', 'OPEN', 'TAKEAWAY'),
   ] } }).render('KitchenTvPage');
   assert.match(html, /<h2[^>]*>08<\/h2>/);
-  assert.doesNotMatch(html, /Mesa \/|MESA-1208|Para llevar/);
-  assert.match(html, /Referencia[^<]*CMD-first/);
+  assert.doesNotMatch(html, /Mesa \/|MESA-1208|Referencia|CMD-first|CMD-second/);
   assert.match(html, /<span[^>]*>SIGUIENTE<\/span>/);
   assert.match(html, /\/brand\/sidebar-logo\.png/);
   assert.doesNotMatch(html, /<button|Actualizar|SERVIDA/);
+});
+
+test('non-table cards feature only the projected customer name as the large title', () => {
+  for (const type of ['COUNTER', 'TAKEAWAY', 'DELIVERY']) {
+    const ticket = { ...order('named', 'OPEN', type), customerName: '  Cliente de prueba  ',
+      customerPhone: 'PRIVATE_PHONE', deliveryAddress: 'PRIVATE_ADDRESS' };
+    const before = JSON.stringify(ticket);
+    const html = view({ query: { data: [ticket] } }).render('KitchenTvPage');
+    assert.match(html, /<h2 class="title"[^>]*>Cliente de prueba<\/h2>/);
+    assert.doesNotMatch(html, /Referencia|CMD-named|PRIVATE_PHONE|PRIVATE_ADDRESS|SECRET_CUSTOMER|SECRET_PHONE/);
+    assert.equal(JSON.stringify(ticket), before);
+  }
+});
+
+test('missing projected names use channel labels, never table, notes or nested customer identity', () => {
+  for (const [type, label] of [['COUNTER', 'Mostrador'], ['TAKEAWAY', 'Para llevar'], ['DELIVERY', 'Domicilio']]) {
+    for (const customerName of [undefined, null, '', '   ']) {
+      const html = view({ query: { data: [{ ...order('fallback', 'OPEN', type), customerName,
+        table: { label: 'NOT_A_TABLE' } }] } }).render('KitchenTvPage');
+      assert.ok(html.includes(`>${label}</h2>`));
+      assert.doesNotMatch(html, /NOT_A_TABLE|SECRET_CUSTOMER|SECRET_PHONE|CMD-fallback|Referencia/);
+    }
+  }
+  const html = view({ query: { data: [{ ...order('table', 'OPEN', 'DINE_IN'),
+    table: { label: 'Mesa Jardin' }, customerName: 'NOT_THE_TITLE', assignedWaiter: { fullName: 'Ana Operadora' } }] } }).render('KitchenTvPage');
+  assert.match(html, />Mesa Jardin<\/h2>/);
+  assert.match(html, /Mesero: Ana Operadora/);
+  assert.doesNotMatch(html, /NOT_THE_TITLE|CMD-table|Referencia/);
 });
 
 test('TV has a clean Cocina header with meaningful connection and sound status', () => {
@@ -165,12 +186,14 @@ test('TV fixes the first capacity orders in equal cells rather than rotating who
   assert.doesNotMatch(html, /data-page=|data-pages=/);
 });
 
-test('TV keeps one card per order even when its complete content requires several parts', () => {
+test('TV keeps an exceptionally long order whole and enables automatic reading without parts', () => {
   const html = view({ query: { data: [{ ...order('long'), notes: 'NOTA COMPLETA '.repeat(300) }, order('next')] } }).render('KitchenTvPage');
-  assert.equal((html.match(/data-testid="kitchen-ticket"/g) ?? []).length, 2);
+  assert.equal((html.match(/data-testid="kitchen-ticket"/g) ?? []).length, 1);
   assert.equal((html.match(/data-order-id="long"/g) ?? []).length, 1);
-  assert.match(html, /data-order-id="long" data-part="1" data-parts="[2-9]\d*" data-position="1"/);
-  assert.match(html, /aria-label="Comanda CMD-long, parte 1 de \d+"/);
+  assert.match(html, /data-order-id="long" data-service="counter" data-auto-scroll="true" data-position="1"/);
+  assert.match(html, /aria-label="Comanda Mostrador, turno 1"/);
+  assert.match(html, new RegExp('Nota de comanda: ' + 'NOTA COMPLETA '.repeat(300)));
+  assert.doesNotMatch(html, /data-parts|data-part=|CMD-next/);
   assert.match(html, /data-source-id="item-long:item" data-offset="0"/);
   assert.match(html, /data-source-id="item-long:note" data-offset="0"/);
   assert.doesNotMatch(html, /<button|SERVIDA/);
@@ -179,7 +202,7 @@ test('TV keeps one card per order even when its complete content requires severa
 test('measurement host retains every exact probe without impersonating a visible ticket', () => {
   const html = view({ query: { data: [order('probe')] } }).render('KitchenTvPage');
   const host = html.slice(html.indexOf('data-testid="kitchen-measurement"'));
-  for (const probe of ['header', 'title', 'reference', 'waiter', 'turn', 'block', 'part', 'badge', 'created', 'elapsed']) {
+  for (const probe of ['header', 'title', 'waiter', 'turn', 'block', 'destination', 'badge', 'created', 'elapsed']) {
     assert.ok(host.includes(`data-measure="${probe}"`), probe);
   }
   assert.doesNotMatch(host, /data-testid="kitchen-ticket"|CMD-probe|Burger doble/);
@@ -194,11 +217,11 @@ test('TV always reserves the same queue footer height without empty-state filler
   }
 });
 
-test('part indicators stay out of the fixed ticket header and appear only for overflow', () => {
+test('part indicators are absent even when automatic reading is needed', () => {
   const single = view({ query: { data: [order('single')] } }).render('KitchenTvPage');
   assert.doesNotMatch(single, /Parte 1\/1|data-testid="kitchen-ticket-part"/);
   const multiple = view({ query: { data: [{ ...order('multiple'), notes: 'Nota extensa '.repeat(300) }] } }).render('KitchenTvPage');
-  assert.match(multiple, /<footer[^>]*class="ticketFooter"[^>]*>.*data-testid="kitchen-ticket-part">1\/\d+/);
+  assert.doesNotMatch(multiple, /kitchen-ticket-part|ticketFooter|data-parts|data-part=/);
   const header = multiple.match(/data-testid="kitchen-ticket-header"[^>]*>(.*?)<\/header>/)?.[1];
   assert.ok(header);
   assert.doesNotMatch(header, /kitchen-ticket-part|data-measure="part"/);
@@ -209,8 +232,9 @@ test('TV uses corporate equal-card surfaces and a readable fixed scale, never cl
   assert.match(css, /--kds-unit:\s*clamp\(1px, calc\(100dvh \/ 1080\), 2px\)/);
   assert.match(css, /gap:\s*calc\(12 \* var\(--kds-unit\)\)/);
   assert.match(css, /border-radius:\s*calc\(23\.2 \* var\(--kds-unit\)\)/);
-  assert.match(css, /\.ticket\[data-position='1'\] \.badge\s*\{[^}]*background:\s*var\(--kds-orange\)/);
-  assert.match(css, /\.ticket\[data-position='2'\] \.badge\s*\{[^}]*background:\s*var\(--kds-yellow\)/);
+  assert.match(css, /\.ticket\[data-position='1'\] \.badge\s*\{[^}]*background:\s*var\(--kds-ink\)/);
+  assert.match(css, /\.ticket\[data-service='pack'\]\s*\{[^}]*--ticket-accent:\s*var\(--kds-orange\)/);
+  assert.match(css, /\.ticket\[data-service='table'\]\s*\{[^}]*--ticket-accent:\s*var\(--kds-yellow\)/);
   assert.doesNotMatch(css, /align-self:\s*start|line-clamp|text-overflow:\s*ellipsis|zoom:/);
 });
 
@@ -270,7 +294,7 @@ test('real CSS keeps equal readable cells and compact headers at 2/12/13 and nar
       assert.ok(geometry.equal, `${width}: equal cells`);
       assert.ok(geometry.titleFits, `${width}: native Poppins glyphs must fit the title line box`);
       assert.ok(geometry.width >= 320 && geometry.height >= 260, `${width}: readable cells`);
-      assert.ok(Math.max(...geometry.headers) <= (count === 2 ? 180 : 130), `${width}: proportional headers ${geometry.headers}`);
+      assert.ok(Math.max(...geometry.headers) <= 185, `${width}: proportional headers ${geometry.headers}`);
       assert.ok(geometry.products.every((size) => size >= 22), `${width}: readable products`);
       if (count === 2) assert.ok(geometry.products.every((size) => size >= 30), 'two orders use larger readable product text');
       assert.equal(geometry.footer, 30);
@@ -311,7 +335,7 @@ test('initial failure is not an empty kitchen, and stale snapshots remain visibl
   assert.ok(!failureHtml.includes('Cocina al dia'));
   const stale = view({ query: { data: [order('stale')], isStaleData: true, isError: true } });
   const html = stale.render('KitchenTvPage');
-  assert.ok(html.includes('CMD-stale'));
+  assert.ok(html.includes('data-order-id="stale"'));
   assert.match(html, /desactualizad|actualizar/i);
   assert.match(html, /<footer[^>]*data-testid="kitchen-page-status"[^>]*>[\s\S]*role="alert"[\s\S]*Vista desactualizada/,
     'a stale warning must use the reserved footer, never shrink/remount the working cards');

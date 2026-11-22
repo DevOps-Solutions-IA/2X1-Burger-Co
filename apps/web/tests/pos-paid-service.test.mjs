@@ -33,10 +33,48 @@ const paid = (id, extra = {}) => ({
 });
 const { PosActiveOrdersPanel } = load('features/pos/PosActiveOrdersPanel.tsx', {
   '@/components/ui/badge': { Badge: 'span' }, '@/components/ui/card': { Card: 'section' },
+  '@/components/ui/input': { Input: 'input' },
   '@/components/ui/empty-state': { EmptyState: () => null }, '@/components/ui/skeleton': { Skeleton: () => null },
   '@/lib/format': { formatDateTime: value => value }, '@/lib/money-format': { formatMoney: value => `COP ${value}` },
   '@/lib/order-display': { getOperationalOrderDisplayCode: () => 'Comanda' },
   './pos.helpers': { getOrderTypeVisual: type => ({ label: type, pillClass: '' }), orderStatusLabels: { OPEN: 'Abierta' } },
+  './pos-order-presentation': load('features/pos/pos-order-presentation.ts'),
+  './PosCustomerNotificationButton': { PosCustomerNotificationButton: () => null },
+});
+
+test('POS searches the original number, customer and table across active and paid unserved contexts', () => {
+  const order = { ...paid('open'), type: 'DELIVERY', status: 'OPEN', subtotal: '35000', customerName: 'Andrés Pérez',
+    createdBy: { fullName: 'Cajera Ana' } };
+  const detail = { ...paid('paid'), customerName: 'María', createdBy: { fullName: 'Luis' } };
+  for (const search of ['andres', 'CMD-open', 'perez']) {
+    const tree = PosActiveOrdersPanel({ orders: [order], pendingOrderDetails: [detail], search,
+      isLoading: false, activeOrderId: null, onSelectOrder() {} });
+    const cards = nodes(tree, node => node.type === 'button');
+    assert.equal(cards.length, 1);
+    assert.match(text(cards[0]), /Cliente: Andrés Pérez/);
+    assert.match(text(cards[0]), /Responsable: Cajera Ana/);
+  }
+  const tree = PosActiveOrdersPanel({ orders: [order], pendingOrderDetails: [detail], search: 'maria',
+    isLoading: false, activeOrderId: null, onSelectOrder() {}, onSelectPaidOrder() {} });
+  const cards = nodes(tree, node => node.type === 'button');
+  assert.equal(cards.length, 1);
+  assert.match(text(cards[0]), /Cliente: María/);
+  assert.match(text(cards[0]), /Responsable: Luis/);
+});
+
+test('paid context validates unserved status, distinct identity and revision without retaining extra private fields', () => {
+  const { parsePosPendingServiceOrders } = load('features/pos/pos-pending-service.ts');
+  const valid = { ...paid('one'), openedAt: '2026-11-05T00:00:00Z', customerName: 'Cliente',
+    waiterNameSnapshot: null, assignedWaiter: null, createdBy: { fullName: 'Responsable', passwordHash: 'not-allowed' },
+    customerPhone: 'not-allowed' };
+  const [result] = parsePosPendingServiceOrders([valid]);
+  assert.equal(result.customerName, 'Cliente');
+  assert.equal(result.customerPhone, undefined);
+  assert.equal(result.createdBy.passwordHash, undefined);
+  assert.throws(() => parsePosPendingServiceOrders([valid, valid]));
+  for (const change of [{ status: 'SERVED' }, { servedAt: '2026-11-05T01:00:00Z' }, { revision: -1 }]) {
+    assert.throws(() => parsePosPendingServiceOrders([{ ...valid, ...change }]));
+  }
 });
 
 test('paid tickets are selected from the existing list without hydrating the editable cart or inventing prices', () => {
@@ -48,10 +86,62 @@ test('paid tickets are selected from the existing list without hydrating the edi
   const buttons = nodes(tree, node => node.type === 'button');
   assert.equal(buttons.length, 1);
   assert.match(text(buttons[0]), /Pagada/);
-  assert.match(text(buttons[0]), /CMD-one/);
+  assert.doesNotMatch(text(buttons[0]), /CMD-one/);
+  assert.equal(buttons[0].props['data-testid'], 'order-card-cmd-one');
+  assert.match(text(buttons[0]), /COUNTER/);
+  assert.match(text(buttons[0]), /2026-11-05T00:00:00Z/);
   assert.doesNotMatch(text(tree), /COP undefined|COP 0|Pagadas pendientes de servir/);
   buttons[0].props.onClick();
   assert.equal(selected, 'one');
+});
+
+test('editable tickets show the existing type chip instead of a redundant identifier', () => {
+  for (const type of ['COUNTER', 'TAKEAWAY', 'DINE_IN', 'DELIVERY']) {
+    const order = { ...paid('open'), type, status: 'OPEN', subtotal: '35000', customerName: null };
+    let selected;
+    const tree = PosActiveOrdersPanel({ orders: [order], isLoading: false, activeOrderId: null,
+      onSelectOrder: value => { selected = value; } });
+    const card = nodes(tree, node => node.type === 'button')[0];
+    assert.doesNotMatch(text(card), /Comanda|CMD-open/);
+    assert.equal(nodes(card, node => node.type === 'span' && node.props.children === type).length, 1);
+    card.props.onClick();
+    assert.equal(selected, order);
+  }
+});
+
+test('paid cards remain distinguishable by existing products and time without reintroducing their number', () => {
+  const tree = PosActiveOrdersPanel({ orders: [], pendingServiceOrders: [paid('one', {
+    items: [{ id: 'line-one', productId: 'product-one', quantity: 2,
+      product: { name: 'COMBO 2X1', code: 'HAMB-2X1' }, notes: null, modifiersSnapshot: null }],
+  })], isLoading: false, activeOrderId: null, onSelectOrder() {}, onSelectPaidOrder() {} });
+  const card = nodes(tree, node => node.type === 'button')[0];
+  assert.match(text(card), /2 × COMBO 2X1/);
+  assert.match(text(card), /2026-11-05T00:00:00Z/);
+  assert.doesNotMatch(text(card), /CMD-one/);
+});
+
+test('operational status is a non-interactive red/green indicator independent of payment', () => {
+  const { PosOrderMetadataPanel } = load('features/pos/PosOrderMetadataPanel.tsx', {
+    '@/components/ui/field': { Field: 'label' }, '@/components/ui/select': { Select: 'select' },
+    '@/components/ui/textarea': { Textarea: 'textarea' },
+    './pos.helpers': { quickOrderNotes: [], toggleNoteSnippet: value => value },
+  });
+  for (const [orderStatus, isServed, label, color] of [
+    ['OPEN', false, 'Abierta', 'red'], ['PAID', false, 'Abierta', 'red'],
+    ['PAID', true, 'Servida', 'emerald'], ['SERVED', undefined, 'Servida', 'emerald'],
+  ]) {
+    const tree = PosOrderMetadataPanel({ orderType: 'COUNTER', orderStatus, isServed,
+      selectedTableId: '', availableTables: [], orderNotes: '', deliverySlot: null });
+    const indicators = nodes(tree, node => node.props['data-testid'] === 'pos-operational-status');
+    assert.equal(indicators.length, 1);
+    const indicator = indicators[0];
+    assert.equal(indicator.type, 'div');
+    assert.equal(indicator.props.role, 'status');
+    assert.equal(indicator.props.onClick, undefined);
+    assert.match(indicator.props.className, new RegExp(`bg-${color}-`));
+    assert.match(text(indicator), new RegExp(label));
+    assert.doesNotMatch(renderToStaticMarkup(tree), /Usa SERVIDA|<option value="SERVED"/);
+  }
 });
 
 test('pending-service list never duplicates an editable order or includes served/cancelled tickets', () => {
@@ -78,6 +168,25 @@ test('POS routes paid deep links to read-only selection before any editable hydr
   assert.match(hydrate, /order.status === 'PAID'[\s\S]*setSelectedPaidOrderId\(order.id\)[\s\S]*return;/);
   assert.ok(hydrate.indexOf("order.status === 'PAID'") < hydrate.indexOf('setActiveOrderId(order.id)'));
   assert.doesNotMatch(hydrate, /order.status === 'PAID'.*\? 'PAYMENT_PENDING'/);
+});
+
+test('POS cannot select a reserved table for a new order or by retaining a stale selection', () => {
+  const page = readFileSync(path.join(root, 'app/(app)/pos/page.tsx'), 'utf8');
+  const source = ts.createSourceFile('page.tsx', page, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let expression;
+  const visit = node => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(source) === 'availableTables') expression = node.initializer.getText(source);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  const compiled = ts.transpileModule(`return (${expression});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const evaluate = new Function('useMemo', 'tables', 'selectedTableId', 'activeOrderId', 'activeOrders', compiled);
+  const data = [{ id: 'reserved', label: 'Mesa 1', status: 'RESERVED', isActive: true },
+    { id: 'free', label: 'Mesa 2', status: 'FREE', isActive: true }];
+  assert.deepEqual(evaluate(fn => fn(), { data }, 'reserved', null, { data: [] }).map(table => table.id), ['free']);
+  assert.deepEqual(evaluate(fn => fn(), { data }, 'reserved', 'order-1', {
+    data: [{ id: 'order-1', tableId: 'reserved', status: 'OPEN' }],
+  }).map(table => table.id), ['reserved', 'free']);
 });
 
 function paidDetails({ data = paid('one', { subtotal: '68000', notes: 'Sin cebolla' }),

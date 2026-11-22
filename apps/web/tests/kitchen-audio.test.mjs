@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -8,14 +9,111 @@ import ts from 'typescript';
 import { chromium } from '@playwright/test';
 
 const require = createRequire(import.meta.url);
-function load(name = 'kitchen-audio') {
+function load(name = 'kitchen-audio', fetchAsset = globalThis.fetch) {
   const filename = path.resolve(import.meta.dirname, `../src/features/kitchen/${name}.ts`);
   const source = ts.transpileModule(readFileSync(filename, 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const module = { exports: {} };
-  vm.runInThisContext(`(function(require,module,exports){${source}\n})`, { filename })(require, module, module.exports);
+  vm.runInThisContext(`(function(require,module,exports,fetch){${source}\n})`, { filename })(require, module, module.exports, fetchAsset);
   return module.exports;
+}
+
+const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
+function assetFixture(fetchAsset = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })) {
+  const ctx = context();
+  const buffer = { duration: 4.32 };
+  const requests = [];
+  let decodes = 0;
+  ctx.decodeAudioData = async () => { decodes++; return buffer; };
+  ctx.createBufferSource = () => {
+    const node = { buffer: null, loop: false, disconnected: false,
+      connect() {}, disconnect() { this.disconnected = true; },
+      start(...args) { this.startArgs = args; }, stop(time) { this.stoppedAt = time; },
+      end() { this.onended?.(); } };
+    ctx.nodes.push(node); return node;
+  };
+  const { createKitchenAudio } = load('kitchen-audio', (...args) => {
+    requests.push(args); return fetchAsset(...args);
+  });
+  return { ctx, buffer, requests, decodes: () => decodes, audio: createKitchenAudio(() => ctx) };
+}
+
+test('asset loads silently on unlock, decodes once and plays one bounded opening strike with fade', async () => {
+  const f = assetFixture();
+  const enabling = f.audio.resume();
+  assert.equal(f.ctx.resumeCalls, 1, 'resume retains the browser gesture');
+  await enabling; await flush();
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.requests[0][0], '/audio/front-desk-bell.mp3');
+  assert.equal(f.ctx.nodes.length, 0, 'preload is silent');
+  for (let i = 0; i < 2; i++) {
+    const task = f.audio.play(new AbortController().signal); await flush();
+    const source = f.ctx.nodes[i * 2], gain = f.ctx.nodes[i * 2 + 1];
+    assert.equal(source.buffer, f.buffer);
+    assert.equal(source.loop, false);
+    assert.equal(source.startArgs[1], 0, 'use the real beginning');
+    const duration = source.startArgs[2];
+    assert.ok(duration > 0 && duration <= 1);
+    assert.equal(source.stoppedAt, 10 + duration);
+    assert.deepEqual(gain.gain.events.at(-1), ['ramp', 0, 10 + duration]);
+    source.end(); await task;
+    assert.ok(source.disconnected && gain.disconnected);
+  }
+  await f.audio.resume();
+  assert.equal(f.requests.length, 1); assert.equal(f.decodes(), 1);
+  f.audio.close();
+});
+
+for (const failure of ['http', 'network', 'decode', 'fetch-timeout', 'body-timeout', 'decode-timeout']) {
+  test(`asset ${failure} uses the original tone without reloading per alarm`, { timeout: 2000 }, async () => {
+    const never = new Promise(() => {});
+    const f = assetFixture(async () => {
+      if (failure === 'network') throw new Error('offline');
+      if (failure === 'fetch-timeout') return never;
+      return { ok: failure !== 'http', arrayBuffer: async () => failure === 'body-timeout' ? never : new ArrayBuffer(8) };
+    });
+    if (failure === 'decode') f.ctx.decodeAudioData = async () => { throw new Error('bad mp3'); };
+    if (failure === 'decode-timeout') f.ctx.decodeAudioData = () => never;
+    await f.audio.resume();
+    for (let i = 0; i < 2; i++) {
+      const task = f.audio.play(new AbortController().signal);
+      if (failure.includes('timeout')) await new Promise((resolve) => setTimeout(resolve, 350));
+      await flush();
+      const source = f.ctx.nodes[i * 2];
+      assert.equal(source.type, 'sine'); assert.equal(source.stoppedAt, 10.31);
+      source.end(); await task;
+    }
+    assert.equal(f.requests.length, 1);
+    if (failure.includes('timeout')) assert.equal(f.requests[0][1].signal.aborted, true);
+    f.audio.close();
+  });
+}
+
+for (const stage of ['fetch', 'decode', 'playing']) {
+  for (const action of ['abort', 'close']) {
+    test(`${action} during asset ${stage} settles and prevents late playback`, { timeout: 2000 }, async () => {
+      const pending = deferred();
+      const response = { ok: true, arrayBuffer: async () => new ArrayBuffer(8) };
+      const f = assetFixture(() => stage === 'fetch' ? pending.promise : Promise.resolve(response));
+      if (stage === 'decode') f.ctx.decodeAudioData = () => pending.promise;
+      await f.audio.resume(); await flush();
+      const abort = new AbortController();
+      const task = f.audio.play(abort.signal); await flush();
+      assert.equal(f.requests.length, 1);
+      if (stage === 'decode') assert.equal(f.ctx.nodes.length, 0);
+      if (stage === 'playing') assert.equal(f.ctx.nodes[0].buffer, f.buffer);
+      if (action === 'abort') abort.abort(); else f.audio.close();
+      await task;
+      if (stage !== 'playing') assert.equal(f.requests[0][1].signal.aborted, true);
+      pending.resolve(stage === 'fetch' ? response : f.buffer); await flush();
+      assert.equal(f.ctx.nodes.length, stage === 'playing' ? 2 : 0);
+      assert.ok(f.ctx.nodes.every((node) => node.disconnected));
+      if (stage === 'playing') assert.equal(f.ctx.nodes[0].stoppedAt, 10);
+      f.audio.close(); assert.equal(f.ctx.closeCalls, 1);
+    });
+  }
 }
 function context() {
   const nodes = [], listeners = new Set();
@@ -133,6 +231,91 @@ test('pre-aborted tones allocate no nodes and partial synthesis failures disconn
 test('SSR/no WebAudio has an explicit unavailable adapter without creating any context', () => {
   const { createKitchenAudio } = load();
   assert.equal(createKitchenAudio(), null);
+});
+
+test('official MP3 checksum and its local attribution stay paired', () => {
+  const base = path.resolve(import.meta.dirname, '../public/audio');
+  const bytes = readFileSync(path.join(base, 'front-desk-bell.mp3'));
+  const sha = createHash('sha256').update(bytes).digest('hex');
+  assert.equal(bytes.length, 119539);
+  assert.equal(sha, 'cafc1f12d248806959a576c4516e63ced171ad7abbd666349a1913f5a37d18ed');
+  const attribution = readFileSync(path.join(base, 'ATTRIBUTION.txt'), 'utf8');
+  for (const text of [sha, 'Daniel Simion', 'https://soundbible.com/2190-Front-Desk-Bell.html',
+    'https://creativecommons.org/licenses/by/3.0/', '0.9 seconds', '0.06 seconds']) {
+    assert.ok(attribution.includes(text), `missing credit: ${text}`);
+  }
+});
+
+test('Chromium really decodes the bundled MP3 and completes two cached opening strikes, never fallback', {
+  timeout: 15000,
+}, async () => {
+  const source = ts.transpileModule(readFileSync(path.resolve(import.meta.dirname,
+    '../src/features/kitchen/kitchen-audio.ts'), 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const bytes = readFileSync(path.resolve(import.meta.dirname, '../public/audio/front-desk-bell.mp3'));
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage(); const errors = []; let requests = 0;
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.route('https://kitchen.test/**', async (route) => {
+      if (route.request().url().endsWith('/audio/front-desk-bell.mp3')) {
+        requests++;
+        await route.fulfill({ contentType: 'audio/mpeg', body: bytes });
+      } else await route.fulfill({ contentType: 'text/html', body: '<button>Enable audio</button>' });
+    });
+    await page.goto('https://kitchen.test/');
+    await page.evaluate((source) => {
+      const module = { exports: {} };
+      new Function('module', 'exports', source)(module, module.exports);
+      const ctx = new AudioContext();
+      const f = window.realBell = { starts: [], decodes: 0, decoded: false, fallback: 0, errors: [] };
+      window.addEventListener('unhandledrejection', (event) => f.errors.push(String(event.reason)));
+      const decode = ctx.decodeAudioData.bind(ctx);
+      ctx.decodeAudioData = async (bytes) => {
+        f.decodes++;
+        const buffer = await decode(bytes);
+        f.duration = buffer.duration;
+        const data = buffer.getChannelData(0), size = Math.floor(buffer.sampleRate / 10);
+        f.rms = Array.from({ length: 11 }, (_, window) => {
+          let sum = 0;
+          for (let i = window * size; i < (window + 1) * size; i++) sum += data[i] ** 2;
+          return Math.sqrt(sum / size);
+        });
+        f.decoded = true; return buffer;
+      };
+      const createSource = ctx.createBufferSource.bind(ctx);
+      ctx.createBufferSource = () => {
+        const node = createSource(), start = node.start.bind(node);
+        node.start = (...args) => { f.starts.push(args); start(...args); };
+        return node;
+      };
+      ctx.createOscillator = () => { f.fallback++; throw new Error('Unexpected fallback'); };
+      f.audio = module.exports.createKitchenAudio(() => ctx);
+      document.querySelector('button').onclick = () => f.audio.resume();
+    }, source);
+    await page.getByRole('button').click();
+    await page.waitForFunction(() => window.realBell.decoded);
+    const result = await page.evaluate(async () => {
+      const f = window.realBell;
+      try {
+        await f.audio.play(new AbortController().signal);
+        await f.audio.play(new AbortController().signal);
+        return { starts: f.starts, decodes: f.decodes, duration: f.duration,
+          rms: f.rms, fallback: f.fallback, errors: f.errors };
+      } finally { f.audio.close(); }
+    });
+    assert.equal(requests, 1); assert.equal(result.decodes, 1);
+    assert.equal(result.fallback, 0); assert.equal(result.starts.length, 2);
+    assert.ok(result.duration > 4.2 && result.duration < 4.4);
+    for (const [, offset, duration] of result.starts) {
+      assert.equal(offset, 0); assert.equal(duration, 0.9);
+    }
+    assert.ok(result.rms[0] > 0.1, 'real opening strike is not silence');
+    for (let i = 1; i < 9; i++) assert.ok(result.rms[i] < result.rms[i - 1], 'opening strike decays');
+    assert.ok(result.rms[10] > result.rms[8] * 3, 'the later strike lies outside the played segment');
+    assert.deepEqual(result.errors, []); assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
 });
 
 test('Chromium native default timers support setup, playback completion and cancellation without page errors', {

@@ -39,7 +39,7 @@ export function CreateSegmentForm({ onClose }: { onClose: () => void }) {
           <div>
             <h2 className="text-[15px] font-extrabold text-ink">Nuevo segmento</h2>
             <p className="mt-0.5 max-w-md text-[12px] leading-5 text-stone-600">
-              La membresía de clientes se agrega después, desde Customer 360.
+              Organiza un grupo de clientes para el seguimiento comercial.
             </p>
           </div>
         </div>

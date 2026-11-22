@@ -16,9 +16,9 @@ import { CRM_LEAD_SOURCE_LABEL, CRM_LEAD_SOURCE_OPTIONS } from './lead-display';
 export function CreateLeadForm({ pipeline, onClose }: { pipeline: SofiaCrmPipeline; onClose: () => void }) {
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [customerLabel, setCustomerLabel] = useState<string | null>(null);
-  const [currentStageId, setCurrentStageId] = useState(pipeline.stages[0]?.id ?? '');
+  const [currentStageId, setCurrentStageId] = useState(() => [...pipeline.stages].sort((a, b) => a.position - b.position)[0]?.id ?? '');
   const [source, setSource] = useState<(typeof CRM_LEAD_SOURCE_OPTIONS)[number]>('AUTHORIZED_OPERATOR');
-  const [sourceReference, setSourceReference] = useState('');
+  const [sourceReference, setSourceReference] = useState<string>(() => crypto.randomUUID());
   const [title, setTitle] = useState('');
   const [ownerId, setOwnerId] = useState('');
 
@@ -28,7 +28,7 @@ export function CreateLeadForm({ pipeline, onClose }: { pipeline: SofiaCrmPipeli
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!customerId || !canSubmit) return;
+    if (!customerId || !canSubmit || createLead.isPending) return;
     createLead.mutate(
       {
         customerId,
@@ -53,9 +53,9 @@ export function CreateLeadForm({ pipeline, onClose }: { pipeline: SofiaCrmPipeli
             <UserPlus className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="text-[15px] font-extrabold text-ink">Nuevo lead</h2>
+            <h2 className="text-[15px] font-extrabold text-ink">Nueva oportunidad</h2>
             <p className="mt-0.5 max-w-md text-[12px] leading-5 text-stone-600">
-              Vincula un lead real a un cliente existente del CRM en «{pipeline.name}».
+              Registra el próximo paso con un cliente en «{pipeline.name}».
             </p>
           </div>
         </div>
@@ -111,33 +111,31 @@ export function CreateLeadForm({ pipeline, onClose }: { pipeline: SofiaCrmPipeli
           </div>
         </div>
 
-        <div>
-          <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.08em] text-stone-600">Referencia de origen</label>
+        <details className="rounded-xl border border-stone-200 p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-stone-600">Vinculación avanzada</summary>
+          <div className="mt-3 space-y-3">
+          <label className="block space-y-1 text-xs font-semibold text-stone-600">Referencia de origen
           <Input
             value={sourceReference}
             onChange={(event) => setSourceReference(event.target.value)}
-            placeholder="Ej: conversación-1234, orden-5678…"
+            maxLength={160}
             data-testid="sofia-crm-pipeline-create-lead-source-reference"
-          />
-        </div>
+          /></label>
+          <label className="block space-y-1 text-xs font-semibold text-stone-600">Referencia del responsable (opcional)
+            <Input value={ownerId} onChange={(event) => setOwnerId(event.target.value)} maxLength={64} data-testid="sofia-crm-pipeline-create-lead-owner" />
+          </label>
+          </div>
+        </details>
 
         <div>
-          <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.08em] text-stone-600">Título del lead</label>
+          <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.08em] text-stone-600" htmlFor="crm-lead-title">Título de la oportunidad</label>
           <Input
+            id="crm-lead-title"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Ej: Interesado en catering para evento"
+            maxLength={160}
             data-testid="sofia-crm-pipeline-create-lead-title"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.08em] text-stone-600">ID de responsable (opcional)</label>
-          <Input
-            value={ownerId}
-            onChange={(event) => setOwnerId(event.target.value)}
-            placeholder="ID de operador autorizado"
-            data-testid="sofia-crm-pipeline-create-lead-owner"
           />
         </div>
 
@@ -150,7 +148,7 @@ export function CreateLeadForm({ pipeline, onClose }: { pipeline: SofiaCrmPipeli
 
         <div className="flex justify-end gap-2 pt-1">
           <Button type="submit" size="sm" disabled={!canSubmit || createLead.isPending} data-testid="sofia-crm-pipeline-create-lead-submit">
-            {createLead.isPending ? 'Creando…' : 'Crear lead'}
+            {createLead.isPending ? 'Creando…' : 'Crear oportunidad'}
           </Button>
         </div>
       </form>

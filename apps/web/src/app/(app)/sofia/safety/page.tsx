@@ -46,27 +46,28 @@ import { Button } from '@/components/ui/button';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { WhatsAppChannelCard } from '@/features/sofia/safety/WhatsAppChannelCard';
-import { readinessItemLabel } from '@/features/sofia/safety/labels';
+import { operationalStatusLabel, operationalText, readinessItemLabel } from '@/features/sofia/safety/labels';
+import { useAuth } from '@/features/auth/auth-provider';
 
 const COUNTER_META: Record<keyof SofiaRuntimeSafety['counters'], { label: string; hint: string; accent: 'brand' | 'success' | 'warning' | 'danger' | 'ink' }> = {
-  messages_received_total: { label: 'Mensajes recibidos', hint: 'Inbound total', accent: 'brand' },
-  messages_blocked_total: { label: 'Mensajes bloqueados', hint: 'Detenidos por SafetyGuard', accent: 'warning' },
-  send_attempts_total: { label: 'Intentos de envío', hint: 'Siempre en dry-run', accent: 'ink' },
-  send_blocked_total: { label: 'Envíos bloqueados', hint: 'Envío real OFF', accent: 'danger' },
-  duplicate_events_total: { label: 'Eventos duplicados', hint: 'Deduplicados por idempotencia', accent: 'ink' },
-  payment_sensitive_total: { label: 'Sensibles a pago', hint: 'Nunca autoprocesados', accent: 'warning' },
-  human_escalations_total: { label: 'Escalados a humano', hint: 'Requieren revisión manual', accent: 'brand' },
-  auto_reply_attempts_total: { label: 'Intentos de auto-reply', hint: 'Auto reply está OFF', accent: 'ink' },
-  auto_safe_attempts_total: { label: 'Intentos de Auto Safe', hint: 'Auto Safe productivo OFF', accent: 'ink' },
-  timeout_total: { label: 'Timeouts', hint: 'Latencia/proveedor', accent: 'ink' },
-  allowlist_denied_total: { label: 'Denegados por allowlist', hint: 'Allowlist comercial pendiente', accent: 'danger' },
+  messages_received_total: { label: 'Mensajes recibidos', hint: 'Total registrado', accent: 'brand' },
+  messages_blocked_total: { label: 'Mensajes bloqueados', hint: 'Detenidos por protección', accent: 'warning' },
+  send_attempts_total: { label: 'Intentos de envío', hint: 'Intentos registrados; no confirma envíos', accent: 'ink' },
+  send_blocked_total: { label: 'Envíos bloqueados', hint: 'Detenidos antes de enviar', accent: 'danger' },
+  duplicate_events_total: { label: 'Eventos duplicados', hint: 'Repeticiones detectadas', accent: 'ink' },
+  payment_sensitive_total: { label: 'Consultas sobre pagos', hint: 'Requieren revisión', accent: 'warning' },
+  human_escalations_total: { label: 'Atención manual', hint: 'Requieren revisión del equipo', accent: 'brand' },
+  auto_reply_attempts_total: { label: 'Intentos de respuesta automática', hint: 'Total registrado', accent: 'ink' },
+  auto_safe_attempts_total: { label: 'Intentos de atención automática', hint: 'Total registrado', accent: 'ink' },
+  timeout_total: { label: 'Tiempos de espera agotados', hint: 'Consultas sin respuesta a tiempo', accent: 'ink' },
+  allowlist_denied_total: { label: 'Contactos no autorizados', hint: 'Bloqueados por autorización', accent: 'danger' },
 };
 
 const DECLARED_FLAG_ROWS: { key: keyof SofiaRuntimeSafety['state']['declared']; label: string }[] = [
   { key: 'realSendingEnabled', label: 'Envío real de WhatsApp' },
-  { key: 'autoReplyEnabled', label: 'Respuesta automática (auto-reply)' },
-  { key: 'autoSafeEnabled', label: 'Auto Safe productivo' },
-  { key: 'productionEnabled', label: 'Producción' },
+  { key: 'autoReplyEnabled', label: 'Respuesta automática' },
+  { key: 'autoSafeEnabled', label: 'Atención automática con clientes' },
+  { key: 'productionEnabled', label: 'Operación con clientes' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -82,12 +83,12 @@ function SafetyFlagRow({ label, declared, effective, testId }: { label: string; 
     <tr className="border-b border-stone-100 last:border-0" data-testid={testId}>
       <td className="py-2.5 pr-3 text-[12.5px] font-semibold text-ink">{label}</td>
       <td className="py-2.5 pr-3">
-        <StatusBadge tone={declared ? 'warning' : 'read_only'} label={declared ? 'Declarado: ON' : 'Declarado: OFF'} />
+        <StatusBadge tone={declared ? 'warning' : 'read_only'} label={declared ? 'Solicitado' : 'No solicitado'} />
       </td>
       <td className="py-2.5">
         <StatusBadge
           tone={effectiveTone}
-          label={effective ? 'EFECTIVO: ON — VIOLACIÓN' : 'Efectivo: OFF (seguro)'}
+          label={effective ? 'Activo: requiere revisión' : 'Desactivado'}
           data-testid={`${testId}-effective`}
         />
       </td>
@@ -110,20 +111,20 @@ function OperationalCountersRow({ counters }: { counters: SofiaRuntimeSafety['co
         data-testid="sofia-safety-operational-counter-received"
       />
       <StatCard
-        label="Bloqueados por SafetyGuard"
+        label="Mensajes bloqueados"
         value={formatNumber(counters.messages_blocked_total)}
         accent="warning"
         icon={<Ban className="h-4 w-4" />}
         data-testid="sofia-safety-operational-counter-blocked"
       />
       <StatCard
-        label="Escalados a humano"
+        label="Atención manual"
         value={formatNumber(counters.human_escalations_total)}
         icon={<ShieldAlert className="h-4 w-4" />}
         data-testid="sofia-safety-operational-counter-escalated"
       />
       <StatCard
-        label="Sensibles a pago"
+        label="Consultas sobre pagos"
         value={formatNumber(counters.payment_sensitive_total)}
         accent="danger"
         icon={<KeyRound className="h-4 w-4" />}
@@ -139,25 +140,24 @@ function RuntimeSafetySection({ data }: { data: SofiaRuntimeSafety }) {
     <Card data-testid="sofia-safety-runtime-card">
       <SectionHeading
         icon={<ShieldCheck className="h-4.5 w-4.5" />}
-        title="Runtime safety — declarado vs. efectivo"
-        subtitle={`Generado: ${formatDateTime(data.generatedAt)}`}
+        title="Estado de las protecciones"
+        subtitle={`Consultado: ${formatDateTime(data.generatedAt)}`}
         right={
           <>
-            <StatusBadge tone={state.globalPaused ? 'blocked' : 'success'} label={state.globalPaused ? 'SOFIA pausada' : 'SOFIA activa'} />
-            <StatusBadge tone={state.killSwitchActive ? 'blocked' : 'success'} label={state.killSwitchActive ? 'Kill-switch activo' : 'Kill-switch inactivo'} />
+            <StatusBadge tone={state.globalPaused ? 'blocked' : 'success'} label={state.globalPaused ? 'SOFIA pausada' : 'SOFIA sin pausa'} />
+            <StatusBadge tone={state.killSwitchActive ? 'blocked' : 'success'} label={state.killSwitchActive ? 'Parada de emergencia activa' : 'Sin parada de emergencia'} />
           </>
         }
       />
 
       <div
-        className="mt-3.5 flex items-start gap-2.5 rounded-[1.1rem] border border-emerald-200 bg-emerald-50 px-3.5 py-3"
+        className="mt-3.5 flex items-start gap-2.5 rounded-[1.1rem] border border-brand-200 bg-brand-50 px-3.5 py-3"
         role="note"
       >
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-        <p className="text-[12px] leading-5 text-emerald-800">
-          Invariante de seguridad: mientras la producción esté bloqueada, la columna &ldquo;Efectivo&rdquo; debe leer
-          siempre <strong>OFF</strong>, sin importar el valor declarado. Cualquier fila que muestre ON en Efectivo es
-          una violación crítica y requiere atención inmediata.
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+        <p className="text-[12px] leading-5 text-brand-800">
+          Revisa la columna &ldquo;En uso&rdquo; para conocer el estado real. Una función solicitada no está
+          necesariamente habilitada. Si aparece activa una función restringida, solicita una revisión inmediata.
         </p>
       </div>
 
@@ -166,8 +166,8 @@ function RuntimeSafetySection({ data }: { data: SofiaRuntimeSafety }) {
           <thead>
             <tr className="border-b border-stone-200 bg-stone-50 text-[10px] font-semibold uppercase tracking-[0.1em] text-stone-500">
               <th className="px-3.5 py-2.5 font-semibold">Control</th>
-              <th className="px-3.5 py-2.5 font-semibold">Declarado</th>
-              <th className="px-3.5 py-2.5 font-semibold">Efectivo</th>
+              <th className="px-3.5 py-2.5 font-semibold">Solicitado</th>
+              <th className="px-3.5 py-2.5 font-semibold">En uso</th>
             </tr>
           </thead>
           <tbody>
@@ -192,12 +192,12 @@ function RuntimeSafetySection({ data }: { data: SofiaRuntimeSafety }) {
 
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <StatusBadge tone={state.automationBlocked ? 'blocked' : 'success'} label={state.automationBlocked ? 'Automatización bloqueada' : 'Automatización permitida'} />
-        <StatusBadge tone="read_only" label={`Política: ${state.policy}`} />
-        <StatusBadge tone="blocked" label="Producción bloqueada" />
+        <StatusBadge tone="read_only" label={operationalStatusLabel(state.policy)} />
+        <StatusBadge tone={state.effective.productionEnabled ? 'failed' : 'blocked'} label={state.effective.productionEnabled ? 'Operación con clientes activa: revisar' : 'Operación con clientes bloqueada'} />
       </div>
 
       <div className="mt-4">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-stone-600">Orden de precedencia</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-stone-600">Prioridad de los controles</p>
         <ol className="mt-2 space-y-1.5" data-testid="sofia-safety-precedence-list">
           {state.precedence.map((item, index) => (
             <li
@@ -207,14 +207,14 @@ function RuntimeSafetySection({ data }: { data: SofiaRuntimeSafety }) {
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-stone-200 text-[10px] font-bold text-stone-600">
                 {index + 1}
               </span>
-              {item}
+              {operationalStatusLabel(item)}
             </li>
           ))}
         </ol>
       </div>
 
       <div className="mt-4">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-stone-600">Contadores del día</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-stone-600">Actividad registrada</p>
         <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4" data-testid="sofia-safety-counters-grid">
           {(Object.keys(COUNTER_META) as (keyof SofiaRuntimeSafety['counters'])[]).map((key) => {
             const meta = COUNTER_META[key];
@@ -240,15 +240,20 @@ function RuntimeSafetySection({ data }: { data: SofiaRuntimeSafety }) {
 /* ------------------------------------------------------------------ */
 
 function GovernancePanel({ status }: { status: SofiaGovernanceStatus }) {
+  const { user, loading } = useAuth();
   const pauseGlobal = useSofiaPauseGlobal();
   const resumeGlobal = useSofiaResumeGlobal();
   const activateKill = useSofiaActivateKillSwitch();
   const deactivateKill = useSofiaDeactivateKillSwitch();
+  const canManage = !loading && !!user?.sub && user.roles.some((role) => role === 'admin' || role === 'supervisor')
+    && user.permissions.includes('settings.update');
+  const actionPending = pauseGlobal.isPending || resumeGlobal.isPending || activateKill.isPending || deactivateKill.isPending;
 
   function handlePause() {
+    if (!canManage || actionPending || status.globalPaused) return;
     if (
       window.confirm(
-        '¿Pausar SOFIA globalmente? Esto detiene toda automatización de SOFIA (sugerencias, auto-reply, auto-safe). No afecta POS, Caja, Stock ni Domicilios.',
+        '¿Pausar SOFIA? Se detienen sus sugerencias y automatizaciones. No afecta ventas, caja, inventario ni domicilios.',
       )
     ) {
       pauseGlobal.mutate(undefined);
@@ -256,15 +261,17 @@ function GovernancePanel({ status }: { status: SofiaGovernanceStatus }) {
   }
 
   function handleResume() {
-    if (window.confirm('¿Reanudar la operación supervisada de SOFIA? La producción real permanece bloqueada por diseño.')) {
+    if (!canManage || actionPending || !status.globalPaused) return;
+    if (window.confirm('¿Reanudar la operación supervisada de SOFIA? Los demás bloqueos de seguridad permanecen vigentes.')) {
       resumeGlobal.mutate(undefined);
     }
   }
 
   function handleActivateKillSwitch() {
+    if (!canManage || actionPending || status.killSwitchActive) return;
     if (
       window.confirm(
-        '¿Activar el kill-switch de emergencia? Esto bloquea de inmediato toda automatización de SOFIA hasta que se desactive manualmente.',
+        '¿Activar la parada de emergencia? Se bloquea de inmediato toda automatización de SOFIA hasta que se desactive manualmente.',
       )
     ) {
       activateKill.mutate(undefined);
@@ -272,7 +279,8 @@ function GovernancePanel({ status }: { status: SofiaGovernanceStatus }) {
   }
 
   function handleDeactivateKillSwitch() {
-    if (window.confirm('¿Desactivar el kill-switch de emergencia y devolver el control al estado de pausa/gobernanza normal?')) {
+    if (!canManage || actionPending || !status.killSwitchActive) return;
+    if (window.confirm('¿Desactivar la parada de emergencia? Se mantienen la pausa y los demás controles vigentes.')) {
       deactivateKill.mutate(undefined);
     }
   }
@@ -283,8 +291,8 @@ function GovernancePanel({ status }: { status: SofiaGovernanceStatus }) {
     <Card data-testid="sofia-safety-governance-card">
       <SectionHeading
         icon={<Power className="h-4.5 w-4.5" />}
-        title="Panel de gobernanza"
-        subtitle="Acciones globales, mutuamente excluyentes según el estado actual y siempre con confirmación explícita."
+        title="Control de la operación"
+        subtitle="Pausa la atención o detén las automatizaciones en una emergencia."
         tone="ink"
       />
 
@@ -292,13 +300,13 @@ function GovernancePanel({ status }: { status: SofiaGovernanceStatus }) {
         <div className="rounded-[1.1rem] border border-stone-200 bg-stone-50 p-3.5" data-testid="sofia-safety-governance-pause-group">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[12px] font-bold text-ink">Pausa global</p>
-            <StatusBadge tone={status.globalPaused ? 'blocked' : 'success'} label={status.globalPaused ? 'Pausada' : 'Activa'} />
+            <StatusBadge tone={status.globalPaused ? 'blocked' : 'success'} label={status.globalPaused ? 'Pausada' : 'Sin pausa'} />
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="secondary"
-              disabled={status.globalPaused || pauseGlobal.isPending}
+              disabled={!canManage || status.globalPaused || actionPending}
               onClick={handlePause}
               data-testid="sofia-safety-action-pause"
             >
@@ -308,7 +316,7 @@ function GovernancePanel({ status }: { status: SofiaGovernanceStatus }) {
             <Button
               size="sm"
               variant="secondary"
-              disabled={!status.globalPaused || resumeGlobal.isPending}
+              disabled={!canManage || !status.globalPaused || actionPending}
               onClick={handleResume}
               data-testid="sofia-safety-action-resume"
             >
@@ -320,29 +328,29 @@ function GovernancePanel({ status }: { status: SofiaGovernanceStatus }) {
 
         <div className="rounded-[1.1rem] border border-stone-200 bg-stone-50 p-3.5" data-testid="sofia-safety-governance-killswitch-group">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[12px] font-bold text-ink">Kill-switch de emergencia</p>
+            <p className="text-[12px] font-bold text-ink">Parada de emergencia</p>
             <StatusBadge tone={status.killSwitchActive ? 'blocked' : 'success'} label={status.killSwitchActive ? 'Activo' : 'Inactivo'} />
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="secondary"
-              disabled={status.killSwitchActive || activateKill.isPending}
+              disabled={!canManage || status.killSwitchActive || actionPending}
               onClick={handleActivateKillSwitch}
               data-testid="sofia-safety-action-killswitch-activate"
             >
               <Siren className="h-4 w-4" />
-              {activateKill.isPending ? 'Activando…' : 'Activar kill-switch'}
+              {activateKill.isPending ? 'Activando…' : 'Activar parada'}
             </Button>
             <Button
               size="sm"
               variant="secondary"
-              disabled={!status.killSwitchActive || deactivateKill.isPending}
+              disabled={!canManage || !status.killSwitchActive || actionPending}
               onClick={handleDeactivateKillSwitch}
               data-testid="sofia-safety-action-killswitch-deactivate"
             >
               <PowerOff className="h-4 w-4" />
-              {deactivateKill.isPending ? 'Desactivando…' : 'Desactivar kill-switch'}
+              {deactivateKill.isPending ? 'Desactivando…' : 'Desactivar parada'}
             </Button>
           </div>
         </div>
@@ -352,16 +360,16 @@ function GovernancePanel({ status }: { status: SofiaGovernanceStatus }) {
 
       {anyError ? (
         <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-900" role="alert">
-          No se pudo completar la acción de gobernanza. Intenta de nuevo.
+          No se pudo completar el cambio. Verifica el estado antes de volver a intentar.
         </p>
       ) : null}
 
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <p className="text-[11.5px] text-stone-600">
-          Fase actual: <span className="font-semibold text-ink">{status.phase}</span>
+          Operación: <span className="font-semibold text-ink">{operationalStatusLabel(status.phase)}</span>
         </p>
         <p className="text-[11.5px] text-stone-600">
-          Rotación de secretos: <span className="font-semibold text-ink">{status.secretRotationStatus}</span>
+          Renovación de credenciales: <span className="font-semibold text-ink">{operationalStatusLabel(status.secretRotationStatus)}</span>
         </p>
       </div>
     </Card>
@@ -386,21 +394,21 @@ function ReadinessSection() {
       isError={readiness.isError}
       error={readiness.error}
       data={readiness.data}
-      loadingLabel="Cargando readiness de producción…"
-      errorTitle="No se pudo cargar el readiness de producción"
+      loadingLabel="Consultando los requisitos de operación…"
+      errorTitle="No se pudieron consultar los requisitos de operación"
       data-testid="sofia-safety-readiness"
     >
       {(data) => (
         <Card data-testid="sofia-safety-readiness-card">
           <SectionHeading
             icon={<ListChecks className="h-4.5 w-4.5" />}
-            title="Readiness de producción"
-            subtitle={`Próxima acción requerida: ${data.nextRequiredAction}`}
-            right={<StatusBadge tone={toneFromCheckStatus(data.status)} label={`Estado: ${data.status}`} data-testid="sofia-safety-readiness-status" />}
+            title="Requisitos de operación"
+            subtitle={`Próxima acción: ${operationalText(data.nextRequiredAction)}`}
+            right={<StatusBadge tone={toneFromCheckStatus(data.status)} label={operationalStatusLabel(data.status)} data-testid="sofia-safety-readiness-status" />}
           />
 
           {data.checklist.length === 0 ? (
-            <EmptyStrip title="Sin checklist" description="No hay elementos de readiness registrados." className="mt-3" />
+            <EmptyStrip title="Sin controles registrados" description="No hay una revisión disponible. Esto no confirma que la operación esté habilitada." className="mt-3" />
           ) : (
             <ul className="mt-3.5 space-y-2" data-testid="sofia-safety-readiness-checklist">
               {data.checklist.map((item) => (
@@ -413,11 +421,11 @@ function ReadinessSection() {
                   data-testid={`sofia-safety-readiness-item-${item.key}`}
                 >
                   <div className="min-w-0">
-                    <p className="text-[12.5px] font-semibold text-ink">{item.label}</p>
-                    <p className="mt-0.5 text-[11.5px] text-stone-600">{item.reason}</p>
-                    {item.evidence ? <p className="mt-0.5 truncate text-[11px] text-stone-600" title={item.evidence}>Evidencia: {item.evidence}</p> : null}
+                    <p className="text-[12.5px] font-semibold text-ink">{readinessItemLabel(data.checklist, item.key)}</p>
+                    <p className="mt-0.5 text-[11.5px] text-stone-600">{operationalText(item.reason)}</p>
+                    {item.evidence ? <p className="mt-0.5 text-[11px] text-stone-600">Registro: {operationalText(item.evidence)}</p> : null}
                   </div>
-                  <StatusBadge tone={toneFromCheckStatus(item.status)} className="shrink-0 self-start sm:self-center" />
+                  <StatusBadge tone={toneFromCheckStatus(item.status)} label={operationalStatusLabel(item.status)} className="shrink-0 self-start sm:self-center" />
                 </li>
               ))}
             </ul>
@@ -428,7 +436,7 @@ function ReadinessSection() {
               {data.blockers.length > 0 ? (
                 <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3">
                   <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-red-900">
-                    <AlertTriangle className="h-3.5 w-3.5" /> Bloqueadores
+                    <AlertTriangle className="h-3.5 w-3.5" /> Pendientes que bloquean la operación
                   </p>
                   <ul className="mt-1.5 space-y-1 text-[12px] text-red-700">
                     {data.blockers.map((blocker) => (
@@ -469,15 +477,15 @@ function GovernanceEventsSection() {
       isError={events.isError}
       error={events.error}
       data={events.data}
-      loadingLabel="Cargando eventos de gobernanza…"
-      errorTitle="No se pudo cargar el historial de gobernanza"
+      loadingLabel="Cargando historial de control…"
+      errorTitle="No se pudo cargar el historial de control"
       data-testid="sofia-safety-events"
     >
       {(data) => (
         <Card className="h-full" data-testid="sofia-safety-events-card">
-          <SectionHeading icon={<History className="h-4.5 w-4.5" />} title="Timeline de eventos de gobernanza" tone="ink" />
+          <SectionHeading icon={<History className="h-4.5 w-4.5" />} title="Historial de control" tone="ink" />
           {data.length === 0 ? (
-            <EmptyStrip title="Sin eventos" description="No se han registrado eventos de gobernanza todavía." className="mt-3" />
+            <EmptyStrip title="Sin cambios registrados" description="No hay eventos de control para mostrar." className="mt-3" />
           ) : (
             <ol className="relative mt-3.5 space-y-0" data-testid="sofia-safety-events-list">
               {data.map((event, index) => (
@@ -490,11 +498,11 @@ function GovernanceEventsSection() {
                   </span>
                   <div className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[12px] font-bold text-ink">{event.type}</p>
+                      <p className="text-[12px] font-bold text-ink">{operationalStatusLabel(event.type)}</p>
                       <p className="text-[11px] text-stone-600">{formatDateTime(event.createdAt)}</p>
                     </div>
-                    <p className="mt-0.5 text-[11.5px] font-semibold text-ink">{event.status}</p>
-                    <p className="mt-0.5 text-[12px] text-stone-600">{event.detail}</p>
+                    <p className="mt-0.5 text-[11.5px] font-semibold text-ink">{operationalStatusLabel(event.status)}</p>
+                    <p className="mt-0.5 text-[12px] text-stone-600">{operationalText(event.detail)}</p>
                   </div>
                 </li>
               ))}
@@ -548,8 +556,8 @@ function AlertsSection() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-[12.5px] font-bold text-ink">{alert.title}</p>
                       <div className="flex items-center gap-1.5">
-                        <StatusBadge tone={toneFromAlertSeverity(alert.severity)} label={alert.severity} />
-                        <StatusBadge tone={alert.status === 'RESOLVED' ? 'success' : alert.status === 'ACKNOWLEDGED' ? 'pending' : 'warning'} label={alert.status} />
+                        <StatusBadge tone={toneFromAlertSeverity(alert.severity)} label={operationalStatusLabel(alert.severity)} />
+                        <StatusBadge tone={alert.status === 'RESOLVED' ? 'success' : alert.status === 'ACKNOWLEDGED' ? 'pending' : 'warning'} label={operationalStatusLabel(alert.status)} />
                       </div>
                     </div>
                     <p className="mt-1 text-[12px] text-ink">{alert.message}</p>
@@ -577,15 +585,15 @@ export default function SofiaSafetyPage() {
     <ControlTowerFrame>
       <div className="space-y-4" data-testid="sofia-safety-page">
         <PageHeader
-          eyebrow="Torre de Control"
+          eyebrow="SOFIA"
           title="Seguridad"
-          description="Runtime safety declarado vs. efectivo, gobernanza (pausar/kill-switch), readiness de producción y auditoría de eventos/alertas. Producción, envío real y auto reply permanecen bloqueados por diseño."
+          description="Controla la pausa, la parada de emergencia y la conexión de WhatsApp."
           statusBadges={
             governanceStatus.data ? (
               <>
-                <StatusBadge tone={governanceStatus.data.globalPaused ? 'blocked' : 'success'} label={governanceStatus.data.globalPaused ? 'SOFIA pausada' : 'SOFIA activa'} />
-                <StatusBadge tone={governanceStatus.data.killSwitchActive ? 'blocked' : 'success'} label={governanceStatus.data.killSwitchActive ? 'Kill-switch activo' : 'Kill-switch inactivo'} />
-                <StatusBadge tone="read_only" label="Producción bloqueada" />
+                <StatusBadge tone={governanceStatus.data.globalPaused ? 'blocked' : 'success'} label={governanceStatus.data.globalPaused ? 'SOFIA pausada' : 'SOFIA sin pausa'} />
+                <StatusBadge tone={governanceStatus.data.killSwitchActive ? 'blocked' : 'success'} label={governanceStatus.data.killSwitchActive ? 'Parada de emergencia activa' : 'Sin parada de emergencia'} />
+                <StatusBadge tone="blocked" label="Envío real bloqueado" />
               </>
             ) : undefined
           }
@@ -597,8 +605,8 @@ export default function SofiaSafetyPage() {
           isError={governanceStatus.isError}
           error={governanceStatus.error}
           data={governanceStatus.data}
-          loadingLabel="Cargando estado de gobernanza…"
-          errorTitle="No se pudo cargar el estado de gobernanza"
+          loadingLabel="Consultando el estado de la operación…"
+          errorTitle="No se pudo consultar el estado de la operación"
           data-testid="sofia-safety-governance"
         >
           {(data) => <GovernancePanel status={data} />}
@@ -609,8 +617,8 @@ export default function SofiaSafetyPage() {
           isError={runtimeSafety.isError}
           error={runtimeSafety.error}
           data={runtimeSafety.data}
-          loadingLabel="Cargando runtime safety…"
-          errorTitle="No se pudo cargar runtime safety"
+          loadingLabel="Consultando las protecciones…"
+          errorTitle="No se pudieron consultar las protecciones"
           data-testid="sofia-safety-counters"
         >
           {(data) => <OperationalCountersRow counters={data.counters} />}
@@ -620,7 +628,7 @@ export default function SofiaSafetyPage() {
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-[12.5px] font-semibold text-ink shadow-soft [&::-webkit-details-marker]:hidden">
             <span className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-stone-500" aria-hidden="true" />
-              Detalle técnico de runtime safety (auditoría)
+              Protecciones y actividad registrada
             </span>
             <ChevronDown className="h-4 w-4 shrink-0 text-stone-500 transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
@@ -630,8 +638,8 @@ export default function SofiaSafetyPage() {
               isError={runtimeSafety.isError}
               error={runtimeSafety.error}
               data={runtimeSafety.data}
-              loadingLabel="Cargando runtime safety…"
-              errorTitle="No se pudo cargar runtime safety"
+              loadingLabel="Consultando las protecciones…"
+              errorTitle="No se pudieron consultar las protecciones"
               data-testid="sofia-safety-runtime"
             >
               {(data) => <RuntimeSafetySection data={data} />}

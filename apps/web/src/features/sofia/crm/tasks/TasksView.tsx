@@ -12,6 +12,7 @@ import { useSofiaCrmTasks } from '@/features/sofia/queries';
 import type { SofiaCrmTask } from '@/features/sofia/contracts';
 import { CreateTaskForm } from './CreateTaskForm';
 import { TaskRow } from './TaskRow';
+import { crmCount } from '../crm-operational';
 
 const PAGE_SIZE = 10;
 
@@ -66,29 +67,29 @@ export function TasksView() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard
           label="Tareas totales"
-          value={String(tasks.data?.pagination.total ?? 0)}
+          value={crmCount(tasks, tasks.data?.pagination.total ?? 0)}
           icon={<ListTodo className="h-4.5 w-4.5" />}
           accent="brand"
           data-testid="sofia-crm-tasks-stat-total"
         />
         <StatCard
           label="Vencidas en esta página"
-          value={String(overdueOnPage)}
-          hint="dueAt pasado y sin cerrar"
+          value={crmCount(tasks, overdueOnPage)}
+          hint="Pendientes con fecha de vencimiento superada"
           icon={<AlertTriangle className="h-4.5 w-4.5" />}
           accent="warning"
           data-testid="sofia-crm-tasks-stat-overdue"
         />
         <StatCard
           label="Abiertas en esta página"
-          value={String(openOnPage)}
+          value={crmCount(tasks, openOnPage)}
           icon={<CircleDot className="h-4.5 w-4.5" />}
           accent="ink"
           data-testid="sofia-crm-tasks-stat-open"
         />
         <StatCard
           label="Completadas en esta página"
-          value={String(completedOnPage)}
+          value={crmCount(tasks, completedOnPage)}
           icon={<CheckCircle2 className="h-4.5 w-4.5" />}
           accent="success"
           data-testid="sofia-crm-tasks-stat-completed"
@@ -102,7 +103,7 @@ export function TasksView() {
               <Filter className="h-3.5 w-3.5" aria-hidden="true" />
               Filtros
             </div>
-            <div className="mt-2.5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="mt-2.5 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Estado">
                 <Select
                   value={status}
@@ -127,15 +128,18 @@ export function TasksView() {
                 </Select>
               </Field>
 
-              <Field label="Asignada a (ID)" hint="Opcional.">
+            </div>
+            <details className="mt-3 rounded-xl border border-stone-200 p-3">
+              <summary className="cursor-pointer text-xs font-semibold text-stone-600">Filtro avanzado por responsable</summary>
+              <div className="mt-3"><Field label="Referencia del responsable" hint="Identificador del usuario autorizado.">
                 <Input
                   value={assignedToId}
                   onChange={(event) => resetPageAnd(setAssignedToId)(event.target.value)}
-                  placeholder="Ej. usr_1234"
+                  maxLength={64}
                   data-testid="sofia-crm-tasks-filter-assigned-to"
                 />
-              </Field>
-            </div>
+              </Field></div>
+            </details>
           </Card>
 
           <QueryStateBoundary

@@ -1,233 +1,75 @@
 'use client';
 
 import Link from 'next/link';
-import { Power, ShieldAlert, ShieldCheck, Sparkles, UserCog, Users } from 'lucide-react';
+import { ArrowRight, MessageSquare, Users, ListChecks, Smartphone } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import {
-  ControlTowerFrame,
-  EmptyStrip,
-  PageHeader,
-  QueryStateBoundary,
-  SectionHeading,
-  StatCard,
-  StatusBadge,
-  SOFIA_STATUS_TONE_LABEL,
-  toneFromCheckStatus,
-  type SofiaStatusTone,
-} from '@/components/sofia';
-import { useSofiaDashboardSummary, useSofiaMetricsSummary } from '@/features/sofia/queries';
-import { formatNumber } from '@/lib/format';
+import { ControlTowerFrame, PageHeader, QueryStateBoundary, StatusBadge } from '@/components/sofia';
+import { useSofiaDashboardSummary } from '@/features/sofia/queries';
+import { operationalControlState } from '@/features/sofia/operational-summary';
 
-/** El backend declara `productionReadinessStatus` como texto libre; se normaliza a los 3 tonos conocidos de readiness y se degrada a "unknown" ante cualquier otro valor. */
-function productionReadinessTone(status: string): SofiaStatusTone {
-  if (status === 'PASS' || status === 'WARNING' || status === 'BLOCKED') {
-    return toneFromCheckStatus(status);
-  }
-  return 'unknown';
-}
-
-/**
- * Clase compartida por las 4 `StatCard` de arriba cuando son enlaces reales
- * (en vez de botones sueltos separados) — mismo radio que `Card`, foco
- * visible y una elevación sutil al pasar el mouse para comunicar que son
- * clicables sin depender solo del color.
- */
-const LINKED_STAT_CARD_CLASS =
-  'block rounded-[1.45rem] transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2';
-
-/**
- * Bloque "Estado operativo ahora" — en 10 segundos el owner debe poder
- * confirmar si SOFIA está sana sin entrar a Seguridad. Reutiliza
- * `dashboard.general`/`dashboard.security`, ya cargados por
- * `useSofiaDashboardSummary` en esta misma página (sin query adicional).
- */
-function OperationalStatusCard({ dashboard }: { dashboard: { general: { globalPaused: boolean; killSwitchActive: boolean; productionBlocked: boolean }; security: { blockedChecks: string[]; pendingChecks: string[] } } }) {
-  const { general, security } = dashboard;
-  return (
-    <Card data-testid="sofia-overview-operational-status">
-      <SectionHeading
-        icon={<Power className="h-4.5 w-4.5" />}
-        title="Estado operativo ahora"
-        subtitle="Gobernanza vigente de SOFIA — ver detalle completo en Seguridad."
-        tone="ink"
-      />
-      <div className="mt-3.5 flex flex-wrap items-center gap-1.5" data-testid="sofia-overview-operational-badges">
-        <StatusBadge tone={general.globalPaused ? 'blocked' : 'success'} label={general.globalPaused ? 'SOFIA pausada' : 'SOFIA activa'} />
-        <StatusBadge tone={general.killSwitchActive ? 'blocked' : 'success'} label={general.killSwitchActive ? 'Kill-switch activo' : 'Kill-switch inactivo'} />
-        <StatusBadge tone={general.productionBlocked ? 'blocked' : 'success'} label={general.productionBlocked ? 'Producción bloqueada' : 'Producción activa'} />
-      </div>
-      <p className="mt-3 text-[11.5px] text-stone-600">
-        {formatNumber(security.blockedChecks.length)} controles bloqueados · {formatNumber(security.pendingChecks.length)} pendientes de rotación/piloto.
-      </p>
-      <Link
-        href="/sofia/safety"
-        className="mt-3 inline-flex items-center gap-1 text-[12px] font-semibold text-brand-900 hover:underline"
-        data-testid="sofia-overview-link-safety"
-      >
-        Ver seguridad <span aria-hidden="true">→</span>
-      </Link>
-    </Card>
-  );
-}
-
-/**
- * Bloque "Motivos más frecuentes hoy" — reutiliza el mismo dato que ya
- * trae `useSofiaMetricsSummary('today')` para Rendimiento
- * (`metrics.autoSafe.topReasonCodes`, ranking ya ordenado por el
- * backend), sin duplicar query ni inventar una métrica nueva.
- */
-function TopReasonsCard({ reasons }: { reasons: { key: string; count: number }[] }) {
-  return (
-    <Card data-testid="sofia-overview-top-reasons">
-      <SectionHeading icon={<Sparkles className="h-4.5 w-4.5" />} title="Motivos más frecuentes hoy" subtitle="Bloqueo o escalado a humano, auto-safe." tone="ink" />
-      {reasons.length === 0 ? (
-        <EmptyStrip
-          className="mt-3"
-          title="Sin datos en este rango"
-          description="No se registraron razones de bloqueo o escalado todavía hoy."
-        />
-      ) : (
-        <ol className="mt-3.5 space-y-1.5" data-testid="sofia-overview-top-reasons-list">
-          {reasons.slice(0, 3).map((reason, index) => (
-            <li
-              key={reason.key}
-              className="flex items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-[12px] font-semibold text-ink"
-            >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-stone-200 text-[10px] font-bold text-stone-600">
-                {index + 1}
-              </span>
-              <span className="min-w-0 flex-1 truncate">{reason.key}</span>
-              <span className="numeric-tabular shrink-0 text-stone-600 [font-variant-numeric:tabular-nums]">{formatNumber(reason.count)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      <Link
-        href="/sofia/performance"
-        className="mt-3 inline-flex items-center gap-1 text-[12px] font-semibold text-brand-900 hover:underline"
-        data-testid="sofia-overview-link-performance-reasons"
-      >
-        Ver rendimiento completo <span aria-hidden="true">→</span>
-      </Link>
-    </Card>
-  );
-}
+const workspaces = [
+  { href: '/sofia/conversations', title: 'Conversaciones', action: 'Abrir bandeja', icon: MessageSquare },
+  { href: '/sofia/crm/customers', title: 'Clientes', action: 'Consultar directorio', icon: Users },
+  { href: '/sofia/crm/tasks', title: 'Seguimientos', action: 'Ver tareas', icon: ListChecks },
+] as const;
 
 export default function SofiaOverviewPage() {
   const dashboardQuery = useSofiaDashboardSummary();
-  const todayMetricsQuery = useSofiaMetricsSummary('today');
 
   return (
     <div className="space-y-4" data-testid="sofia-overview-page">
       <ControlTowerFrame>
         <QueryStateBoundary
-          isLoading={dashboardQuery.isLoading || todayMetricsQuery.isLoading}
-          isError={dashboardQuery.isError || todayMetricsQuery.isError}
-          error={dashboardQuery.error ?? todayMetricsQuery.error}
-          data={
-            dashboardQuery.data && todayMetricsQuery.data
-              ? { dashboard: dashboardQuery.data, metrics: todayMetricsQuery.data }
-              : undefined
-          }
-          loadingLabel="Cargando resumen de SOFIA..."
+          isLoading={dashboardQuery.isLoading}
+          isError={dashboardQuery.isError}
+          error={dashboardQuery.error}
+          data={dashboardQuery.data}
+          loadingLabel="Cargando Sofía..."
           errorTitle="No se pudo cargar el resumen"
           data-testid="sofia-overview"
         >
-          {({ dashboard, metrics }) => {
-            const readinessTone = productionReadinessTone(dashboard.security.productionReadinessStatus);
-            const autoSafeTotal = metrics.autoSafe.total;
-            const approvalRate =
-              autoSafeTotal > 0 ? Math.round((metrics.autoSafe.approved / autoSafeTotal) * 100) : null;
-
+          {(dashboard) => {
+            const control = operationalControlState(dashboard.general);
             return (
               <>
-                <PageHeader
-                  eyebrow="Torre de Control"
-                  title="Resumen"
-                  description="Estado operativo del agente en un vistazo: salud general, qué requiere atención y acceso directo al detalle."
-                  statusBadges={
-                    <StatusBadge
-                      tone={readinessTone}
-                      label={SOFIA_STATUS_TONE_LABEL[readinessTone]}
-                      live={readinessTone === 'blocked' || readinessTone === 'success'}
-                    />
-                  }
-                  data-testid="sofia-overview-header"
+                <PageHeader eyebrow="Operación" title="Sofía" data-testid="sofia-overview-header"
+                  statusBadges={<StatusBadge tone={control.tone} label={control.label} />}
                 />
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="sofia-overview-stats">
-                  <Link
-                    href="/sofia/performance"
-                    className={LINKED_STAT_CARD_CLASS}
-                    data-testid="sofia-overview-stat-approval-link"
-                  >
-                    <StatCard
-                      label="Aprobación auto-safe hoy"
-                      value={approvalRate !== null ? `${approvalRate}%` : 'Sin datos'}
-                      hint={
-                        autoSafeTotal > 0
-                          ? `${formatNumber(metrics.autoSafe.approved)} de ${formatNumber(autoSafeTotal)} acciones · Ver rendimiento →`
-                          : 'Sin datos en este rango · Ver rendimiento →'
-                      }
-                      icon={<ShieldCheck className="h-4.5 w-4.5" />}
-                      accent="success"
-                      data-testid="sofia-overview-stat-approval"
-                    />
-                  </Link>
-                  <Link
-                    href="/sofia/conversations"
-                    className={LINKED_STAT_CARD_CLASS}
-                    data-testid="sofia-overview-stat-active-link"
-                  >
-                    <StatCard
-                      label="Conversaciones activas"
-                      value={formatNumber(metrics.conversations.active)}
-                      hint={`${formatNumber(metrics.conversations.total)} conversaciones hoy · Ver bandeja →`}
-                      icon={<Users className="h-4.5 w-4.5" />}
-                      accent="brand"
-                      data-testid="sofia-overview-stat-active"
-                    />
-                  </Link>
-                  <Link
-                    href="/sofia/validation"
-                    className={LINKED_STAT_CARD_CLASS}
-                    data-testid="sofia-overview-stat-human-link"
-                  >
-                    <StatCard
-                      label="Requieren humano"
-                      value={formatNumber(metrics.conversations.humanRequired)}
-                      hint={`${formatNumber(metrics.conversations.humanTaken)} ya tomadas · Ir a validación →`}
-                      icon={<UserCog className="h-4.5 w-4.5" />}
-                      accent="warning"
-                      data-testid="sofia-overview-stat-human"
-                    />
-                  </Link>
-                  <Link
-                    href="/sofia/safety"
-                    className={LINKED_STAT_CARD_CLASS}
-                    data-testid="sofia-overview-stat-security-link"
-                  >
-                    <StatCard
-                      label="Seguridad y producción"
-                      value={SOFIA_STATUS_TONE_LABEL[readinessTone]}
-                      hint={`${formatNumber(dashboard.security.blockedChecks.length)} bloqueos · ${formatNumber(dashboard.security.pendingChecks.length)} pendientes · Ver seguridad →`}
-                      icon={
-                        readinessTone === 'success' ? (
-                          <ShieldCheck className="h-4.5 w-4.5" />
-                        ) : (
-                          <ShieldAlert className="h-4.5 w-4.5" />
-                        )
-                      }
-                      accent={readinessTone === 'success' ? 'success' : readinessTone === 'blocked' ? 'danger' : 'warning'}
-                      data-testid="sofia-overview-stat-security"
-                    />
-                  </Link>
+                <Card className="p-5 sm:p-6" data-testid="sofia-overview-operational-status">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ink text-brand-400" aria-hidden="true"><Smartphone className="h-5 w-5" /></span>
+                      <div>
+                        <h2 className="text-base font-bold text-ink">WhatsApp</h2>
+                        <p className="mt-1 text-sm text-stone-600">{dashboard.whatsappQr.connected ? 'Cuenta vinculada' : 'Sin cuenta conectada'}</p>
+                      </div>
+                    </div>
+                    <Link href="/sofia/whatsapp-qr" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-500 px-4 text-sm font-semibold text-ink hover:bg-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2">
+                      Gestionar cuenta <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </div>
+                  <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-4" role="status">
+                    <StatusBadge tone={dashboard.whatsappQr.connected ? 'success' : 'warning'} label={dashboard.whatsappQr.connected ? 'Conectado' : 'Desconectado'} />
+                    <StatusBadge tone="read_only" label={dashboard.general.receiveOnly ? 'Solo recepción' : 'Canal sin recepción habilitada'} />
+                    <StatusBadge tone="blocked" label="Envío deshabilitado" />
+                    <Link href="/sofia/safety" className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-brand-900 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400" data-testid="sofia-overview-link-safety">Ver controles</Link>
+                  </div>
+                </Card>
+                <div className="grid gap-3 md:grid-cols-3" data-testid="sofia-overview-stats">
+                  {workspaces.map(({ href, title, action, icon: Icon }) => (
+                    <Link key={href} href={href} className="group block rounded-[1.45rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2">
+                      <Card className="flex h-full items-center gap-3 p-5 transition-[border-color,box-shadow] group-hover:border-brand-300 group-hover:shadow-soft">
+                        <Icon className="h-5 w-5 shrink-0 text-brand-900" aria-hidden="true" />
+                        <div className="min-w-0 flex-1"><h2 className="text-sm font-bold text-ink">{title}</h2><p className="mt-1 text-xs text-stone-600">{action}</p></div>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-stone-500" aria-hidden="true" />
+                      </Card>
+                    </Link>
+                  ))}
                 </div>
-
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                  <OperationalStatusCard dashboard={dashboard} />
-                  <TopReasonsCard reasons={metrics.autoSafe.topReasonCodes} />
-                </div>
+                <nav aria-label="Seguimiento operativo" className="flex flex-wrap gap-x-5 gap-y-1 border-t border-stone-200 pt-2">
+                  <Link href="/sofia/validation" className="inline-flex min-h-11 items-center text-xs font-semibold text-stone-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">Revisiones pendientes</Link>
+                  <Link href="/sofia/performance" className="inline-flex min-h-11 items-center text-xs font-semibold text-stone-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">Historial de actividad</Link>
+                </nav>
               </>
             );
           }}

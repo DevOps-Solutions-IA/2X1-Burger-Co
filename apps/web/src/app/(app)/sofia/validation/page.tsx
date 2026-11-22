@@ -11,11 +11,10 @@ export default function SofiaValidationPage() {
 
   return (
     <ControlTowerFrame>
-      <div className="space-y-5" data-testid="sofia-validation-page">
+      <div className="space-y-4" data-testid="sofia-validation-page">
         <PageHeader
           eyebrow="Torre de Control"
           title="Validación"
-          description="Antes de que SOFIA toque el sistema real (pedidos, pagos, stock, caja o WhatsApp), cada acción pasa por aquí para tu aprobación. SOFIA no tiene comandas propias: pide ejecutar acciones en los sistemas reales."
           data-testid="sofia-validation-header"
         />
 

@@ -18,6 +18,7 @@ const kitchenTvOrderSchema = z.object({
   preparationBlocked: z.enum(['KITCHEN_BASELINE_INVALID', 'KITCHEN_SERVED_QUANTITY_PROTECTED']).optional(),
   updatedAt: timestamp,
   notes: z.string().nullable(),
+  customerName: z.string().trim().nullable().optional(),
   table: z.object({ label: z.string() }).nullable(),
   assignedWaiter: z.object({ fullName: z.string() }).nullable().optional(),
   items: z.array(z.object({
@@ -26,7 +27,10 @@ const kitchenTvOrderSchema = z.object({
     quantity,
     notes: z.string().nullable(),
     modifiersSnapshot: z.unknown(),
-    product: z.object({ name: z.string(), code: z.string() }),
+    product: z.object({
+      name: z.string(), code: z.string(),
+      category: z.object({ slug: z.string() }).nullable().optional(),
+    }),
   })),
 }).refine(order => !order.preparationBlocked || order.items.length === 0, {
   message: 'Una comanda bloqueada no puede incluir cantidades de preparacion.',
@@ -34,6 +38,18 @@ const kitchenTvOrderSchema = z.object({
 });
 
 export type KitchenTvOrder = z.infer<typeof kitchenTvOrderSchema>;
+
+export function selectKitchenPreparationOrders(orders: KitchenTvOrder[]): KitchenTvOrder[] {
+  return orders.flatMap(order => {
+    if (order.preparationBlocked) return [order];
+    // The server owns eligibility and incremental quantities. Never reconstruct
+    // combo contents or classify a legacy projection from names/notes/modifiers.
+    const items = order.items.filter(item =>
+      item.product.category?.slug !== 'bebidas' && item.product.category?.slug !== 'aguas');
+    if (items.length === order.items.length) return [order];
+    return items.length ? [{ ...order, items }] : [];
+  });
+}
 
 export function kitchenQueueOpenedAt(order: { openedAt: string; kitchenPendingSince?: string | null }): string {
   return order.kitchenPendingSince ?? order.openedAt;

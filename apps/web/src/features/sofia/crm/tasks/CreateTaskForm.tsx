@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { useSofiaCrmCreateTask } from '@/features/sofia/queries';
 import { ApiError } from '@/lib/api';
+import { CustomerPicker } from '../pipeline/CustomerPicker';
 
 const TYPE_OPTIONS: { value: 'TASK' | 'FOLLOW_UP'; label: string }[] = [
   { value: 'TASK', label: 'Tarea' },
@@ -28,6 +29,8 @@ export function CreateTaskForm({ onCreated }: { onCreated?: () => void }) {
   const createTask = useSofiaCrmCreateTask();
 
   const [customerId, setCustomerId] = useState('');
+  const [customerLabel, setCustomerLabel] = useState<string | null>(null);
+  const [sourceReference, setSourceReference] = useState(() => crypto.randomUUID());
   const [leadId, setLeadId] = useState('');
   const [type, setType] = useState<'TASK' | 'FOLLOW_UP'>('TASK');
   const [priority, setPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'>('MEDIUM');
@@ -41,27 +44,32 @@ export function CreateTaskForm({ onCreated }: { onCreated?: () => void }) {
     event.preventDefault();
     setFormError(null);
 
+    if (createTask.isPending) return;
     if (!customerId.trim() || !title.trim()) {
-      setFormError('El ID del cliente y el título son obligatorios.');
+      setFormError('Selecciona un cliente e ingresa el título.');
       return;
     }
+    const due = dueAt ? new Date(dueAt) : null;
+    if (due && !Number.isFinite(due.getTime())) { setFormError('Revisa la fecha de vencimiento.'); return; }
 
     createTask.mutate(
       {
         customerId: customerId.trim(),
         leadId: leadId.trim() || undefined,
-        source: 'sofia_crm_manual',
-        sourceReference: `crm-ui-${Date.now()}`,
+        source: 'SOFIA_CRM_MANUAL',
+        sourceReference,
         type,
         priority,
         title: title.trim(),
         description: description.trim() || undefined,
         assignedToId: assignedToId.trim() || undefined,
-        dueAt: dueAt ? new Date(dueAt).toISOString() : undefined,
+        dueAt: due?.toISOString(),
       },
       {
         onSuccess: () => {
           setCustomerId('');
+          setCustomerLabel(null);
+          setSourceReference(crypto.randomUUID());
           setLeadId('');
           setType('TASK');
           setPriority('MEDIUM');
@@ -87,28 +95,15 @@ export function CreateTaskForm({ onCreated }: { onCreated?: () => void }) {
         </div>
       </div>
       <p className="mt-2.5 text-[12.5px] leading-5.5 text-stone-600">
-        Necesitas el ID real de un cliente existente — consulta el directorio de clientes si no lo tienes a mano.
+        Organiza la próxima gestión con el cliente.
       </p>
 
       <form className="mt-4 space-y-4" onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="ID del cliente" required hint="ID exacto del cliente en el sistema.">
-            <Input
-              value={customerId}
-              onChange={(event) => setCustomerId(event.target.value)}
-              placeholder="Ej. cst_a1b2c3"
-              data-testid="sofia-crm-tasks-input-customer-id"
-            />
-          </Field>
-
-          <Field label="ID del lead" hint="Opcional. Vincula la tarea a un lead del pipeline.">
-            <Input
-              value={leadId}
-              onChange={(event) => setLeadId(event.target.value)}
-              placeholder="Ej. lead_x9y8z7"
-              data-testid="sofia-crm-tasks-input-lead-id"
-            />
-          </Field>
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-stone-700">Cliente · obligatorio</p>
+          <CustomerPicker selectedCustomerId={customerId || null} selectedCustomerLabel={customerLabel}
+            onSelect={(id, label) => { setCustomerId(id); setCustomerLabel(label); setLeadId(''); }}
+            onClear={() => { setCustomerId(''); setCustomerLabel(null); setLeadId(''); }} />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -142,6 +137,7 @@ export function CreateTaskForm({ onCreated }: { onCreated?: () => void }) {
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Ej. Confirmar dirección de entrega"
+            maxLength={160}
             data-testid="sofia-crm-tasks-input-title"
           />
         </Field>
@@ -152,29 +148,31 @@ export function CreateTaskForm({ onCreated }: { onCreated?: () => void }) {
             onChange={(event) => setDescription(event.target.value)}
             placeholder="Detalle interno del seguimiento…"
             rows={3}
+            maxLength={1000}
             data-testid="sofia-crm-tasks-textarea-description"
           />
         </Field>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Asignar a (ID)" hint="Opcional. ID del usuario responsable.">
+        <Field label="Vencimiento" hint="Opcional.">
+          <Input type="datetime-local" value={dueAt} onChange={(event) => setDueAt(event.target.value)} data-testid="sofia-crm-tasks-input-due-at" />
+        </Field>
+        <details className="rounded-xl border border-stone-200 p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-stone-600">Vinculación y asignación avanzada</summary>
+          <div className="mt-3 space-y-3">
+          <Field label="Referencia de oportunidad" hint="Opcional. Identificador de una oportunidad del mismo cliente.">
+            <Input value={leadId} onChange={(event) => setLeadId(event.target.value)} maxLength={64} data-testid="sofia-crm-tasks-input-lead-id" />
+          </Field>
+          <Field label="Referencia del responsable" hint="Opcional. Identificador del usuario autorizado.">
             <Input
               value={assignedToId}
               onChange={(event) => setAssignedToId(event.target.value)}
-              placeholder="Ej. usr_1234"
+              maxLength={64}
               data-testid="sofia-crm-tasks-input-assigned-to"
             />
           </Field>
 
-          <Field label="Vence" hint="Opcional.">
-            <Input
-              type="datetime-local"
-              value={dueAt}
-              onChange={(event) => setDueAt(event.target.value)}
-              data-testid="sofia-crm-tasks-input-due-at"
-            />
-          </Field>
-        </div>
+          </div>
+        </details>
 
         {formError ? (
           <div data-testid="sofia-crm-tasks-form-error">

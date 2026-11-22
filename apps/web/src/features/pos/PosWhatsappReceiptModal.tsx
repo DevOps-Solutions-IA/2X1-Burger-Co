@@ -1,7 +1,7 @@
 'use client';
 
-import Image from 'next/image';
-import { LoaderCircle, QrCode, X } from 'lucide-react';
+import Link from 'next/link';
+import { LoaderCircle, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -11,47 +11,31 @@ import { StatusBanner } from '@/components/ui/status-banner';
 import { formatMoney as formatCurrency } from '@/lib/money-format';
 import { formatReceiptNumber } from '@/lib/receipt-number';
 import type { ThermalReceiptData } from '@/lib/thermal-receipt';
-import type { WhatsappSessionStatus } from './pos.types';
-
-type WhatsappSessionMeta = {
-  tone: 'danger' | 'success' | 'warning' | 'info';
-  label: string;
-  description: string;
-};
+import { usePosWhatsappReceipt } from './hooks/usePosWhatsappReceipt';
+import { receiptResultMessage } from './whatsapp-receipt.contracts';
 
 export function PosWhatsappReceiptModal({
   lastReceipt,
   receiptWhatsappPhone,
-  whatsappSession,
-  whatsappSessionMeta,
-  refreshPending,
-  disconnectPending,
-  sendPending,
+  canonicalCustomerPhone,
   onReceiptWhatsappPhoneChange,
-  onRefreshWhatsappSession,
-  onDisconnectWhatsappSession,
-  onSendReceipt,
   onClose,
 }: {
   lastReceipt: ThermalReceiptData;
   receiptWhatsappPhone: string;
-  whatsappSession: WhatsappSessionStatus | undefined;
-  whatsappSessionMeta: WhatsappSessionMeta;
-  refreshPending: boolean;
-  disconnectPending: boolean;
-  sendPending: boolean;
+  canonicalCustomerPhone?: string | null;
   onReceiptWhatsappPhoneChange: (phone: string) => void;
-  onRefreshWhatsappSession: () => void;
-  onDisconnectWhatsappSession: () => void;
-  onSendReceipt: (payload: { saleId: string; phone: string; closeModal: boolean }) => void;
   onClose: () => void;
 }) {
+  const receipt = usePosWhatsappReceipt(lastReceipt.saleId, receiptWhatsappPhone, canonicalCustomerPhone);
+  const session = !receipt.session.isError && !receipt.session.isFetching ? receipt.session.data : undefined;
+  const physicalConnected = session?.enabled && session.connectionState === 'CONNECTED';
   return (
     <div
       className="fixed inset-0 z-50 bg-stone-950/38 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Enviar comprobante por WhatsApp"
+      aria-label="Solicitar comprobante por WhatsApp"
       onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       onClick={onClose}
     >
@@ -67,10 +51,10 @@ export function PosWhatsappReceiptModal({
             </div>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">Enviar comprobante</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">Solicitar comprobante</p>
                 <h2 className="mt-1 text-[1rem] font-semibold text-ink">WhatsApp interno · {formatReceiptNumber(lastReceipt.saleNumber)}</h2>
                 <p className="mt-1 text-[12px] text-stone-500">
-                  El sistema envía el PDF desde la sesión vinculada del WhatsApp del negocio.
+                  Solicitar registra el comprobante para aprobación; no lo envía ni activa funciones automáticas.
                 </p>
               </div>
               <button
@@ -86,43 +70,19 @@ export function PosWhatsappReceiptModal({
 
           <div className="space-y-4 p-4 sm:p-5">
             <StatusBanner
-              tone={whatsappSessionMeta.tone}
-              title={whatsappSessionMeta.label}
-              description={whatsappSessionMeta.description}
+              tone={physicalConnected ? 'info' : 'warning'}
+              title={physicalConnected ? 'Canal global conectado físicamente' : 'Conexión del canal no verificada'}
+              description="La conexión física no autoriza envíos. La vinculación y recepción se administran en Configuración."
             />
-
-            {whatsappSession?.qrDataUrl ? (
-              <div className="rounded-[1.5rem] border border-stone-200 bg-stone-50 p-4">
-                <div className="flex items-start gap-3">
-                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-brand-200 bg-brand-50 text-brand-700">
-                    <QrCode className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink">Escanea este QR con el WhatsApp del negocio</p>
-                    <p className="mt-1 text-[13px] leading-6 text-stone-500">
-                      Hazlo una sola vez. Cuando quede conectado, el envío seguirá ocurriendo desde este sistema.
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 flex justify-center rounded-[1.25rem] border border-stone-200 bg-white p-4">
-                  <Image
-                    src={whatsappSession.qrDataUrl}
-                    alt="QR de conexión de WhatsApp"
-                    width={256}
-                    height={256}
-                    className="h-64 w-64 max-w-full rounded-[1rem] object-contain"
-                    unoptimized
-                  />
-                </div>
-              </div>
-            ) : null}
+            <Link href="/settings#whatsapp" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700">Configurar canal global y recepción</Link>
+            {receipt.result ? <div role="status"><StatusBanner tone="warning" title="Estado de la solicitud" description={receiptResultMessage(receipt.result)} /></div> : null}
 
             <Card className="p-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-ink">Cliente destino</p>
                   <p className="mt-1 text-[13px] leading-6 text-stone-500">
-                    Escribe el número del cliente y el sistema enviará el comprobante PDF desde la cuenta vinculada.
+                    Confirma el teléfono registrado en la venta. Debe coincidir con el destinatario canónico; solicitar no significa enviar.
                   </p>
                 </div>
                 <Badge tone="success">{formatCurrency(lastReceipt.total)}</Badge>
@@ -141,20 +101,21 @@ export function PosWhatsappReceiptModal({
                     type="button"
                     variant="secondary"
                     className="w-full sm:w-auto"
-                    onClick={onRefreshWhatsappSession}
-                    disabled={refreshPending}
+                    onClick={() => void receipt.session.refetch()}
+                    disabled={receipt.session.isFetching || receipt.pending}
                   >
-                    {refreshPending ? (
+                    {receipt.session.isFetching ? (
                       <>
                         <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
                         Actualizando
                       </>
                     ) : (
-                      'Actualizar QR'
+                      'Consultar conexión'
                     )}
                   </Button>
                 </div>
               </div>
+              {!receipt.canRequest && !receipt.result && !receipt.pending ? <p role="status" className="mt-3 text-xs text-stone-600">Se requiere conexión física verificada y coincidencia con el teléfono canónico del cliente. No enviado.</p> : null}
 
               <div className="mt-4 rounded-[1.15rem] border border-stone-200 bg-stone-50 px-3.5 py-3 text-[13px] text-stone-600">
                 <div className="flex items-center justify-between gap-3">
@@ -171,35 +132,16 @@ export function PosWhatsappReceiptModal({
 
           <div className="sticky bottom-0 z-10 border-t border-stone-200 bg-white/97 px-4 py-3 backdrop-blur sm:px-5">
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                variant="secondary"
-                className="sm:w-auto"
-                onClick={onDisconnectWhatsappSession}
-                disabled={disconnectPending}
-              >
-                {disconnectPending ? 'Desvinculando...' : 'Desvincular'}
-              </Button>
               <Button type="button" variant="secondary" className="sm:w-auto" onClick={onClose}>
                 Cerrar
               </Button>
               <Button
                 type="button"
                 className="border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 sm:w-auto"
-                disabled={
-                  !receiptWhatsappPhone.trim() ||
-                  whatsappSession?.connectionState !== 'CONNECTED' ||
-                  sendPending
-                }
-                onClick={() =>
-                  onSendReceipt({
-                    saleId: lastReceipt.saleId,
-                    phone: receiptWhatsappPhone,
-                    closeModal: true,
-                  })
-                }
+                disabled={!receipt.canRequest}
+                onClick={receipt.request}
               >
-                {sendPending ? 'Enviando comprobante...' : 'Enviar comprobante'}
+                {receipt.pending ? 'Registrando solicitud...' : 'Solicitar aprobación'}
               </Button>
             </div>
           </div>

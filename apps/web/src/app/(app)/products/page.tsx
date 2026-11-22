@@ -16,6 +16,7 @@ import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
+import { commercialProductName, sortCatalogProducts } from '@/lib/catalog-product-order';
 import { formatCurrency, formatNumber, matchesSearch } from '@/lib/format';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 
@@ -30,6 +31,7 @@ type Product = {
   salePrice: number | string;
   costPrice: number | string;
   isActive: boolean;
+  requiresBundle: boolean;
   description?: string | null;
   categoryId: string;
   unitId: string;
@@ -49,6 +51,7 @@ type ProductForm = {
   currentStock: string;
   stockMin: string;
   isActive: boolean;
+  requiresBundle: boolean;
 };
 
 type ProductBrand = 'ALL' | 'HOUSE' | 'COCA_COLA' | 'OTHER';
@@ -66,6 +69,7 @@ const initialForm: ProductForm = {
   currentStock: '0',
   stockMin: '0',
   isActive: true,
+  requiresBundle: false,
 };
 
 function getProductBrandLabel(brand: Exclude<Product['brand'], never>) {
@@ -107,6 +111,7 @@ function mapProductToForm(product: Product): ProductForm {
     currentStock: String(Number(product.currentStock)),
     stockMin: String(Number(product.stockMin)),
     isActive: product.isActive,
+    requiresBundle: product.requiresBundle ?? false,
   };
 }
 
@@ -162,9 +167,9 @@ export default function ProductsPage() {
 
   const filteredProducts = useMemo(
     () =>
-      (products.data ?? []).filter((product) => {
+      sortCatalogProducts((products.data ?? []).filter((product) => {
         const matchesTerm = matchesSearch(
-          [product.name, product.code, product.category.name, product.kind],
+          [product.name, commercialProductName(product), product.code, product.category.name, product.kind],
           search,
         );
         const matchesKind = kindFilter === 'ALL' ? true : product.kind === kindFilter;
@@ -177,7 +182,7 @@ export default function ProductsPage() {
               : !product.isActive;
 
         return matchesTerm && matchesKind && matchesBrand && matchesStatus;
-      }),
+      })),
     [products.data, search, kindFilter, brandFilter, statusFilter],
   );
 
@@ -370,7 +375,7 @@ export default function ProductsPage() {
                     data-testid="product-card"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[14px] font-extrabold text-ink truncate">{product.name}</p>
+                      <p className="text-[14px] font-extrabold text-ink truncate">{commercialProductName(product)}</p>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span className="text-[10px] font-semibold text-stone-400">{getProductBrandLabel(productBrand)}</span>
                         <span className={`text-[10px] font-bold uppercase tracking-[0.05em] ${product.kind === 'DIRECT_STOCK' ? 'text-sky-600' : 'text-stone-500'}`}>
@@ -521,7 +526,7 @@ export default function ProductsPage() {
             <Field
               label="Stock actual"
               error={submitAttempted ? formErrors.currentStock : null}
-              hint={form.kind === 'PREPARED' ? 'Los preparados descuentan por receta, no por stock propio.' : undefined}
+              hint={form.kind === 'PREPARED' ? 'Los preparados descuentan por receta, no por stock propio.' : 'Los cambios en el stock se registran como ajustes auditados en el Kardex.'}
             >
               <Input
                 type="number"
@@ -530,6 +535,18 @@ export default function ProductsPage() {
                 onChange={(event) => setForm((current) => ({ ...current, currentStock: event.target.value }))}
               />
             </Field>
+            {form.kind === 'PREPARED' ? <label className="flex items-center justify-between rounded-[1.5rem] border border-amber-200 bg-amber-50 px-3.5 py-3.5 md:col-span-2">
+              <div>
+                <p className="text-[15px] font-medium text-ink">Requiere acompañamientos de combo</p>
+                <p className="text-[13px] leading-6 text-stone-600">Impide vender el producto sin papas, bebida u otros productos directos configurados en Recetas.</p>
+              </div>
+              <input
+                type="checkbox"
+                checked={form.requiresBundle}
+                onChange={(event) => setForm((current) => ({ ...current, requiresBundle: event.target.checked }))}
+                className="h-5 w-5 rounded border-stone-300 text-brand-600 focus:ring-brand-500"
+              />
+            </label> : null}
             <label className="flex items-center justify-between rounded-[1.5rem] border border-stone-200 bg-stone-50 px-3.5 py-3.5 md:col-span-2">
               <div>
                 <p className="text-[15px] font-medium text-ink">Producto activo</p>

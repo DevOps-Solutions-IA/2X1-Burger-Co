@@ -2,6 +2,35 @@ export function waiterWorkspaceKey(actorId: string, cashSessionId: string | null
   return JSON.stringify([actorId, cashSessionId, tableId]);
 }
 
+type WaiterAccessTable = { id: string; isActive: boolean; status: string };
+type WaiterAccessOrder = { id: string; tableId: string | null; type?: string; status: string;
+  assignedWaiterId: string | null; createdById: string };
+
+export function isWaiterTableAssignable(table: WaiterAccessTable) {
+  return table.isActive && table.status !== 'RESERVED' && table.status !== 'OUT_OF_SERVICE';
+}
+
+export function canAccessWaiterTable(table: WaiterAccessTable | undefined | null,
+  orders: readonly WaiterAccessOrder[], actorId: string | undefined, orderId?: string | null) {
+  if (!actorId || !table?.isActive || table.status === 'OUT_OF_SERVICE') return false;
+  if (table.status !== 'RESERVED') return true;
+  // A reservation never authorizes a new ticket. Preserve only the existing owned service.
+  if (orderId === null) return false;
+  return orders.some(order => order.tableId === table.id && order.type === 'DINE_IN'
+    && (order.assignedWaiterId ?? order.createdById) === actorId
+    && ['OPEN', 'IN_PREPARATION', 'SERVED', 'PAYMENT_PENDING', 'PAID'].includes(order.status)
+    && (orderId === undefined || order.id === orderId));
+}
+
+export function assertWaiterTableAccess(context: { tables?: readonly WaiterAccessTable[];
+  orders?: readonly WaiterAccessOrder[]; actorId?: string; ready: boolean }, tableId: string, orderId: string | null) {
+  if (!context.ready) throw new Error('Espera a que se sincronicen las mesas antes de enviar.');
+  if (!canAccessWaiterTable(context.tables?.find(table => table.id === tableId),
+    context.orders ?? [], context.actorId, orderId)) {
+    throw new Error('La mesa esta reservada o no esta disponible. No se abrira una nueva comanda.');
+  }
+}
+
 export interface WaiterDraftEnvelope<T> {
   version: 2;
   workspace: string;

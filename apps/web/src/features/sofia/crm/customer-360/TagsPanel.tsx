@@ -19,6 +19,7 @@ const GLOBAL_TAGS_LIMIT = 100;
 export function TagsPanel({ customer }: { customer: SofiaCrmCustomerDetail }) {
   const [selectedTagId, setSelectedTagId] = useState('');
   const [newTagName, setNewTagName] = useState('');
+  const [createdTag, setCreatedTag] = useState<{ id: string; name: string } | null>(null);
 
   const allTags = useSofiaCrmTags(1, GLOBAL_TAGS_LIMIT);
   const assignTag = useSofiaCrmAssignTag();
@@ -48,21 +49,24 @@ export function TagsPanel({ customer }: { customer: SofiaCrmCustomerDetail }) {
   function handleCreateAndAssign(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = newTagName.trim();
-    if (!trimmed) return;
+    if (!trimmed || isAssigning) return;
+    if (createdTag?.name === trimmed) {
+      assignCreatedTag(createdTag.id);
+      return;
+    }
     createTag.mutate(trimmed, {
       onSuccess: (tag) => {
-        assignTag.mutate(
-          { customerId: customer.id, tagId: tag.id },
-          {
-            onSuccess: () => {
-              toast.success('Tag creado y asignado');
-              setNewTagName('');
-            },
-            onError: (error) => toast.error(error instanceof ApiError ? error.message : 'El tag se creó pero no se pudo asignar.'),
-          },
-        );
+        setCreatedTag({ id: tag.id, name: trimmed });
+        assignCreatedTag(tag.id);
       },
       onError: (error) => toast.error(error instanceof ApiError ? error.message : 'No se pudo crear el tag.'),
+    });
+  }
+
+  function assignCreatedTag(tagId: string) {
+    assignTag.mutate({ customerId: customer.id, tagId }, {
+      onSuccess: () => { toast.success('Etiqueta asignada'); setNewTagName(''); setCreatedTag(null); },
+      onError: () => toast.error('La etiqueta está creada. Reintenta su asignación.'),
     });
   }
 
@@ -71,7 +75,7 @@ export function TagsPanel({ customer }: { customer: SofiaCrmCustomerDetail }) {
   return (
     <div className="space-y-3" data-testid="sofia-customer360-tags-panel">
       <Card>
-        <h3 className="text-[13.5px] font-extrabold text-ink">Tags del cliente</h3>
+        <h3 className="text-[13.5px] font-extrabold text-ink">Etiquetas del cliente</h3>
         <p className="mt-0.5 text-[12px] text-stone-600">Etiquetas asignadas a este cliente en el CRM.</p>
 
         {customer.tags.length === 0 ? (
@@ -91,13 +95,15 @@ export function TagsPanel({ customer }: { customer: SofiaCrmCustomerDetail }) {
       </Card>
 
       <Card data-testid="sofia-customer360-tags-assign">
-        <h3 className="text-[13.5px] font-extrabold text-ink">Asignar un tag existente</h3>
-        <p className="mt-0.5 text-[12px] text-stone-600">Elige un tag ya creado en el CRM para asignarlo a este cliente.</p>
+        <h3 className="text-[13.5px] font-extrabold text-ink">Asignar etiqueta</h3>
+        <p className="mt-0.5 text-[12px] text-stone-600">Elige una etiqueta disponible.</p>
+        {allTags.isError ? <p role="alert" className="mt-2 text-xs text-danger">No se pudieron cargar las etiquetas. <button type="button" className="min-h-11 font-bold underline" onClick={() => void allTags.refetch()}>Reintentar</button></p> : null}
         <form onSubmit={handleAssignExisting} className="mt-3 flex flex-col gap-2.5 sm:flex-row">
           <Select
             value={selectedTagId}
             onChange={(event) => setSelectedTagId(event.target.value)}
-            disabled={allTags.isLoading || assignableTags.length === 0}
+            aria-label="Etiqueta disponible"
+            disabled={allTags.isLoading || allTags.isError || assignableTags.length === 0}
             data-testid="sofia-customer360-tags-select"
           >
             <option value="">
@@ -109,25 +115,28 @@ export function TagsPanel({ customer }: { customer: SofiaCrmCustomerDetail }) {
               </option>
             ))}
           </Select>
-          <Button type="submit" size="sm" disabled={!selectedTagId || isAssigning} data-testid="sofia-customer360-tags-assign-submit">
+          <Button type="submit" size="sm" disabled={!selectedTagId || isAssigning || allTags.isError} data-testid="sofia-customer360-tags-assign-submit">
             {assignTag.isPending ? 'Asignando…' : 'Asignar'}
           </Button>
         </form>
       </Card>
 
       <Card data-testid="sofia-customer360-tags-create">
-        <h3 className="text-[13.5px] font-extrabold text-ink">Crear un tag nuevo</h3>
-        <p className="mt-0.5 text-[12px] text-stone-600">Crea un tag nuevo en el CRM y lo asigna a este cliente de una vez.</p>
+        <h3 className="text-[13.5px] font-extrabold text-ink">Nueva etiqueta</h3>
+        <p className="mt-0.5 text-[12px] text-stone-600">Crea una etiqueta y asígnala al cliente.</p>
+        {createdTag ? <p role="status" className="mt-2 text-xs text-stone-600">Etiqueta creada; asignación pendiente.</p> : null}
         <form onSubmit={handleCreateAndAssign} className="mt-3 flex flex-col gap-2.5 sm:flex-row">
           <Input
+            aria-label="Nombre de la nueva etiqueta"
             value={newTagName}
             onChange={(event) => setNewTagName(event.target.value)}
             placeholder="Ej: cliente-frecuente"
+            maxLength={64}
             data-testid="sofia-customer360-tags-create-input"
           />
           <Button type="submit" size="sm" disabled={!newTagName.trim() || isAssigning} data-testid="sofia-customer360-tags-create-submit">
             <Plus className="h-4 w-4" aria-hidden="true" />
-            {createTag.isPending ? 'Creando…' : 'Crear y asignar'}
+            {createTag.isPending ? 'Creando…' : createdTag?.name === newTagName.trim() ? 'Reintentar asignación' : 'Crear y asignar'}
           </Button>
         </form>
       </Card>

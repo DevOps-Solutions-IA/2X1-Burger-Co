@@ -465,6 +465,8 @@ function pageView(user, orders, overrides = {}, historyOverrides = {}) {
     react: h.react, 'next/image': { default: 'img' },
     'next/navigation': { useRouter: () => ({ replace() {} }) },
     '@/components/ui/button': { Button: 'button' }, '@/components/ui/skeleton': { Skeleton: 'div' },
+    '@/components/ui/input': { Input: 'input' },
+    '../../(app)/deliveries/operations-presentation': load('../../app/(app)/deliveries/operations-presentation.ts'),
     '@/components/ui/status-banner': { StatusBanner: 'status-banner' },
     '@/features/auth/auth-provider': { useAuth: () => ({ logout: async () => {} }) },
     '@/features/delivery/DeliveryOrderCard': { DeliveryOrderCard: 'delivery-card' },
@@ -523,7 +525,15 @@ function historyView({ user = actor(), queryOverrides = {}, request } = {}) {
   const { useDeliveryHistory } = load('useDeliveryHistory.ts', { react: h.react,
     '@tanstack/react-query': { useQuery: config => { configs.push(config); return query; } },
     '@/features/auth/auth-provider': { useAuth: () => ({ user: currentActor, loading: false }) },
-    '@/lib/api': { apiFetch: async (url, init) => { calls.push({ url, init }); return request ? request(url) : historyData(); },
+    '@/lib/api': { apiFetch: async (url, init) => {
+      calls.push({ url, init });
+      if (request) return request(url);
+      const params = new URLSearchParams(url.split('?')[1]);
+      const from = params.get('from'), to = params.get('to');
+      return historyData({ page: Number(params.get('page')), pageSize: Number(params.get('pageSize')),
+        period: { from, to, timeZone: 'America/Bogota' },
+        items: historyData().items.map(item => ({ ...item, deliveryDeliveredAt: `${from}T12:00:00.000Z` })) });
+    },
       subscribeOperationalStream: callback => { streamCallback = callback; return () => {}; } },
   });
   const render = () => { h.reset(); return useDeliveryHistory(); };
@@ -677,4 +687,19 @@ test('history period validation uses brief operational copy with correct accents
   assert.equal(deliveryHistoryPeriodError({ from: '', to: '2026-11-08' }), 'Selecciona fechas válidas.');
   assert.equal(deliveryHistoryPeriodError({ from: '2026-11-09', to: '2026-11-08' }), 'La fecha inicial debe ser anterior o igual a la final.');
   assert.equal(deliveryHistoryPeriodError({ from: '2025-01-01', to: '2026-11-08' }), 'Selecciona un período de hasta 366 días.');
+});
+
+test('rider search filters only the current view and preserves original order details', () => {
+  const first = order({ id: 'first', customerName: 'María', deliveryAddressNormalized: 'Calle Primera' });
+  const second = order({ id: 'second', customerName: 'Otro cliente', deliveryAddressNormalized: 'Calle Segunda' });
+  const view = pageView(actor(), [first, second]);
+  const search = elements(view.render(), node => node.props?.id === 'rider-search')[0];
+  search.props.onChange({ target: { value: 'maria' } });
+  const cards = elements(view.render(), node => node.type === 'delivery-card');
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].props.order, first);
+  search.props.onChange({ target: { value: 'sin coincidencias' } });
+  assert.match(textOf(view.render()), /Sin coincidencias/);
+  elements(view.render(), node => node.type === 'button' && /Limpiar búsqueda/.test(textOf(node)))[0].props.onClick();
+  assert.equal(elements(view.render(), node => node.type === 'delivery-card').length, 2);
 });

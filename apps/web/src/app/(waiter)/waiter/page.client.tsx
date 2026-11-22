@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { LogOut, X } from 'lucide-react';
+import { LogOut, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { ApiError, apiFetch, subscribeOperationalStream } from '@/lib/api';
 import { formatCurrency, formatNumber as _formatNumber, matchesSearch as _matchesSearch } from '@/lib/format';
@@ -15,8 +16,10 @@ import { getOperationalOrderDisplayCode as _g } from '@/lib/order-display';
 import { expireCurrentSession, useAuth } from '@/features/auth/auth-provider';
 import { ServeOrderButton } from '@/features/kitchen/ServeOrderButton';
 import { CacheStorage, TTL } from '@/lib/cache-storage';
+import { filterWaiterCatalog, waiterCatalogCategories } from '@/features/waiter/waiter-catalog';
 import { waiterWorkspaceKey, readCompatibleWaiterDraft, quarantineWaiterDraft, waiterDraftMatchesOperation, shouldCloseWaiterWorkspace,
-  assertWaiterOperationContext, type WaiterDraftEnvelope } from '@/features/waiter/waiter-workspace-state';
+  assertWaiterOperationContext, assertWaiterTableAccess, canAccessWaiterTable, isWaiterTableAssignable,
+  type WaiterDraftEnvelope } from '@/features/waiter/waiter-workspace-state';
 
 type TableStatus = 'FREE' | 'OCCUPIED' | 'RESERVED' | 'PAYMENT_PENDING' | 'OUT_OF_SERVICE';
 type OrderStatus = 'OPEN' | 'IN_PREPARATION' | 'SERVED' | 'PAYMENT_PENDING';
@@ -59,9 +62,11 @@ type Product = {
   salePrice: number | string;
   currentStock: number | string;
   stockMin: number | string;
+  trackStock?: boolean;
   category: {
     id: string;
     name: string;
+    slug?: string;
   };
 };
 
@@ -116,6 +121,7 @@ type CartItem = {
   kind: Product['kind'];
   price: number;
   stock: number;
+  trackStock?: boolean;
   quantity: number;
   notes?: string | null;
 };
@@ -413,6 +419,7 @@ export default function WaiterClientPage() {
   const [activeOrderModalId, setActiveOrderModalId] = useState<string | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<'saved' | 'error' | null>(null);
   const [composeCategory, setComposeCategory] = useState('Todos');
+  const [composeSearch, setComposeSearch] = useState('');
   const [modalOrderStatus, setModalOrderStatus] = useState<OrderStatus>('OPEN');
   const [modalOrderRevision, setModalOrderRevision] = useState<number | null>(null);
   const [modalNotes, setModalNotes] = useState('');
@@ -459,8 +466,12 @@ export default function WaiterClientPage() {
     refetchOnReconnect: true,
   });
   const products = useQuery({
-    queryKey: ['products', 'sellable'],
-    queryFn: () => apiFetch<Product[]>('/products/sellable'),
+    queryKey: ['products', 'sellable', 'waiter', user?.sub],
+    enabled: Boolean(user?.sub),
+    queryFn: () => apiFetch<Product[]>('/products/sellable', { cache: 'no-store' }),
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
   const currentCash = useQuery({
     queryKey: ['cash-current', 'waiter', user?.sub],
@@ -469,32 +480,27 @@ export default function WaiterClientPage() {
     refetchInterval: 4000,
   });
 
-  const availableTables = useMemo(
-    () => (tables.data ?? []).filter((table) => table.isActive && table.status !== 'OUT_OF_SERVICE'),
-    [tables.data],
+  const accessibleTables = useMemo(
+    () => (tables.data ?? []).filter(table => canAccessWaiterTable(table, activeOrders.data ?? [], user?.sub)),
+    [tables.data, activeOrders.data, user?.sub],
   );
+  const availableTables = useMemo(() => accessibleTables.filter(isWaiterTableAssignable), [accessibleTables]);
+  const composerTables = useMemo(() => accessibleTables.filter(table => canAccessWaiterTable(table,
+    (activeOrders.data ?? []).filter(order => order.status !== 'PAID'), user?.sub)),
+  [accessibleTables, activeOrders.data, user?.sub]);
+  const reservedActiveOrders = useMemo(() => (activeOrders.data ?? []).filter(order => order.status !== 'PAID'
+    && accessibleTables.some(table => table.id === order.tableId && table.status === 'RESERVED'
+      && canAccessWaiterTable(table, [order], user?.sub, order.id))), [activeOrders.data, accessibleTables, user?.sub]);
+  const tableAccessRef = useRef({ tables: tables.data, orders: activeOrders.data, actorId: user?.sub, ready: false });
+  tableAccessRef.current = { tables: tables.data, orders: activeOrders.data, actorId: user?.sub,
+    ready: tables.data !== undefined && activeOrders.data !== undefined && !tables.isError && !activeOrders.isError };
 
   const activeProducts = useMemo(() => (products.data ?? []).filter((product) => product.isActive), [products.data]);
 
-  const composeCategories = useMemo(() => {
-    const order = ['Todos', 'Combos', 'Bebidas', 'Adiciones', 'Empaques', 'Insumos'];
-    const cats = new Set(activeProducts.map((p) => {
-      const cn = p.category.name;
-      if (cn === 'Hamburguesas') return 'Combos';
-      if (cn === 'Aguas') return 'Bebidas';
-      return cn;
-    }));
-    return order.filter((c) => c === 'Todos' || cats.has(c));
-  }, [activeProducts]);
+  const composeCategories = useMemo(() => waiterCatalogCategories(activeProducts), [activeProducts]);
+  const effectiveComposeCategory = composeCategories.includes(composeCategory) ? composeCategory : 'Todos';
 
-  const composeFilteredProducts = useMemo(() => {
-    if (composeCategory === 'Todos') return activeProducts;
-    return activeProducts.filter((p) => {
-      const cn = p.category.name;
-      const mapped = cn === 'Hamburguesas' ? 'Combos' : cn === 'Aguas' ? 'Bebidas' : cn;
-      return mapped === composeCategory;
-    });
-  }, [activeProducts, composeCategory]);
+  const composeFilteredProducts = useMemo(() => filterWaiterCatalog(activeProducts, composeCategory, composeSearch), [activeProducts, composeCategory, composeSearch]);
 
   const _burgerProducts = useMemo(
     () =>
@@ -536,8 +542,8 @@ export default function WaiterClientPage() {
   );
 
   const selectedTable = useMemo(
-    () => availableTables.find((table) => table.id === selectedTableId) ?? null,
-    [availableTables, selectedTableId],
+    () => accessibleTables.find((table) => table.id === selectedTableId) ?? null,
+    [accessibleTables, selectedTableId],
   );
 
   const selectedOrder = useMemo(
@@ -557,7 +563,7 @@ export default function WaiterClientPage() {
   );
   const pendingPaidOrders = (activeOrders.data ?? []).filter((order) =>
     user?.sub && order.status === 'PAID' && !order.servedAt && order.type === 'DINE_IN' &&
-    order.assignedWaiterId === user.sub && availableTables.some((table) => table.id === order.tableId),
+    order.assignedWaiterId === user.sub && accessibleTables.some((table) => table.id === order.tableId),
   );
 
   const modalOrder = useMemo(
@@ -568,8 +574,8 @@ export default function WaiterClientPage() {
   modalOrderRef.current = modalOrder;
 
   const _modalTable = useMemo(
-    () => availableTables.find((table) => table.id === modalOrder?.tableId) ?? null,
-    [availableTables, modalOrder?.tableId],
+    () => accessibleTables.find((table) => table.id === modalOrder?.tableId) ?? null,
+    [accessibleTables, modalOrder?.tableId],
   );
 
   const _modalFilteredDrinks = useMemo(
@@ -631,7 +637,7 @@ export default function WaiterClientPage() {
 
   const serviceMetrics = useMemo(() => {
     const configured = availableTables.length;
-    const inService = tableOrderMap.size;
+    const inService = availableTables.filter(table => tableOrderMap.has(table.id)).length;
     const free = Math.max(configured - inService, 0);
     const mine = activeOrders.data?.filter((order) => getOrderOwnerId(order) === user?.sub).length ?? 0;
     const myTables = availableTables.filter((table) => {
@@ -737,7 +743,7 @@ export default function WaiterClientPage() {
   };
 
   useEffect(() => {
-    if (!availableTables.length) {
+    if (!composerTables.length) {
       setSelectedTableId('');
       return;
     }
@@ -745,13 +751,13 @@ export default function WaiterClientPage() {
     if (!tableIdFromUrl) {
       setUrlSelectionEnabled(true);
       setSelectedTableId((current) =>
-        current && availableTables.some((table) => table.id === current) ? current : '',
+        current && composerTables.some((table) => table.id === current) ? current : '',
       );
       return;
     }
 
     if (tableIdFromUrl && urlSelectionEnabled) {
-      const target = availableTables.find((table) => table.id === tableIdFromUrl);
+      const target = composerTables.find((table) => table.id === tableIdFromUrl);
       if (target) {
         setSelectedTableId(target.id);
         setViewMode('compose');
@@ -760,9 +766,9 @@ export default function WaiterClientPage() {
     }
 
     setSelectedTableId((current) =>
-      current && availableTables.some((table) => table.id === current) ? current : '',
+      current && composerTables.some((table) => table.id === current) ? current : '',
     );
-  }, [availableTables, tableIdFromUrl, urlSelectionEnabled]);
+  }, [composerTables, tableIdFromUrl, urlSelectionEnabled]);
 
   useEffect(() => {
     if (!selectedTableId) {
@@ -988,13 +994,21 @@ export default function WaiterClientPage() {
     };
   }, [activeOrderModalId]);
 
-  const openComposer = (tableId: string) => {
+  const openComposer = (tableId: string, existingOrderId?: string) => {
+    const access = tableAccessRef.current;
+    if (!access.ready || !canAccessWaiterTable(access.tables?.find(table => table.id === tableId),
+      access.orders ?? [], access.actorId, existingOrderId ?? null)) {
+      toast.error('La mesa esta reservada o no esta disponible para abrir una comanda.');
+      return;
+    }
     const activeOrder = tableOrderMap.get(tableId) ?? null;
     if (activeOrder && getOrderOwnerId(activeOrder) !== user?.sub) {
       toast.warning(`Esta mesa ya la atiende ${getOrderOwnerName(activeOrder)}. La verás en modo protegido.`);
     }
 
     setUrlSelectionEnabled(true);
+    setComposeCategory('Todos');
+    setComposeSearch('');
     setCart([]);
     setCustomerName('');
     setCustomerPhone('');
@@ -1019,17 +1033,18 @@ export default function WaiterClientPage() {
     const existing = current[existingIndex];
 
     if (existing) {
-      if (existing.kind === 'DIRECT_STOCK' && existing.quantity >= existing.stock) {
+      if (existing.kind === 'DIRECT_STOCK' && product.trackStock !== false && existing.quantity >= Number(product.currentStock)) {
         toast.error(onErrorMessage);
         return current;
       }
 
       return current.map((item, index) =>
-        index === existingIndex ? { ...item, quantity: item.quantity + 1 } : item,
+        index === existingIndex ? { ...item, quantity: item.quantity + 1,
+          trackStock: product.trackStock, stock: Number(product.currentStock) } : item,
       );
     }
 
-    if (product.kind === 'DIRECT_STOCK' && Number(product.currentStock) <= 0) {
+    if (product.kind === 'DIRECT_STOCK' && product.trackStock !== false && Number(product.currentStock) <= 0) {
       toast.error(`No hay stock disponible para ${product.name}`);
       return current;
     }
@@ -1044,6 +1059,7 @@ export default function WaiterClientPage() {
         kind: product.kind,
         price: Number(product.salePrice),
         stock: Number(product.currentStock),
+        trackStock: product.trackStock,
         quantity: 1,
         notes: null,
       },
@@ -1080,9 +1096,12 @@ export default function WaiterClientPage() {
             return null;
           }
 
-          if (item.kind === 'DIRECT_STOCK' && nextQuantity > item.stock) {
-            toast.error(`Stock insuficiente para ${item.name}`);
-            return item;
+          if (item.kind === 'DIRECT_STOCK' && nextQuantity > item.quantity) {
+            const live = activeProducts.find(product => product.id === item.productId);
+            if ((live?.trackStock ?? item.trackStock) !== false && nextQuantity > Number(live?.currentStock ?? item.stock)) {
+              toast.error(`Stock insuficiente para ${item.name}`);
+              return item;
+            }
           }
 
           return { ...item, quantity: nextQuantity };
@@ -1103,9 +1122,12 @@ export default function WaiterClientPage() {
             return null;
           }
 
-          if (item.kind === 'DIRECT_STOCK' && nextQuantity > item.stock) {
-            toast.error(`Stock insuficiente para ${item.name}`);
-            return item;
+          if (item.kind === 'DIRECT_STOCK' && nextQuantity > item.quantity) {
+            const live = activeProducts.find(product => product.id === item.productId);
+            if ((live?.trackStock ?? item.trackStock) !== false && nextQuantity > Number(live?.currentStock ?? item.stock)) {
+              toast.error(`Stock insuficiente para ${item.name}`);
+              return item;
+            }
           }
 
           return { ...item, quantity: nextQuantity };
@@ -1223,6 +1245,7 @@ export default function WaiterClientPage() {
   const sendQueuedOperation = useCallback(
     async (operation: WaiterOutboxOperation) => {
       assertWaiterOperationContext(operation, user?.sub, currentCash.data?.id ?? null);
+      assertWaiterTableAccess(tableAccessRef.current, operation.tableId, operation.orderId ?? null);
       if (operation.orderId && (!Number.isInteger(operation.expectedRevision) ||
         operation.expectedRevision === undefined || operation.expectedRevision < 0)) {
         throw new Error('Recarga la comanda antes de guardar: falta su revision original.');
@@ -1336,6 +1359,7 @@ export default function WaiterClientPage() {
       if (!selectedTableId) {
         throw new Error('Selecciona una mesa antes de enviar el pedido.');
       }
+      assertWaiterTableAccess(tableAccessRef.current, selectedTableId, selectedOrder?.id ?? null);
 
       if (!currentCash.data) {
         throw new Error('La caja debe estar abierta antes de tomar pedidos.');
@@ -1673,7 +1697,21 @@ export default function WaiterClientPage() {
               );
             })}
           </div>
+          {reservedActiveOrders.length ? (
+            <section aria-label="Comandas existentes en mesas reservadas" className="space-y-2">
+              <h2 className="text-[13px] font-bold text-ink">Comandas existentes en mesas reservadas</h2>
+              {reservedActiveOrders.map(order => (
+                <Button key={order.id} type="button" variant="secondary" className="h-auto min-h-11 whitespace-normal text-left"
+                  data-testid={`waiter-reserved-order-${order.id}`} onClick={() => openComposer(order.tableId!, order.id)}>
+                  {accessibleTables.find(table => table.id === order.tableId)?.label} · Comanda {order.number} · Continuar servicio existente
+                </Button>
+              ))}
+            </section>
+          ) : null}
         </>
+      ) : !selectedTable ? (
+        <StatusBanner tone="warning" title="Mesa no disponible" description="Las mesas reservadas no permiten abrir nuevas comandas. El registro existente se conserva."
+          action={<Button type="button" onClick={leaveComposer}>Volver a mesas</Button>} />
       ) : !composerWorkspaceReady ? (
         <StatusBanner tone={tables.isError || activeOrders.isError || currentCash.isError ? 'danger' : 'info'}
           title={tables.isError || activeOrders.isError || currentCash.isError ? 'No se pudo sincronizar la mesa' : 'Cargando mesa...'}
@@ -1711,31 +1749,52 @@ export default function WaiterClientPage() {
             <StatusBanner tone="warning" title="Caja cerrada" description="Abre caja para guardar pedidos." />
           ) : null}
 
-          {/* Category tabs */}
+          <div className="flex flex-wrap items-center justify-between gap-2" data-testid="waiter-catalog">
+            <p role="status" className="text-[12px] font-semibold text-stone-600" data-testid="waiter-catalog-count">
+              {products.isLoading ? 'Cargando productos...' : products.isError ? 'Catalogo no disponible' : `${composeFilteredProducts.length} de ${activeProducts.length} productos activos`}
+            </p>
+          </div>
+          {products.isError ? <StatusBanner tone="danger" title="No pudimos actualizar el catalogo" description="La conexion se reintentara automaticamente. Tu comanda y borrador se conservan." /> : null}
+
+          <div className="space-y-2">
+            <label htmlFor="waiter-product-search" className="text-[12px] font-bold text-ink">Buscar producto</label>
+            <div className="relative">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+              <Input id="waiter-product-search" data-testid="waiter-product-search" type="search"
+                autoComplete="off" placeholder="Nombre o codigo" className="h-12 pl-10"
+                value={composeSearch} onChange={event => setComposeSearch(event.target.value)} />
+            </div>
+          </div>
+
+          {/* Every category returned by the sellable endpoint remains reachable. */}
           <div
             className="flex items-center gap-1.5 mb-3 overflow-x-auto pb-1 no-scrollbar"
             role="region"
-            aria-label="Filtros de mesas"
+            aria-label="Categorias de productos"
             tabIndex={0}
           >
             {composeCategories.map((cat) => (
               <button key={cat} type="button" onClick={() => { setComposeCategory(cat); }}
+                aria-pressed={effectiveComposeCategory === cat}
                 className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
-                  composeCategory === cat ? 'bg-brand-500 text-ink shadow-sm' : 'border border-stone-200 bg-white text-stone-500 hover:bg-stone-50'
+                  effectiveComposeCategory === cat ? 'bg-brand-500 text-ink shadow-sm' : 'border border-stone-200 bg-white text-stone-500 hover:bg-stone-50'
                 }`}>
                 {cat}
               </button>
             ))}
           </div>
 
-          {/* Product grid — limit 10 visible, premium scroll */}
+          {composeFilteredProducts.length > 10 ? <p className="text-[11px] text-stone-500">Desplaza la lista para ver todos los productos.</p> : null}
+          {/* Render every result; scrolling bounds the panel, not the catalog. */}
           {composeFilteredProducts.length > 0 ? (
-            <div className={`${composeFilteredProducts.length > 10 ? 'max-h-[26rem] overflow-y-auto no-scrollbar rounded-xl' : ''}`}>
+            <div role="region" aria-label="Productos vendibles" tabIndex={0} data-testid="waiter-catalog-products"
+              className={`${composeFilteredProducts.length > 10 ? 'max-h-[26rem] overflow-y-auto rounded-xl pr-1' : ''}`}>
               <div className="grid gap-2 grid-cols-2 pr-0.5">
                 {composeFilteredProducts.map((product) => (
               <button key={product.id} type="button"
+                data-testid={`waiter-product-${product.id}`}
                 onClick={() => setCart((c) => addCartItem(c, product, `Sin stock para ${product.name}`))}
-                disabled={!product.isActive || (product.kind === 'DIRECT_STOCK' && Number(product.currentStock) <= 0)}
+                disabled={products.isError || !product.isActive || (product.kind === 'DIRECT_STOCK' && product.trackStock !== false && Number(product.currentStock) <= 0)}
                 className="rounded-xl border border-stone-200 bg-white p-3 text-left transition hover:border-brand-300 hover:bg-brand-50/30 hover:shadow-sm disabled:opacity-40">
                 <p className="truncate text-[13px] font-extrabold leading-tight text-ink">{product.name}</p>
                 <div className="mt-1.5 flex items-center justify-between">
@@ -1750,7 +1809,7 @@ export default function WaiterClientPage() {
               </div>
             </div>
           ) : (
-            <p className="py-8 text-center text-[12px] text-stone-400">Cargando productos...</p>
+            <p className="py-8 text-center text-[12px] text-stone-500">{products.isLoading ? 'Cargando productos...' : products.isError ? 'Reintentando conexion automaticamente.' : activeProducts.length === 0 ? 'No hay productos activos disponibles.' : 'No hay productos que coincidan.'}</p>
           )}
 
           {/* Carrito premium */}
@@ -1862,7 +1921,7 @@ export default function WaiterClientPage() {
             <div key={order.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-3">
               <div className="min-w-0 flex-1">
                 <p className="text-[12px] font-extrabold text-ink">
-                  Comanda {order.number} · {availableTables.find((table) => table.id === order.tableId)?.label}
+                  Comanda {order.number} · {accessibleTables.find((table) => table.id === order.tableId)?.label}
                 </p>
                 <p className="mt-1 text-[11px] text-stone-500">
                   {order.items.map((item) => `${item.quantity} ${item.product.name}`).join(', ')}

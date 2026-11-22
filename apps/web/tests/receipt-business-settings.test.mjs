@@ -100,6 +100,7 @@ function settingsPage(business = profile, { thermal = defaultThermal, deliveryOr
       printCalls.push(args);
       return pdfImpl ? pdfImpl() : Promise.resolve();
     } },
+    '@/features/settings/WhatsAppSettingsPanel': { WhatsAppSettingsPanel: () => null },
     sonner: { toast: { success(message) { notices.push(message); }, error(message) { errors.push(message); } } },
     'lucide-react': new Proxy({}, { get: (_target, name) => name }),
   };
@@ -245,9 +246,7 @@ test('saving edited business fields preserves unknown profile keys and leaves ot
   assert.deepEqual(original, before);
   assert.deepEqual(view.invalidations, [['settings'], ['settings-thermal-printer'], ['thermal-printer']]);
   const checkboxes = view.checkboxes().filter((node) => node.props['aria-label'] !== 'Habilitar impresión térmica');
-  assert.deepEqual(checkboxes.map((node) => node.props.checked), [false, false, false]);
-  assert.equal(checkboxes[2].props.disabled, true);
-  assert.equal(checkboxes[2].props.readOnly, true);
+  assert.deepEqual(checkboxes.map((node) => node.props.checked), [false, false]);
 });
 
 test('thermal defaults are enabled, 80 mm and browser-only without claiming a connected printer', async () => {

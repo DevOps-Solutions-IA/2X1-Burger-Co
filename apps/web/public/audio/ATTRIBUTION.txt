@@ -1,0 +1,22 @@
+Front Desk Bell
+Author: Daniel Simion
+Source: SoundBible.com
+Source page: https://soundbible.com/2190-Front-Desk-Bell.html
+Original MP3: https://soundbible.com/mp3/front-desk-bells-daniel_simon.mp3
+
+License: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+License summary: https://creativecommons.org/licenses/by/3.0/
+Legal code: https://creativecommons.org/licenses/by/3.0/legalcode
+Credit: "Front Desk Bell" by Daniel Simion, via SoundBible.com, CC BY 3.0.
+No endorsement by the author or SoundBible.com is implied.
+
+Local file: front-desk-bell.mp3
+Downloaded directly from the official MP3 URL using curl; no YouTube extraction,
+account or cookies. The distributed MP3 is unchanged (119539 bytes).
+SHA-256: cafc1f12d248806959a576c4516e63ced171ad7abbd666349a1913f5a37d18ed
+Original duration measured with ffprobe: 4.320227 seconds.
+
+Playback adaptation: only the first 0.9 seconds (one opening bell strike),
+at gain 0.2 with a linear fade-out over the last 0.06 seconds. Subsequent
+strikes in the original recording are not played. This adaptation occurs
+at runtime; it does not modify the distributed MP3.

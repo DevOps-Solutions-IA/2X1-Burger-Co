@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -7,7 +6,6 @@ import {
   QrCode,
   RefreshCw,
   ShieldAlert,
-  Smartphone,
   Wifi,
   WifiOff,
   XCircle,
@@ -17,7 +15,8 @@ import { SectionHeading, StatCard, StatusBadge } from '@/components/sofia';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { SofiaQrStatus } from '@/features/sofia/contracts';
-import { translateQrBlockerOrWarning } from '@/features/sofia/safety/labels';
+import { operationalText, translateQrBlockerOrWarning } from '@/features/sofia/safety/labels';
+import { WhatsAppChannelCard } from '@/features/sofia/safety/WhatsAppChannelCard';
 
 const STATUS_LABEL: Record<SofiaQrStatus['status'], string> = {
   DISABLED: 'Deshabilitado',
@@ -29,7 +28,7 @@ const STATUS_LABEL: Record<SofiaQrStatus['status'], string> = {
   RECONNECTING: 'Reconectando',
   FAILED: 'Falló',
   LOGGED_OUT: 'Sesión cerrada',
-  DISCOVERY_CAPTURED: 'Identidad capturada (modo descubrimiento)',
+  DISCOVERY_CAPTURED: 'Identidad capturada; pendiente de validación',
 };
 
 function statusTone(status: SofiaQrStatus['status']) {
@@ -94,36 +93,20 @@ export function QrStatusCard({ status }: { status: SofiaQrStatus }) {
             <div>
               <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-stone-600">Estado de conexión</p>
               <h2 className="mt-0.5 text-[19px] font-bold leading-tight text-ink">{STATUS_LABEL[status.status]}</h2>
-              {status.deviceName && (
-                <p className="mt-1 flex items-center gap-1 text-[12.5px] text-stone-600">
-                  <Smartphone className="h-3.5 w-3.5" aria-hidden="true" /> {status.deviceName}
-                </p>
-              )}
             </div>
           </div>
           <div className="flex flex-wrap justify-end gap-1.5">
             <StatusBadge tone={statusTone(status.status)} label={STATUS_LABEL[status.status]} />
             <StatusBadge
               tone={status.adapterReal ? 'success' : 'warning'}
-              label={status.adapterReal ? 'Adapter real' : 'Adapter simulado'}
+              label={status.adapterReal ? 'Conexión iniciada' : 'Conexión no iniciada'}
             />
-            <StatusBadge tone="read_only" label="Receive-only" />
-            <StatusBadge tone="blocked" label="Envío real OFF" />
+            <StatusBadge tone="read_only" label={status.mode === 'disabled' ? 'Canal deshabilitado' : 'Solo recepción'} />
+            <StatusBadge tone="blocked" label="Envío real bloqueado" />
           </div>
         </div>
 
-        {status.qrAvailable && status.qrImageDataUrl ? (
-          <div className="mt-4 flex flex-col items-center gap-3 rounded-[1.25rem] border border-dashed border-brand-200 bg-brand-50/60 p-5">
-            <div className="rounded-2xl border border-stone-200 bg-white p-3 shadow-soft">
-              <Image src={status.qrImageDataUrl} alt="Código QR de vinculación de WhatsApp" width={220} height={220} unoptimized className="rounded-lg" />
-            </div>
-            <p className="text-center text-[12px] font-medium text-stone-600">Escanea con WhatsApp para vincular el canal.</p>
-          </div>
-        ) : null}
-
-        {status.operatorMessage ? (
-          <p className="mt-4 rounded-[0.9rem] bg-stone-100 px-3.5 py-2.5 text-[12px] font-medium leading-5 text-stone-600">{status.operatorMessage}</p>
-        ) : null}
+        <div className="mt-4"><WhatsAppChannelCard showNotices={false} /></div>
 
         <div className="mt-4 grid grid-cols-1 gap-2 text-[11.5px] text-stone-600 sm:grid-cols-2">
           <p>
@@ -137,7 +120,9 @@ export function QrStatusCard({ status }: { status: SofiaQrStatus }) {
         {status.lastError ? (
           <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5" role="alert">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" aria-hidden="true" />
-            <p className="text-[12px] font-semibold text-red-900">{status.lastError}</p>
+            <p className="text-[12px] font-semibold text-red-900">{status.lastErrorCode
+              ? operationalText(status.lastErrorCode)
+              : 'No se pudo completar la conexión de WhatsApp. Solicita una revisión antes de volver a intentar.'}</p>
           </div>
         ) : null}
       </Card>
@@ -155,7 +140,7 @@ export function QrStatusCard({ status }: { status: SofiaQrStatus }) {
           <StatCard
             label="Enviados hoy"
             value={String(status.outboundToday)}
-            hint="Solo sugerencias/borradores"
+            hint="Total registrado por el canal"
             icon={<ArrowUpFromLine className="h-4 w-4" />}
             data-testid="sofia-whatsapp-qr-metric-outbound"
           />
@@ -175,7 +160,7 @@ export function QrStatusCard({ status }: { status: SofiaQrStatus }) {
           {status.blockers.length > 0 && (
             <Card className="border-red-200 bg-red-50" data-testid="sofia-whatsapp-qr-blockers">
               <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-red-900">
-                <ShieldAlert className="h-3.5 w-3.5" /> Bloqueadores
+                <ShieldAlert className="h-3.5 w-3.5" /> Restricciones vigentes
               </p>
               <ul className="mt-1.5 space-y-1 text-[12px] font-medium text-red-700">
                 {status.blockers.map((blocker) => (

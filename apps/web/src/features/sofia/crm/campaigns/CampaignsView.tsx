@@ -11,6 +11,7 @@ import { QueryStateBoundary, StatCard, Pager } from '@/components/sofia';
 import { useSofiaCrmCampaigns, useSofiaCrmSegments } from '@/features/sofia/queries';
 import { CreateCampaignForm } from './CreateCampaignForm';
 import { CampaignCard } from './CampaignCard';
+import { crmCount } from '../crm-operational';
 
 const PAGE_SIZE = 10;
 
@@ -29,31 +30,31 @@ export function CampaignsView() {
     <div className="space-y-5" data-testid="sofia-crm-campaigns-view">
       <StatusBanner
         tone="danger"
-        title="El envío real de WhatsApp está siempre bloqueado por diseño"
-        description="Es una invariante de seguridad verificada del sistema, no un límite temporal ni configurable. El botón «Intentar enviar» demuestra el flujo real de principio a fin y queda registrado como evidencia de auditoría, pero SOFIA nunca despacha un mensaje real desde una campaña."
+        title="Envío de campañas bloqueado"
+        description="Puedes preparar borradores y revisar sus destinatarios. No se enviarán mensajes."
         data-testid="sofia-crm-campaigns-global-block-notice"
       />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           label="Campañas totales"
-          value={String(campaigns.data?.pagination.total ?? 0)}
+          value={crmCount(campaigns, campaigns.data?.pagination.total ?? 0)}
           icon={<Megaphone className="h-4.5 w-4.5" />}
           accent="brand"
           data-testid="sofia-crm-campaigns-stat-total"
         />
         <StatCard
-          label="Entregas en esta página"
-          value={String(deliveriesOnPage)}
-          hint="Suma de entregas de las campañas visibles"
+          label="Destinatarios registrados"
+          value={crmCount(campaigns, deliveriesOnPage)}
+          hint="Campañas de esta página; no indica mensajes enviados"
           icon={<Send className="h-4.5 w-4.5" />}
           accent="ink"
           data-testid="sofia-crm-campaigns-stat-deliveries"
         />
         <StatCard
           label="Bloqueadas en esta página"
-          value={String(blockedOnPage)}
-          hint="Campañas con al menos un intento registrado"
+          value={crmCount(campaigns, blockedOnPage)}
+          hint="Campañas visibles con envío bloqueado"
           icon={<ShieldBan className="h-4.5 w-4.5" />}
           accent="danger"
           data-testid="sofia-crm-campaigns-stat-blocked"

@@ -52,6 +52,8 @@ function hydrate(saved = order()) {
 }
 function mutationContext(overrides = {}) {
   return { ...workspaceHelpers, user: { sub: 'waiter-1' }, useMutation: (options) => options, composerOrderIsPaid: false,
+    tableAccessRef: { current: { ready: true, actorId: 'waiter-1',
+      tables: [{ id: 'table-1', isActive: true, status: 'OCCUPIED' }], orders: [] } },
     composerWorkspaceReady: true,
     selectedTableId: 'table-1', currentCash: { data: { id: 'cash-1' } }, selectedOrder: order(),
     hydratedOrderId: 'order-1', hydratedOrderRevision: 4, modalOrderRevision: 4,
@@ -140,6 +142,8 @@ test('sync refuses an existing-order update without expectedRevision, including 
   let body;
   const send = declaration('sendQueuedOperation', {
     ...workspaceHelpers, user: { sub: 'waiter-1' }, currentCash: { data: { id: 'cash-1' } },
+    tableAccessRef: { current: { ready: true, actorId: 'waiter-1',
+      tables: [{ id: 'table-1', isActive: true, status: 'OCCUPIED' }], orders: [] } },
     useCallback: (callback) => callback,
     apiFetch: async (_url, init) => { body = JSON.parse(init.body); },
   });

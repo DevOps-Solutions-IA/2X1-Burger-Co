@@ -11,6 +11,7 @@ import { formatDateTime } from '@/lib/format';
 import { useSofiaCrmUpdateTask } from '@/features/sofia/queries';
 import type { SofiaCrmTask } from '@/features/sofia/contracts';
 import { ApiError } from '@/lib/api';
+import { customerDisplayName } from '@/features/sofia/crm-display';
 
 const TASK_STATUS_TONE: Record<SofiaCrmTask['status'], SofiaStatusTone> = {
   OPEN: 'pending',
@@ -133,7 +134,7 @@ export function TaskRow({ task }: { task: SofiaCrmTask }) {
             ) : null}
 
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-              <PersonChip icon={<User className="h-3 w-3" />} label="Cliente" name={task.customer.displayName ?? task.customerId} />
+              <PersonChip icon={<User className="h-3 w-3" />} label="Cliente" name={customerDisplayName(task.customer.displayName)} />
               {task.lead ? (
                 <PersonChip icon={<Target className="h-3 w-3" />} label="Lead" name={task.lead.title} muted />
               ) : null}

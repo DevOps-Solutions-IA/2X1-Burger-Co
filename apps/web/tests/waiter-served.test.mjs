@@ -17,6 +17,10 @@ const workspaceHelpers = {};
 Function('exports', ts.transpileModule(readFileSync(new URL('../src/features/waiter/waiter-workspace-state.ts', import.meta.url), 'utf8'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText)(workspaceHelpers);
+const catalogHelpers = {};
+Function('exports', ts.transpileModule(readFileSync(new URL('../src/features/waiter/waiter-catalog.ts', import.meta.url), 'utf8'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText)(catalogHelpers);
 const actor = { sub: 'waiter-1', fullName: 'Mesero', roles: ['waiter'] };
 const table = { id: 'table-1', label: 'Mesa 1', area: null, capacity: 4, status: 'OCCUPIED', isActive: true };
 const order = {
@@ -40,7 +44,7 @@ function textOf(node) {
 
 // Run the actual composer, hydration effects and UI handlers without network or storage.
 function workspace({ current = structuredClone(order), user = actor, pending = false, cash = null, home = false,
-  products = [] } = {}) {
+  products = [], tableRows = [table], tableIdFromUrl = '' } = {}) {
   let stateIndex = 0;
   let refIndex = 0;
   let hookIndex = 0;
@@ -83,7 +87,7 @@ function workspace({ current = structuredClone(order), user = actor, pending = f
     '@tanstack/react-query': {
       useQueryClient: () => queryClient,
       useQuery: ({ queryKey }) => ({ data: {
-        tables: [table], 'orders-active': Array.isArray(current) ? current : current ? [current] : [],
+        tables: tableRows, 'orders-active': Array.isArray(current) ? current : current ? [current] : [],
         'operational-alerts': [], products, 'cash-current': cash,
       }[queryKey[0]], isLoading: false }),
       useMutation: (options) => {
@@ -91,13 +95,14 @@ function workspace({ current = structuredClone(order), user = actor, pending = f
         return { isPending: pending, mutate: () => { calls.push('save'); } };
       },
     },
-    'next/navigation': { useRouter: () => router, useSearchParams: () => new URLSearchParams() },
+    'next/navigation': { useRouter: () => router, useSearchParams: () => new URLSearchParams(tableIdFromUrl ? { tableId: tableIdFromUrl } : undefined) },
     'next/image': { default: 'Image' },
-    'lucide-react': { LogOut: 'LogOut', X: 'X' },
+    'lucide-react': { LogOut: 'LogOut', Search: 'Search', X: 'X' },
     sonner: { toast: { success() {}, error() {}, warning() {} } },
     '@/features/auth/auth-provider': { useAuth: () => ({ user, logout() {} }), expireCurrentSession() {} },
     '@/features/kitchen/ServeOrderButton': { ServeOrderButton: 'ServeOrderButton' },
     '@/features/waiter/waiter-workspace-state': workspaceHelpers,
+    '@/features/waiter/waiter-catalog': catalogHelpers,
     '@/lib/api': { apiFetch: (url, init) => {
       calls.push({ url, method: init?.method, body: init?.body ? JSON.parse(init.body) : undefined });
     }, subscribeOperationalStream: () => () => {} },
@@ -131,8 +136,66 @@ function workspace({ current = structuredClone(order), user = actor, pending = f
     elements(tree, (node) => node.props?.['data-testid'] === 'waiter-table-mesa-1')[0].props.onClick();
     tree = render();
   }
-  return { tree, render, calls, invalidations, mutations, setOrder(value) { current = value; } };
+  return { tree, render, calls, invalidations, mutations, setOrder(value) { current = value; }, setTables(value) { tableRows = value; } };
 }
+
+test('reserved empty tables and reserved deep links never expose the product composer', () => {
+  for (const tableIdFromUrl of ['', table.id]) {
+    const view = workspace({ current: null, home: true, tableRows: [{ ...table, status: 'RESERVED' }], tableIdFromUrl });
+    assert.equal(elements(view.tree, node => node.props?.['data-testid'] === 'waiter-table-mesa-1').length, 0);
+    assert.equal(elements(view.tree, node => node.props?.['data-testid'] === 'waiter-catalog').length, 0);
+    assert.deepEqual(view.calls, []);
+  }
+});
+
+test('a stale assignable-table button cannot open a table after it becomes reserved', () => {
+  const view = workspace({ current: null, home: true, tableRows: [{ ...table, status: 'FREE' }] });
+  const stale = elements(view.tree, node => node.props?.['data-testid'] === 'waiter-table-mesa-1')[0];
+  view.setTables([{ ...table, status: 'RESERVED' }]);
+  view.tree = view.render();
+  stale.props.onClick();
+  view.tree = view.render();
+  assert.equal(elements(view.tree, node => node.props?.['data-testid'] === 'waiter-catalog').length, 0);
+  assert.deepEqual(view.calls, []);
+});
+
+test('an existing owned reserved-table order remains accessible without becoming an assignable table', () => {
+  const view = workspace({ home: true, tableRows: [{ ...table, status: 'RESERVED' }] });
+  assert.equal(elements(view.tree, node => node.props?.['data-testid'] === 'waiter-table-mesa-1').length, 0);
+  const resume = elements(view.tree, node => node.props?.['data-testid'] === `waiter-reserved-order-${order.id}`)[0];
+  assert.ok(resume);
+  resume.props.onClick();
+  view.tree = view.render();
+  assert.equal(serveButton(view)?.props.orderId, order.id);
+});
+
+test('paid reserved-table orders retain their existing service action and table label', () => {
+  const view = workspace({ current: { ...structuredClone(order), status: 'PAID' }, home: true,
+    tableRows: [{ ...table, status: 'RESERVED' }] });
+  assert.equal(elements(view.tree, node => node.props?.['data-testid'] === 'waiter-table-mesa-1').length, 0);
+  assert.match(textOf(view.tree), /Mesa 1/);
+  assert.equal(serveButton(view)?.props.orderId, order.id);
+});
+
+test('a table becoming reserved keeps edits to its existing owned order intact', () => {
+  const view = workspace();
+  notesInput(view).props.onChange({ target: { value: 'Nota propia sin guardar' } });
+  view.tree = view.render();
+  view.setTables([{ ...table, status: 'RESERVED' }]);
+  view.tree = view.render();
+  assert.equal(notesInput(view).props.value, 'Nota propia sin guardar');
+  assert.equal(serveButton(view)?.props.orderId, order.id);
+  assert.deepEqual(view.calls, []);
+});
+
+test('a stale save for a new order is rejected after the table becomes reserved, before network', async () => {
+  const view = workspace({ current: null, cash: { id: 'cash-1' }, tableRows: [{ ...table, status: 'FREE' }] });
+  const save = view.mutations[0];
+  view.setTables([{ ...table, status: 'RESERVED' }]);
+  view.tree = view.render();
+  await assert.rejects(save.mutationFn(), /reservada|disponible/i);
+  assert.deepEqual(view.calls, []);
+});
 function serveButton(view) {
   return elements(view.tree, (node) => node.type === 'ServeOrderButton')[0];
 }

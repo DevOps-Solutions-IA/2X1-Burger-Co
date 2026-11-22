@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { kitchenQueueOpenedAt, type KitchenTvOrder } from './kitchen-queue';
-import { formatKitchenElapsed, kitchenBogotaTime, kitchenCreationHour, kitchenDestination, type KitchenFragment } from './kitchen-display';
+import { formatKitchenElapsed, kitchenBogotaTime, kitchenCreationHour, kitchenDestination, kitchenService } from './kitchen-display';
+import type { KitchenBoardCard } from './kitchen-card-layout';
+import { useKitchenContentScroll } from './useKitchenContentScroll';
 import { useKitchenDisplay } from './useKitchenDisplay';
 import { useKitchenBoardMotion } from './useKitchenBoardMotion';
 import styles from './kitchen-display.module.css';
@@ -42,7 +44,7 @@ function TicketHeader({ order, position, measuring = false }: {
       </div>
     </div>
     <div className={styles.identity}>
-      <p className={styles.reference} data-measure="reference">{measuring ? '' : `Referencia ${order.number}`}</p>
+      <span className={styles.destination} data-measure="destination">{measuring ? '' : kitchenService(order).label}</span>
       <p className={styles.waiter} data-measure="waiter" hidden={order.type !== 'DINE_IN' || !order.assignedWaiter}>
         {measuring ? '' : `Mesero: ${order.assignedWaiter?.fullName ?? ''}`}
       </p>
@@ -54,47 +56,23 @@ function TicketHeader({ order, position, measuring = false }: {
   </header>;
 }
 
-function fragmentIndex(fragments: KitchenFragment[], cursor: { key: string | null; index: number }) {
-  const exact = fragments.findIndex((fragment) => fragment.key === cursor.key);
-  return exact >= 0 ? exact : Math.min(cursor.index, Math.max(0, fragments.length - 1));
-}
-
-function Ticket({ order, position, fragments }: { order: KitchenTvOrder; position: number; fragments: KitchenFragment[] }) {
-  const [cursor, setCursor] = useState<{ key: string | null; index: number }>({ key: null, index: 0 });
-  const fragmentsRef = useRef(fragments);
-  useEffect(() => { fragmentsRef.current = fragments; }, [fragments]);
-  const rotating = fragments.length > 1;
-  useEffect(() => {
-    if (!rotating) return;
-    // Snapshot refreshes must not restart this order's reading interval.
-    const timer = window.setInterval(() => setCursor((current) => {
-      const latest = fragmentsRef.current;
-      const next = (fragmentIndex(latest, current) + 1) % Math.max(1, latest.length);
-      return { key: latest[next]?.key ?? null, index: next };
-    }), 12000);
-    return () => window.clearInterval(timer);
-  }, [rotating]);
-  const fragment = fragments[fragmentIndex(fragments, cursor)];
-  if (!fragment) return null;
+function Ticket({ order, position, blocks, autoScroll }: KitchenBoardCard) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  useKitchenContentScroll(contentRef, autoScroll, `${order.id}:${order.kitchenRoundId ?? ''}`);
   return <li className={styles.ticket} data-testid="kitchen-ticket" data-order-id={order.id}
-    data-part={fragment.part} data-parts={fragment.parts} data-position={position}>
-    <article aria-label={`Comanda ${order.number}, parte ${fragment.part} de ${fragment.parts}`}>
+    data-service={kitchenService(order).kind} data-auto-scroll={autoScroll} data-position={position}>
+    <article aria-label={`Comanda ${kitchenDestination(order)}, turno ${position}`}>
       <TicketHeader order={order} position={position} />
-      <div className={styles.blocks} data-testid="kitchen-ticket-content">
-        {fragment.context ? <p className={styles.block} data-kind="context" data-testid="kitchen-product-context">{fragment.context.text}</p> : null}
-        {fragment.blocks.map((block) => <p className={styles.block} data-kind={block.kind}
+      <div className={styles.blocks} ref={contentRef} data-testid="kitchen-ticket-content">
+        {blocks.map((block) => <p className={styles.block} data-kind={block.kind}
           data-source-id={block.sourceId} data-offset={block.offset} key={`${block.sourceId}:${block.offset}`}>{block.text}</p>)}
       </div>
-      {fragment.parts > 1 ? <footer className={styles.ticketFooter}>
-        <div className={styles.partProgress} aria-hidden="true"><span style={{ width: `${fragment.part / fragment.parts * 100}%` }} /></div>
-        <span className={styles.part} data-testid="kitchen-ticket-part">{fragment.part}/{fragment.parts}</span>
-      </footer> : null}
     </article>
   </li>;
 }
 
 export function KitchenTvDisplay({ orders, warning }: { orders: KitchenTvOrder[]; warning?: string }) {
-  const { cards, columns, rows, capacity, waitingCount, viewportRef, measurementRef, ready, error } = useKitchenDisplay(orders);
+  const { cards, columns, rows, capacity, waitingCount, contentWarning, viewportRef, measurementRef, ready, error } = useKitchenDisplay(orders);
   const boardRef = useRef<HTMLOListElement>(null);
   useKitchenBoardMotion(boardRef, cards.map((card) => card.order.id));
   return <section className={styles.display} data-testid="kitchen-display" aria-label="Cola visual automatica">
@@ -109,15 +87,15 @@ export function KitchenTvDisplay({ orders, warning }: { orders: KitchenTvOrder[]
         {cards.map((card) => <Ticket key={card.order.id} {...card} />)}
       </ol> : null}
     </div>
-    <footer className={styles.pageFooter} data-testid="kitchen-page-status" aria-hidden={!ready || !!error || (waitingCount === 0 && !warning)}>
+    <footer className={styles.pageFooter} data-testid="kitchen-page-status" aria-hidden={!ready || !!error || (waitingCount === 0 && !warning && !contentWarning)}>
       {ready && !error && warning ? <span role="alert" className={styles.queueWarning}>{warning}</span> : null}
+      {ready && !error && contentWarning ? <span role="alert" className={styles.queueWarning}>{contentWarning}</span> : null}
       {ready && !error && waitingCount > 0 ? <span>{waitingCount} en espera</span> : null}
     </footer>
     <div className={styles.measurement} ref={measurementRef} aria-hidden="true" inert data-testid="kitchen-measurement">
       {orders[0] ? <article className={styles.ticket}>
         <TicketHeader order={orders[0]} position={1} measuring />
         <div className={styles.blocks}><p className={styles.block} data-kind="item" data-measure="block" /></div>
-        <span className={styles.part} data-measure="part" />
       </article> : null}
     </div>
   </section>;

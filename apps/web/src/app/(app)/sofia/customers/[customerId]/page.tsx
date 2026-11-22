@@ -7,5 +7,5 @@ export default async function LegacySofiaCustomerDetailPage({
   params: Promise<{ customerId: string }>;
 }) {
   const { customerId } = await params;
-  redirect(`/sofia/crm/customers/${customerId}`);
+  redirect(`/sofia/crm/customers/${encodeURIComponent(customerId)}`);
 }

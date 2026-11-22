@@ -6,8 +6,8 @@ import { cn } from '@/lib/utils';
 export type ValidationTabKey = 'commands' | 'cases';
 
 const TABS: Array<{ key: ValidationTabKey; label: string; icon: typeof ShieldCheck }> = [
-  { key: 'commands', label: 'Acciones pendientes', icon: ShieldCheck },
-  { key: 'cases', label: 'Casos', icon: LifeBuoy },
+  { key: 'commands', label: 'Solicitudes de acción', icon: ShieldCheck },
+  { key: 'cases', label: 'Atención al cliente', icon: LifeBuoy },
 ];
 
 /**
@@ -28,7 +28,7 @@ export function ValidationTabs({
 }) {
   return (
     <div
-      className="inline-flex gap-1 rounded-2xl border border-stone-200 bg-stone-100 p-1 shadow-soft"
+      className="flex w-fit max-w-full flex-wrap gap-1 rounded-2xl border border-stone-200 bg-stone-100 p-1"
       role="tablist"
       aria-label="Secciones de Validación"
       data-testid={testId}

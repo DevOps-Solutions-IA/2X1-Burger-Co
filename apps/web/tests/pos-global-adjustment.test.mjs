@@ -24,6 +24,10 @@ function load(relative, mocks = {}) {
   return module.exports;
 }
 const helpers = load('features/pos/pos.helpers.ts', { '../../lib/money-format': load('lib/money-format.ts') });
+const receiptHelpers = load('lib/thermal-receipt.ts', {
+  './money-format': load('lib/money-format.ts'),
+  './receipt-number': load('lib/receipt-number.ts'),
+});
 const cart = [
   { productId: 'burger', quantity: 2, price: 15000, usesCustomPrice: false },
   { productId: 'drink', quantity: 1, price: 5000, usesCustomPrice: true },
@@ -484,7 +488,7 @@ function renderPageWorkspace(pending = '', saved = null, options = {}) {
     react: {
       useState: (initial) => {
         const index = stateIndex++;
-        if (!(index in states)) states[index] = index === 0 && saved ? saved.id : index === 4 && saved ? helpers.buildCartFromOrder(saved, []) : initial;
+        if (!(index in states)) states[index] = index === 0 && saved ? saved.id : index === 5 && saved ? helpers.buildCartFromOrder(saved, []) : initial;
         return [states[index], (value) => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
       },
       useRef: (initial) => {
@@ -507,7 +511,8 @@ function renderPageWorkspace(pending = '', saved = null, options = {}) {
     sonner: { toast: { success: text => notices.push({ kind: 'success', text }), warning: text => notices.push({ kind: 'warning', text }) } },
     '@/lib/api': { apiFetch: options.request ?? (async () => { throw new Error('No requests expected'); }) },
     '@/lib/format': { matchesSearch: () => true },
-    '@/lib/thermal-receipt': { buildWhatsAppUrl: () => '' },
+    '@/lib/thermal-receipt': receiptHelpers,
+    '@/features/auth/auth-provider': { useAuth: () => ({ user: options.user ?? null }) },
     '@/features/pos/pos.helpers': helpers,
     '@/features/pos/delivery-availability': load('features/pos/delivery-availability.ts'),
     '@/features/kitchen/useKitchenTvQueue': { useKitchenTvQueue: () => ({ data: [], isError: false, isStaleData: false }) },
@@ -529,6 +534,24 @@ function findElement(node, predicate) {
   if (predicate(node)) return node;
   return React.Children.toArray(node.props?.children).map((child) => findElement(child, predicate)).find(Boolean);
 }
+
+test('actual checkout caller carries recorded status and verified cashier into the receipt', () => {
+  const sale = { id: 'sale-test', number: 'POS-TEST', soldAt: '2026-11-16T17:00:00Z',
+    status: 'REFUNDED', createdById: 'cashier-test', channel: 'MOSTRADOR',
+    tableLabel: 'Mesa 4', customerName: null, notes: 'Nota interna',
+    items: [{ product: { name: 'Producto' }, quantity: '1', unitPrice: '35000.25', totalPrice: '35000.25' }],
+    payments: [], subtotal: '35000.25', total: '35000.25', discount: '0' };
+  const { checkout } = renderPageWorkspace('', null, { user: { sub: 'cashier-test', fullName: 'Cajero prueba' } });
+  const receipt = checkout.createReceiptData(sale);
+  assert.equal(receipt.saleStatus, 'REFUNDED');
+  assert.deepEqual(receipt.operator, { label: 'Cajero', name: 'Cajero prueba' });
+  assert.equal(receipt.total, 35000.25);
+  assert.equal(receipt.notes, sale.notes);
+  const { checkout: differentViewer } = renderPageWorkspace('', null, { user: { sub: 'another-user', fullName: 'Otro operador' } });
+  assert.equal(differentViewer.createReceiptData(sale).operator, null);
+  const { checkout: noSession } = renderPageWorkspace();
+  assert.equal(noSession.createReceiptData(sale).operator, null);
+});
 
 test('the actual POS workspace fieldset freezes every control during save, checkout and cancellation', () => {
   for (const pending of ['', 'save', 'checkout', 'cancel']) {

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Bike, LogOut, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { useAuth } from '@/features/auth/auth-provider';
 import { DeliveryOrderCard } from '@/features/delivery/DeliveryOrderCard';
@@ -13,6 +14,7 @@ import { DeliveryHistoryPanel } from '@/features/delivery/DeliveryHistoryPanel';
 import { useDeliveryHistory } from '@/features/delivery/useDeliveryHistory';
 import { canViewAllDeliveryOrders, deliveryErrorMessage } from '@/features/delivery/delivery-workspace';
 import { useDeliveryWorkspace } from '@/features/delivery/useDeliveryWorkspace';
+import { matchesDeliverySearch } from '../../(app)/deliveries/operations-presentation';
 
 export default function DeliveryPanelPage() {
   const router = useRouter();
@@ -22,12 +24,14 @@ export default function DeliveryPanelPage() {
   const { user, query, orders, ready, online, notice, pendingOrderId, lockedOrderId } = workspace;
   const [view, setView] = useState<'all' | 'mine' | 'available' | 'history'>('all');
   const [loggingOut, setLoggingOut] = useState(false);
+  const [search, setSearch] = useState('');
   const mine = orders.filter(order => order.assignedRiderId === user?.sub);
   const available = orders.filter(order => !order.assignedRiderId);
   const canViewAll = canViewAllDeliveryOrders(user);
   const canViewHistory = user?.roles.some(role => ['delivery', 'admin', 'supervisor'].includes(role));
   const visibleView = (view === 'all' && !canViewAll) || (view === 'history' && !canViewHistory) ? 'mine' : view;
-  const visible = visibleView === 'all' ? orders : visibleView === 'mine' ? mine : available;
+  const scopedOrders = visibleView === 'all' ? orders : visibleView === 'mine' ? mine : available;
+  const visible = scopedOrders.filter(order => matchesDeliverySearch(order, search));
   const readOnly = !user?.permissions.includes('delivery.update') || workspace.mutationDenied;
   const statusQuery = visibleView === 'history' ? history.query : query;
   const updatedLabel = statusQuery.dataUpdatedAt ? new Date(statusQuery.dataUpdatedAt).toLocaleTimeString('es-CO', {
@@ -38,7 +42,7 @@ export default function DeliveryPanelPage() {
 
   return (
     <div className="min-w-0 space-y-4 p-3.5 sm:p-5 lg:p-6" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-      <header className="-mx-3.5 -mt-3.5 rounded-b-2xl bg-black px-4 py-4 sm:-mx-5 sm:-mt-5 sm:px-5 lg:-mx-6 lg:-mt-6 lg:px-6">
+      <header className="-mx-3.5 -mt-3.5 rounded-b-2xl border-b-4 border-brand-500 bg-black px-4 py-4 sm:-mx-5 sm:-mt-5 sm:px-5 lg:-mx-6 lg:-mt-6 lg:px-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <Image src="/brand/sidebar-logo.png" alt="2X1" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain opacity-90" />
@@ -84,6 +88,13 @@ export default function DeliveryPanelPage() {
       {notice ? <StatusBanner tone={notice.tone} title={notice.tone === 'success' ? 'Estado confirmado' : 'Revisa el estado de la entrega'}
         description={notice.text} /> : null}
 
+      {visibleView !== 'history' ? <section aria-label="Resumen del reparto" className="grid grid-cols-3 gap-2">
+        {[['A tu cargo', mine.length], ['Por tomar', available.length], ['En camino', mine.filter(order => order.deliveryWorkflowStatus === 'IN_TRANSIT').length]].map(([label, count]) => <div key={label} className="rounded-2xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
+          <p className="text-xs font-semibold text-stone-600">{label}</p>
+          <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">{count}</p>
+        </div>)}
+      </section> : null}
+
       <div role="group" aria-label="Filtrar entregas" className="grid grid-cols-2 gap-2 rounded-2xl bg-stone-100 p-1.5 sm:flex sm:flex-wrap [&>button]:sm:flex-1">
         {canViewAll ? <button type="button" aria-pressed={visibleView === 'all'} onClick={() => setView('all')}
           className={'min-h-11 rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 ' + (visibleView === 'all' ? 'bg-brand-500 text-ink shadow-sm' : 'text-stone-600 hover:bg-white')}>
@@ -103,16 +114,23 @@ export default function DeliveryPanelPage() {
         </button> : null}
       </div>
 
+      {visibleView !== 'history' ? <div className="rounded-2xl border border-stone-200 bg-white p-3 sm:p-4">
+        <label htmlFor="rider-search" className="mb-2 block text-sm font-bold text-ink">Buscar pedido, cliente, teléfono o dirección</label>
+        <Input id="rider-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Busca entre las entregas de esta vista" />
+        {search ? <p role="status" className="mt-2 text-xs text-stone-600">{visible.length} coincidencia(s) en esta vista</p> : null}
+      </div> : null}
+
       {visibleView === 'history' ? <DeliveryHistoryPanel history={history} /> : <section aria-label={visibleView === 'all' ? 'Todas las entregas' : visibleView === 'mine' ? 'Mis entregas' : 'Entregas por tomar'} aria-busy={query.isLoading} className="grid items-start gap-3 md:grid-cols-2">
         {query.isLoading ? Array.from({ length: 2 }, (_, index) => <div key={index} role="status" aria-label="Cargando entrega">
           <Skeleton className="h-72 rounded-2xl" />
         </div>) : null}
         {query.isSuccess && !query.isError && !visible.length ? <div className="rounded-2xl border border-dashed border-stone-200 p-6 text-center md:col-span-2">
           <Bike aria-hidden="true" className="mx-auto h-7 w-7 text-stone-400" />
-          <h3 className="mt-3 text-base font-extrabold text-ink">{visibleView === 'all' ? 'No hay entregas activas' : visibleView === 'mine' ? 'No tienes entregas a cargo' : 'No hay entregas por tomar'}</h3>
+          <h3 className="mt-3 text-base font-extrabold text-ink">{search ? 'Sin coincidencias en esta vista' : visibleView === 'all' ? 'No hay entregas activas' : visibleView === 'mine' ? 'No tienes entregas a cargo' : 'No hay entregas por tomar'}</h3>
           <p className="mt-2 text-sm leading-6 text-stone-600">{visibleView === 'mine' && available.length
             ? 'Revisa «Por tomar» para consultar los pedidos disponibles.'
             : 'Los pedidos aparecerán aquí cuando el servidor los deje disponibles para reparto.'}</p>
+          {search ? <Button variant="secondary" className="mt-3" onClick={() => setSearch('')}>Limpiar búsqueda</Button> : null}
         </div> : null}
         {visible.map(order => <DeliveryOrderCard key={order.id} order={order} actor={user}
           disabled={!ready || workspace.mutationDenied || Boolean(pendingOrderId) || lockedOrderId === order.id} pending={pendingOrderId === order.id}

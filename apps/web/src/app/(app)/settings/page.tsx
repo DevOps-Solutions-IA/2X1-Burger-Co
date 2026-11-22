@@ -14,6 +14,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
 import { openThermalPrinterTestPdf } from '@/lib/sale-receipt-preview';
+import { WhatsAppSettingsPanel } from '@/features/settings/WhatsAppSettingsPanel';
 
 type SettingRecord = {
   key: string;
@@ -392,13 +393,13 @@ export default function SettingsPage() {
       },
       {
         icon: MessageCircle,
-        label: 'WhatsApp cierre',
+        label: 'Configuración de cierre anterior',
         value: form.closingSummaryEnabled
-          ? form.closingSummaryGroupLabel || (form.closingSummaryGroupJid ? 'Grupo enlazado' : 'Grupo pendiente')
-          : 'Desactivado',
+          ? 'Preferencia histórica guardada; envío no habilitado'
+          : 'Sin envío habilitado',
       },
     ],
-    [operationsStatus.data, form.closingSummaryEnabled, form.closingSummaryGroupJid, form.closingSummaryGroupLabel],
+    [operationsStatus.data, form.closingSummaryEnabled],
   );
 
   return (
@@ -590,57 +591,15 @@ export default function SettingsPage() {
               className="h-5 w-5 rounded border-stone-300 text-brand-600 focus:ring-brand-500"
             />
           </label>
-          <label className="flex items-center justify-between rounded-[1.5rem] border border-stone-200 bg-stone-50 px-3.5 py-3.5">
-            <div>
-              <p className="text-[14px] font-bold text-ink">Cierre a WhatsApp legado</p>
-              <p className="text-[11px] text-stone-500">Configuración histórica, sin envío productivo.</p>
-            </div>
-            <input
-              type="checkbox"
-              checked={form.closingSummaryEnabled}
-              disabled
-              readOnly
-              className="h-5 w-5 rounded border-stone-300 text-brand-600 focus:ring-brand-500"
-            />
-          </label>
-          <Field label="Nombre del grupo de cierre">
-            <Input
-              value={form.closingSummaryGroupLabel}
-              disabled
-              readOnly
-              placeholder="Ej. Equipo cierre nocturno"
-            />
-          </Field>
-          <Field
-            label="Código o enlace del grupo"
-            hint="Dato histórico. El transporte legado ya no acepta enlaces."
-          >
-            <Input
-              value={form.closingSummaryGroupInviteCode}
-              disabled
-              readOnly
-              placeholder="https://chat.whatsapp.com/..."
-            />
-          </Field>
-          <Field label="Grupo enlazado">
-            <Input value={form.closingSummaryGroupJid} readOnly disabled placeholder="Sin grupo histórico" />
-          </Field>
-
-          <Button
-            type="button"
-            variant="secondary"
-            className="w-full"
-            disabled
-            data-testid="settings-whatsapp-group-retired"
-          >
-            Integración de grupo retirada
-          </Button>
+          <a href="#whatsapp" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-900 underline underline-offset-4">Configurar WhatsApp del sistema</a>
 
           <Button type="submit" className="w-full" disabled={!settingsReady || saveSettings.isPending}>
             {saveSettings.isPending ? 'Guardando configuración...' : 'Guardar configuración'}
           </Button>
         </Card>
       </form>
+
+      <WhatsAppSettingsPanel />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)]">
         <form

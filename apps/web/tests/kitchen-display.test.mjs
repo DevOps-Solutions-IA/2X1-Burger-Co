@@ -86,7 +86,8 @@ test('destination and elapsed use operational labels and readable units, includi
   const { kitchenDestination, formatKitchenElapsed } = load('kitchen-display');
   assert.equal(kitchenDestination(order('1')), 'Mesa08');
   assert.equal(kitchenDestination(order('1', { table: { label: '08' } })), '08');
-  for (const type of ['COUNTER', 'TAKEAWAY']) assert.equal(kitchenDestination(order('1', { type })), 'Mostrador');
+  assert.equal(kitchenDestination(order('1', { type: 'COUNTER' })), 'Mostrador');
+  assert.equal(kitchenDestination(order('1', { type: 'TAKEAWAY' })), 'Para llevar');
   assert.equal(kitchenDestination(order('1', { type: 'DELIVERY' })), 'Domicilio');
   const now = Date.parse('2026-11-04T14:12:00Z');
   assert.equal(formatKitchenElapsed('2026-11-04T12:00:00Z', now), '2 h 12 min');

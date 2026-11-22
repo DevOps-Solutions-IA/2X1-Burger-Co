@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, Calendar, Fingerprint, Layers, Tags } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { PageHeader, QueryStateBoundary, StatusBadge, Customer360Tabs } from '@/components/sofia';
+import { CrmFrame, PageHeader, QueryStateBoundary, StatusBadge, Customer360Tabs } from '@/components/sofia';
 import { SOFIA_CUSTOMER_360_SECTIONS, type SofiaCustomer360SectionKey } from '@/features/sofia/navigation';
 import { useSofiaCrmCustomer } from '@/features/sofia/queries';
 import { customerDisplayName, customerInitials } from '@/features/sofia/crm-display';
@@ -28,6 +28,7 @@ export default function SofiaCustomer360Page() {
   const customer = useSofiaCrmCustomer(customerId);
 
   return (
+    <CrmFrame>
     <div className="space-y-4" data-testid="sofia-customer360-page">
       <Link
         href="/sofia/crm/customers"
@@ -50,9 +51,8 @@ export default function SofiaCustomer360Page() {
         {(data) => (
           <>
             <PageHeader
-              eyebrow="CRM · Customer 360"
+              eyebrow="CRM · Perfil del cliente"
               title={customerDisplayName(data.displayName)}
-              description="Vista completa del cliente en el CRM: identidad, tags, segmentos, consentimientos, actividad, pipeline, tareas, notas y casos de servicio."
               statusBadges={
                 <StatusBadge tone={data.status === 'ACTIVE' ? 'success' : 'read_only'} label={data.status === 'ACTIVE' ? 'Activo' : 'Archivado'} />
               }
@@ -69,7 +69,8 @@ export default function SofiaCustomer360Page() {
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-[16px] font-extrabold text-ink">{customerDisplayName(data.displayName)}</p>
-                  <p className="mt-0.5 truncate text-[12px] text-stone-600">ID {data.id}</p>
+                  <p className="mt-0.5 truncate text-[12px] text-stone-600">{data.identities.find((identity) => identity.isPrimary)?.valueMasked ?? data.identities[0]?.valueMasked ?? 'Sin contacto registrado'}</p>
+                  <details className="mt-1 text-[11px] text-stone-500"><summary className="cursor-pointer">Referencia del cliente</summary>{data.id}</details>
                 </div>
               </div>
               <dl className="grid grid-cols-3 gap-3 text-right sm:gap-5">
@@ -83,7 +84,7 @@ export default function SofiaCustomer360Page() {
                 <div className="flex flex-col items-end gap-1">
                   <dt className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-stone-500">
                     <Tags className="h-3.5 w-3.5" aria-hidden="true" />
-                    Tags
+                    Etiquetas
                   </dt>
                   <dd className="numeric-tabular text-[15px] font-bold text-ink">{data.tags.length}</dd>
                 </div>
@@ -123,5 +124,6 @@ export default function SofiaCustomer360Page() {
         )}
       </QueryStateBoundary>
     </div>
+    </CrmFrame>
   );
 }

@@ -4,6 +4,7 @@ import { Clock3 } from 'lucide-react';
 import { Select } from '@/components/ui/select';
 import { formatPosCurrency as formatCurrency, parsePaymentAmount, parseReceivedAmount, sanitizeCurrencyInput, toPosMoneyCents } from './pos.helpers';
 import type { PaymentMethod, PaymentRow } from './pos.types';
+import { presentPaymentMethods } from './payment-method-presentation';
 
 export function PosPaymentPanel({
   activeOrderId,
@@ -30,6 +31,8 @@ export function PosPaymentPanel({
     return null;
   }
 
+  const paymentOptions = presentPaymentMethods(sortedPaymentMethods);
+
   return (
     <>
       <div className="mt-6 space-y-3" data-testid="pos-payment-panel">
@@ -52,8 +55,8 @@ export function PosPaymentPanel({
                     onChange={(event) => onPaymentMethodChange(index, event.target.value)}
                   >
                     <option value="">Selecciona método</option>
-                    {sortedPaymentMethods.map((method) => (
-                      <option key={method.id} value={method.id}>{method.name}</option>
+                    {paymentOptions.map((method) => (
+                      <option key={method.id} value={method.id}>{method.label}</option>
                     ))}
                   </Select>
                 </div>

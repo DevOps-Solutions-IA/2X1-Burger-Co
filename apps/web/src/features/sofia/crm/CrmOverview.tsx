@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ArrowRight, ContactRound, ListChecks, Users, Workflow } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { PageHeader } from '@/components/sofia/PageHeader';
 import { useSofiaCrmCustomers, useSofiaCrmLeads, useSofiaCrmPipelines, useSofiaCrmTasks } from '@/features/sofia/queries';
 import { formatNumber } from '@/lib/format';
 
@@ -75,33 +76,22 @@ export function CrmOverview() {
 
   return (
     <div className="space-y-6" data-testid="sofia-crm-overview-page">
-      <header className="overflow-hidden rounded-[1.75rem] border border-stone-200 bg-white shadow-soft">
-        <div className="h-1.5 bg-brand-500" aria-hidden="true" />
-        <div className="flex flex-col gap-5 px-5 py-6 sm:px-7 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-brand-900">2X1 Burger Co. · Relaciones</p>
-            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">CRM</h1>
-            <p className="mt-2 max-w-[62ch] text-sm leading-6 text-stone-600">
-              Clientes, oportunidades y seguimientos del equipo, conectados a los registros reales del sistema.
-            </p>
-          </div>
+      <PageHeader eyebrow="Clientes" title="Clientes Sofía" actions={
           <Link
             href="/sofia/crm/pipeline"
             className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-bold text-ink shadow-soft transition-colors hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200 lg:self-auto"
             data-testid="sofia-crm-overview-pipeline-link"
           >
-            Abrir pipeline <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            Ver oportunidades <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-        </div>
-      </header>
+      } />
 
       <section aria-labelledby="crm-summary-heading" className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-[0.15em] text-stone-500">Estado del trabajo</p>
-            <h2 id="crm-summary-heading" className="mt-1 text-lg font-bold text-ink">Resumen conectado</h2>
+            <h2 id="crm-summary-heading" className="mt-1 text-lg font-bold text-ink">Resumen de gestión</h2>
           </div>
-          <p className="text-xs text-stone-500">Los conteos provienen del API y mantienen su estado de carga o error.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <CrmMetric label="Clientes" hint="Directorio completo" href="/sofia/crm/customers" icon={Users} data={customers.data} isLoading={customers.isLoading} isError={customers.isError} onRetry={() => { void customers.refetch(); }} testId="sofia-crm-overview-customers" />
@@ -114,7 +104,7 @@ export function CrmOverview() {
       <section aria-labelledby="crm-workareas-heading" className="space-y-3">
         <div>
           <p className="text-[11px] font-extrabold uppercase tracking-[0.15em] text-stone-500">Áreas de trabajo</p>
-          <h2 id="crm-workareas-heading" className="mt-1 text-lg font-bold text-ink">Continúa donde lo necesitas</h2>
+          <h2 id="crm-workareas-heading" className="mt-1 text-lg font-bold text-ink">Gestión de clientes</h2>
         </div>
         <div className="grid gap-3 lg:grid-cols-3">
           {workAreas.map(({ href, label, detail, icon: Icon }) => (

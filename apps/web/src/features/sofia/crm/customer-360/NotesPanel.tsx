@@ -17,25 +17,27 @@ const PAGE_SIZE = 10;
 export function NotesPanel({ customerId }: { customerId: string }) {
   const [page, setPage] = useState(1);
   const [body, setBody] = useState('');
+  const [sourceReference, setSourceReference] = useState(() => crypto.randomUUID());
   const notes = useSofiaCrmNotes({ customerId, page, limit: PAGE_SIZE });
   const createNote = useSofiaCrmCreateNote();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = body.trim();
-    if (!trimmed) return;
+    if (!trimmed || createNote.isPending) return;
 
     createNote.mutate(
       {
         customerId,
         source: 'CRM_CUSTOMER_360',
-        sourceReference: customerId,
+        sourceReference,
         body: trimmed,
       },
       {
         onSuccess: () => {
           toast.success('Nota agregada');
           setBody('');
+          setSourceReference(crypto.randomUUID());
           setPage(1);
         },
         onError: (error) => {
@@ -52,10 +54,12 @@ export function NotesPanel({ customerId }: { customerId: string }) {
         <p className="mt-0.5 text-[12px] text-stone-600">Información interna del equipo sobre este cliente.</p>
         <form className="mt-3 space-y-2.5" onSubmit={handleSubmit}>
           <Textarea
+            aria-label="Nueva nota del cliente"
             value={body}
             onChange={(event) => setBody(event.target.value)}
             placeholder="Escribe una nota sobre este cliente…"
             className="min-h-[5rem]"
+            maxLength={2000}
             data-testid="sofia-customer360-note-input"
           />
           {createNote.isError && (

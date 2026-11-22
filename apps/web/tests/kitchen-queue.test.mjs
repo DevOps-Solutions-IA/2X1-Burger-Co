@@ -187,17 +187,27 @@ test('canonical label modifiers and legacy name modifiers remain visible without
   ]), ['Sin cebolla', 'Extra queso', 'Sin salsa']);
 });
 
-test('complete KDS snapshots validate one coherent queue and preserve only operational waiter identity', () => {
+test('complete KDS snapshots preserve projected names but strip contacts and unrelated customer data', () => {
   const { parseCompleteKitchenSnapshot } = load('kitchen-queue');
   const items = Array.from({ length: 201 }, (_, index) => order(`order-${index}`, {
     openedAt: new Date(Date.parse('2026-11-04T12:00:00Z') + index).toISOString(),
     assignedWaiter: { fullName: 'Mesero de prueba', email: 'private@example.invalid', phone: 'private' },
-    customerName: 'private',
+    customerName: '  Cliente de prueba  ', customerPhone: 'PRIVATE_PHONE', deliveryAddress: 'PRIVATE_ADDRESS',
+    customer: { name: 'UNPROJECTED_NAME' },
   }));
   const result = parseCompleteKitchenSnapshot({ items, total: items.length, page: 1, limit: 10000, snapshotComplete: true });
   assert.equal(result.length, 201);
   assert.deepEqual(result[0].assignedWaiter, { fullName: 'Mesero de prueba' });
-  assert.equal('customerName' in result[0], false);
+  assert.equal(result[0].customerName, 'Cliente de prueba');
+  for (const field of ['customerPhone', 'deliveryAddress', 'customer']) assert.equal(field in result[0], false);
+});
+
+test('paginated kitchen queue keeps optional projected names compatible with legacy responses', async () => {
+  const { fetchAllKitchenTvPages } = load('kitchen-queue');
+  for (const name of [undefined, null, '', '  ', 'Cliente de prueba']) {
+    const result = await fetchAllKitchenTvPages(async () => page([order('name', { customerName: name })]));
+    assert.equal(result[0].customerName, typeof name === 'string' ? name.trim() : name);
+  }
 });
 
 test('complete KDS snapshot rejects missing evidence, truncation, duplicates and non-FIFO data', () => {

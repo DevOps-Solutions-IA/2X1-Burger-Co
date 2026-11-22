@@ -1,4 +1,4 @@
-import { kitchenModifierLabels, kitchenQueueOpenedAt, type KitchenTvOrder } from './kitchen-queue';
+import { kitchenModifierLabels, kitchenQueueOpenedAt, kitchenTypeLabels, type KitchenTvOrder } from './kitchen-queue';
 
 export type KitchenBlock = { sourceId: string; offset: number; kind: 'item' | 'modifier' | 'note' | 'context'; text: string; itemContext?: string };
 export type KitchenFragment = {
@@ -14,7 +14,12 @@ type Geometry = {
 
 export function kitchenDestination(order: KitchenTvOrder) {
   if (order.type === 'DINE_IN') return order.table?.label ?? 'Sin mesa asignada';
-  return order.type === 'DELIVERY' ? 'Domicilio' : 'Mostrador';
+  return order.customerName?.trim() || kitchenTypeLabels[order.type];
+}
+
+export function kitchenService(order: Pick<KitchenTvOrder, 'type'>): { kind: 'pack' | 'table' | 'counter'; label: string } {
+  if (order.type === 'TAKEAWAY' || order.type === 'DELIVERY') return { kind: 'pack', label: 'Para empacar' };
+  return order.type === 'DINE_IN' ? { kind: 'table', label: 'En mesa' } : { kind: 'counter', label: 'Venta directa' };
 }
 
 export function formatKitchenElapsed(order: string | Pick<KitchenTvOrder, 'openedAt' | 'kitchenPendingSince'>, now = Date.now()) {

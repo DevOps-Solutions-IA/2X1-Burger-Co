@@ -8,7 +8,7 @@ export default function SofiaCrmTasksPage() {
         <PageHeader
           eyebrow="CRM"
           title="Tareas"
-          description="Tareas y seguimientos vinculados a leads, clientes o casos de servicio, con vencimientos visibles a simple vista y cambios de estado auditados."
+          description="Organiza pendientes, responsables y vencimientos del equipo."
           data-testid="sofia-crm-tasks-header"
         />
         <TasksView />

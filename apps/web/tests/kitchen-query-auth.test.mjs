@@ -155,6 +155,24 @@ test('TV preparation projection has an isolated cache; cashier default retains t
   assert.equal(h.setPreparationOnly(false).data[0].id, 'full-order');
 });
 
+test('preparation hook excludes categorized drinks but the cashier projection retains them', async (t) => {
+  const h = harness(t);
+  const payload = snapshot('mixed');
+  payload.items[0].items = ['adiciones', 'bebidas', 'aguas'].map((slug, index) => ({
+    id: `item-${index}`, productId: `product-${index}`, quantity: '1.000',
+    notes: 'Sin papas', modifiersSnapshot: [{ label: 'Salsa aparte' }],
+    product: { name: `Producto ${index}`, code: `P-${index}`, category: { slug } },
+  }));
+  assert.equal((await h.fetch(200, payload)).data[0].items.length, 3);
+  h.setPreparationOnly(true);
+  const result = await h.fetch(200, payload);
+  assert.match(h.urls.at(-1), /station=preparation/);
+  assert.deepEqual(result.data[0].items.map(({ id }) => id), ['item-0']);
+  assert.equal(result.data[0].items[0].quantity, 1);
+  assert.equal(result.data[0].items[0].notes, 'Sin papas');
+  assert.equal(h.setPreparationOnly(false).data[0].items.length, 3);
+});
+
 test('an invalid complete snapshot cannot clear a previous revocation', async (t) => {
   const h = harness(t);
   await h.fetch(200, snapshot('cached'));

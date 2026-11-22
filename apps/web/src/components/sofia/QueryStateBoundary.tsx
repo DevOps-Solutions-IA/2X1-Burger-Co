@@ -1,5 +1,9 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api';
 
@@ -27,6 +31,16 @@ export function QueryStateBoundary<T>({
   'data-testid'?: string;
   children: (data: T) => ReactNode;
 }) {
+  const queryClient = useQueryClient();
+  const [retrying, setRetrying] = useState(false);
+  async function retry() {
+    setRetrying(true);
+    try {
+      await queryClient.refetchQueries({ queryKey: ['sofia'], type: 'active' });
+    } finally {
+      setRetrying(false);
+    }
+  }
   if (isLoading) {
     return (
       <div className="space-y-3" role="status" aria-live="polite" data-testid={testId ? `${testId}-loading` : undefined}>
@@ -38,14 +52,22 @@ export function QueryStateBoundary<T>({
   }
 
   if (isError || !data) {
-    const message = error instanceof ApiError ? error.message : 'No se pudo cargar la información desde el servidor.';
+    const status = error instanceof ApiError ? error.status : undefined;
+    const restricted = status === 401 || status === 403;
+    const title = status === 403 ? 'Acceso restringido' : status === 401 ? 'Sesión no disponible' : errorTitle;
+    const message = status === 403 ? 'Tu usuario no tiene permiso para consultar esta sección.'
+      : status === 401 ? 'Inicia sesión nuevamente para continuar.'
+        : 'No se pudo obtener la información. Intenta nuevamente.';
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-5 text-center" role="alert" data-testid={testId ? `${testId}-error` : undefined}>
         <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-white text-red-500 shadow-sm" aria-hidden="true">
           <AlertTriangle className="h-5 w-5" />
         </div>
-        <h2 className="mt-3 text-[14px] font-semibold text-red-900">{errorTitle}</h2>
+        <h2 className="mt-3 text-[14px] font-semibold text-red-900">{title}</h2>
         <p className="mx-auto mt-1.5 max-w-md text-[12.5px] leading-5.5 text-red-700">{message}</p>
+        {!restricted ? <Button className="mt-4" variant="secondary" size="sm" disabled={retrying} onClick={() => void retry()}>
+          {retrying ? 'Consultando…' : 'Reintentar'}
+        </Button> : null}
       </div>
     );
   }

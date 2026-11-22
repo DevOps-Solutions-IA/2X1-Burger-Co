@@ -14,6 +14,7 @@ import {
   SOFIA_CHART_TOOLTIP_STYLE,
 } from '@/components/sofia';
 import { useSofiaMetricsSummary } from '@/features/sofia/queries';
+import { operationCodeLabel } from '@/features/sofia/validation/operations';
 import type { SofiaMetricsRange, SofiaMetricsSummary } from '@/features/sofia/contracts';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -75,23 +76,20 @@ type AutoSafeOutcomeKey = 'approved' | 'humanRequired' | 'blocked' | 'draftOnly'
 
 const AUTO_SAFE_SEGMENTS: { key: AutoSafeOutcomeKey; label: string; color: string }[] = [
   { key: 'approved', label: 'Aprobado automáticamente', color: SOFIA_CHART_COLORS.success },
-  { key: 'humanRequired', label: 'Escalado a humano', color: SOFIA_CHART_COLORS.warning },
-  { key: 'blocked', label: 'Bloqueado por SafetyGuard', color: SOFIA_CHART_COLORS.blocked },
+  { key: 'humanRequired', label: 'Requiere atención personal', color: SOFIA_CHART_COLORS.warning },
+  { key: 'blocked', label: 'Detenido por seguridad', color: SOFIA_CHART_COLORS.blocked },
   { key: 'draftOnly', label: 'Solo borrador', color: SOFIA_CHART_COLORS.neutral },
 ];
 
 /**
- * `autoSafe` ES la tasa de éxito: `approved` actuó sola correctamente,
- * `humanRequired` escaló (no es fallo), `blocked` lo detuvo SafetyGuard,
- * `draftOnly` se quedó en borrador. Dona con centro = tasa de aprobación
- * + leyenda con número y porcentaje explícitos (nunca solo color).
+ * These are recorded policy decisions, not evidence of execution or delivery.
  */
 function AutoSafeOutcomeChart({ autoSafe }: { autoSafe: SofiaMetricsSummary['autoSafe'] }) {
   if (autoSafe.total === 0) {
     return (
       <EmptyStrip
         title="Sin datos en este rango"
-        description="No se registraron acciones auto-safe en el rango seleccionado."
+        description="No hay decisiones automáticas registradas en este período."
       />
     );
   }
@@ -169,8 +167,8 @@ type FunnelStageKey = 'total' | 'active' | 'humanRequired' | 'humanTaken' | 'res
 const FUNNEL_STAGES: { key: FunnelStageKey; label: string }[] = [
   { key: 'total', label: 'Total' },
   { key: 'active', label: 'Activas' },
-  { key: 'humanRequired', label: 'Requieren humano' },
-  { key: 'humanTaken', label: 'Tomadas por humano' },
+  { key: 'humanRequired', label: 'Esperan atención' },
+  { key: 'humanTaken', label: 'En atención' },
   { key: 'resolved', label: 'Resueltas' },
 ];
 
@@ -193,15 +191,15 @@ function ConversationFunnel({ conversations }: { conversations: SofiaMetricsSumm
         const value = conversations[stage.key];
         const widthPct = (value / total) * 100;
         return (
-          <div key={stage.key} className="flex items-center gap-3">
-            <span className="w-[9.5rem] shrink-0 text-[12px] font-medium text-stone-600">{stage.label}</span>
-            <div className="h-6 min-w-0 flex-1 rounded-md bg-stone-100">
+          <div key={stage.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[9.5rem_minmax(0,1fr)_6.5rem]">
+            <span className="text-[12px] font-medium text-stone-600">{stage.label}</span>
+            <div className="col-span-2 row-start-2 h-6 min-w-0 rounded-md bg-stone-100 sm:col-span-1 sm:row-start-auto">
               <div
                 className="h-6 rounded-r-md bg-brand-500"
                 style={{ width: value > 0 ? `max(${widthPct}%, 6px)` : '0px' }}
               />
             </div>
-            <span className="numeric-tabular w-[6.5rem] shrink-0 text-right text-[12.5px] font-semibold text-ink [font-variant-numeric:tabular-nums]">
+            <span className="numeric-tabular col-start-2 row-start-1 text-right text-[12.5px] font-semibold text-ink sm:col-start-auto sm:row-start-auto [font-variant-numeric:tabular-nums]">
               {formatNumber(value)} · {formatPercent(value, total)}
             </span>
           </div>
@@ -234,7 +232,7 @@ function TopReasonsChart({ reasons }: { reasons: SofiaMetricsSummary['autoSafe']
             <div className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 break-words text-[12.5px] font-medium leading-snug text-ink">
                 <span className="numeric-tabular mr-1.5 text-stone-600">{index + 1}.</span>
-                {reason.key}
+                {operationCodeLabel(reason.key)}
               </span>
               <span className="numeric-tabular shrink-0 text-[12px] font-semibold text-stone-600 [font-variant-numeric:tabular-nums]">
                 {formatNumber(reason.count)} · {formatPercent(reason.count, total)}
@@ -288,7 +286,7 @@ function CompactMetricsTable({
         <tbody>
           {rows.map((row) => (
             <tr key={row.key} className="border-b border-stone-100 last:border-0">
-              <td className="py-1.5 pr-3 text-[12.5px] leading-snug text-stone-600">{row.label}</td>
+              <th scope="row" className="py-1.5 pr-3 text-left text-[12.5px] font-normal leading-snug text-stone-600">{row.label}</th>
               <td className="numeric-tabular py-1.5 text-right text-[13px] font-semibold text-ink [font-variant-numeric:tabular-nums]">
                 {formatNumber(data[row.key])}
               </td>
@@ -310,7 +308,6 @@ export default function SofiaPerformancePage() {
         <PageHeader
           eyebrow="Torre de Control"
           title="Rendimiento"
-          description="Comportamiento y tasa de éxito real de SOFIA en el rango seleccionado."
           actions={<RangeSelector value={range} onChange={setRange} />}
           data-testid="sofia-performance-header"
         />
@@ -326,15 +323,19 @@ export default function SofiaPerformancePage() {
         >
           {(metrics) => (
             <div className="space-y-4">
+              <p className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-xs leading-5 text-stone-600" data-testid="sofia-performance-scope">
+                Actividad registrada del período: puede incluir pruebas y operación. Los totales no distinguen todos los entornos ni acreditan actividad productiva.
+              </p>
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                <Card>
-                  <h2 className="text-[13px] font-bold text-ink">Tasa de éxito auto-safe</h2>
+                <Card className="min-w-0 border-t-2 border-t-brand-500">
+                  <h2 className="text-[13px] font-bold text-ink">Decisiones automáticas</h2>
+                  <p className="mt-1 text-xs text-stone-600">La aprobación no confirma envíos ni acciones ejecutadas.</p>
                   <div className="mt-3">
                     <AutoSafeOutcomeChart autoSafe={metrics.autoSafe} />
                   </div>
                 </Card>
-                <Card>
-                  <h2 className="text-[13px] font-bold text-ink">Embudo de conversaciones</h2>
+                <Card className="min-w-0">
+                  <h2 className="text-[13px] font-bold text-ink">Estado de las conversaciones</h2>
                   <div className="mt-4">
                     <ConversationFunnel conversations={metrics.conversations} />
                   </div>
@@ -342,14 +343,24 @@ export default function SofiaPerformancePage() {
               </div>
 
               <Card>
-                <h2 className="text-[13px] font-bold text-ink">Top razones de bloqueo y escalado</h2>
+                <h2 className="text-[13px] font-bold text-ink">Motivos de revisión y bloqueo</h2>
                 <div className="mt-3">
                   <TopReasonsChart reasons={metrics.autoSafe.topReasonCodes} />
                 </div>
+                {metrics.autoSafe.topReasonCodes.length > 0 && (
+                  <details className="mt-3 border-t border-stone-100 pt-3 text-xs text-stone-600">
+                    <summary className="cursor-pointer font-semibold">Códigos del registro</summary>
+                    <ul className="mt-2 space-y-1">
+                      {metrics.autoSafe.topReasonCodes.map((reason) => (
+                        <li key={reason.key} className="break-all"><code>{reason.key}</code> · {formatNumber(reason.count)}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </Card>
 
               <div>
-                <h2 className="mb-2 text-[13px] font-bold text-ink">Precisión de catálogo</h2>
+                <h2 className="mb-2 text-[13px] font-bold text-ink">Consultas sobre el catálogo</h2>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <StatCard
                     label="Productos desconocidos"
@@ -366,7 +377,7 @@ export default function SofiaPerformancePage() {
                     data-testid="sofia-performance-stat-unknown-prices"
                   />
                   <StatCard
-                    label="Correcciones Maxi Family"
+                    label="Correcciones Maxy Family"
                     value={formatNumber(metrics.catalog.maxiFamilyCorrections)}
                     icon={<Sparkles className="h-4.5 w-4.5" />}
                     accent="brand"
@@ -379,13 +390,13 @@ export default function SofiaPerformancePage() {
                 <h2 className="text-[13px] font-bold text-ink">Entrantes y salientes</h2>
                 <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
                   <CompactMetricsTable
-                    title="Inbound"
+                    title="Mensajes recibidos"
                     rows={INBOUND_ROWS}
                     data={metrics.inbound}
                     testId="sofia-performance-inbound-table"
                   />
                   <CompactMetricsTable
-                    title="Outbound"
+                    title="Respuestas y envíos"
                     rows={OUTBOUND_ROWS}
                     data={metrics.outbound}
                     testId="sofia-performance-outbound-table"

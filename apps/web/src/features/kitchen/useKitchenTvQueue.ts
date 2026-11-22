@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiError, apiFetch, subscribeOperationalStream } from '@/lib/api';
-import { canViewKitchenTv, parseCompleteKitchenSnapshot } from './kitchen-queue';
+import { canViewKitchenTv, parseCompleteKitchenSnapshot, selectKitchenPreparationOrders } from './kitchen-queue';
 import { kitchenTvQueueKey } from './kitchen-query-keys';
 
 export type { KitchenTvOrder, KitchenTvQueuePage } from './kitchen-queue';
@@ -36,7 +36,7 @@ export function useKitchenTvQueue({ preparationOnly = false }: { preparationOnly
           { signal: controller.signal, cache: 'no-store' },
         ));
         if (!controller.signal.aborted) setRevokedSubject((subject) => subject === user?.sub ? null : subject);
-        return snapshot;
+        return preparationOnly ? selectKitchenPreparationOrders(snapshot) : snapshot;
       } catch (error) {
         if (!controller.signal.aborted && error instanceof ApiError && [401, 403].includes(error.status)) {
           setRevokedSubject(user?.sub ?? null);

@@ -113,7 +113,7 @@ test('late resolution of a previously selected suggestion cannot overwrite the c
   const handler = Function('deliveryReference', 'latestDeliveryResolveId', `${js}\nreturn handler;`)('New destination', { current: 2 });
   assert.doesNotThrow(() => handler({ latitude: 3.2, longitude: -76.5 }, {}, { reference: 'Old destination' }));
   assert.doesNotThrow(() => handler({ latitude: 3.2, longitude: -76.5 }, {}, { reference: 'New destination', requestId: 1 }));
-  for (const name of ['onDeliveryReferenceChange', 'onDeliveryNeighborhoodChange', 'onConfirmDeliveryCoordinates']) {
+  for (const name of ['onDeliveryReferenceChange', 'onDeliveryNeighborhoodChange']) {
     const offset = source.indexOf(`${name}={`);
     const next = source.slice(offset, offset + 300);
     assert.match(next, /latestDeliveryEstimateKey\.current = '';/);

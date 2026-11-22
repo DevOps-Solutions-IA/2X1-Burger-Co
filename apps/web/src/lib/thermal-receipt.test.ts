@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { formatCurrency } from './format';
 import {
   buildReceiptWhatsAppMessage,
+  buildReceiptIdentity,
   printThermalReceipt,
   type ThermalReceiptData,
 } from './thermal-receipt';
@@ -15,6 +16,81 @@ const base: ThermalReceiptData = {
   items: [{ name: 'Product', quantity: 1, unitPrice: 35000, total: 35000 }],
   payments: [], subtotal: 68000, discount: 0, total: 68000,
 };
+
+test('checkout receipt wires persisted status and verified sale creator identity', () => {
+  const sale = { status: 'PAID' as const, createdById: 'cashier-1' };
+  const identity = buildReceiptIdentity(sale, { id: 'cashier-1', fullName: '  Cajero de prueba  ' });
+  assert.deepEqual(identity, { saleStatus: 'PAID', operator: { label: 'Cajero', name: 'Cajero de prueba' } });
+  assert.ok(buildReceiptWhatsAppMessage({ ...base, ...identity }).includes('Cajero: Cajero de prueba'));
+});
+
+test('checkout never attributes a receipt to a different viewer or absent session', () => {
+  const sale = { status: 'REFUNDED' as const, createdById: 'original-cashier' };
+  for (const viewer of [null, { id: 'different-viewer', fullName: 'Current viewer' },
+    { id: 'original-cashier', fullName: '   ' }]) {
+    assert.deepEqual(buildReceiptIdentity(sale, viewer), { saleStatus: 'REFUNDED', operator: null });
+  }
+});
+
+test('customer documents omit internal notes without mutating the original receipt', async () => {
+  const data = { ...base, notes: 'Sin cebolla; Reapertura: incidencia interna', referenceLabel: 'Mesa 4' };
+  const before = structuredClone(data);
+  const html = await printHtml(data);
+  const text = buildReceiptWhatsAppMessage(data);
+  for (const document of [html, text]) {
+    assert.ok(!document.includes(data.notes));
+    assert.ok(!document.includes('Reapertura'));
+    assert.ok(document.includes('Mesa 4'));
+    assert.ok(document.includes('Product'));
+  }
+  assert.deepEqual(data, before);
+});
+
+test('metadata follows ID, status, channel, date, operator and minimal reference with escaped values', async () => {
+  const data: ThermalReceiptData = { ...base, saleStatus: 'CANCELLED',
+    operator: { label: 'Cajero', name: 'Staff <script>' }, referenceLabel: 'Mesa <4>' };
+  const html = await printHtml(data);
+  const metadata = html.slice(html.indexOf('<section class="block">'), html.indexOf('Detalle de compra'));
+  const labels = ['Comprobante</span>', 'Estado</span>', 'Canal</span>', 'Fecha</span>', 'Cajero</span>', 'Referencia</span>'];
+  let previousPosition = -1;
+  for (const label of labels) {
+    const position = metadata.indexOf(label);
+    assert.ok(position > previousPosition, `Missing or unordered metadata: ${label}`);
+    previousPosition = position;
+  }
+  assert.ok(metadata.includes('ANULADO'));
+  assert.ok(metadata.includes('Staff &lt;script&gt;'));
+  assert.ok(metadata.includes('Mesa &lt;4&gt;'));
+  assert.ok(!metadata.includes('Venta registrada'));
+  const text = buildReceiptWhatsAppMessage(data);
+  assert.ok(text.indexOf('Estado: ANULADO') < text.indexOf('Canal:'));
+  assert.ok(text.includes('Cajero: Staff <script>'));
+});
+
+test('missing metadata never fabricates payment status or staff', async () => {
+  const html = await printHtml(base);
+  assert.ok(!html.includes('<span>Estado</span>'));
+  assert.ok(!html.includes('<span>Cajero</span>'));
+  assert.ok(!buildReceiptWhatsAppMessage(base).includes('Estado:'));
+});
+
+for (const [saleStatus, label] of [
+  ['PAID', 'Venta registrada'], ['PENDING', 'PENDIENTE'],
+  ['CANCELLED', 'ANULADO'], ['REFUNDED', 'REEMBOLSADO'],
+] as const) {
+  test(`customer document uses canonical ${saleStatus} status without inferring from payments`, async () => {
+    const data = { ...base, saleStatus, payments: [{ name: 'Efectivo', amount: base.total }] };
+    const html = await printHtml(data);
+    assert.ok(html.includes(`<span>Estado</span><strong>${label}</strong>`));
+    assert.ok(buildReceiptWhatsAppMessage(data).includes(`Estado: ${label}`));
+    if (saleStatus !== 'PAID') assert.ok(!html.includes('Venta registrada'));
+  });
+}
+
+test('receipt date uses business timezone rather than browser timezone', () => {
+  const text = buildReceiptWhatsAppMessage({ ...base, issuedAt: '2026-11-02T02:00:00Z' });
+  assert.ok(text.includes('Fecha: 01/11/2026'));
+});
 
 async function printHtml(data: ThermalReceiptData) {
   let html = '';

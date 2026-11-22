@@ -14,6 +14,7 @@ import { ApiError } from '@/lib/api';
 import { useSofiaCrmRecordInteraction, useSofiaCrmUnifiedTimeline } from '@/features/sofia/queries';
 import type { SofiaCrmUnifiedTimelineEvent } from '@/features/sofia/contracts';
 import { formatDateTime } from '@/lib/format';
+import { crmStatusLabel } from '../crm-operational';
 
 const PAGE_SIZE = 15;
 
@@ -75,8 +76,9 @@ function EventRow({ event }: { event: SofiaCrmUnifiedTimelineEvent }) {
       <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-stone-200 bg-stone-50/60 px-3.5 py-2.5" data-testid="sofia-customer360-activity-external-event">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-600">
           {EVENT_TYPE_LABEL[event.type]}
-          {status ? ` · ${status}` : ''} · #{truncateId(event.id)}
+          {status ? ` · ${crmStatusLabel(status)}` : ''}
         </span>
+        <details className="text-[11px] text-stone-500"><summary className="cursor-pointer">Referencia</summary>#{truncateId(event.id)}</details>
         <span className="text-[11px] text-stone-500">{formatDateTime(event.occurredAt)}</span>
       </li>
     );
@@ -86,7 +88,8 @@ function EventRow({ event }: { event: SofiaCrmUnifiedTimelineEvent }) {
     factString(event.facts, 'summary') ??
     factString(event.facts, 'sanitizedSummary') ??
     factString(event.facts, 'sanitizedBody') ??
-    factString(event.facts, 'title');
+    factString(event.facts, 'title') ??
+    factString(event.facts, 'body');
   const channel = factString(event.facts, 'channel');
   const direction = factString(event.facts, 'direction');
 
@@ -94,14 +97,14 @@ function EventRow({ event }: { event: SofiaCrmUnifiedTimelineEvent }) {
     <li className="rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5" data-testid="sofia-customer360-activity-own-event">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] font-bold text-ink">{EVENT_TYPE_LABEL[event.type]}</p>
-        {status && <StatusBadge tone="read_only" label={status} />}
+        {status && <StatusBadge tone="read_only" label={crmStatusLabel(status)} />}
       </div>
       {summary && <p className="mt-1 text-[12px] leading-5 text-stone-600">{summary}</p>}
       {(channel || direction) && (
         <p className="mt-1 text-[11px] font-semibold text-stone-600">
-          {channel ? CHANNEL_LABEL[channel] ?? channel : ''}
+          {channel ? CHANNEL_LABEL[channel] ?? 'Otro canal' : ''}
           {channel && direction ? ' · ' : ''}
-          {direction ? DIRECTION_LABEL[direction] ?? direction : ''}
+          {direction ? DIRECTION_LABEL[direction] ?? 'Registro de atención' : ''}
         </p>
       )}
       <p className="mt-1 text-[11px] text-stone-600">{formatDateTime(event.occurredAt)}</p>
@@ -206,9 +209,9 @@ export function ActivityPanel({ customerId }: { customerId: string }) {
       </Card>
 
       <Card data-testid="sofia-customer360-activity-timeline">
-        <h3 className="text-[13.5px] font-extrabold text-ink">Línea de tiempo unificada</h3>
+        <h3 className="text-[13.5px] font-extrabold text-ink">Historial de actividad</h3>
         <p className="mt-0.5 text-[12px] text-stone-600">
-          Actividad correlacionada del cliente. Pedidos, pagos y domicilios se muestran solo como referencia — su detalle vive en POS, Caja y Domicilios.
+          Interacciones y gestiones del cliente. Consulta el detalle de pedidos, pagos y domicilios en sus módulos.
         </p>
 
         <QueryStateBoundary
@@ -225,7 +228,7 @@ export function ActivityPanel({ customerId }: { customerId: string }) {
                 <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5" role="status">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
                   <p className="text-[11.5px] leading-5 text-amber-800">
-                    Este resultado puede estar acotado a {result.readModel.boundedPerSource} eventos por fuente — puede no reflejar el historial completo.
+                    Se muestra una selección del historial. Puede haber registros anteriores no incluidos.
                   </p>
                 </div>
               )}

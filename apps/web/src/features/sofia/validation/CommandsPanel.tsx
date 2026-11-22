@@ -24,9 +24,9 @@ import {
   secureCommandTypeIcon,
   secureCommandTypeLabel,
   truncateReferenceId,
-  SECURE_COMMAND_TYPE_LABEL,
   TONE_AVATAR_CLASS,
 } from './labels';
+import { operationCodeLabel, operationErrorMessage, operationSourceLabel } from './operations';
 
 const PAGE_SIZE = 10;
 
@@ -44,11 +44,11 @@ export function CommandsPanel() {
   });
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_25rem]" data-testid="sofia-validation-commands-panel">
-      <Card data-testid="sofia-validation-commands-list-card">
-        <p className="mb-3 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-[12px] leading-5 text-stone-600" data-testid="sofia-validation-commands-help">
-          Estas no son comandas de cocina — son acciones que SOFIA solicita ejecutar en Pedidos, Pagos, Stock o Caja
-          reales, antes de que ocurran.
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]" data-testid="sofia-validation-commands-panel">
+      <Card className="min-w-0 border-t-2 border-t-brand-500" data-testid="sofia-validation-commands-list-card">
+        <h2 className="text-sm font-bold text-ink">Solicitudes de acción</h2>
+        <p className="mb-4 mt-1 text-xs leading-5 text-stone-600" data-testid="sofia-validation-commands-help">
+          Aprobar registra una autorización; no ejecuta la acción ni omite los controles de seguridad.
         </p>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -81,7 +81,7 @@ export function CommandsPanel() {
             </div>
             <div className="min-w-[13rem]">
               <label className="text-[11px] font-semibold uppercase tracking-[0.1em] text-stone-600" htmlFor="sofia-validation-commands-filter-type">
-                Tipo de comando
+                Acción solicitada
               </label>
               <Select
                 id="sofia-validation-commands-filter-type"
@@ -111,22 +111,22 @@ export function CommandsPanel() {
             isError={query.isError}
             error={query.error}
             data={query.data}
-            loadingLabel="Cargando comandos gobernados…"
-            errorTitle="No se pudieron cargar los comandos"
+            loadingLabel="Cargando solicitudes…"
+            errorTitle="No se pudieron cargar las solicitudes"
             data-testid="sofia-validation-commands-list"
           >
             {(data) =>
               data.items.length === 0 ? (
                 <div data-testid="sofia-validation-commands-empty">
                   <EmptyStrip
-                    title="No hay comandos en esta cola"
-                    description={`Cuando SOFIA someta un comando gobernado que requiera revisión —por ejemplo ${SECURE_COMMAND_TYPE_LABEL.SOFIA_SEND_WHATSAPP.toLowerCase()}, ${SECURE_COMMAND_TYPE_LABEL.SOFIA_CREATE_ORDER.toLowerCase()}, ${SECURE_COMMAND_TYPE_LABEL.SOFIA_MARK_PAYMENT.toLowerCase()} o ${SECURE_COMMAND_TYPE_LABEL.SOFIA_DEDUCT_STOCK.toLowerCase()}— aparecerá aquí para su aprobación o rechazo.`}
+                    title="Sin solicitudes con estos filtros"
+                    description="Las acciones que requieran revisión aparecerán aquí. No se crea ni ejecuta ninguna acción desde esta lista."
                   />
                 </div>
               ) : (
                 <>
                   <p className="mb-2.5 text-[11.5px] font-medium text-stone-500" data-testid="sofia-validation-commands-count">
-                    {data.total} {data.total === 1 ? 'comando' : 'comandos'} con los filtros actuales
+                    {data.total} {data.total === 1 ? 'solicitud' : 'solicitudes'} con los filtros actuales
                   </p>
                   <ul className="space-y-2" data-testid="sofia-validation-commands-rows">
                     {data.items.map((command) => {
@@ -159,9 +159,9 @@ export function CommandsPanel() {
                                 <StatusBadge tone={tone} label={secureCommandStatusLabel(command.status)} className="shrink-0" />
                               </div>
                               <p className="mt-0.5 truncate text-[12px] text-stone-600">
-                                Alcance: {command.scope} · Origen: {command.source}
+                                Origen: {operationSourceLabel(command.source)}
                               </p>
-                              <p className="mt-1 text-[11px] text-stone-500">{formatDateTime(command.completedAt ?? command.claimedAt)}</p>
+                              <p className="mt-1 text-[11px] text-stone-500">{formatDateTime(command.completedAt ?? command.claimedAt ?? command.createdAt ?? null)}</p>
                             </div>
                           </button>
                         </li>
@@ -173,7 +173,7 @@ export function CommandsPanel() {
                       page={data.page}
                       limit={data.limit}
                       total={data.total}
-                      itemsLabel={data.total === 1 ? 'comando' : 'comandos'}
+                      itemsLabel={data.total === 1 ? 'solicitud' : 'solicitudes'}
                       onPrev={() => setPage((current) => Math.max(1, current - 1))}
                       onNext={() => setPage((current) => current + 1)}
                       data-testid="sofia-validation-commands-pager"
@@ -187,14 +187,14 @@ export function CommandsPanel() {
       </Card>
 
       {selectedId ? (
-        <div className="lg:sticky lg:top-4 lg:self-start">
-          <CommandDetail id={selectedId} onClosed={() => setSelectedId(null)} />
+        <div className="min-w-0 xl:sticky xl:top-4 xl:self-start">
+          <CommandDetail key={selectedId} id={selectedId} onClosed={() => setSelectedId(null)} />
         </div>
       ) : (
-        <Card className="lg:sticky lg:top-4 lg:self-start" data-testid="sofia-validation-command-detail-placeholder">
+        <Card className="min-w-0 xl:sticky xl:top-4 xl:self-start" data-testid="sofia-validation-command-detail-placeholder">
           <EmptyStrip
-            title="Ningún comando seleccionado"
-            description="Elige un comando de la lista para ver su detalle y, si aplica, aprobarlo o rechazarlo."
+            title="Selecciona una solicitud"
+            description="Revisa su estado, autorizaciones y resultado antes de decidir."
           />
         </Card>
       )}
@@ -210,34 +210,37 @@ function CommandDetail({ id, onClosed }: { id: string; onClosed: () => void }) {
   const [approveReason, setApproveReason] = useState('');
   const [policyReference, setPolicyReference] = useState('');
   const [rejectReason, setRejectReason] = useState('');
+  const busy = approve.isPending || reject.isPending;
 
   function handleApprove(event: React.FormEvent) {
     event.preventDefault();
-    if (!approveReason.trim() || !policyReference.trim()) return;
+    if (busy || !approveReason.trim() || !policyReference.trim()) return;
     approve.mutate(
       { id, reasonCode: approveReason.trim(), policyReference: policyReference.trim() },
       {
-        onSuccess: () => {
-          toast.success('Comando aprobado');
+        onSuccess: (result) => {
+          if (result.status === 'APPROVED') toast.success('Autorización registrada; la acción no se ejecuta desde aquí.');
+          else toast.info(`Estado registrado: ${secureCommandStatusLabel(result.status)}. Revisa el detalle.`);
           setApproveReason('');
           setPolicyReference('');
         },
-        onError: (error) => toast.error(error instanceof Error ? error.message : 'No se pudo aprobar el comando.'),
+        onError: (error) => toast.error(operationErrorMessage(error)),
       },
     );
   }
 
   function handleReject(event: React.FormEvent) {
     event.preventDefault();
-    if (!rejectReason.trim()) return;
+    if (busy || !rejectReason.trim()) return;
     reject.mutate(
       { id, reasonCode: rejectReason.trim() },
       {
-        onSuccess: () => {
-          toast.success('Comando rechazado');
+        onSuccess: (result) => {
+          if (result.status === 'REJECTED') toast.success('Solicitud rechazada');
+          else toast.info(`Estado registrado: ${secureCommandStatusLabel(result.status)}. Revisa el detalle.`);
           setRejectReason('');
         },
-        onError: (error) => toast.error(error instanceof Error ? error.message : 'No se pudo rechazar el comando.'),
+        onError: (error) => toast.error(operationErrorMessage(error)),
       },
     );
   }
@@ -254,7 +257,8 @@ function CommandDetail({ id, onClosed }: { id: string; onClosed: () => void }) {
       >
         {(detail: SecureCommandDetail) => {
           const { command, approvals } = detail;
-          const actionable = isSecureCommandActionable(command.status);
+          const expired = !Number.isFinite(Date.parse(command.expiresAt)) || Date.parse(command.expiresAt) <= Date.now();
+          const actionable = isSecureCommandActionable(command.status) && !expired;
           const tone = toneFromCommandStatus(command.status);
           const Icon = secureCommandTypeIcon(command.commandType);
           return (
@@ -265,7 +269,7 @@ function CommandDetail({ id, onClosed }: { id: string; onClosed: () => void }) {
                     <Icon className="h-5 w-5" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-500">Comando gobernado</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-500">Solicitud de acción</p>
                     <h2 className="mt-0.5 truncate text-[15px] font-bold text-ink">{secureCommandTypeLabel(command.commandType)}</h2>
                     <div className="mt-1.5">
                       <StatusBadge tone={tone} label={secureCommandStatusLabel(command.status)} />
@@ -284,24 +288,17 @@ function CommandDetail({ id, onClosed }: { id: string; onClosed: () => void }) {
               </div>
 
               <dl className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-2xl border border-stone-200 bg-stone-50 p-3.5 text-[12px]">
-                <DetailField label="Alcance" value={command.scope} />
-                <DetailField label="Origen" value={command.source} />
-                <DetailField label="Actor" value={`${command.actorId} (${command.actorType})`} />
-                <DetailField label="Objetivo" value={command.targetType} />
-                <DetailField label="Id objetivo" value={command.targetId ? truncateReferenceId(command.targetId) : '—'} />
-                <DetailField label="Correlación" value={command.correlationId ? truncateReferenceId(command.correlationId) : '—'} />
-                <DetailField label="Reclamado" value={formatDateTime(command.claimedAt)} />
+                <DetailField label="Origen" value={operationSourceLabel(command.source)} />
+                <DetailField label="Inicio de atención" value={formatDateTime(command.claimedAt)} />
                 <DetailField label="Completado" value={formatDateTime(command.completedAt)} />
                 <DetailField label="Expira" value={formatDateTime(command.expiresAt)} />
-                <DetailField label="Versión" value={String(command.version)} />
-                {command.failureClass && <DetailField label="Clase de falla" value={command.failureClass} />}
-                {command.failureCode && <DetailField label="Código de falla" value={command.failureCode} />}
               </dl>
+              {command.failureCode && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{operationCodeLabel(command.failureCode)}</p>}
 
               {command.result && (
                 <div className="rounded-2xl border border-stone-200 bg-stone-50 px-3.5 py-3" data-testid="sofia-validation-command-result">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-stone-500">Resultado</p>
-                  <p className="mt-1 text-[12.5px] font-semibold text-ink">{command.result.resultCode}</p>
+                  <p className="mt-1 text-[12.5px] font-semibold text-ink">{operationCodeLabel(command.result.resultCode)}</p>
                   {command.result.domainReferenceIds.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {command.result.domainReferenceIds.map((refId) => (
@@ -332,10 +329,10 @@ function CommandDetail({ id, onClosed }: { id: string; onClosed: () => void }) {
                             aria-hidden="true"
                           />
                           <p className="font-semibold text-ink">
-                            {approval.approverActorId} · {approval.status}
+                            Responsable {truncateReferenceId(approval.approverActorId)} · {approval.status === 'APPROVED' ? 'Aprobada' : approval.status === 'REVOKED' ? 'Revocada' : 'Vencida'}
                           </p>
                           <p className="mt-0.5 text-stone-600">
-                            Motivo: {approval.reasonCode} · Política: {approval.policyReference}
+                            Motivo: {operationCodeLabel(approval.reasonCode)}
                           </p>
                           <p className="mt-0.5 text-stone-500">Otorgada: {formatDateTime(approval.grantedAt)}</p>
                         </li>
@@ -345,34 +342,57 @@ function CommandDetail({ id, onClosed }: { id: string; onClosed: () => void }) {
                 )}
               </div>
 
+              <details className="rounded-xl border border-stone-200 p-3 text-xs text-stone-600" data-testid="sofia-validation-command-technical">
+                <summary className="cursor-pointer font-semibold">Registro técnico</summary>
+                <dl className="mt-3 grid grid-cols-2 gap-3">
+                  <DetailField label="Tipo" value={command.commandType} />
+                  <DetailField label="Estado" value={command.status} />
+                  <DetailField label="Alcance" value={command.scope} />
+                  <DetailField label="Origen" value={command.source} />
+                  <DetailField label="Actor" value={`${truncateReferenceId(command.actorId)} (${command.actorType})`} />
+                  <DetailField label="Objetivo" value={command.targetType} />
+                  <DetailField label="Referencia" value={command.targetId ? truncateReferenceId(command.targetId) : '—'} />
+                  <DetailField label="Correlación" value={command.correlationId ? truncateReferenceId(command.correlationId) : '—'} />
+                  <DetailField label="Versión" value={String(command.version)} />
+                  {command.failureClass && <DetailField label="Clase de falla" value={command.failureClass} />}
+                  {command.failureCode && <DetailField label="Código de falla" value={command.failureCode} />}
+                  {command.result && <DetailField label="Resultado" value={command.result.resultCode} />}
+                  {approvals.map((approval) => <DetailField key={approval.id} label="Motivo / política de aprobación" value={`${approval.reasonCode} / ${approval.policyReference}`} />)}
+                </dl>
+              </details>
+
               {actionable ? (
                 <div className="grid grid-cols-1 gap-3 border-t border-stone-200 pt-4 sm:grid-cols-2">
                   <form
                     onSubmit={handleApprove}
-                    className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5"
+                    className="space-y-2 rounded-2xl border border-brand-200 bg-brand-50 p-3.5"
                     data-testid="sofia-validation-command-approve-form"
                   >
-                    <p className="flex items-center gap-1.5 text-[12px] font-semibold text-emerald-800">
+                    <p className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                      Aprobar comando
+                      Autorizar solicitud
                     </p>
                     <Input
                       value={approveReason}
+                      aria-label="Motivo de la autorización"
+                      maxLength={128}
                       onChange={(event) => setApproveReason(event.target.value)}
-                      placeholder="reasonCode, ej. OPERATOR_APPROVED_NOTIFICATION"
+                      placeholder="Motivo de la autorización"
                       data-testid="sofia-validation-command-approve-reason"
                     />
                     <Input
                       value={policyReference}
+                      aria-label="Referencia de la política aprobada"
+                      maxLength={128}
                       onChange={(event) => setPolicyReference(event.target.value)}
-                      placeholder="policyReference, ej. SOFIA_WHATSAPP_POLICY_V1"
+                      placeholder="Referencia de política vigente"
                       data-testid="sofia-validation-command-approve-policy"
                     />
                     <Button
                       type="submit"
                       size="sm"
-                      className="w-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800"
-                      disabled={approve.isPending || !approveReason.trim() || !policyReference.trim()}
+                      className="w-full"
+                      disabled={busy || !approveReason.trim() || !policyReference.trim()}
                       data-testid="sofia-validation-command-approve-submit"
                     >
                       {approve.isPending ? 'Aprobando…' : 'Aprobar'}
@@ -386,19 +406,21 @@ function CommandDetail({ id, onClosed }: { id: string; onClosed: () => void }) {
                   >
                     <p className="flex items-center gap-1.5 text-[12px] font-semibold text-red-800">
                       <XCircle className="h-4 w-4" aria-hidden="true" />
-                      Rechazar comando
+                      Rechazar solicitud
                     </p>
                     <Input
                       value={rejectReason}
+                      aria-label="Motivo del rechazo"
+                      maxLength={200}
                       onChange={(event) => setRejectReason(event.target.value)}
-                      placeholder="reasonCode, ej. OPERATOR_REJECTED_CONTENT"
+                      placeholder="Motivo del rechazo"
                       data-testid="sofia-validation-command-reject-reason"
                     />
                     <Button
                       type="submit"
                       variant="secondary"
                       size="sm"
-                      disabled={reject.isPending || !rejectReason.trim()}
+                      disabled={busy || !rejectReason.trim()}
                       className="w-full border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
                       data-testid="sofia-validation-command-reject-submit"
                     >
@@ -408,7 +430,7 @@ function CommandDetail({ id, onClosed }: { id: string; onClosed: () => void }) {
                 </div>
               ) : (
                 <p className="rounded-2xl border border-stone-200 bg-stone-50 px-3.5 py-3 text-[12px] text-stone-600" data-testid="sofia-validation-command-not-actionable">
-                  Este comando está en estado «{secureCommandStatusLabel(command.status)}» y no admite aprobación ni rechazo desde aquí.
+                  {expired ? 'La solicitud venció o su vigencia no pudo verificarse.' : `Estado: ${secureCommandStatusLabel(command.status)}.`} No admite aprobación ni rechazo desde aquí.
                 </p>
               )}
             </div>

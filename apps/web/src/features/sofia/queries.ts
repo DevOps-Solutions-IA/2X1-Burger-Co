@@ -1,23 +1,29 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryKey, type UseQueryOptions } from '@tanstack/react-query';
 import { apiFetchSchema } from '@/lib/api';
+import { useAuth } from '@/features/auth/auth-provider';
+import { scopeSofiaQueryKey } from './query-scope';
+import {
+  sofiaCrmCreateLeadReceiptSchema, sofiaCrmTransitionLeadReceiptSchema,
+  sofiaCrmCreateTaskReceiptSchema, sofiaCrmUpdateTaskReceiptSchema,
+  sofiaCrmCreateNoteReceiptSchema, sofiaCrmCreateTagReceiptSchema,
+  sofiaCrmCreateSegmentReceiptSchema, sofiaCrmCreateCampaignReceiptSchema,
+  sofiaCrmAssignTagReceiptSchema,
+} from './crm/mutation-contracts';
 import {
   sofiaAlertsSchema,
   sofiaConversationsInboxSchema,
-  sofiaCrmCampaignSchema,
   sofiaCrmCampaignSendResultSchema,
   sofiaCrmCampaignsPageSchema,
   sofiaCrmCustomerConsentSchema,
   sofiaCrmCustomerDetailSchema,
   sofiaCrmCustomerInteractionSchema,
   sofiaCrmCustomersSchema,
-  sofiaCrmCustomerSummarySchema,
   sofiaCrmLeadDetailSchema,
   sofiaCrmUnifiedTimelineSchema,
   sofiaCrmLeadsPageSchema,
   sofiaCrmNotesPageSchema,
   sofiaCrmPipelinesPageSchema,
   sofiaCrmSegmentsPageSchema,
-  sofiaCrmTagSchema,
   sofiaCrmTagsPageSchema,
   sofiaCrmTasksPageSchema,
   sofiaCustomerServiceCaseDetailSchema,
@@ -33,9 +39,19 @@ import {
   sofiaRuntimeSafetySchema,
   sofiaSecurityStatusSchema,
   secureCommandDetailSchema,
+  secureCommandApproveResultSchema,
   secureCommandsPageSchema,
   type SofiaMetricsRange,
 } from './contracts';
+
+function useSofiaQuery<T>(options: Omit<UseQueryOptions<T, Error, T, QueryKey>, 'enabled'> & { enabled?: boolean }) {
+  const { user, loading } = useAuth();
+  return useQuery<T, Error, T, QueryKey>({
+    ...options,
+    queryKey: scopeSofiaQueryKey(options.queryKey, user),
+    enabled: !loading && Boolean(user?.sub) && options.enabled !== false,
+  });
+}
 
 function buildSearchParams(query: Record<string, string | number | undefined>): string {
   const params = new URLSearchParams();
@@ -78,7 +94,7 @@ export const sofiaQueryKeys = {
 /* ------------------------------------------------------------------ */
 
 export function useSofiaDashboardSummary() {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.dashboardSummary,
     queryFn: () => apiFetchSchema('/admin/sofia/dashboard/summary', sofiaDashboardSummarySchema),
     refetchInterval: 30_000,
@@ -86,7 +102,7 @@ export function useSofiaDashboardSummary() {
 }
 
 export function useSofiaMetricsSummary(range: SofiaMetricsRange) {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.metricsSummary(range),
     queryFn: () => apiFetchSchema(`/admin/sofia/metrics/summary?range=${range}`, sofiaMetricsSummarySchema),
     refetchInterval: 60_000,
@@ -94,7 +110,7 @@ export function useSofiaMetricsSummary(range: SofiaMetricsRange) {
 }
 
 export function useSofiaGovernanceStatus() {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.governanceStatus,
     queryFn: () => apiFetchSchema('/admin/sofia/control/status', sofiaGovernanceStatusSchema),
     refetchInterval: 20_000,
@@ -102,7 +118,7 @@ export function useSofiaGovernanceStatus() {
 }
 
 export function useSofiaReadiness() {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.readiness,
     queryFn: () => apiFetchSchema('/admin/sofia/readiness', sofiaReadinessSchema),
     refetchInterval: 30_000,
@@ -110,7 +126,7 @@ export function useSofiaReadiness() {
 }
 
 export function useSofiaGovernanceEvents() {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.governanceEvents,
     queryFn: () => apiFetchSchema('/admin/sofia/governance/events', sofiaGovernanceEventsSchema),
     refetchInterval: 30_000,
@@ -118,7 +134,7 @@ export function useSofiaGovernanceEvents() {
 }
 
 export function useSofiaAlerts() {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.alerts,
     queryFn: () => apiFetchSchema('/admin/sofia/alerts', sofiaAlertsSchema),
     refetchInterval: 30_000,
@@ -126,7 +142,7 @@ export function useSofiaAlerts() {
 }
 
 export function useSofiaSecurityStatus() {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.securityStatus,
     queryFn: () => apiFetchSchema('/admin/sofia/security-status', sofiaSecurityStatusSchema),
     refetchInterval: 60_000,
@@ -134,7 +150,7 @@ export function useSofiaSecurityStatus() {
 }
 
 export function useSofiaRuntimeSafety() {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.runtimeSafety,
     queryFn: () => apiFetchSchema('/admin/sofia/runtime-safety', sofiaRuntimeSafetySchema),
     refetchInterval: 20_000,
@@ -181,7 +197,7 @@ export function useSofiaDeactivateKillSwitch() {
 /* ------------------------------------------------------------------ */
 
 export function useSofiaQrStatus() {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.qrStatus,
     queryFn: () => apiFetchSchema('/admin/sofia/whatsapp/qr/status', sofiaQrStatusSchema),
     refetchInterval: 15_000,
@@ -189,7 +205,7 @@ export function useSofiaQrStatus() {
 }
 
 export function useSofiaConversationsInbox() {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.conversationsInbox,
     queryFn: () => apiFetchSchema('/admin/sofia/conversations/inbox', sofiaConversationsInboxSchema),
     refetchInterval: 15_000,
@@ -204,10 +220,12 @@ export function useSofiaConversationsInbox() {
  */
 function useSofiaQrAction(path: string) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   return useMutation({
     mutationFn: () => apiFetchSchema(path, sofiaQrStatusSchema, { method: 'POST' }),
-    onSuccess: (data) => {
-      queryClient.setQueryData(sofiaQueryKeys.qrStatus, data);
+    onMutate: () => ({ queryKey: scopeSofiaQueryKey(sofiaQueryKeys.qrStatus, user) }),
+    onSuccess: (data, _variables, context) => {
+      if (context) queryClient.setQueryData(context.queryKey, data);
       queryClient.invalidateQueries({ queryKey: sofiaQueryKeys.qrStatus });
       queryClient.invalidateQueries({ queryKey: sofiaQueryKeys.dashboardSummary });
     },
@@ -237,7 +255,7 @@ export type SecureCommandsQuery = { page: number; limit: number; status?: string
 
 export function useSecureCommands(query: SecureCommandsQuery) {
   const search = buildSearchParams(query);
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.secureCommands(query),
     queryFn: () => apiFetchSchema(`/admin/secure-commands?${search}`, secureCommandsPageSchema),
     refetchInterval: 15_000,
@@ -245,7 +263,7 @@ export function useSecureCommands(query: SecureCommandsQuery) {
 }
 
 export function useSecureCommand(id: string) {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.secureCommand(id),
     queryFn: () => apiFetchSchema(`/admin/secure-commands/${encodeURIComponent(id)}`, secureCommandDetailSchema),
     enabled: id.length > 0,
@@ -259,7 +277,7 @@ export function useSecureCommandApprove() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...body }: SecureCommandApproveInput) =>
-      apiFetchSchema(`/admin/secure-commands/${encodeURIComponent(id)}/approve`, secureCommandDetailSchema.shape.command, {
+      apiFetchSchema(`/admin/secure-commands/${encodeURIComponent(id)}/approve`, secureCommandApproveResultSchema, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -301,7 +319,7 @@ export type SofiaCustomerServiceCasesQuery = {
 
 export function useSofiaCustomerServiceCases(query: SofiaCustomerServiceCasesQuery) {
   const search = buildSearchParams(query);
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.customerServiceCases(query),
     queryFn: () => apiFetchSchema(`/admin/customer-service/cases?${search}`, sofiaCustomerServiceCasesSchema),
     refetchInterval: 20_000,
@@ -309,7 +327,7 @@ export function useSofiaCustomerServiceCases(query: SofiaCustomerServiceCasesQue
 }
 
 export function useSofiaCustomerServiceCase(caseId: string) {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.customerServiceCase(caseId),
     queryFn: () =>
       apiFetchSchema(`/admin/customer-service/cases/${encodeURIComponent(caseId)}`, sofiaCustomerServiceCaseDetailSchema),
@@ -352,7 +370,7 @@ export type SofiaCrmCustomersQuery = { q?: string; page: number; limit: number }
 
 export function useSofiaCrmCustomers(query: SofiaCrmCustomersQuery) {
   const normalizedQuery = query.q?.trim() ?? '';
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.crmCustomers(normalizedQuery, query.page, query.limit),
     queryFn: () =>
       apiFetchSchema('/admin/sofia/crm/customers/search', sofiaCrmCustomersSchema, {
@@ -360,15 +378,17 @@ export function useSofiaCrmCustomers(query: SofiaCrmCustomersQuery) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ q: normalizedQuery || undefined, page: query.page, limit: query.limit }),
       }),
+    refetchInterval: 30_000,
   });
 }
 
 export function useSofiaCrmCustomer(customerId: string) {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.crmCustomer(customerId),
     queryFn: () =>
       apiFetchSchema(`/admin/sofia/crm/customers/${encodeURIComponent(customerId)}`, sofiaCrmCustomerDetailSchema),
     enabled: customerId.length > 0,
+    refetchInterval: 30_000,
   });
 }
 
@@ -378,15 +398,16 @@ export function useSofiaCrmCustomer(customerId: string) {
 
 export function useSofiaCrmSegments(page: number, limit: number) {
   const search = buildSearchParams({ page, limit });
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.crmSegments(page, limit),
     queryFn: () => apiFetchSchema(`/admin/sofia/crm/segments?${search}`, sofiaCrmSegmentsPageSchema),
+    refetchInterval: 60_000,
   });
 }
 
 export function useSofiaCrmTags(page: number, limit: number) {
   const search = buildSearchParams({ page, limit });
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.crmTags(page, limit),
     queryFn: () => apiFetchSchema(`/admin/sofia/crm/tags?${search}`, sofiaCrmTagsPageSchema),
   });
@@ -398,7 +419,7 @@ export function useSofiaCrmCreateSegment() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: SofiaCrmCreateSegmentInput) =>
-      apiFetchSchema('/admin/sofia/crm/segments', sofiaCrmSegmentsPageSchema.shape.data.element, {
+      apiFetchSchema('/admin/sofia/crm/segments', sofiaCrmCreateSegmentReceiptSchema, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -413,7 +434,7 @@ export function useSofiaCrmCreateSegment() {
 
 export function useSofiaCrmPipelines(page: number, limit: number) {
   const search = buildSearchParams({ page, limit });
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.crmPipelines(page, limit),
     queryFn: () => apiFetchSchema(`/admin/sofia/crm/pipelines?${search}`, sofiaCrmPipelinesPageSchema),
   });
@@ -430,7 +451,7 @@ export type SofiaCrmLeadsQuery = {
 
 export function useSofiaCrmLeads(query: SofiaCrmLeadsQuery) {
   const search = buildSearchParams(query);
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.crmLeads(query),
     queryFn: () => apiFetchSchema(`/admin/sofia/crm/leads?${search}`, sofiaCrmLeadsPageSchema),
     refetchInterval: 30_000,
@@ -438,7 +459,7 @@ export function useSofiaCrmLeads(query: SofiaCrmLeadsQuery) {
 }
 
 export function useSofiaCrmLead(leadId: string) {
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.crmLead(leadId),
     queryFn: () => apiFetchSchema(`/admin/sofia/crm/leads/${encodeURIComponent(leadId)}`, sofiaCrmLeadDetailSchema),
     enabled: leadId.length > 0,
@@ -459,12 +480,16 @@ export function useSofiaCrmCreateLead() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: SofiaCrmCreateLeadInput) =>
-      apiFetchSchema('/admin/sofia/crm/leads', sofiaCrmLeadDetailSchema, {
+      apiFetchSchema('/admin/sofia/crm/leads', sofiaCrmCreateLeadReceiptSchema, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'leads'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'leads'] });
+      queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'pipelines'] });
+      queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'customers'] });
+    },
   });
 }
 
@@ -481,7 +506,7 @@ export function useSofiaCrmTransitionLead() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ leadId, ...body }: SofiaCrmTransitionLeadInput) =>
-      apiFetchSchema(`/admin/sofia/crm/leads/${encodeURIComponent(leadId)}/transitions`, sofiaCrmLeadDetailSchema, {
+      apiFetchSchema(`/admin/sofia/crm/leads/${encodeURIComponent(leadId)}/transitions`, sofiaCrmTransitionLeadReceiptSchema, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -489,6 +514,8 @@ export function useSofiaCrmTransitionLead() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: sofiaQueryKeys.crmLead(variables.leadId) });
       queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'leads'] });
+      queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'pipelines'] });
+      queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'customers'] });
     },
   });
 }
@@ -509,7 +536,7 @@ export type SofiaCrmTasksQuery = {
 
 export function useSofiaCrmTasks(query: SofiaCrmTasksQuery) {
   const search = buildSearchParams(query);
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.crmTasks(query),
     queryFn: () => apiFetchSchema(`/admin/sofia/crm/tasks?${search}`, sofiaCrmTasksPageSchema),
     refetchInterval: 30_000,
@@ -534,12 +561,15 @@ export function useSofiaCrmCreateTask() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: SofiaCrmCreateTaskInput) =>
-      apiFetchSchema('/admin/sofia/crm/tasks', sofiaCrmTasksPageSchema.shape.data.element, {
+      apiFetchSchema('/admin/sofia/crm/tasks', sofiaCrmCreateTaskReceiptSchema, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'tasks'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'customers'] });
+    },
   });
 }
 
@@ -555,12 +585,15 @@ export function useSofiaCrmUpdateTask() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ taskId, ...body }: SofiaCrmUpdateTaskInput) =>
-      apiFetchSchema(`/admin/sofia/crm/tasks/${encodeURIComponent(taskId)}`, sofiaCrmTasksPageSchema.shape.data.element, {
+      apiFetchSchema(`/admin/sofia/crm/tasks/${encodeURIComponent(taskId)}`, sofiaCrmUpdateTaskReceiptSchema, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'tasks'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'customers'] });
+    },
   });
 }
 
@@ -572,7 +605,7 @@ export type SofiaCrmNotesQuery = { page: number; limit: number; customerId?: str
 
 export function useSofiaCrmNotes(query: SofiaCrmNotesQuery) {
   const search = buildSearchParams(query);
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.crmNotes(query),
     queryFn: () => apiFetchSchema(`/admin/sofia/crm/notes?${search}`, sofiaCrmNotesPageSchema),
     enabled: Boolean(query.customerId || query.leadId),
@@ -592,12 +625,15 @@ export function useSofiaCrmCreateNote() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: SofiaCrmCreateNoteInput) =>
-      apiFetchSchema('/admin/sofia/crm/notes', sofiaCrmNotesPageSchema.shape.data.element, {
+      apiFetchSchema('/admin/sofia/crm/notes', sofiaCrmCreateNoteReceiptSchema, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'notes'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'notes'] });
+      queryClient.invalidateQueries({ queryKey: ['sofia', 'crm', 'customers'] });
+    },
   });
 }
 
@@ -609,9 +645,10 @@ export type SofiaCrmCampaignsQuery = { page: number; limit: number; segmentId?: 
 
 export function useSofiaCrmCampaigns(query: SofiaCrmCampaignsQuery) {
   const search = buildSearchParams(query);
-  return useQuery({
+  return useSofiaQuery({
     queryKey: sofiaQueryKeys.crmCampaigns(query),
     queryFn: () => apiFetchSchema(`/admin/sofia/crm/campaigns?${search}`, sofiaCrmCampaignsPageSchema),
+    refetchInterval: 60_000,
   });
 }
 
@@ -621,7 +658,7 @@ export function useSofiaCrmCreateCampaign() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: SofiaCrmCreateCampaignInput) =>
-      apiFetchSchema('/admin/sofia/crm/campaigns', sofiaCrmCampaignSchema, {
+      apiFetchSchema('/admin/sofia/crm/campaigns', sofiaCrmCreateCampaignReceiptSchema, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -650,7 +687,7 @@ export function useSofiaCrmCreateTag() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (name: string) =>
-      apiFetchSchema('/admin/sofia/crm/tags', sofiaCrmTagSchema, {
+      apiFetchSchema('/admin/sofia/crm/tags', sofiaCrmCreateTagReceiptSchema, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
@@ -663,7 +700,7 @@ export function useSofiaCrmAssignTag() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ customerId, tagId }: { customerId: string; tagId: string }) =>
-      apiFetchSchema(`/admin/sofia/crm/customers/${encodeURIComponent(customerId)}/tags`, sofiaCrmCustomerSummarySchema, {
+      apiFetchSchema(`/admin/sofia/crm/customers/${encodeURIComponent(customerId)}/tags`, sofiaCrmAssignTagReceiptSchema, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tagId }),
@@ -735,7 +772,7 @@ export type SofiaCrmUnifiedTimelineQuery = { page: number; limit: number };
  */
 export function useSofiaCrmUnifiedTimeline(customerId: string, query: SofiaCrmUnifiedTimelineQuery) {
   const search = buildSearchParams(query);
-  return useQuery({
+  return useSofiaQuery({
     queryKey: ['sofia', 'crm', 'customers', customerId, 'unified-timeline', query] as const,
     queryFn: () =>
       apiFetchSchema(
@@ -743,5 +780,6 @@ export function useSofiaCrmUnifiedTimeline(customerId: string, query: SofiaCrmUn
         sofiaCrmUnifiedTimelineSchema,
       ),
     enabled: customerId.length > 0,
+    refetchInterval: 30_000,
   });
 }

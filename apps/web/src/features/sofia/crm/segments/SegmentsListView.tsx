@@ -28,7 +28,7 @@ export function SegmentsListView() {
           <StatCard
             label="Segmentos totales"
             value={String(result.pagination.total)}
-            hint="Conteo real desde el backend del CRM."
+            hint="Grupos de clientes registrados"
             icon={<Layers className="h-5 w-5" />}
             accent="brand"
             className="max-w-xs"

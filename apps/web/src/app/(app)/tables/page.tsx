@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Armchair, CheckCircle2, CircleDashed, MapPinned, Plus, ReceiptText, ShieldAlert, Trash2, Users, UtensilsCrossed } from 'lucide-react';
 import { toast } from 'sonner';
@@ -20,6 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import { getOperationalOrderDisplayCode } from '@/lib/order-display';
+import { matchesTableFilters, type TableFilter } from './table-filters';
 
 type TableStatus = 'FREE' | 'OCCUPIED' | 'RESERVED' | 'PAYMENT_PENDING' | 'OUT_OF_SERVICE';
 
@@ -138,6 +139,14 @@ export default function TablesPage() {
   const [groupEditForm, setGroupEditForm] = useState(defaultGroupEditForm);
   const [groupEditTableIds, setGroupEditTableIds] = useState<string[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<TableFilter>('ALL');
+  const editorRef = useRef<HTMLDivElement>(null);
+
+  const focusEditor = () => {
+    editorRef.current?.scrollIntoView({ block: 'start' });
+    editorRef.current?.querySelector('input')?.focus({ preventScroll: true });
+  };
 
   const tables = useQuery({
     queryKey: ['tables'],
@@ -176,6 +185,7 @@ export default function TablesPage() {
     const data = [...(tables.data ?? [])];
     return data.sort(compareTablesForMap);
   }, [tables.data]);
+  const visibleTables = orderedTables.filter((table) => matchesTableFilters(table, search, statusFilter));
 
   const upsertTable = useMutation({
     mutationFn: () =>
@@ -215,6 +225,7 @@ export default function TablesPage() {
           : table.status,
       notes: table.notes ?? '',
     });
+    focusEditor();
   };
 
   const activeGroups = useMemo(
@@ -462,21 +473,40 @@ export default function TablesPage() {
   });
 
   return (
-    <div className="space-y-6 p-6 lg:p-8" data-testid="tables-page">
+    <div className="min-w-0 space-y-4 p-3 sm:p-5 lg:p-6" data-testid="tables-page">
       <SectionTitle
         eyebrow="Operacion"
         title="Mesas"
         description="Gestiona mesas, estado y servicio en tiempo real."
-        status={<Badge tone="info">{metrics.occupied} con servicio</Badge>}
+        status={<Badge tone="default">{metrics.occupied} con servicio</Badge>}
         actions={
-          <Button type="button" variant="secondary" size="sm" onClick={() => { setSelectedTableId(null); setForm(defaultForm); }}>
+          <Button type="button" size="sm" className="h-11" onClick={() => { setSelectedTableId(null); setForm(defaultForm); focusEditor(); }}>
             <Plus className="mr-2 h-4 w-4" />
             Nueva mesa
           </Button>
         }
       />
 
-      {!tables.isLoading && !metrics.total ? (
+      <nav aria-label="Navegación de mesas" className="flex flex-wrap gap-2 rounded-2xl border border-stone-200 bg-white p-2">
+        {[
+          ['#tables-map', 'Salón y servicio'],
+          ['#table-editor', 'Configurar mesa'],
+          ['#table-groups', 'Grupos y responsables'],
+        ].map(([href, label]) => (
+          <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-xl px-3 text-[13px] font-semibold text-ink transition hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      {tables.isError ? (
+        <div role="alert" className="space-y-3">
+          <StatusBanner tone="danger" title="No pudimos actualizar las mesas" description="Los datos visibles pueden estar desactualizados. Reintenta antes de operar." />
+          <Button type="button" variant="secondary" disabled={tables.isFetching} onClick={() => { void tables.refetch(); }}>Reintentar mesas</Button>
+        </div>
+      ) : null}
+
+      {!tables.isLoading && !tables.isError && !metrics.total ? (
         <StatusBanner
           tone="info"
           title="Todavía no hay mesas configuradas"
@@ -484,37 +514,61 @@ export default function TablesPage() {
         />
       ) : null}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard compact label="Total" value={formatNumber(metrics.total)} icon={<Armchair className="h-5 w-5" />} />
-        <MetricCard compact label="Disponibles" value={formatNumber(metrics.free)} accent="success" icon={<CheckCircle2 className="h-5 w-5" />} />
-        <MetricCard compact label="Ocupadas" value={formatNumber(metrics.occupied)} accent="brand" icon={<CircleDashed className="h-5 w-5" />} />
-        <MetricCard compact label="Fuera de servicio" value={formatNumber(metrics.unavailable)} accent="danger" icon={<ShieldAlert className="h-5 w-5" />} />
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <MetricCard compact className="min-w-0 [&_p:first-child]:whitespace-normal" label="Total" value={formatNumber(metrics.total)} icon={<Armchair className="h-5 w-5" />} />
+        <MetricCard compact className="min-w-0 [&_p:first-child]:whitespace-normal" label="Disponibles" value={formatNumber(metrics.free)} accent="success" icon={<CheckCircle2 className="h-5 w-5" />} />
+        <MetricCard compact className="min-w-0 [&_p:first-child]:whitespace-normal" label="Ocupadas" value={formatNumber(metrics.occupied)} accent="brand" icon={<CircleDashed className="h-5 w-5" />} />
+        <MetricCard compact className="min-w-0 [&_p:first-child]:whitespace-normal" label="Fuera de servicio" value={formatNumber(metrics.unavailable)} accent="danger" icon={<ShieldAlert className="h-5 w-5" />} />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
-        <Card className="overflow-hidden p-0">
-          <div className="flex items-center justify-between gap-4 px-5 pt-5">
-            <h2 className="text-[15px] font-extrabold text-ink">Mesas</h2>
-            <Badge tone="neutral">{metrics.total} configuradas</Badge>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <Card id="tables-map" className="min-w-0 scroll-mt-24 overflow-hidden p-0 md:p-0">
+          <div className="border-b border-stone-200 bg-gradient-to-r from-brand-50/60 via-white to-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-extrabold text-ink">Salón y servicio</h2>
+                <p className="mt-1 text-[12px] text-stone-600">Estado, comanda y responsable de cada mesa.</p>
+              </div>
+              <Badge tone="neutral">{metrics.total} configuradas</Badge>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_190px]">
+              <Field label="Buscar mesa o zona">
+                <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nombre, área o grupo" />
+              </Field>
+              <Field label="Estado de mesa">
+                <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as TableFilter)}>
+                  <option value="ALL">Todos los estados</option>
+                  <option value="FREE">Libres</option>
+                  <option value="OCCUPIED">Ocupadas</option>
+                  <option value="PAYMENT_PENDING">Pago pendiente</option>
+                  <option value="RESERVED">Reservadas</option>
+                  <option value="UNAVAILABLE">Fuera de servicio</option>
+                </Select>
+              </Field>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <p role="status" className="text-[12px] text-stone-600">{tables.isLoading ? 'Cargando mesas...' : `${visibleTables.length} de ${metrics.total} mesas`}</p>
+              {search || statusFilter !== 'ALL' ? <Button type="button" variant="ghost" size="sm" className="h-11" onClick={() => { setSearch(''); setStatusFilter('ALL'); }}>Limpiar filtros</Button> : null}
+            </div>
           </div>
 
-          <div className="mt-3 grid gap-3 px-4 pb-4 md:grid-cols-2">
+          <div className="grid items-start gap-3 p-3 sm:grid-cols-2 2xl:grid-cols-3">
             {tables.isLoading
               ? Array.from({ length: 4 }).map((_, index) => (
-                  <Skeleton key={index} className="h-52 rounded-[1.5rem]" />
+                  <Skeleton key={index} className="h-48 rounded-2xl" />
                 ))
               : null}
 
-            {!tables.isLoading && !tables.data?.length ? (
-              <div className="md:col-span-2">
+            {!tables.isLoading && !tables.isError && !visibleTables.length ? (
+              <div className="sm:col-span-2 2xl:col-span-3">
                 <EmptyState
-                  title="No hay mesas todavía"
-                  description="Cuando tengas mesas configuradas, las vas a ver acá listas para operar."
+                  title={metrics.total ? 'Sin mesas para estos filtros' : 'No hay mesas todavía'}
+                  description={metrics.total ? 'Prueba otro nombre o limpia los filtros para ver todo el salón.' : 'Registra una mesa desde Configurar mesa para comenzar.'}
                 />
               </div>
             ) : null}
 
-            {orderedTables.map((table) => {
+            {visibleTables.map((table) => {
               const activeOrder = table.orderTickets[0] ?? null;
               const visual = getTableVisual(table.status, table.isActive);
               const previewItems = activeOrder?.items.slice(0, 2) ?? [];
@@ -525,23 +579,23 @@ export default function TablesPage() {
               return (
                 <div
                   key={table.id}
-                  className={`flex min-h-[7rem] flex-col overflow-hidden rounded-[1.45rem] border shadow-soft transition ${selectedTableId === table.id ? 'border-brand-300 bg-brand-50/40 ring-1 ring-brand-200' : 'border-stone-200 bg-white'} ${!table.isActive ? 'opacity-80' : ''}`}
+                  className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border transition ${selectedTableId === table.id ? 'border-brand-300 bg-brand-50/40 ring-1 ring-brand-200' : 'border-stone-200 bg-white'} ${!table.isActive ? 'opacity-80' : ''}`}
                   data-testid={`table-card-${table.label.toLowerCase().replace(/\s+/g, '-')}`}
                 >
                   <div className="h-1 w-full" style={{ backgroundColor: selectedTableId === table.id ? undefined : table.group?.color ?? (table.isActive ? '#e7e5e4' : '#fca5a5') }} />
                   {selectedTableId === table.id ? <div className="h-1 w-full bg-brand-500 -mt-1" /> : null}
-                  <div className="flex flex-1 flex-col p-4">
-                    <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-1 flex-col p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-[1rem] font-semibold leading-tight text-ink">{table.label}</p>
+                          <h3 className="break-words text-[1rem] font-bold leading-tight text-ink">{table.label}</h3>
                           <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-600">
                             <MapPinned className="h-3.5 w-3.5" />
                             <span className="truncate">{table.group?.name ?? table.area ?? 'Sin zona'}</span>
                           </span>
                         </div>
                         {compactNote ? (
-                          <p className="mt-1 line-clamp-1 text-[11px] leading-4 text-stone-500">{compactNote}</p>
+                          <p className="mt-1 break-words text-[12px] leading-4 text-stone-600">{compactNote}</p>
                         ) : null}
                       </div>
                       <Badge tone={visual.tone} className="mt-0.5 shrink-0 self-start px-2.5 py-1 text-[10px]">
@@ -549,8 +603,8 @@ export default function TablesPage() {
                       </Badge>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-2 gap-2.5">
-                      <div className="rounded-[1.05rem] border border-stone-200 bg-stone-50 px-3 py-2.5">
+                    <div className="mt-3 grid grid-cols-2 gap-2 border-y border-stone-100 py-2">
+                      <div className="min-w-0">
                         <div className="flex items-center gap-1.5 text-stone-500">
                           <Users className="h-4 w-4" />
                           <span className="text-[10px] font-semibold uppercase tracking-[0.12em]">Capacidad</span>
@@ -559,7 +613,7 @@ export default function TablesPage() {
                           {formatNumber(table.capacity)} personas
                         </p>
                       </div>
-                      <div className="rounded-[1.05rem] border border-stone-200 bg-stone-50 px-3 py-2.5">
+                      <div className="min-w-0">
                         <div className="flex items-center gap-1.5 text-stone-500">
                           <ReceiptText className="h-4 w-4" />
                           <span className="text-[10px] font-semibold uppercase tracking-[0.12em]">Comanda</span>
@@ -582,10 +636,10 @@ export default function TablesPage() {
                                 {getOrderTypeLabel(activeOrder.type)}
                               </span>
                             </div>
-                            <p className="mt-0.5 line-clamp-1 text-[11px] leading-4 text-stone-500">
+                            <p className="mt-0.5 break-words text-[12px] leading-4 text-stone-600">
                               {activeOrder.customerName ?? 'Cliente sin nombre'} · {translateOrderStatus(activeOrder.status)}
                             </p>
-                            <p className="mt-0.5 line-clamp-1 text-[11px] leading-4 text-stone-500">
+                            <p className="mt-0.5 break-words text-[12px] leading-4 text-stone-600">
                               Mesero: {waiterName ?? 'Sin asignar'}
                             </p>
                           </div>
@@ -594,7 +648,7 @@ export default function TablesPage() {
                         <div className="mt-2 flex-1 space-y-1.5">
                           {previewItems.map((item) => (
                             <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/80 bg-white px-2.5 py-1.5 text-[11px]">
-                              <span className="truncate text-stone-700">{item.product.name}</span>
+                              <span className="min-w-0 break-words text-stone-700">{item.product.name}</span>
                               <span className="shrink-0 font-semibold text-ink">x{formatNumber(item.quantity)}</span>
                             </div>
                           ))}
@@ -607,31 +661,31 @@ export default function TablesPage() {
                         <p className="numeric-tabular mt-2 whitespace-nowrap text-right text-[12px] font-semibold text-ink">{formatCurrency(activeOrder.subtotal)}</p>
                       </div>
                     ) : (
-                      <div className="mt-3 rounded-[1.1rem] border border-dashed border-stone-200 bg-stone-50/60 p-3 text-sm text-stone-500">
+                      <div className="mt-2 rounded-xl bg-stone-50 p-2.5 text-sm text-stone-500">
                         <div className="flex items-center gap-2.5 text-left">
                           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-stone-400 shadow-sm">
                             <UtensilsCrossed className="h-4.5 w-4.5" />
                           </div>
                           <div>
                             <p className="text-[12px] font-semibold text-stone-700">Sin comanda activa</p>
-                            <p className="mt-0.5 text-[11px] leading-4 text-stone-500">Lista para abrir servicio.</p>
+                            <p className="mt-0.5 text-[11px] leading-4 text-stone-500">{table.isActive && table.status !== 'OUT_OF_SERVICE' ? 'Lista para abrir servicio.' : 'No disponible para abrir servicio.'}</p>
                           </div>
                         </div>
                       </div>
                     )}
 
-                    <div className="mt-3 grid grid-cols-2 gap-2.5">
-                      <Button type="button" variant="secondary" size="sm" onClick={() => startEdit(table)} className="w-full">
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <Button type="button" variant="secondary" size="sm" aria-label={`Editar mesa ${table.label}`} onClick={() => startEdit(table)} className="h-11 w-full min-w-0 px-2">
                         Editar
                       </Button>
                       {table.isActive && table.status !== 'OUT_OF_SERVICE' ? (
-                        <Button asChild type="button" size="sm" className="w-full">
-                          <Link href={`/pos?tableId=${table.id}`}>
+                        <Button asChild type="button" size="sm" className="h-11 w-full min-w-0 whitespace-normal px-2 leading-4">
+                          <Link href={`/pos?tableId=${table.id}`} aria-label={`${activeOrder ? 'Retomar' : 'Abrir'} comanda de ${table.label}`}>
                             {activeOrder ? 'Retomar comanda' : 'Abrir comanda'}
                           </Link>
                         </Button>
                       ) : (
-                        <Button type="button" size="sm" className="w-full" disabled>
+                        <Button type="button" size="sm" className="h-11 w-full min-w-0 whitespace-normal px-2 leading-4" disabled>
                           {activeOrder ? 'Retomar comanda' : 'Abrir comanda'}
                         </Button>
                       )}
@@ -643,8 +697,9 @@ export default function TablesPage() {
           </div>
         </Card>
 
-        <Card className="xl:sticky xl:top-24">
-          <div className="rounded-[1.5rem] border border-brand-100 bg-brand-50/45 px-4 py-4">
+        <div ref={editorRef} id="table-editor" className="min-w-0 scroll-mt-24">
+        <Card>
+          <div className="rounded-2xl border border-brand-100 bg-gradient-to-br from-brand-50 via-white to-stone-50 p-3">
             <h2 className="text-[15px] font-extrabold text-ink">
               {selectedTable ? `Editar ${selectedTable.label}` : 'Registrar nueva mesa'}
             </h2>
@@ -654,7 +709,7 @@ export default function TablesPage() {
           </div>
 
           <form
-            className="mt-6 space-y-4"
+            className="mt-4 space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
               upsertTable.mutate();
@@ -663,7 +718,7 @@ export default function TablesPage() {
             <Field label="Nombre visible" required>
               <Input value={form.label} onChange={(event) => setForm((current) => ({ ...current, label: event.target.value }))} />
             </Field>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-2 gap-3">
               <Field label="Zona o área">
                 <Input value={form.area} onChange={(event) => setForm((current) => ({ ...current, area: event.target.value }))} />
               </Field>
@@ -693,7 +748,7 @@ export default function TablesPage() {
               </Select>
             </Field>
             <Field label="Notas internas" hint="Opcional. Útil para restricciones o referencias del salón.">
-              <Textarea value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} className="min-h-28" />
+              <Textarea value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} className="min-h-20" />
             </Field>
             <Button
               type="submit"
@@ -702,6 +757,9 @@ export default function TablesPage() {
             >
               {upsertTable.isPending ? 'Guardando mesa...' : selectedTable ? 'Guardar cambios de la mesa' : 'Crear mesa'}
             </Button>
+            {selectedTable ? (
+              <Button type="button" variant="ghost" className="w-full" onClick={() => { setSelectedTableId(null); setForm(defaultForm); }}>Cancelar edición</Button>
+            ) : null}
             {selectedTable ? (
               <Button
                 type="button"
@@ -717,11 +775,12 @@ export default function TablesPage() {
             ) : null}
           </form>
         </Card>
+        </div>
       </div>
 
-      <Card data-testid="admin-table-groups" className="p-0">
-        <div className="grid gap-0 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
-          <div className="border-b border-stone-200 p-6 xl:border-b-0 xl:border-r">
+      <Card id="table-groups" data-testid="admin-table-groups" className="min-w-0 scroll-mt-24 overflow-hidden p-0 md:p-0">
+        <div>
+          <div className="border-b border-stone-200 bg-gradient-to-r from-brand-50/60 via-white to-white p-4">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-[15px] font-extrabold text-ink">Grupos de mesas</h2>
@@ -732,7 +791,7 @@ export default function TablesPage() {
               <Badge tone="info">{activeGroups.length} activos</Badge>
             </div>
 
-            <div className="mt-5 grid gap-3 md:grid-cols-2">
+            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {tableGroups.isLoading ? (
                 Array.from({ length: 2 }).map((_, index) => <Skeleton key={index} className="h-32 rounded-[1.4rem]" />)
               ) : null}
@@ -754,14 +813,15 @@ export default function TablesPage() {
                     type="button"
                     data-testid={`table-group-${group.name.toLowerCase().replace(/\s+/g, '-')}`}
                     onClick={() => setSelectedGroupId(group.id)}
-                    className={`rounded-[1.4rem] border p-4 text-left transition border-l-[4px] ${
+                    aria-pressed={selectedGroup?.id === group.id}
+                    className={`min-w-0 rounded-2xl border p-3 text-left transition border-l-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                       selectedGroup?.id === group.id
                         ? 'border-brand-300 bg-brand-50/50 ring-1 ring-brand-200'
                         : 'border-stone-200 bg-white hover:border-brand-200'
                     }`}
                     style={{ borderLeftColor: selectedGroup?.id === group.id ? undefined : (group.color ?? undefined) }}
                   >
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate text-[15px] font-bold text-ink">{group.name}</p>
                         <p className="mt-1 truncate text-[12px] text-stone-500">{group.area ?? 'Sin área'}</p>
@@ -780,7 +840,7 @@ export default function TablesPage() {
                         <p className="mt-0.5 truncate font-semibold text-ink">{assignedWaiter?.fullName ?? 'Sin asignar'}</p>
                       </div>
                     </div>
-                    <p className="mt-3 line-clamp-2 text-[12px] leading-5 text-stone-500">
+                    <p className="mt-2 break-words text-[12px] leading-5 text-stone-600">
                       {group.tables.map((table) => table.label).join(', ') || 'Aún no tiene mesas.'}
                     </p>
                   </button>
@@ -789,21 +849,22 @@ export default function TablesPage() {
             </div>
           </div>
 
-          <div className="p-6" data-testid="admin-assign-waiter-to-group">
-            <div className="rounded-[1.4rem] border border-brand-100 bg-brand-50/45 p-4">
-              <h3 className="text-base font-semibold text-ink">Configurar responsable</h3>
+          <div className="grid items-start gap-4 p-3 sm:p-4 lg:grid-cols-2" data-testid="admin-assign-waiter-to-group">
+            <div className="lg:col-span-2">
+              <h3 className="text-base font-semibold text-ink">Administrar grupos y responsables</h3>
               <p className="mt-1 text-sm leading-5 text-stone-600">
                 Admin configura. Mesero opera solo sus mesas cuando hay asignaciones activas.
               </p>
             </div>
 
             <form
-              className="mt-5 space-y-4"
+              className="min-w-0 space-y-3 rounded-2xl border border-stone-200 p-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 createGroup.mutate();
               }}
             >
+              <h4 className="text-sm font-bold text-ink">Crear grupo</h4>
               <Field label="Nombre del grupo" required>
                 <Input
                   value={groupForm.name}
@@ -830,7 +891,8 @@ export default function TablesPage() {
               </Button>
             </form>
 
-            <div className="mt-6 space-y-4 border-t border-stone-200 pt-5">
+            <div className="min-w-0 space-y-3 rounded-2xl border border-stone-200 p-4">
+              <h4 className="text-sm font-bold text-ink">Asignar responsable al grupo</h4>
               <Field label="Grupo">
                 <Select value={selectedGroup?.id ?? ''} onChange={(event) => setSelectedGroupId(event.target.value)}>
                   {activeGroups.map((group) => (
@@ -866,7 +928,7 @@ export default function TablesPage() {
 
             {selectedGroup ? (
               <form
-                className="mt-6 space-y-4 border-t border-stone-200 pt-5"
+                className="min-w-0 space-y-3 rounded-2xl border border-brand-200 bg-brand-50/20 p-4"
                 data-testid="admin-edit-table-group"
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -997,7 +1059,7 @@ export default function TablesPage() {
             ) : null}
 
             {selectedGroup ? (
-              <div className="mt-6 space-y-3 border-t border-stone-200 pt-5" data-testid="admin-direct-table-assignment">
+              <div className="min-w-0 space-y-3 rounded-2xl border border-stone-200 p-4" data-testid="admin-direct-table-assignment">
                 <div>
                   <h3 className="text-base font-semibold text-ink">Asignación directa</h3>
                   <p className="mt-1 text-sm leading-5 text-stone-600">
@@ -1020,6 +1082,7 @@ export default function TablesPage() {
                         </div>
                         <Select
                           className="mt-2"
+                          aria-label={`Asignar mesero a ${table.label}`}
                           value={directAssignment?.waiterId ?? ''}
                           onChange={(event) => {
                             if (event.target.value) {

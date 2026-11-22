@@ -4,12 +4,14 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
+import { Search } from 'lucide-react';
 import { formatDateTime } from '@/lib/format';
 import { formatMoney as formatCurrency } from '@/lib/money-format';
-import { getOperationalOrderDisplayCode } from '@/lib/order-display';
 import type { KitchenTvOrder } from '@/features/kitchen/kitchen-queue';
 import { getOrderTypeVisual, orderStatusLabels } from './pos.helpers';
-import type { ActiveOrder, OrderStatus } from './pos.types';
+import type { ActiveOrder, OrderStatus, PosPendingServiceOrder } from './pos.types';
+import { filterPosOrders, getPosOrderCustomerLine, getPosOrderOperatorPresentation } from './pos-order-presentation';
 
 const sofiaPaymentStatusLabels: Record<string, string> = {
   UNSELECTED: 'Pago sin seleccionar',
@@ -43,24 +45,32 @@ export function PosActiveOrdersPanel({
   activeOrderId,
   onSelectOrder,
   pendingServiceOrders = [],
+  pendingOrderDetails = [],
   onSelectPaidOrder,
   serviceQueueUnavailable = false,
+  search = '',
+  onSearchChange,
 }: {
   orders: ActiveOrder[] | undefined;
   isLoading: boolean;
   activeOrderId: string | null;
   onSelectOrder: (order: ActiveOrder) => void;
   pendingServiceOrders?: KitchenTvOrder[];
+  pendingOrderDetails?: PosPendingServiceOrder[];
   onSelectPaidOrder?: (orderId: string) => void;
   serviceQueueUnavailable?: boolean;
+  search?: string;
+  onSearchChange?: (value: string) => void;
 }) {
   const seen = new Set(orders?.map(order => order.id));
-  const paidOrders = pendingServiceOrders.filter(order => {
+  const allPaidOrders = [...pendingOrderDetails, ...pendingServiceOrders].filter(order => {
     if (order.status !== 'PAID' || order.servedAt || seen.has(order.id)) return false;
     seen.add(order.id);
     return true;
   });
-  const count = (orders?.length ?? 0) + paidOrders.length;
+  const visibleOrders = filterPosOrders(orders, search);
+  const paidOrders = filterPosOrders(allPaidOrders, search);
+  const count = visibleOrders.length + paidOrders.length;
   return (
     <Card data-testid="pos-open-orders">
       <div className="flex items-center justify-between gap-3">
@@ -73,6 +83,15 @@ export function PosActiveOrdersPanel({
           </p>
         </div>
         <Badge tone="default">{count}</Badge>
+      </div>
+      <div className="mt-4 space-y-2">
+        <label htmlFor="pos-order-search" className="text-[12px] font-bold text-ink">Buscar comanda</label>
+        <div className="relative">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+          <Input id="pos-order-search" data-testid="pos-order-search" type="search" autoComplete="off"
+            placeholder="Mesa, cliente o numero de comanda" value={search}
+            onChange={event => onSearchChange?.(event.target.value)} className="h-12 pl-10" />
+        </div>
       </div>
       {serviceQueueUnavailable ? <p role="alert" className="mt-3 text-sm font-semibold text-danger">
         No se pudo actualizar el estado de entrega de las comandas pagadas. Verifica la comanda antes de servir.
@@ -89,23 +108,22 @@ export function PosActiveOrdersPanel({
           {!isLoading && count === 0 ? (
             <div className="lg:col-span-2">
               <EmptyState
-                title="No hay pedidos abiertos ahora."
-                description="Aquí aparecerán para retomarlas o cobrarlas."
+                title={search.trim() ? 'No hay comandas que coincidan.' : 'No hay pedidos abiertos ahora.'}
+                description={search.trim() ? 'Busca por mesa, cliente o numero de comanda.' : 'Aquí aparecerán para retomarlas o cobrarlas.'}
               />
             </div>
           ) : null}
 
-          {orders?.map((order) => (
+          {visibleOrders.map((order) => (
             (() => {
-              const waiterName = order.waiterNameSnapshot ?? order.assignedWaiter?.fullName ?? null;
               const isSofiaOrder =
                 order.whatsappDeliveryOrder?.source === 'WHATSAPP_SOFIA' ||
                 order.whatsappDeliveryOrder?.createdByAgentNameSnapshot === 'Sofía';
               return (
+            <div key={order.id} className="relative min-w-0">
             <button
-              key={order.id}
               type="button"
-              className={`flex min-h-[9.5rem] min-w-0 flex-col rounded-[1.5rem] border p-4 text-left transition ${
+              className={`flex min-h-[9.5rem] w-full min-w-0 flex-col rounded-[1.5rem] border p-4 text-left transition  ${
                 activeOrderId === order.id
                   ? isSofiaOrder
                     ? 'border-violet-400 bg-violet-50 shadow-[0_8px_24px_rgba(124,58,237,0.12)]'
@@ -120,7 +138,9 @@ export function PosActiveOrdersPanel({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate text-[15px] font-bold text-ink">{getOperationalOrderDisplayCode(order.type)}</p>
+                    <span className={getOrderTypeVisual(order.type).pillClass}>
+                      {getOrderTypeVisual(order.type).label}
+                    </span>
                     {isSofiaOrder ? (
                       <span
                         className="rounded-full border border-violet-200 bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-violet-800"
@@ -129,22 +149,15 @@ export function PosActiveOrdersPanel({
                         Sofía
                       </span>
                     ) : null}
-                    <span className={getOrderTypeVisual(order.type).pillClass}>
-                      {getOrderTypeVisual(order.type).label}
-                    </span>
                   </div>
                   <p className="mt-1 truncate text-[13px] font-bold text-ink">
                     {order.type === 'DINE_IN'
                       ? (order.customerName ? `${order.table?.label ?? 'Mesa'} · ${order.customerName}` : order.table?.label ?? 'Mesa sin asignar')
-                      : order.type === 'DELIVERY'
-                        ? order.customerName ?? order.deliveryReference ?? 'Domicilio'
-                        : order.customerName ?? 'Mostrador'}
+                      : getPosOrderCustomerLine(order)}
                   </p>
-                  {order.type === 'DINE_IN' ? (
-                    <p className="mt-1 truncate text-[11px] font-semibold text-stone-500">
-                      Mesero: {waiterName ?? 'Sin asignar'}
-                    </p>
-                  ) : null}
+                  <p className="mt-1 truncate text-[11px] font-semibold text-stone-500">
+                    {getPosOrderOperatorPresentation(order).text}
+                  </p>
                   {isSofiaOrder ? (
                     <p className="mt-1 truncate text-[11px] font-semibold text-violet-700" data-testid="pos-sofia-order-origin">
                       Origen: Sofía · {sofiaPaymentSummary(order)}
@@ -163,29 +176,43 @@ export function PosActiveOrdersPanel({
                 <span className="numeric-tabular text-[15px] font-bold text-ink">{formatCurrency(order.subtotal)}</span>
               </div>
             </button>
+
+            </div>
               );
             })()
           ))}
           {paidOrders.map(order => (
-            <button key={order.id} type="button" onClick={() => onSelectPaidOrder?.(order.id)}
+            <div key={order.id} className="relative min-w-0">
+            <button type="button" onClick={() => onSelectPaidOrder?.(order.id)}
               disabled={!onSelectPaidOrder}
               data-testid={`order-card-${order.number.toLowerCase()}`}
               aria-pressed={activeOrderId === order.id}
-              className={`flex min-h-[9.5rem] min-w-0 flex-col rounded-[1.5rem] border p-4 text-left transition ${
+              className={`flex min-h-[9.5rem] w-full min-w-0 flex-col rounded-[1.5rem] border p-4 text-left transition  ${
                 activeOrderId === order.id
                   ? 'border-brand-400 bg-brand-50 shadow-[0_8px_24px_rgba(255,159,28,0.12)]'
                   : 'border-stone-200 bg-white hover:border-brand-300 hover:shadow-soft'
               }`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-[15px] font-bold text-ink">{order.number}</p>
                   <span className={getOrderTypeVisual(order.type).pillClass}>{getOrderTypeVisual(order.type).label}</span>
                   {order.table ? <p className="mt-1 text-[13px] font-bold text-ink">{order.table.label}</p> : null}
+                  <p className="mt-1 truncate text-[13px] font-bold text-ink">{getPosOrderCustomerLine(order)}</p>
+                  <p className="mt-1 truncate text-[11px] font-semibold text-stone-500">{getPosOrderOperatorPresentation(order).text}</p>
+                  {order.items.length > 0 ? (
+                    <p className="mt-2 line-clamp-2 text-[12px] text-stone-600">
+                      {order.items.map(item => `${item.quantity} × ${item.product.name}`).join(' · ')}
+                    </p>
+                  ) : null}
                 </div>
                 <Badge tone="success">Pagada</Badge>
               </div>
-              <p className="mt-auto pt-4 text-[12px] text-stone-500">Pendiente de servir</p>
+              <div className="mt-auto space-y-1 pt-4 text-[12px] text-stone-500">
+                <p>{formatDateTime(order.updatedAt)}</p>
+                <p>Pendiente de servir</p>
+              </div>
             </button>
+
+            </div>
           ))}
         </div>
       </div>

@@ -23,6 +23,7 @@ function buttonView({ request, onServed, disabled = false,
   const states = [];
   const calls = [];
   const invalidations = [];
+  const notices = [];
   const queryClient = { invalidateQueries: async ({ queryKey }) => { invalidations.push(queryKey); } };
   const hooks = {
     useState: (initial) => {
@@ -47,6 +48,10 @@ function buttonView({ request, onServed, disabled = false,
     vm.runInThisContext(`(function(require,module,exports){${source}\n})`, { filename })((dependency) => {
       if (dependency === 'react') return hooks;
       if (dependency === '@tanstack/react-query') return { useQueryClient: () => queryClient };
+      if (dependency === 'sonner') return { toast: {
+        info: message => notices.push({ tone: 'info', message }),
+        warning: message => notices.push({ tone: 'warning', message }),
+      } };
       if (dependency === '@/components/ui/button') return { Button: 'button' };
       if (dependency === '@/features/auth/auth-provider') return { useAuth: () => ({ user, loading }) };
       if (dependency === '@/lib/api') return { apiFetch: async (url, init) => {
@@ -61,7 +66,7 @@ function buttonView({ request, onServed, disabled = false,
   const { ServeOrderButton } = load('ServeOrderButton.tsx');
   const props = { orderId: 'order/1', expectedRevision: 4, disabled, onServed };
   const render = () => { index = 0; return ServeOrderButton(props); };
-  return { calls, invalidations, props, render,
+  return { calls, invalidations, notices, props, render,
     button: () => elements(render(), (node) => node.type === 'button')[0],
     alerts: () => elements(render(), (node) => node.props?.role === 'alert').map(textOf),
   };
@@ -154,4 +159,36 @@ test('a failed consumer refresh after successful POST does not offer a duplicate
   assert.match(view.alerts().join(' '), /servida.*actualiza|servida.*recarga/i);
   await view.button().props.onClick();
   assert.equal(view.calls.length, 1);
+});
+
+
+test('one SERVIDA gesture never describes a queued or blocked WhatsApp notice as sent', async () => {
+  const queued = buttonView({ request: async () => ({
+    id: 'order/1', revision: 5, status: 'SERVED', servedAt: new Date().toISOString(),
+    alreadyServed: false, notification: { status: 'APPROVAL_PENDING', sent: false },
+  }) });
+  await queued.button().props.onClick();
+  assert.equal(queued.notices.length, 1);
+  assert.equal(queued.notices[0].tone, 'info');
+  assert.match(queued.notices[0].message, /aún no se ha enviado/);
+
+  const missing = buttonView({ request: async () => ({
+    id: 'order/1', revision: 5, status: 'SERVED', servedAt: new Date().toISOString(),
+    alreadyServed: false, notification: { status: 'NOT_REGISTERED', sent: false },
+  }) });
+  await missing.button().props.onClick();
+  assert.equal(missing.notices.length, 1);
+  assert.equal(missing.notices[0].tone, 'warning');
+  assert.match(missing.notices[0].message, /no se envió/);
+});
+
+test('serving remains one click without extra WhatsApp dialog or approval button', async () => {
+  const view = buttonView({ request: async () => ({
+    id: 'order/1', revision: 5, status: 'SERVED', servedAt: new Date().toISOString(),
+    alreadyServed: false, notification: { status: 'DISABLED', sent: false },
+  }) });
+  await view.button().props.onClick();
+  assert.equal(view.calls.length, 1);
+  assert.equal(view.notices.length, 0);
+  assert.deepEqual(view.alerts(), []);
 });

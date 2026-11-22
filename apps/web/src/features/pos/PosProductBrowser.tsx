@@ -21,6 +21,7 @@ type PosProductBrowserProps = {
   onSearchChange: (value: string) => void;
   onCategoryFilterChange: (value: string) => void;
   onAddToCart: (product: Product) => void;
+  availabilityByProductId?: Record<string, boolean>;
 };
 
 export function PosProductBrowser({
@@ -32,6 +33,7 @@ export function PosProductBrowser({
   onSearchChange,
   onCategoryFilterChange,
   onAddToCart,
+  availabilityByProductId,
 }: PosProductBrowserProps) {
   return (
     <Card className="overflow-hidden p-0">
@@ -78,6 +80,7 @@ export function PosProductBrowser({
         products={filteredProducts}
         isLoading={isLoading}
         onAddToCart={onAddToCart}
+        availabilityByProductId={availabilityByProductId}
       />
     </Card>
   );

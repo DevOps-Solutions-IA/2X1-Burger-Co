@@ -39,6 +39,7 @@ import { apiFetch } from '@/lib/api';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format';
 import { formatReceiptNumber } from '@/lib/receipt-number';
 import { openSaleReceiptPdf } from '@/lib/sale-receipt-preview';
+import { presentPaymentMethods } from '../../../features/pos/payment-method-presentation';
 
 const denominations = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
 const manualMovementOptions = [
@@ -327,17 +328,21 @@ export default function CashPage() {
   const operationalResult = Number(cashDailySummary.data?.operationalResult ?? dailySummary.data?.metrics?.netProfit ?? 0);
   const cashExpenses = Number(expensesByMethod.cash ?? 0);
   const cashPurchases = Number(purchasesByMethod.cash ?? 0);
-  const digitalExpenses = ['nequi', 'daviplata', 'transfer', 'card', 'other'].reduce(
+  const digitalExpenses = ['nequi', 'bold', 'transfer', 'daviplata', 'card', 'other'].reduce(
     (sum, method) => sum + Number(expensesByMethod[method] ?? 0),
     0,
   );
-  const digitalPurchases = ['nequi', 'daviplata', 'transfer', 'card', 'other'].reduce(
+  const digitalPurchases = ['nequi', 'bold', 'transfer', 'daviplata', 'card', 'other'].reduce(
     (sum, method) => sum + Number(purchasesByMethod[method] ?? 0),
     0,
   );
-  const paymentBreakdown = Object.entries(salesByMethod).map(([method, total]) => ({
-    paymentMethod: enterpriseMethodLabels[method] ?? method,
-    total: Number(total ?? 0),
+  const paymentBreakdown = presentPaymentMethods(Object.keys(salesByMethod).map((method) => ({
+    id: method,
+    code: method,
+    name: enterpriseMethodLabels[method] ?? method,
+  }))).map((method) => ({
+    paymentMethod: method.label,
+    total: Number(salesByMethod[method.code] ?? 0),
   }));
   const rankedPaymentMethods = [...paymentBreakdown]
     .map((item) => ({ ...item, totalValue: Number(item.total ?? 0) }))
@@ -1515,6 +1520,7 @@ function translatePaymentMethod(method: string) {
   const labels: Record<string, string> = {
     CASH: 'Efectivo',
     NEQUI: 'Nequi',
+    BOLD: 'Bold',
     DAVIPLATA: 'Daviplata',
     TRANSFER: 'Transferencia',
     BANK_TRANSFER: 'Transferencia',

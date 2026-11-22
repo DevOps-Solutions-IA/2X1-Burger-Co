@@ -60,7 +60,7 @@ export function CreateCampaignForm({ onCreated }: { onCreated?: () => void }) {
         </div>
       </div>
       <p className="mt-2.5 text-[12.5px] leading-5.5 text-stone-600">
-        La campaña se crea en estado borrador. El envío real de WhatsApp está siempre bloqueado por diseño en todo el sistema.
+        Guarda un borrador para revisarlo con el equipo. El envío de campañas sigue bloqueado.
       </p>
 
       <form className="mt-4 space-y-4" onSubmit={handleSubmit}>
@@ -69,6 +69,7 @@ export function CreateCampaignForm({ onCreated }: { onCreated?: () => void }) {
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="Ej. Reactivación clientes inactivos"
+            maxLength={160}
             data-testid="sofia-crm-campaigns-input-name"
           />
         </Field>
@@ -88,12 +89,13 @@ export function CreateCampaignForm({ onCreated }: { onCreated?: () => void }) {
           </Select>
         </Field>
 
-        <Field label="Plantilla de mensaje" required hint="Este texto queda registrado como intento de envío; nunca se despacha realmente.">
+        <Field label="Mensaje del borrador" required hint="Se guarda para revisión. No se envía al cliente.">
           <Textarea
             value={messageTemplate}
             onChange={(event) => setMessageTemplate(event.target.value)}
             placeholder="Ej. Hola {{nombre}}, tenemos una promoción especial para ti…"
             rows={4}
+            maxLength={4000}
             data-testid="sofia-crm-campaigns-textarea-template"
           />
         </Field>

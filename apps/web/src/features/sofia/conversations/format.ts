@@ -4,7 +4,7 @@ import type { SofiaConversationsInbox, SofiaInboxConversation } from '@/features
 export type ConversationScopeKey = keyof Pick<SofiaConversationsInbox, 'real' | 'internalValidation' | 'sandbox' | 'historical'>;
 
 export const CONVERSATION_SCOPE_GROUPS: { key: ConversationScopeKey; label: string; hint: string }[] = [
-  { key: 'real', label: 'Real', hint: 'Canal WhatsApp receive-only en producción supervisada' },
+  { key: 'real', label: 'Real', hint: 'Conversaciones clasificadas como reales por el servidor' },
   { key: 'internalValidation', label: 'Validación interna', hint: 'Pruebas controladas del equipo' },
   { key: 'sandbox', label: 'Sandbox', hint: 'Simulación — no es evidencia real' },
   { key: 'historical', label: 'Histórico', hint: 'Conversaciones archivadas' },
@@ -18,7 +18,7 @@ export const CONVERSATION_SIGNAL_LABEL: Record<ConversationSignalKey, string> = 
   unknownProduct: 'Producto desconocido',
   aiSuggestion: 'Sugerencia IA',
   blocked: 'Bloqueada',
-  allowlistPending: 'Allowlist pendiente',
+  allowlistPending: 'Autorización de contacto pendiente',
   pendingReview: 'Pendiente de revisión',
 };
 
@@ -78,10 +78,51 @@ export function findConversationById(inbox: SofiaConversationsInbox, id: string 
 
 export function firstConversationId(inbox: SofiaConversationsInbox): string | null {
   for (const group of CONVERSATION_SCOPE_GROUPS) {
+    if (inbox[group.key].hiddenByDefault) continue;
     const first = inbox[group.key].conversations[0];
     if (first) return first.id;
   }
   return null;
+}
+
+const OPERATIONAL_LABELS: Record<string, string> = {
+  ACTIVE: 'Activa', SOFIA_ACTIVE: 'Seguimiento de Sofía', HUMAN_REQUIRED: 'Requiere atención humana',
+  HUMAN_TAKEN: 'En atención humana', SOFIA_PAUSED: 'Sofía pausada', RESOLVED: 'Resuelta', ARCHIVED: 'Archivada',
+  RECEIVED: 'Recibido', PROCESSED: 'Procesado', SENT: 'Enviado', FAILED: 'Fallido', BLOCKED: 'Bloqueado',
+  PENDING: 'Pendiente', QUEUED: 'En espera', SUGGESTED: 'Sugerencia', DRAFT_ONLY: 'Borrador interno',
+  APPROVAL_PENDING: 'Pendiente de aprobación', BLOCKED_REAL_SEND_DISABLED: 'Envío bloqueado',
+};
+
+export function operationalLabel(value: string, fallback = 'Sin clasificación disponible'): string {
+  return OPERATIONAL_LABELS[value] ?? fallback;
+}
+
+export function channelLabel(provider: string, mode: string): string {
+  const providers: Record<string, string> = { qr_gateway: 'WhatsApp QR', baileys: 'WhatsApp QR',
+    hermes: 'WhatsApp Hermes', mock: 'Simulador' };
+  const modes: Record<string, string> = { receive_only: 'Solo recepción', supervised: 'Supervisado',
+    manual: 'Manual', mock: 'Simulación', disabled: 'Desactivado', dry_run: 'Evaluación sin envío', auto_safe: 'Automático supervisado' };
+  return `${providers[provider] ?? 'Proveedor sin clasificar'} · ${modes[mode] ?? 'Modo sin clasificar'}`;
+}
+
+export function scopeLabel(scope: SofiaInboxConversation['scope']): string {
+  return { real: 'Real', internal_validation: 'Validación interna', sandbox: 'Sandbox · Simulación', historical: 'Histórico' }[scope];
+}
+
+export function recommendation(conversation: SofiaInboxConversation): string {
+  if (conversation.scope === 'sandbox') return 'Revisa esta simulación por separado de la operación real.';
+  if (conversation.scope === 'historical') return 'Consulta esta conversación como evidencia histórica.';
+  if (conversation.signals.blocked) return 'Revisa el bloqueo antes de continuar la atención.';
+  if (conversation.signals.paymentSensitive) return 'Deriva la consulta al responsable de pagos. Esta vista no confirma cobros.';
+  if (conversation.signals.unknownProduct) return 'Consulta el catálogo validado antes de orientar al cliente.';
+  if (conversation.signals.humanRequired) return 'Coordina la atención con el equipo responsable.';
+  if (conversation.signals.allowlistPending) return 'Verifica la autorización del contacto antes de procesar su solicitud.';
+  if (conversation.signals.aiSuggestion) return 'Revisa la sugerencia de Sofía. No se enviará desde esta vista.';
+  return 'Consulta los mensajes recibidos y sus señales. Esta vista no envía respuestas.';
+}
+
+export function reasonLabel(label: string): string {
+  return /^[A-Z0-9_:-]+$/.test(label) ? operationalLabel(label, 'Requiere revisión del equipo') : label;
 }
 
 /** Iniciales para el avatar circular de la lista de conversaciones. */

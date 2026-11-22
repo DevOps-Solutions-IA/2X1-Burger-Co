@@ -16,7 +16,7 @@ export default function SofiaCrmSegmentsPage() {
         <PageHeader
           eyebrow="CRM"
           title="Segmentos"
-          description="Segmentos de clientes del CRM, con su membresía y campañas asociadas. El envío real de campañas permanece bloqueado por diseño."
+          description="Organiza grupos de clientes y consulta sus campañas asociadas."
           actions={
             <Button
               type="button"

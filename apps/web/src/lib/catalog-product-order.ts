@@ -1,0 +1,55 @@
+type CatalogProduct = {
+  name: string;
+  code: string;
+  id: string;
+};
+
+function normalizeCatalogKey(value: string): string {
+  return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/\u00d7/g, 'x').replace(/[^a-z0-9]/g, '');
+}
+
+// Exact normalized aliases avoid treating Combo 10 or an add-on as Combo 1.
+const presentationAliases = [
+  ['combo2x1', 'hamb2x1', 'hamburguesa2x1'],
+  // Existing doubles share display priority only, not recipe/content equivalence.
+  ['dobletodo', 'hamburguesadoble', 'doblecarne'],
+  ['maxyfamily', 'maxifamily'],
+  ['combo1'],
+  ['sencilla', 'hamburguesasencilla', 'hamburgesasaencilla'],
+] as const;
+
+function presentationRank(product: Pick<CatalogProduct, 'name' | 'code'>): number {
+  for (const value of [product.name, product.code]) {
+    const key = normalizeCatalogKey(value);
+    const rank = presentationAliases.findIndex(aliases => aliases.some(alias => alias === key));
+    if (rank !== -1) return rank;
+  }
+  return presentationAliases.length;
+}
+
+export function commercialProductName(product: Pick<CatalogProduct, 'name' | 'code'>): string {
+  const labels = ['COMBO 2X1', 'DOBLE TODO', 'MAXY FAMILY', 'COMBO 1'];
+  return labels[presentationRank(product)] ?? product.name;
+}
+
+function compareKey(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/** Presentation only: preserve objects, filter membership and the caller's array. */
+export function sortCatalogProducts<T extends CatalogProduct>(products: readonly T[]): T[] {
+  return products.map((product, index) => ({
+    product,
+    index,
+    rank: presentationRank(product),
+    name: normalizeCatalogKey(product.name),
+    code: normalizeCatalogKey(product.code),
+  })).sort((left, right) =>
+    left.rank - right.rank ||
+    compareKey(left.name, right.name) ||
+    compareKey(left.code, right.code) ||
+    compareKey(left.product.id, right.product.id) ||
+    left.index - right.index,
+  ).map(({ product }) => product);
+}

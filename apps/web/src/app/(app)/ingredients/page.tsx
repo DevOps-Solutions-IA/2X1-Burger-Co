@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
 import { formatCurrency, formatNumber, matchesSearch } from '@/lib/format';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { PackageConversionEditor } from './package-conversion-editor';
 
 type Ingredient = {
   id: string;
@@ -340,7 +341,7 @@ export default function IngredientsPage() {
             <div className="md:col-span-2 pt-1">
               <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-stone-600">Inventario</p>
             </div>
-            <Field label="Stock actual">
+            <Field label="Stock actual" hint="Todo cambio genera un movimiento auditado en el Kardex.">
               <Input type="number" value={form.currentStock} onChange={(event) => setForm((current) => ({ ...current, currentStock: event.target.value }))} />
             </Field>
             <Field label="Stock mínimo">
@@ -397,6 +398,7 @@ export default function IngredientsPage() {
           </form>
         </Card>
       </div>
+      {selectedIngredient ? <PackageConversionEditor key={selectedIngredient.id} ingredientId={selectedIngredient.id} ingredientName={selectedIngredient.name} unitName={selectedIngredient.unit.name} /> : null}
       {confirmDelete ? (
         <ConfirmDialog
           open
