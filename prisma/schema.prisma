@@ -665,6 +665,7 @@ model Product {
   salePrice     Decimal             @db.Decimal(10, 2)
   costPrice     Decimal?            @db.Decimal(10, 2)
   trackStock    Boolean             @default(true)
+  requiresBundle Boolean            @default(false)
   currentStock  Decimal             @default(0) @db.Decimal(10, 3)
   stockMin      Decimal?            @db.Decimal(10, 3)
   isActive      Boolean             @default(true)
@@ -678,6 +679,9 @@ model Product {
   orderItems    OrderTicketItem[]
   movements     InventoryMovement[]
   stockCounts   StockCountItem[]
+  bundleVersions ProductBundleVersion[] @relation("BundleParent")
+  bundleChildComponents ProductBundleComponent[] @relation("BundleChild")
+  saleInventoryDebits SaleInventoryDebit[]
 
   @@index([currentStock])
   @@index([categoryId])
@@ -705,6 +709,8 @@ model Ingredient {
   recipeItems   RecipeItem[]
   movements     InventoryMovement[]
   stockCounts   StockCountItem[]
+  saleInventoryDebits SaleInventoryDebit[]
+  packageConversions IngredientPackageConversion[]
 
   @@index([isActive])
   @@map("ingredients")
@@ -783,6 +789,8 @@ model PurchaseItem {
   totalCost    Decimal     @db.Decimal(12, 2)
   expirationAt DateTime?
   lotNumber    String?
+  presentationCode String?
+  stockQuantity Decimal? @db.Decimal(10,3)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   purchase     Purchase    @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
@@ -815,6 +823,8 @@ model InventoryMovement {
   @@index([ingredientId])
   @@index([productId])
   @@index([occurredAt])
+  inventoryDebit SaleInventoryDebit?
+  inventoryReversal SaleInventoryReversal?
   @@map("inventory_movements")
 }
 
@@ -853,6 +863,7 @@ model Sale {
   items                      SaleItem[]
   payments                   SalePayment[]
   conversion                 SaleConversion?
+  inventoryDebits            SaleInventoryDebit[]
 
   @@index([soldAt])
   @@index([channel])
@@ -891,8 +902,12 @@ model SaleItem {
   createdAt     DateTime @default(now())
   sale          Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
   product       Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  bundleVersionId String?
+  bundleVersion ProductBundleVersion? @relation(fields: [bundleVersionId], references: [id], onDelete: Restrict)
+  inventoryDebits SaleInventoryDebit[]
 
   @@index([productId])
+  @@index([bundleVersionId])
   @@map("sale_items")
 }
 
@@ -2765,4 +2780,85 @@ model Setting {
   updatedAt   DateTime @updatedAt
 
   @@map("settings")
+}
+
+// === PHASE 2: Additive, immutable bundle versions and sale-level stock evidence ===
+
+model ProductBundleVersion {
+  id String @id @default(cuid())
+  productId String
+  version Int
+  isActive Boolean @default(true)
+  contentHash String
+  createdById String?
+  createdAt DateTime @default(now())
+  product Product @relation("BundleParent",fields:[productId],references:[id],onDelete:Restrict)
+  components ProductBundleComponent[]
+  saleItems SaleItem[]
+
+  @@unique([productId,version])
+  @@index([productId,isActive])
+  @@map("product_bundle_versions")
+}
+
+model ProductBundleComponent {
+  id String @id @default(cuid())
+  bundleVersionId String
+  productId String
+  quantity Decimal @db.Decimal(10,3)
+  version ProductBundleVersion @relation(fields:[bundleVersionId],references:[id],onDelete:Restrict)
+  product Product @relation("BundleChild",fields:[productId],references:[id],onDelete:Restrict)
+
+  @@unique([bundleVersionId,productId])
+  @@index([productId])
+  @@map("product_bundle_components")
+}
+
+model SaleInventoryDebit {
+  id String @id @default(cuid())
+  saleId String
+  saleItemId String
+  inventoryMovementId String @unique
+  ingredientId String?
+  productId String?
+  quantity Decimal @db.Decimal(10,3)
+  occurredAt DateTime @default(now())
+  sale Sale @relation(fields:[saleId],references:[id],onDelete:Restrict)
+  saleItem SaleItem @relation(fields:[saleItemId],references:[id],onDelete:Restrict)
+  movement InventoryMovement @relation(fields:[inventoryMovementId],references:[id],onDelete:Restrict)
+  ingredient Ingredient? @relation(fields:[ingredientId],references:[id],onDelete:Restrict)
+  product Product? @relation(fields:[productId],references:[id],onDelete:Restrict)
+  reversal SaleInventoryReversal?
+
+  @@index([saleId])
+  @@index([saleItemId])
+  @@index([ingredientId])
+  @@index([productId])
+  @@map("sale_inventory_debits")
+}
+
+model SaleInventoryReversal {
+  id String @id @default(cuid())
+  debitId String @unique
+  inventoryMovementId String @unique
+  reason String
+  actorId String?
+  createdAt DateTime @default(now())
+  debit SaleInventoryDebit @relation(fields:[debitId],references:[id],onDelete:Restrict)
+  movement InventoryMovement @relation(fields:[inventoryMovementId],references:[id],onDelete:Restrict)
+
+  @@map("sale_inventory_reversals")
+}
+
+model IngredientPackageConversion {
+  id String @id @default(cuid())
+  ingredientId String
+  presentationCode String
+  unitsPerPackage Decimal @db.Decimal(10,3)
+  isVerified Boolean @default(false)
+  createdAt DateTime @default(now())
+  ingredient Ingredient @relation(fields:[ingredientId],references:[id],onDelete:Restrict)
+
+  @@unique([ingredientId,presentationCode])
+  @@map("ingredient_package_conversions")
 }
