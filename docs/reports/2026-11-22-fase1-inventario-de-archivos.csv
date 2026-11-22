@@ -1,0 +1,482 @@
+path,status,phase_group,size_bytes,sha256,review_flag
+apps/api/package.json,MODIFIED,F1/F5 dependencies and release config,2017,b27b4682247964b753a43ef59b33b9b6d28773e7869b3f5ee33b5e9406b1b7db,
+apps/api/scripts/reconcile-google-budget.ts,NEW,F3/F4 API other,3177,2cd28ac63a90885f398f974f32e6d18880fd72e6ff590f8af0a3f7e8f6afcf72,VERIFY_DB_ENV_GUARD
+apps/api/src/app.module.ts,MODIFIED,F3/F4 API other,3654,a5e8d57c59981cf5f246811fe7175f2a6e09a1df063240bbb0866e1170803c61,
+apps/api/src/application/catalog-availability.controller.spec.ts,NEW,F3/F4 API other,2771,cb75a93bb7b0fba74a3030591d62604a4267bb329e6c67a78b1594c8e16140cc,TEST_FIXTURE
+apps/api/src/application/catalog-availability.controller.ts,NEW,F3/F4 API other,3027,45fe92ec1c24af5ed36fbcbfa44b4a6fbb5010c4d5aecaf99738e2eefafa4bc0,
+apps/api/src/application/contracts/sofia-domain-contracts.ts,MODIFIED,F3/F4 API other,7159,d55efffd0a9ad569e3ed39baa942aedb80c21eb33402700ddb516c4ccb66199d,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/application/domain-contracts.module.ts,MODIFIED,F3/F4 API other,2122,c7e073e4a490a7b3642b655a72e05de556e12aecac42bc8a061a02bc594e509d,
+apps/api/src/application/domain-contracts.spec.ts,MODIFIED,F3/F4 API other,13271,687bd23818fb9a5dbcaaf3f585e91ed8e6dac2f00188ee794d5f603fbcd2fef8,TEST_FIXTURE
+apps/api/src/delivery/delivery-location.provider-selection.spec.ts,NEW,F3/F4 API other,3891,099ea75f8cdf4a5798b5ec5c7118fe3ab0eb34cbd86ded1a7c4a6669423d6510,TEST_FIXTURE
+apps/api/src/delivery/delivery-location.service.spec.ts,MODIFIED,F3/F4 API other,5902,7b662c5155b3810af8cf2f97e629d5153d19211571bfdac9770e3e5993d6baed,TEST_FIXTURE
+apps/api/src/delivery/delivery-location.service.ts,MODIFIED,F3/F4 API other,17316,684d6020910bf2023dc9d60aab327a007b5eef5ed96b05cf66f372256ab79196,
+apps/api/src/delivery/delivery.module.ts,MODIFIED,F3/F4 API other,1308,a2950ff058b0ea57bb7eddfe82db76f277171a33ec730f00dd099320364b57ab,
+apps/api/src/delivery/providers/delivery-external-data.service.ts,MODIFIED,F3/F4 API other,30754,0977c9f7094c0ae7d90e89c8f2c01c0d82b1eb68858abcde71744f962d5fde0b,
+apps/api/src/delivery/providers/delivery-selected-location.spec.ts,MODIFIED,F3/F4 API other,6978,c6f969484ea038fdd21ca9115da66d0855cf372ba8cb528e17a3d546bec17f72,TEST_FIXTURE
+apps/api/src/delivery/providers/google-budget-architecture.spec.ts,NEW,F3/F4 API other,2375,ae4f56261b82d10ac4e64cb1e3cbae626dac156f5dd938d7c030d76834f6ab08,TEST_FIXTURE
+apps/api/src/delivery/providers/google-budget-reconciliation.spec.ts,NEW,F3/F4 API other,1375,7e9c18747bfca122d9708db1ec34a1fb785231c1a4737c25e8957a5ba40e6ce5,TEST_FIXTURE
+apps/api/src/delivery/providers/google-budget-reconciliation.ts,NEW,F3/F4 API other,5250,6b257ad572e8bea517a425a37013957a646f34e66d3206b94cdecc7440e59488,
+apps/api/src/delivery/providers/google-budget-wiring.spec.ts,NEW,F3/F4 API other,6887,470f01fde182ffde0f0a17ea09fbbe966ffc8de17b84b8f4dd3209e4a6e8de28,TEST_FIXTURE
+apps/api/src/delivery/providers/google-geocoding.provider.spec.ts,MODIFIED,F3/F4 API other,3831,45409acfa67244d787d46e4357d12a7d39f9422acce56dfa4f855299e31ec4a3,TEST_FIXTURE
+apps/api/src/delivery/providers/google-geocoding.provider.ts,MODIFIED,F3/F4 API other,6881,5a80e22b7e3c741758d4e7f18ef17fe9f51c0b2f613508fd0d72c6bf781de7ce,
+apps/api/src/delivery/providers/google-request-budget.integration.spec.ts,NEW,F3/F4 API other,10805,f1032b702d9f92b949e8c8051f9b0c070c256f7fc62149bde36b344204ab20df,TEST_FIXTURE
+apps/api/src/delivery/providers/google-request-budget.service.ts,NEW,F3/F4 API other,3867,9a4828e100a6e9dfbbe3164b456164d35ee804b8fa07de6b6eb46fab5aa6a486,
+apps/api/src/delivery/providers/google-request-budget.spec.ts,NEW,F3/F4 API other,8156,7ec1948b8473221a5c8cf30a06aec81dc3556cef0b028e027934b962d1f2086b,TEST_FIXTURE
+apps/api/src/delivery/providers/google-request-policy.spec.ts,NEW,F3/F4 API other,3766,060e0ad23dedd486891e0b19ed5d9331c0f0d9c079ea7a11d724021eabb187ec,TEST_FIXTURE
+apps/api/src/delivery/providers/google-request-policy.ts,NEW,F3/F4 API other,4273,39db4a4f07889169ca475a6b155baafa0246c8cdc9ac441680c6ecd13e8886df,
+apps/api/src/delivery/providers/google-routes.provider.ts,MODIFIED,F3/F4 API other,2881,dfa544fd1739cb8134d2dc8bce6a5bcebfd275ad16dc8ab8c835c7aa2776ff7c,
+apps/api/src/delivery/providers/provider-http.google-budget.spec.ts,NEW,F3/F4 API other,6493,efc1303040ba004e796a656fffdd465b7ddca3131d7c996c79472597e023d85f,TEST_FIXTURE
+apps/api/src/delivery/providers/provider-http.ts,MODIFIED,F3/F4 API other,2588,9cd823bc2165fef14557d59719fbda58a141dcbe1a94c045188bf23a5f5bf4b1,
+apps/api/src/modules/cash-register/cash-reconciliation.automatic-sale-reversal.spec.ts,NEW,"F3 POS, kitchen, cash, reports",4044,968bc0a8a5c14d6e2c6023074e475fbfe7cd79776a802a6b06ba9495a731198c,TEST_FIXTURE
+apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts,NEW,"F3 POS, kitchen, cash, reports",2503,5ba11d22a5bde44bbd48477219e640c495af80d7c4c7b205bfed827e4a46e747,TEST_FIXTURE
+apps/api/src/modules/cash-register/cash-reconciliation.service.ts,MODIFIED,"F3 POS, kitchen, cash, reports",14300,f064c906b4e0568d77813f6956cde4da88147f989062c5e9f2c463d8a68f5feb,
+apps/api/src/modules/delivery-operations/delivery-workflow.policy.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",5850,b9f4fc98e7bc49ca242c2c86eef293c4c1ff5c023d3c5c360226a26551a75869,TEST_FIXTURE
+apps/api/src/modules/delivery-operations/delivery-workflow.policy.ts,MODIFIED,"F3 POS, kitchen, cash, reports",3901,7c44adbccaf614418997a8d157fa35b0caeb381dcf596bd260e7d4f722990168,
+apps/api/src/modules/delivery-operations/persistence/prisma-delivery-workflow.repository.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",10550,4c1fd05036d70372016aab59bde5311eaec8c6dd29d159d297c7643ebfbf5715,TEST_FIXTURE
+apps/api/src/modules/delivery-operations/persistence/prisma-delivery-workflow.repository.ts,MODIFIED,"F3 POS, kitchen, cash, reports",9702,6a7efba9688a9573e0198e83a8614a314fc11d03229d247fc914e1dd62e62f1c,
+apps/api/src/modules/expenses/dto/create-expense.dto.ts,MODIFIED,F3/F4 API other,760,70b2a869df8a4345ca6df028e54456a2d18c7c052abb0ab6d23ff6e7d37ac1f1,
+apps/api/src/modules/expenses/dto/update-expense.dto.ts,MODIFIED,F3/F4 API other,792,91b2d78718a6424c5b0a3dac48193246147270316a52bdeeb2074ed54b7644b3,
+apps/api/src/modules/expenses/expense-amount.ts,NEW,F3/F4 API other,865,e645e0e7147fd5d919f8377907a8c1f4ae9ae08cd1ed91ed6fe3c98236ad736d,
+apps/api/src/modules/expenses/expense-categories.ts,NEW,F3/F4 API other,721,339f77c2847ab7ed4c206eee6aa48060c9094a45ea03b489179e7ebe6c7cde12,
+apps/api/src/modules/expenses/expenses.amount.spec.ts,NEW,F3/F4 API other,8420,d0c448ba4220f77bf68c8cb72dd69d57dfb59c01215758b88768f82b08683d53,TEST_FIXTURE
+apps/api/src/modules/expenses/expenses.service.ts,MODIFIED,F3/F4 API other,6167,b2bccdcd6b94b9a71eebef782382c87791b99780fd933f47fc157aa5bf209afa,
+apps/api/src/modules/ingredients/dto/upsert-package-conversion.dto.ts,NEW,"F2 Catalog, ingredients, stock",313,8d664c301461ad896263c1e19176110394d6848996d2a27dcc1caf64e3c1c5d8,
+apps/api/src/modules/ingredients/ingredients.controller.ts,MODIFIED,"F2 Catalog, ingredients, stock",2680,a29c5a42969f28cb92851cd00135b38017db376259e95831c5c26f0cfdfeeb20,
+apps/api/src/modules/ingredients/ingredients.service.ts,MODIFIED,"F2 Catalog, ingredients, stock",10446,dc710cd461f7a7be984e27e9b12d176dfc003ace2545486afe847ceabf3f7c10,
+apps/api/src/modules/ingredients/ingredients.stock-ledger.phase1.spec.ts,NEW,"F2 Catalog, ingredients, stock",4217,e8622924f79ab414bcf8ce6d9194d909988ca11f585b2e70965288170441b8dd,TEST_FIXTURE
+apps/api/src/modules/inventory/burger-consumables.spec.ts,NEW,"F2 Catalog, ingredients, stock",1848,0d4411484f3c8d4916a585db07621678c35e793501029576cb1db375811f488e,TEST_FIXTURE
+apps/api/src/modules/inventory/burger-consumables.ts,NEW,"F2 Catalog, ingredients, stock",1987,a0d9015b2c57a4d1914a5135935981ce4351c165ea4526df1d29fbd0d141bfb8,
+apps/api/src/modules/inventory/inventory.service.ts,MODIFIED,"F2 Catalog, ingredients, stock",24012,30f42fd8e992426c960fd15ec5e83d132ad386ccd23a6a367af5807b69c756e8,
+apps/api/src/modules/inventory/phase3-fresh-catalog.integration.spec.ts,NEW,"F2 Catalog, ingredients, stock",14575,8b33e2e2ed40d3dcb42c9279dce97b7f014dedd6092ca0bf081d9f17f137740a,TEST_FIXTURE
+apps/api/src/modules/inventory/product-availability.adapter.ts,MODIFIED,"F2 Catalog, ingredients, stock",7421,b1ce945cfc708b369aa5a1cd04072026b7a54d92d5f363987ed0480f297dc542,
+apps/api/src/modules/notifications/notification-command-execution.service.ts,MODIFIED,F3/F4 API other,6293,45e1e8cdfc8b78d330e9f278702e6c0fad8317721624489e481a6127e198c8a3,
+apps/api/src/modules/notifications/notification-dispatch.ports.ts,MODIFIED,F3/F4 API other,13976,5794f9fd7494f9310c12955b6706fc3b085056600069e8b6c8149ef59705d530,
+apps/api/src/modules/notifications/notification-outbound-materializer.spec.ts,MODIFIED,F3/F4 API other,9026,cfeba833741d7ad25adbcf600957da754335a5373dbb085df4942e6767f31ec5,TEST_FIXTURE
+apps/api/src/modules/notifications/notification-outbound-materializer.ts,MODIFIED,F3/F4 API other,7641,bf289a2fb54a80fb1b9ae44b58f2652b841d5f8898dd46a46c3b565f5e54b0a5,
+apps/api/src/modules/notifications/notification-outbox.service.spec.ts,MODIFIED,F3/F4 API other,15400,d70dfa623cddbb52fb20cd0c8056f21321a602bff48b80dfbb8f72c706d174ca,TEST_FIXTURE
+apps/api/src/modules/notifications/notification-outbox.service.ts,MODIFIED,F3/F4 API other,21861,c1250514503911d3a8bb475aeff44abb8b6f06424782587d0adaf673f9acbf7c,
+apps/api/src/modules/notifications/notification-outbox.transaction.spec.ts,NEW,F3/F4 API other,2342,8dcdf9ee190b08829076ec452e3c467491506c1bbc096510c4a4777e7735337c,TEST_FIXTURE
+apps/api/src/modules/notifications/notification-secure-command.transactional-payload.spec.ts,NEW,F3/F4 API other,5443,7599c739329502849e97d13b39f9df9961065184b18b7c38d73577fef3326490,TEST_FIXTURE
+apps/api/src/modules/notifications/notifications.architecture.spec.ts,MODIFIED,F3/F4 API other,2602,664328eb61ca824dc06f6efee591a74770d98ccda91944df5c11dc33c62aca72,TEST_FIXTURE
+apps/api/src/modules/notifications/notifications.module.ts,MODIFIED,F3/F4 API other,2637,74275ba3bd47c9cd7ae413c7ea32b51f72b947c0f083d78dbec8dedf1fe755b3,
+apps/api/src/modules/notifications/persistence/notification-intent.repository.ts,MODIFIED,F3/F4 API other,6214,4c75247b7dba2050bcd2588fcc8c120ede9195001d480cdafdf63d68eadd5f06,
+apps/api/src/modules/notifications/persistence/prisma-notification-intent.approval.spec.ts,NEW,F3/F4 API other,10136,3f41281e6fa78f411c0391a0775b34b9c85171224dcad3bda5c0be8e14a0f617,TEST_FIXTURE
+apps/api/src/modules/notifications/persistence/prisma-notification-intent.repository.spec.ts,MODIFIED,F3/F4 API other,16391,a6f63d808ff3a35cfa6e12d52bebdd6dcc23e920762cb964592cec0a03b1d56c,TEST_FIXTURE
+apps/api/src/modules/notifications/persistence/prisma-notification-intent.repository.ts,MODIFIED,F3/F4 API other,25849,034a545d5045aa0c5ba0d64084146ffeddf913f0549fe2d27c023f1adf846d91,
+apps/api/src/modules/notifications/phase6-notification-pipeline.integration.spec.ts,MODIFIED,F3/F4 API other,37001,1bf21852fb2eb208d155b358637bf134a86a1390c562aa2a47688b1c0dd35c32,TEST_FIXTURE
+apps/api/src/modules/orders/customer-notifications/customer-notification.controller.ts,NEW,"F3 POS, kitchen, cash, reports",1359,7288965910c876a03dd01ba4a36bb472bea849b6c9a3cbe93300fd5f1352f7b2,
+apps/api/src/modules/orders/customer-notifications/customer-notification.copy.spec.ts,NEW,"F3 POS, kitchen, cash, reports",1490,4a51dc20ae631a3c78899f36b3da466f51e05be2d007890372c5f8c3148ebb64,TEST_FIXTURE
+apps/api/src/modules/orders/customer-notifications/customer-notification.copy.ts,NEW,"F3 POS, kitchen, cash, reports",1061,73ba4c8d5d4c66a81560ed55e780bc91273bdc57643be4cdb749fb0ac14da551,
+apps/api/src/modules/orders/customer-notifications/customer-notification.dto.ts,NEW,"F3 POS, kitchen, cash, reports",507,7f00c9e60fd8166273c26a7dae82f9a8d2e77bde723cbd8ef7e7bb2b0d746369,
+apps/api/src/modules/orders/customer-notifications/customer-notification.pilot-guard.spec.ts,NEW,"F3 POS, kitchen, cash, reports",1692,66b164cbcee692efaa196a174b3d0b9d60e7a4bbeb77c6923766c6c324d35b8f,TEST_FIXTURE
+apps/api/src/modules/orders/customer-notifications/customer-notification.pilot-guard.ts,NEW,"F3 POS, kitchen, cash, reports",1238,0106537e9d6e52b7ebf107a51f24e09d4779b67db6f6a9a494270d38fe164779,
+apps/api/src/modules/orders/customer-notifications/customer-notification.rollout.spec.ts,NEW,"F3 POS, kitchen, cash, reports",2243,7d54532a9b8207b5aac876dc9240ad742d6cd7b9e6dcdb3a328954070c2b687b,TEST_FIXTURE
+apps/api/src/modules/orders/customer-notifications/customer-notification.rollout.ts,NEW,"F3 POS, kitchen, cash, reports",1018,112fdfec5e5a6fcce0574b6212346224301df973e9afd19ae39ef8cb4b206f81,
+apps/api/src/modules/orders/customer-notifications/customer-notification.service.ts,NEW,"F3 POS, kitchen, cash, reports",17723,fa79cdd3333b9bb94633df747484c0d4a71c967efc7bad5eb6000f2fd138e7cd,
+apps/api/src/modules/orders/customer-notifications/customer-notification.spec.ts,NEW,"F3 POS, kitchen, cash, reports",34144,b1632148d9386676a091144552f755848faaf9c35d6410d1e3ba80c08b31f941,TEST_FIXTURE
+apps/api/src/modules/orders/customer-notifications/operational-whatsapp-readiness.controller.spec.ts,NEW,"F3 POS, kitchen, cash, reports",3700,e6fa18bc1af23c13e16d9b11d528ed011d59bc0462343b06fee7ee614e69eaab,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/orders/customer-notifications/operational-whatsapp-readiness.controller.ts,NEW,"F3 POS, kitchen, cash, reports",3256,f69fa529b5beebe9b68ce270fefbc3b30d2e5c4dc50ded51d789ef937d236756,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/orders/delivery-receipt.renderer.ts,MODIFIED,"F3 POS, kitchen, cash, reports",16198,20b64199c28686a142ef53368dde308841b8d6d2740cd68e887f7810f2fbdb11,
+apps/api/src/modules/orders/kitchen-preparation-products.spec.ts,NEW,"F3 POS, kitchen, cash, reports",1415,fafd3aee2cd151cf05ec258198236a88da7814b6793cc7a730768c063588662d,TEST_FIXTURE
+apps/api/src/modules/orders/kitchen-preparation-products.ts,NEW,"F3 POS, kitchen, cash, reports",1379,ac243328546f452525a37f9ea090bfe564541b96116b3e8e9cc045ce262c6322,
+apps/api/src/modules/orders/kitchen-preparation-progress.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",16521,56b4364e858e463adc6f7d753718e2dac82bb54d67d2b69bb69cad3ace7a322e,TEST_FIXTURE
+apps/api/src/modules/orders/kitchen-preparation-progress.ts,MODIFIED,"F3 POS, kitchen, cash, reports",6493,776513314d7c886b3c2701585f7ffd4a0876d623feaf11d18c08289319bbcc24,
+apps/api/src/modules/orders/orders.controller.ts,MODIFIED,"F3 POS, kitchen, cash, reports",11524,68bdf47bc79caf840a249eebf6b73c39e0bd3599d2de66abd3cb67eb4757412f,
+apps/api/src/modules/orders/orders.customer-notifications.integration.spec.ts,NEW,"F3 POS, kitchen, cash, reports",6949,c2925c0e20b028791a5840562194b95ed6628e51d4dbff5e5af0d2caa90aaadc,TEST_FIXTURE
+apps/api/src/modules/orders/orders.delivery-notification-identity.spec.ts,NEW,"F3 POS, kitchen, cash, reports",8123,2d10fd39b9550d49cc431f4c04e310ae982c14195ba4a37eb9b6b0a16d540f90,TEST_FIXTURE
+apps/api/src/modules/orders/orders.delivery-paid.integration.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",5374,8b052786f517deffe2edf0d6165e6437f8ab15c78497db2a3c50b10271b1cbed,TEST_FIXTURE
+apps/api/src/modules/orders/orders.delivery-riders.spec.ts,NEW,"F3 POS, kitchen, cash, reports",3791,36ca84488131d47f745fdb869b66f50f2adae6f75cf7ed6ac2f4778e12529129,TEST_FIXTURE
+apps/api/src/modules/orders/orders.delivery-workflow-contract.spec.ts,NEW,"F3 POS, kitchen, cash, reports",9486,e5143215e466cc4369dc77aee761b90d818b45ebf3a274b73b100361da6b3cf0,TEST_FIXTURE
+apps/api/src/modules/orders/orders.kds-blocked-baseline.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",7246,dbfbaa7fa47119eca2d1230ddda3d287b35ad9a52f6663bcbbd4e0057030fc61,TEST_FIXTURE
+apps/api/src/modules/orders/orders.kds-preparation.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",6322,55087ad35dfc531eba8ffb6d445fb912d8daaf77847944b47232353874726dfb,TEST_FIXTURE
+apps/api/src/modules/orders/orders.kitchen-fries-workflows.integration.spec.ts,NEW,"F3 POS, kitchen, cash, reports",18899,1c626d9cae8061331cb95e32cacd8e9cbff236dfe427f229ea7af879fdd63804,TEST_FIXTURE
+apps/api/src/modules/orders/orders.kitchen-fries.integration.spec.ts,NEW,"F3 POS, kitchen, cash, reports",18730,a431e72011e40b35ae0c46987ccbeede12403115dbcccbb4796db8dc73098ead,TEST_FIXTURE
+apps/api/src/modules/orders/orders.kitchen-tv-privacy.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",2645,cac75f0a60b186cc6e0d8213d216087de2a0902a8aa92cb590587c51293baa5e,TEST_FIXTURE
+apps/api/src/modules/orders/orders.module.ts,MODIFIED,"F3 POS, kitchen, cash, reports",1931,b174d01b9b756c7c9f3b6e6a9ef0a6f9a70be26165d54fbbec3853089e150777,
+apps/api/src/modules/orders/orders.pos-pending-service.spec.ts,NEW,"F3 POS, kitchen, cash, reports",1046,34f607ea02f427091b7f2a9dc7f6ddb9ca1ff8b5028c673c21e3aeb0768365b7,TEST_FIXTURE
+apps/api/src/modules/orders/orders.reopen-cash-fence.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",4378,47e1925e0bab009a4db9738fa7c5dd6723a6f139eb253cc64b1bd54fba3e586d,TEST_FIXTURE
+apps/api/src/modules/orders/orders.reserved-tables.spec.ts,NEW,"F3 POS, kitchen, cash, reports",2400,fd77d0b05c94264b2df58542b08dec09fd835353136d1bfbae942374d2bee218,TEST_FIXTURE
+apps/api/src/modules/orders/orders.served-tv.integration.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",18116,6610972f5d4d873bd8f11f6806d77fdd01733a3622afeea4e70809923bccb03e,TEST_FIXTURE
+apps/api/src/modules/orders/orders.service.ts,MODIFIED,"F3 POS, kitchen, cash, reports",246761,ca1a075324913c12f735b8940f185bb3665af02435f2c2e978b25fca60acfecb,
+apps/api/src/modules/payment-methods/payment-methods.service.spec.ts,NEW,F3/F4 API other,1171,835ec16535bc96eb708244d359874e4e8c68ebcff867a2cd8d64017bc0080af7,TEST_FIXTURE
+apps/api/src/modules/payment-methods/payment-methods.service.ts,MODIFIED,F3/F4 API other,660,7e186c32493f542d4d41b9f6ce5b4778d13682a20102f3b90aaf7e0e22fb59cd,
+apps/api/src/modules/products/catalog-read.adapter.spec.ts,NEW,"F2 Catalog, ingredients, stock",6048,f0c8fb30f14c3ba5098d08284048d0b8fe1a95181b39ac03f16e4c3ec258b4b6,TEST_FIXTURE
+apps/api/src/modules/products/catalog-read.adapter.ts,MODIFIED,"F2 Catalog, ingredients, stock",2826,54ef1f4a51941e87f1153241317bf9818aefda1fc57970f3cfab61e913747de8,
+apps/api/src/modules/products/dto/create-product.dto.ts,MODIFIED,"F2 Catalog, ingredients, stock",989,3655ff69dc64fecaee3eead184fb02e28489d8dfe49d30fa9b52d9a721fd0fee,
+apps/api/src/modules/products/dto/update-product.dto.ts,MODIFIED,"F2 Catalog, ingredients, stock",1085,19c824f7227ccc9f796e6d1b269b12e2f29fb97acec212c045829efa6b72950b,
+apps/api/src/modules/products/products.phase5-catalog-visibility.spec.ts,NEW,"F2 Catalog, ingredients, stock",1897,5bed77f67477c5a9067155eb2213dae1b0824824ba92a8928264bf1fd16bc74c,TEST_FIXTURE
+apps/api/src/modules/products/products.service.ts,MODIFIED,"F2 Catalog, ingredients, stock",14737,d8caee7dabfde83b8f4bcb9db6a64b040d7791fd7f88de07241283e677548f42,
+apps/api/src/modules/products/products.stock-ledger.phase1.spec.ts,NEW,"F2 Catalog, ingredients, stock",5048,8cf2676b69479e0b3ffeacbf3ef38f1049b80a940e8a2056753e278f91fd4e61,TEST_FIXTURE
+apps/api/src/modules/purchases/dto/create-purchase.dto.ts,MODIFIED,"F2 Catalog, ingredients, stock",1214,c786bd09d8c0d0eb393b29a9ccc6e2f96f9f73b18f7c149b0a52dce1bbc01182,
+apps/api/src/modules/purchases/purchases.cash-session-fence.spec.ts,MODIFIED,"F2 Catalog, ingredients, stock",7073,517759d0c453a2e98652ad7225202f4d433264011c56f209d32d618c1e2caf79,TEST_FIXTURE
+apps/api/src/modules/purchases/purchases.service.ts,MODIFIED,"F2 Catalog, ingredients, stock",12996,32441106f6eb682457b7931b791ca9d9e8948a55939fcfdbe12d7d8d8760ed67,
+apps/api/src/modules/recipes/dto/upsert-product-bundle.dto.ts,NEW,"F2 Catalog, ingredients, stock",532,ebcd0943b3b4a11fcea9c75018187e98e4e35be9c7d3c94b1e1e8f408b51c877,
+apps/api/src/modules/recipes/dto/upsert-recipe.dto.spec.ts,NEW,"F2 Catalog, ingredients, stock",1172,50ea468396ca299db19164ab6217d4a33bffe53ccc8b75217e852fe125f2c54f,TEST_FIXTURE
+apps/api/src/modules/recipes/dto/upsert-recipe.dto.ts,MODIFIED,"F2 Catalog, ingredients, stock",1259,3b94cf829c4fa47fbdd19888f216d7ae72dcad7a28a925d50c7c989235d37596,
+apps/api/src/modules/recipes/recipes.archive-stock.spec.ts,NEW,"F2 Catalog, ingredients, stock",3889,4574a21ad6e91d0974ac149a2c8f1eb6b9f1ff67a96e3663073e4149c526d1a6,TEST_FIXTURE
+apps/api/src/modules/recipes/recipes.controller.spec.ts,NEW,"F2 Catalog, ingredients, stock",2183,a2aa0948185f96326c434a353bd4b925462735f18636194b74a95a291b5230e3,TEST_FIXTURE
+apps/api/src/modules/recipes/recipes.controller.ts,MODIFIED,"F2 Catalog, ingredients, stock",2258,c251ad8120bdc712e6bb14f2af9dc86904495c57fb27af571562eb641ba6e2f3,
+apps/api/src/modules/recipes/recipes.service.spec.ts,NEW,"F2 Catalog, ingredients, stock",6291,71ddf0fcce271759804d3e74f976a1d526f6c43fe2c9eadad2e2bc1745edcc49,TEST_FIXTURE
+apps/api/src/modules/recipes/recipes.service.ts,MODIFIED,"F2 Catalog, ingredients, stock",11259,dac7d649fb690770d85c622051798b4855b2d3b181a869ed980145bbf5b78b46,
+apps/api/src/modules/reports/cash-close-report.renderer.owner-parity.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",5618,68f89eefaf79e8a1b22e5b81e8f5848d7b2e6c6c44577ef1662762331d0c68f3,TEST_FIXTURE
+apps/api/src/modules/reports/cash-close-report.renderer.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",20366,5a5c9a14133dbaa79acce3e4635e70418ade70975973d5b26877685ca26d114b,TEST_FIXTURE
+apps/api/src/modules/reports/cash-close-report.renderer.ts,MODIFIED,"F3 POS, kitchen, cash, reports",19628,8efdfbac1c92039e0a39ae47c95420e1928012a20be511f40eb37e7deaf2705e,
+apps/api/src/modules/reports/report-payment-order.spec.ts,NEW,"F3 POS, kitchen, cash, reports",1011,dbdcb6c6301d389470a8809220c142437dd9b528f2179a135bdb99f617f8f027,TEST_FIXTURE
+apps/api/src/modules/reports/report-payment-order.ts,NEW,"F3 POS, kitchen, cash, reports",554,85e5e9c1e69615a25b348398b6b143dba4ee2bf37eac99b92c4aedf18f291592,
+apps/api/src/modules/reports/report-product-summary.spec.ts,NEW,"F3 POS, kitchen, cash, reports",6315,1772be2cc01d76ed221ca7a7532b67fed6e06693339d1716fd454901d05995b9,TEST_FIXTURE
+apps/api/src/modules/reports/report-product-summary.ts,NEW,"F3 POS, kitchen, cash, reports",2255,03a274fe7425f2ebaad2a9c1812abe0f5252774387eb1a24f1006cb7cf449044,
+apps/api/src/modules/reports/reports.bold-digital-outflows.spec.ts,NEW,"F3 POS, kitchen, cash, reports",2272,35d75863457cecd145e314e7898444fe15450e61f7e09c4e8b9a15f990651c81,TEST_FIXTURE
+apps/api/src/modules/reports/reports.service.ts,MODIFIED,"F3 POS, kitchen, cash, reports",97855,e01a76036d1c0ad0df663fc67364643cd7a542db5f036a45ad14bbdd8bf3c046,
+apps/api/src/modules/reports/reports.sold-components.spec.ts,NEW,"F3 POS, kitchen, cash, reports",17884,488b86bcd4e0d1dbd69c364ca8cf867e969d28bbac48bb2f4274d30c8e254d0c,TEST_FIXTURE
+apps/api/src/modules/reports/sold-components.calculator.spec.ts,NEW,"F3 POS, kitchen, cash, reports",8486,8e36934ce9927a47ee79c9b8d42c0a870b7679be73ac010cc64614182c5fcd00,TEST_FIXTURE
+apps/api/src/modules/reports/sold-components.temporal.spec.ts,NEW,"F3 POS, kitchen, cash, reports",2672,8cb3e6462e2988ed09d9129ba0fcb66abb3d8a2e01c0801a9a3350539ce80614,TEST_FIXTURE
+apps/api/src/modules/reports/sold-components.ts,NEW,"F3 POS, kitchen, cash, reports",9448,55e04eb9ce93c256db5b24df4b999317c4ce392980a68d23168fb1660b0735bc,
+apps/api/src/modules/sales/sale-receipt.renderer.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",8603,09e1a2fe0a3d33a6d28cd75768456b1d75866b6bb0db7026777e2fc3a4d3244c,TEST_FIXTURE
+apps/api/src/modules/sales/sale-stock-evidence.ts,NEW,"F3 POS, kitchen, cash, reports",14520,3a58aff700a49869e6d037dc85da2a6d079da4b10a47b8eb3c89483004a74bcf,
+apps/api/src/modules/sales/sales.cash-session-fence.spec.ts,MODIFIED,"F3 POS, kitchen, cash, reports",7848,e1f3f0f36794b717be733a13857233f3531c195efbde3c7794d8c6cf6ff95ebb,TEST_FIXTURE
+apps/api/src/modules/sales/sales.service.ts,MODIFIED,"F3 POS, kitchen, cash, reports",47339,1de9fb5aa60172befcef8bf54b8c24c1e73d38b0d0143f050e991ee587c14df8,
+apps/api/src/modules/secure-command/command-approval.service.ts,MODIFIED,F3/F4 API other,4518,f79dd9e0215d99a501aab8e05a529d9b039c81be59cb214015821fbf464c21e7,
+apps/api/src/modules/secure-command/command-handler.registry.ts,MODIFIED,F3/F4 API other,6694,f705ad2693d1b10ec718a28d165d3865271f85d1c72d2c0b189053491218309a,
+apps/api/src/modules/secure-command/command-policy.service.ts,MODIFIED,F3/F4 API other,7598,36141f31bb81a4abbef6bbf68cb82cae8579a6fd309e273516efab154f5a04ca,
+apps/api/src/modules/secure-command/command-policy.transactional.spec.ts,NEW,F3/F4 API other,3101,ee485d3bf361bcade6b5c7b479843177fcf91040a56294dc4757a8ef1345b610,TEST_FIXTURE
+apps/api/src/modules/secure-command/secure-command.service.ts,MODIFIED,F3/F4 API other,7840,bda181365e88af1605dec1cf82f53c04b6423d2d8e5a72822a7a4b92ba0e1583,
+apps/api/src/modules/secure-command/secure-command.types.ts,MODIFIED,F3/F4 API other,4146,e344e6eeebb1ccecaf400aad3cc0104c451eebb1276ba92a1ae0dcaad736edd3,
+apps/api/src/modules/settings/public-settings.ts,NEW,F3/F4 API other,522,daf111e45af2235a1685203fb9ce676d9ff55bc97eee3becb7965767709fd7f1,
+apps/api/src/modules/settings/settings.service.spec.ts,MODIFIED,F3/F4 API other,15909,f60aede4ec14f744215c223e6978a3b36d95febd3fa816a4b9592ca266ee9240,TEST_FIXTURE
+apps/api/src/modules/settings/settings.service.ts,MODIFIED,F3/F4 API other,9498,78daf32a123f8b4aecf1611e10c5ebb6c601d746899afc4bf73435a4b0fed625,
+apps/api/src/modules/sofia/catalog/sofia-commercial-catalog.seed.ts,MODIFIED,F4 SOFIA (disabled),6552,5beb5a644018fc1a6b5c7e4cd105ee10b336d77a789445f723e02172240ab002,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/catalog/sofia-commercial-catalog.service.spec.ts,MODIFIED,F4 SOFIA (disabled),9851,5e80c9642de87f3bfdb6b007f5d4e2175c274125a4fa83bb56528ae1002b7c8e,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/sofia/catalog/sofia-commercial-catalog.service.ts,MODIFIED,F4 SOFIA (disabled),11375,e2ea575346bc591ae1fd0873b585bf7dc856dcddadd3e9eb823ee9b2d6fae7ec,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/catalog/sofia-commercial-catalog.types.ts,MODIFIED,F4 SOFIA (disabled),1310,d53bdf01d175b83f9bc2e7dcb6e798b1ee1b5d4b07c1e4229a693ae4ac1b5eea,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/commercial/commercial-checkout.service.ts,MODIFIED,F4 SOFIA (disabled),25256,ab01711191d50f8ab91ea14db4d0d8bf3d2c86a3f70b1b5324047e3a1f7119da,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/sofia-whatsapp-channel.consumer.ts,NEW,F4 SOFIA (disabled),646,7377d9e76dadcd832cddb53b894c5ee409a0bbca0e2c52a4e3961f5de0a7b0d6,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/sofia.module.ts,MODIFIED,F4 SOFIA (disabled),9794,d002f25fa57e7f92e6b1bbbdf160e830180a2852784e925abb215166b604b5cd,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/whatsapp/local-canary/local-canary-grant.spec.ts,NEW,F4 WhatsApp security and delivery,12498,4496043bef29e8249032df5093bc7da5377387ba54d23022cdb0e834ad3650b8,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/sofia/whatsapp/local-canary/local-canary-grant.ts,NEW,F4 WhatsApp security and delivery,10961,efad89c998b79f2031a234cd3856168a177b57c017f80f4e8704e81b26ca6370,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/whatsapp/local-canary/local-canary-journal.spec.ts,NEW,F4 WhatsApp security and delivery,16587,70fde4d817af944c97c34e755e2ec52bc9dcdeb70db932f456ad3a303b17fc1d,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/sofia/whatsapp/local-canary/local-canary-journal.ts,NEW,F4 WhatsApp security and delivery,11069,b34c048a6c8f90230a87cc92cd7aad0645179bba04a62ac857f564bd8bff1195,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/whatsapp/local-canary/local-canary-ledger.integration.spec.ts,NEW,F4 WhatsApp security and delivery,15431,896ceec8bab926b5bfc28fbaf77ec4a6bfb9d698fb4a8ec34c295b4def66d114,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/sofia/whatsapp/local-canary/local-canary-ledger.service.spec.ts,NEW,F4 WhatsApp security and delivery,16614,d2761411f5ea2b3ca4e4d2c23759e00d657f192b53daada001fac2db33c3056c,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/sofia/whatsapp/local-canary/local-canary-ledger.service.ts,NEW,F4 WhatsApp security and delivery,13476,ccdba210559e942c78ec43bd799c12a20f18446f1b8a5fa9adc5738ba2bce751,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/whatsapp/production/persistence/prisma-whatsapp-production.repository.ts,MODIFIED,F4 WhatsApp security and delivery,29217,ca2f4c47239f75e264d7538007f700f3448ae17145909a8d2e5cc6c92cf8788a,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/whatsapp/production/whatsapp-consent-decision.ts,NEW,F4 WhatsApp security and delivery,1761,3b8c05fa811a6136719dddf50067a1c3c1cc7716d3c52b6e9c7a57c9d99d1d34,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-fencing.spec.ts,MODIFIED,F4 WhatsApp security and delivery,4705,be73f38dcf9174da8d5ae2169409a52360af417829463fbfb40e84688ccf5015,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.controller.ts,MODIFIED,F4 WhatsApp security and delivery,3057,0a13717283923071ecfdd79d033f7afd32c83a39da28fae1baa5afbbf060caa4,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.service.spec.ts,MODIFIED,F4 WhatsApp security and delivery,37290,35eae72253c6e49fa3dc19dde83b61a835b285472df59164cc990e342e7e8dce,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.service.ts,MODIFIED,F4 WhatsApp security and delivery,80116,b6e7c2528b9933282015a441b647d1f9bd171a06c4fa361425176c83c50e6b9e,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-handshake.spec.ts,NEW,F4 WhatsApp security and delivery,5319,88e11072673f06ffbf788f35c4549ebcb6c5b15097f44e3f5feac487280dd608,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-send-probe.spec.ts,MODIFIED,F4 WhatsApp security and delivery,1627,5d285b3bfe65211e5a0dd647d79025c8c21708197c7a42f2b3688d1ba1c6d655,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/transactional-authorization/README.md,NEW,F4 WhatsApp security and delivery,7564,ac4551f4c41dfd93e84cc85ed41a02fff9aa54fffa3a910b7b5a1b086b2562aa,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-authorization/index.ts,NEW,F4 WhatsApp security and delivery,326,080e817381d6af0020a8b007ade5d70bcbffab03ec27f2e71f366a67248407da,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-authorization/transactional-authorization.service.ts,NEW,F4 WhatsApp security and delivery,20477,555ab2ecaa4089cc4f885ec05c8ee45a12c725bf9f1a9078169d25070cd58be6,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-authorization/transactional-authorization.spec.ts,NEW,F4 WhatsApp security and delivery,24833,598913e6ad981d353d33c6fa0a7862281ddcb22c4567b7f3d35fa832c9d4bb61,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/transactional-documents/README.md,NEW,F4 WhatsApp security and delivery,7744,e784ebee13d3e0f6356da476e0efd2cdbe874341c217d2a1da33fc33b7af675c,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-documents/index.ts,NEW,F4 WhatsApp security and delivery,732,f53889b0ce1a53d328e9c23ffba32420506116a1b549ec50749b68752c065da7,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-documents/transactional-recipient.spec.ts,NEW,F4 WhatsApp security and delivery,3808,562fc949c082b5fea0dbb8a03dbe3f45992ceeed9b8fb15e44c1140bf0627719,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/transactional-documents/transactional-recipient.ts,NEW,F4 WhatsApp security and delivery,4166,3bd844fd8a8d23da38d368bd580f6f6136fe0740327789f7ba0c59bc63528b7e,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-operational-last-mile.spec.ts,NEW,F4 WhatsApp security and delivery,3905,3427444672b7cf73469319f24a3d183c8cc1ddbc200c2a217c410ae0e8a60220,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-paid-sale-notifications.spec.ts,NEW,F4 WhatsApp security and delivery,9279,f4dfae59878791fd0061f2aca222a154e33af523b67b4cbfe11d81329ba0e80e,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-paid-sale-notifications.ts,NEW,F4 WhatsApp security and delivery,1556,097cf92d4037e29554b44c0ca8d4943d66c1f680f682314e01bbab11984628f1,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document-producer.service.ts,NEW,F4 WhatsApp security and delivery,11603,86b828dd29a67a4ca0ec388eae7da40c02320fae9c73738ed5604dada274bb5d,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document-producer.spec.ts,NEW,F4 WhatsApp security and delivery,11459,91c79d4f6f1dad01560ca470e136118319616cf52a70ae99b609702873edee18,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.service.ts,NEW,F4 WhatsApp security and delivery,20986,b30fa92b33cda49aa24d3a20f0fc49188ac0e89c0401c8298379c6a891a129e0,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts,NEW,F4 WhatsApp security and delivery,9169,1b7e7a9a56a3ab891e449b845b83187d3fc807a0f746b84ce701911c2e47ffbb,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/transactional-policy/index.ts,NEW,F4 WhatsApp security and delivery,228,3da61ff491a35bc3f8929ee8c4d6775fee76ff8b1d7caa349a9f83b6129cdf60,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-policy/whatsapp-transactional-policy.module.ts,NEW,F4 WhatsApp security and delivery,898,79c0b83e80e3e278d7d63929dceeef914d21c06bd9b181c05c28cb11898f66d4,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-policy/whatsapp-transactional-policy.service.spec.ts,NEW,F4 WhatsApp security and delivery,10521,ce02e4ec566554b99286158671158c272b046d234db5c5b97a627bbca9cd9181,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/transactional-policy/whatsapp-transactional-policy.service.ts,NEW,F4 WhatsApp security and delivery,8127,087b6ba622624adac47ff87fdf92eb5ee830b6b9d5775964cecdb8f0e8cf64e7,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-send/README.md,NEW,F4 WhatsApp security and delivery,3648,5ef216051640be90b929b96d35fff07b0afd05d085c20e668c055cecc4042192,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-send/transactional-send.gates.ts,NEW,F4 WhatsApp security and delivery,1874,1f594d7ebc15b811cb82b7a5d930349dc8d0a03b04e39bdb9d449207778fbbbc,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-send/transactional-send.types.spec.ts,NEW,F4 WhatsApp security and delivery,1250,c32eb2bed0822725cee6fedcff50770828812088ce23458a33c28a6ee69a5011,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/transactional-send/transactional-send.types.ts,NEW,F4 WhatsApp security and delivery,1103,9708c70757b22ddec1fd9a2f35d83332639b9f0b9cb61039bfdfe81f957a654a,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/transactional-send/whatsapp-approved-qr-transport.spec.ts,NEW,F4 WhatsApp security and delivery,22854,d97a3b9bd63b3b814831a93715519d66cb75e1991b47a5515230e09a7c98a94b,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/transactional-send/whatsapp-transactional-command.handler.spec.ts,NEW,F4 WhatsApp security and delivery,10000,21a5c63591fd1e3c0367ad96ddb8256f86ecb8a1a33a839982fe45613794f0b5,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/transactional-send/whatsapp-transactional-command.handler.ts,NEW,F4 WhatsApp security and delivery,10889,a73d48eeca80e745e7d1d0fdcec0971a2fb55d6f6232974091816ceefacdb98d,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/whatsapp-channel.controller.spec.ts,NEW,F4 WhatsApp security and delivery,3939,ce288b0cb25d89e5142a69a3aa5fdf0379fc7d7b56ad9f8f94eb95b0a5d1c009,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/whatsapp-channel.controller.ts,NEW,F4 WhatsApp security and delivery,1553,d1360f12d6d7aba1e71f02485cc1e26f7e68cdf3532995e8700c5fbd852d8c64,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/whatsapp-channel.module.ts,NEW,F4 WhatsApp security and delivery,1271,cecd48adcf0c152b79efab60bd323afee27cffcc074288ce7d3e3ee84b0a8d0b,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/whatsapp-channel.spec.ts,NEW,F4 WhatsApp security and delivery,3097,edfa98cbc2a18207231421cd123a78cd36dc2155455c5ab1e1b6a65d845ae3de,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/whatsapp-closing-group.controller.spec.ts,NEW,F4 WhatsApp security and delivery,3498,6ac707b6eaaf1793f18658af4e3469d00eba2cfdbbcb8373b8e4128c922f6f0b,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/whatsapp-closing-group.controller.ts,NEW,F4 WhatsApp security and delivery,1110,586794cfb7286a6ef4fb6ef71a785756b7db3d74d1227296da5cbeff99d2aa53,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/whatsapp-closing-group.service.spec.ts,NEW,F4 WhatsApp security and delivery,4698,2ce5dedde06115c19a2993e2486a3e8246e9cff3fcf283b96742a790adc2a047,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/whatsapp-closing-group.service.ts,NEW,F4 WhatsApp security and delivery,6178,87ae5a5811c78de7d494519270db73385653684f7f85a880deac8b8fefd0c5f7,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/whatsapp-inbound-consumer.ts,NEW,F4 WhatsApp security and delivery,1274,234ca287870e2b9477b3680410a8955f9f8d02f6df14df31ec7760f381eab916,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/whatsapp-transactional-approvals.controller.ts,NEW,F4 WhatsApp security and delivery,3893,3bd8aa882b4f384a12df2271fb599b8cda77bafd6b5c70a0fa3bf419e78f3485,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/whatsapp-transactional-approvals.spec.ts,NEW,F4 WhatsApp security and delivery,3971,ad80cc222791310aa556dd6f6d6a37f60b37a8a7adc841a39bd6c6a22f717516,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-channel/whatsapp-transactional-runtime-gate.service.ts,NEW,F4 WhatsApp security and delivery,1512,e433876044bf421b875a8717058548db3350dbe61f91d846c88b94854e8fb38d,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-channel/whatsapp-transactional.module.ts,NEW,F4 WhatsApp security and delivery,2166,b2185853d85f17225a0e5b69e43aed2a444f068b7bff386ad6c7e54163651db2,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-control-plane/channel-policy/index.ts,NEW,F3/F4 API other,299,86340caa2ca47767f39737163a83a5f523ec3b3fc3918dd99ef0ef793e0f6d51,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-control-plane/channel-policy/whatsapp-channel-policy.controller.spec.ts,NEW,F3/F4 API other,6304,d3f01027a3300aa66a67573d239e95632cc58f337fe28ca9ebb88d13204ac27d,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-control-plane/channel-policy/whatsapp-channel-policy.controller.ts,NEW,F3/F4 API other,1143,e07f62619f496cb913667dfccdf8411af2d097675809d8aeca70b1f477828ee9,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-control-plane/channel-policy/whatsapp-channel-policy.module.ts,NEW,F3/F4 API other,653,eb6df80eb3658c4f65f50e5a68ef759f665de246631682ecdac39bb4f9362c96,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-control-plane/channel-policy/whatsapp-channel-policy.service.ts,NEW,F3/F4 API other,4325,01d8185e745b6f6ec06fb7225e0bec4f46e1bd149edc0243e890e8541a88078f,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-control-plane/channel-policy/whatsapp-channel-policy.spec.ts,NEW,F3/F4 API other,13289,6f1add8d5cd628c5318187e41cea34229771f17f439bf6adc0227bbf3b4eba33,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-control-plane/channel-policy/whatsapp-channel-policy.types.ts,NEW,F3/F4 API other,1137,ce233f1de1baa9cc58a2fcda9a887d0226894100202e2dc218f9403e4d2ccd59,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-control-plane/dto/update-whatsapp-requested.dto.ts,NEW,F3/F4 API other,960,4d3498ed683cde67354d4d15915462bf5d950b68f19161b4da33b11575ae8207,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-control-plane/index.ts,NEW,F3/F4 API other,404,d31d5f1cf93fd282d7772121d49e7e5beafd815832fd943f31e5611a7328ca08,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-control-plane/whatsapp-channel-ownership.spec.ts,NEW,F3/F4 API other,3185,b29d58ab80aeed3578c298d831bdab1059c2da6e35f4efaa7ba09a89e787d43e,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-control-plane/whatsapp-control-plane.controller.spec.ts,NEW,F3/F4 API other,4158,5495791b6b1fed5cc7e3928033c80c4f0e531a3f923c4e36aabf02e6c8970cba,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-control-plane/whatsapp-control-plane.controller.ts,NEW,F3/F4 API other,1218,427d5fbd4917a841db1c3129b4f6af3088b2cc27c30672f0bb2598c7a980951b,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-control-plane/whatsapp-control-plane.effective.spec.ts,NEW,F3/F4 API other,2871,07b0130ec1fd094b39002c223795ae9c504ee7741482445d6647af1b2382a52d,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-control-plane/whatsapp-control-plane.module.ts,NEW,F3/F4 API other,783,ca1c77c0dc2837350ef48be504a5876399eeeac18563c23f128c234ae7a3eb53,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-control-plane/whatsapp-control-plane.service.ts,NEW,F3/F4 API other,6299,647361d103e382adfdffaaff453cf4551471b50054fd4ceeb531b1bc0482623a,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp-control-plane/whatsapp-control-plane.spec.ts,NEW,F3/F4 API other,10621,da94613253593a617003369c9f34de4a9e656b9fd6e802259d6d9c4edd2e953b,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp-control-plane/whatsapp-control-plane.types.ts,NEW,F3/F4 API other,765,d0439dc0e36f19f4baff31f539cbb79d315678ffa1b33efb371a4b707ef7696b,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp/whatsapp-timeout.spec.ts,MODIFIED,F4 WhatsApp security and delivery,1128,76be5cb13ffa23c312ddf7b41dc75b346f494e681f4270d14bcf66e726a1ff8c,EXTERNAL_EFFECTS_DISABLED_IN_QA;TEST_FIXTURE
+apps/api/src/modules/whatsapp/whatsapp.controller.ts,MODIFIED,F4 WhatsApp security and delivery,2536,1ca84e6a2e76484c448f65ba16fbbdec2e4cbc5a9a7eba2bd8f9ee2fb6319091,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/modules/whatsapp/whatsapp.service.ts,MODIFIED,F4 WhatsApp security and delivery,4835,f5e4a3d077b7ad43395523fdbf3b54af49292b844a9cb38066b1aba606cf8ff7,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/tests/app.critical.spec.ts,MODIFIED,F5 Web QA and licensed assets,218206,edc3bfba399883ea8d36daefaedbdc340c58b7fc76040b527489bca5089c8755,
+apps/api/src/tests/phase5-operational-e2e.ts,NEW,F5 Web QA and licensed assets,12804,953bd55885d5a86d8873f86dbb7d0313f1e6498bf009b59f53eeb8e64066dadd,
+apps/api/src/tests/phase5-reversal-recheckout-e2e.ts,NEW,F5 Web QA and licensed assets,7578,2ac09271ff9cb793338e7cd2d8cee2b158d406c6e52a37ed2467afdca97ec3c6,
+apps/api/src/tests/phase5-sofia-inventory-contract.ts,NEW,F5 Web QA and licensed assets,4598,251c58c126cc7b25e2d2053ae23304d2bca1b4ae71c65614b77f7aef117a3002,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/api/src/tests/phase6-burger-consumables-e2e.ts,NEW,F5 Web QA and licensed assets,13388,63a3d31d214e8e9035f20f2c4eb2a2e53a188b328c2718680123dbaccd52c40b,
+apps/api/src/tests/phase6-delivery-burger-packaging-e2e.ts,NEW,F5 Web QA and licensed assets,5946,ba788652838bb6dfdcf94c39741a08ee15fc6724f58d49f4678a4aaabf2bbe35,
+apps/api/src/tests/pos-module-coherence.integration.spec.ts,NEW,F5 Web QA and licensed assets,6536,d3000d1c8ce62d047d8d5ef9397bb158477598a1e9bf94362482e0398ff36480,
+apps/web/package.json,MODIFIED,F1/F5 dependencies and release config,1173,1e9adfd0fb8013e449b6d3656ba96e042fba87fc9c06fe05240ad08a63720f66,
+apps/web/public/audio/ATTRIBUTION.txt,NEW,F5 Web QA and licensed assets,1115,ea075ddd380577c4bfc385c0e42f3b17098178692ba3a33425711b375e48228f,
+apps/web/public/audio/front-desk-bell.mp3,NEW,F5 Web QA and licensed assets,119539,cafc1f12d248806959a576c4516e63ced171ad7abbd666349a1913f5a37d18ed,REVIEW_LICENSE
+apps/web/src/app/(app)/cash/page.tsx,MODIFIED,F3/F4 Web UI and role guards,76082,2587b58e9b319193715373aac3a917519d2c04f780a4608e8c0c62ee05d11af1,
+apps/web/src/app/(app)/deliveries/operations-presentation.ts,NEW,F3/F4 Web UI and role guards,760,e1074325aef8aacb27e858ca781911b524d0637a98fb1c2ce80e824a6665dd24,
+apps/web/src/app/(app)/deliveries/page.tsx,MODIFIED,F3/F4 Web UI and role guards,64779,274b79275db92d2683cb5dbe20e3ef445ecf3ae55bee6f4ac8c3b86efaf88b60,
+apps/web/src/app/(app)/expenses/expense.helpers.ts,NEW,F3/F4 Web UI and role guards,4731,794e58e6e4b6695701de0140ca500d5f57b581fe81d84779d60aedde83b03eb1,
+apps/web/src/app/(app)/expenses/page.tsx,MODIFIED,F3/F4 Web UI and role guards,22489,eb1713147d19e5d9034f2caf6c8d8229cc1f4503036d62b4a22e4ad8ad350009,
+apps/web/src/app/(app)/ingredients/package-conversion-editor.tsx,NEW,F3/F4 Web UI and role guards,4120,b5b7b03c2bba263a10e3531bb0e333200489458042c70c0587989de2f2b7d690,
+apps/web/src/app/(app)/ingredients/page.tsx,MODIFIED,F3/F4 Web UI and role guards,18626,3a419993f6cf480fa7b5e0fda92ed35b49bf3179011008a9353b5b044c0f37df,
+apps/web/src/app/(app)/pos/page.tsx,MODIFIED,F3/F4 Web UI and role guards,68650,bd47b9a5fccd6d413489dd7d4c6a8d920d569bee2523556828a48b1b0dcc0948,
+apps/web/src/app/(app)/products/page.tsx,MODIFIED,F3/F4 Web UI and role guards,27776,e5a72752465de1c0fd7fd6dec0d282736312785b475af9815bb6bd5954f5c7f0,
+apps/web/src/app/(app)/purchases/page.tsx,MODIFIED,F3/F4 Web UI and role guards,27350,9e941bb199502ce9ecba4addee32e196c70167ad19d44cb0663766f4f8159f6f,
+apps/web/src/app/(app)/purchases/purchase-form-rules.test.mjs,NEW,F3/F4 Web UI and role guards,2757,aeadf715cb3707c02996b5c3268bfd5175686ead23f21f192e649029d3e3c0ac,
+apps/web/src/app/(app)/purchases/purchase-form-rules.ts,NEW,F3/F4 Web UI and role guards,1503,714d3402ddd50bccfddc86b1b4b634b8572fcab0400694d47a64d10e48a38f21,
+apps/web/src/app/(app)/purchases/purchase-presentation-picker.tsx,NEW,F3/F4 Web UI and role guards,1871,fd1475427b958f17b836a5ebdc4d9d409a3cd45983c6f2f277e7aaa1d7b27c52,
+apps/web/src/app/(app)/recipes/bundle-editor.tsx,NEW,F3/F4 Web UI and role guards,7938,5027548520d459c2f9c88dc2f31af978275a9a1472d78e91303f95e22c6d69cd,
+apps/web/src/app/(app)/recipes/page.tsx,MODIFIED,F3/F4 Web UI and role guards,21327,849502fecac9ff567acb7aa25b0969ef38db69182ec3920256239e96dfeed5b9,
+apps/web/src/app/(app)/recipes/recipe-form.test.mjs,NEW,F3/F4 Web UI and role guards,3574,17af053f11ced8112810d79d95e5c86f55a74c657724b48456b239e5690be3fe,
+apps/web/src/app/(app)/recipes/recipe-form.ts,NEW,F3/F4 Web UI and role guards,2053,f77f7fa5bd2e9f4d7834205061cd4e29e4bc7a395e2c02d9b052ea31fd4c3230,
+apps/web/src/app/(app)/settings/page.tsx,MODIFIED,F3/F4 Web UI and role guards,34888,0985d83acce223a911687c8b4f592279907b192da3189b18ce40dc329ce73310,
+apps/web/src/app/(app)/sofia/conversations/page.tsx,MODIFIED,F4 SOFIA (disabled),2637,01e8d09d3b03364b224cea3577f89242603ef98ab1801854fa0455534dbb7106,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/sofia/crm/campaigns/page.tsx,MODIFIED,F4 SOFIA (disabled),583,e3e526ce743f3b9c0488c817eb6333cc090feae17f6c138afdc570f1b5550415,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/sofia/crm/customers/[customerId]/page.tsx,MODIFIED,F4 SOFIA (disabled),6794,0590ecd8979bd444cb87a9bf30263ddf69302bffc95b8440e04ea51624bcefd8,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/sofia/crm/pipeline/page.tsx,MODIFIED,F4 SOFIA (disabled),4953,2168032d1def1506615b3d100d421a4f4c8f36277a717d445d05c06accc70017,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/sofia/crm/segments/page.tsx,MODIFIED,F4 SOFIA (disabled),1308,4c00b990770101c3a18a1ccf66a7ef2756df7cfe943e02db3ba50f82aa75228c,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/sofia/crm/tasks/page.tsx,MODIFIED,F4 SOFIA (disabled),537,d482162b35a79be750cd7b4d6d6767a1d59741f352d920fb4320ec094a30bf5f,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/sofia/customers/[customerId]/page.tsx,MODIFIED,F4 SOFIA (disabled),369,4a0a4ce9e0ea03cc4c1d4cea16b0b466573cd8793e055f3e5578696328795360,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/sofia/page.tsx,MODIFIED,F4 SOFIA (disabled),5506,480537127508759a0b365216637bf715e632db6d11cfbee9a3f8cb9d317f52b8,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/sofia/performance/page.tsx,MODIFIED,F4 SOFIA (disabled),16811,c29bd8686f93cdadabb3ced2025b83d06f8d21d8909729904d96f61dc2ec16cb,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/sofia/safety/page.tsx,MODIFIED,F4 SOFIA (disabled),29806,b271bb5440e29e5d91d1bb2baf456cfaf7b8208183f12b3de05316219bfb415b,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/sofia/validation/page.tsx,MODIFIED,F4 SOFIA (disabled),933,a55b16f30506111cf600005a2c5f6c02bd029ab52e928450937bafed684dc4c4,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/sofia/whatsapp-qr/page.tsx,MODIFIED,F4 SOFIA (disabled),1702,94460601d56a1a5ab0af6ab9618e81a6c170b29b7617911b331a4c65bbd8fd7f,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/app/(app)/tables/page.tsx,MODIFIED,F3/F4 Web UI and role guards,53218,895813e89d14898b6fad36bb04e69c7543da6f6cfc22ca037474c1fc19b7807c,
+apps/web/src/app/(app)/tables/table-filters.ts,NEW,F3/F4 Web UI and role guards,810,4182bd4e1fa879d093bd672dfbb94008ac1c239281d2ec08595e77518c6d0d10,
+apps/web/src/app/(delivery)/delivery/page.tsx,MODIFIED,F3/F4 Web UI and role guards,11275,40957dfabe31bf9fdd3b9fb1f5e70c6df82747c8278280dc61bee3ea5144759a,
+apps/web/src/app/(waiter)/waiter/page.client.tsx,MODIFIED,F3/F4 Web UI and role guards,78060,c57ec44a375c29a1c741a3c14a2dd224f9f9636a41885aa309f8bd6145cbb78f,
+apps/web/src/app/delivery/login/page.tsx,MODIFIED,F3/F4 Web UI and role guards,4689,5aca6f2c5e3fe48cccf79a2fae2a54cf4ed37c3acd5f3a62baf2bf68a6df4f49,
+apps/web/src/app/waiter/login/page.tsx,MODIFIED,F3/F4 Web UI and role guards,4654,7706d60ca522bf8271ccf732e973b8c22880429193746867b5d29d694c3fcfc4,
+apps/web/src/components/app-shell-navigation.ts,NEW,F3/F4 Web UI and role guards,321,785ad451096555021e904c970926504c0945b244531f81661e6bd6bc4d653600,
+apps/web/src/components/app-shell.tsx,MODIFIED,F3/F4 Web UI and role guards,13314,cc3fe322c83deb1244c7fefced596c01d12b9015c033b26b40a65c36e9f1e929,
+apps/web/src/components/sofia/CrmFrame.tsx,MODIFIED,F3/F4 Web UI and role guards,612,5b3205380bb9402887b2b1870027fad7ea77b2ad34bea47237935c0fe45f3609,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/components/sofia/Customer360Tabs.tsx,MODIFIED,F3/F4 Web UI and role guards,2417,078724e746472303d47348e0a5239fb37002216cc2bc872c417b13eca89963f4,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/components/sofia/PageHeader.tsx,MODIFIED,F3/F4 Web UI and role guards,2029,44643cc31eb62ee85c7d4ecc647ee20ab62ee4791049b897150010a4fabd6f2a,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/components/sofia/QueryStateBoundary.tsx,MODIFIED,F3/F4 Web UI and role guards,2820,71c72c213b848b52cc95207d3938b00799ac67fa74dd4973e496d377e36a8d99,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/components/sofia/SectionTabs.tsx,MODIFIED,F3/F4 Web UI and role guards,1965,d69e701371ee754210699c105bb1b4e8b92c174570539cdc34518476dcf86743,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/kitchen/KitchenTvDisplay.tsx,MODIFIED,F3/F4 Web UI and role guards,6162,6a3df27e5b71293400300addb971bb5fbd70ac07e8a9a6f90039d553cc370944,
+apps/web/src/features/kitchen/ServeOrderButton.tsx,MODIFIED,F3/F4 Web UI and role guards,4752,213765730132cbc3ce9b07ed6b6e3803b397ce759586558162f346644345a708,
+apps/web/src/features/kitchen/kitchen-audio.ts,MODIFIED,F3/F4 Web UI and role guards,6073,d1d268cc2ccd0342907a346a85030fe25e6228ab87c48fa11a2435dd41d56004,
+apps/web/src/features/kitchen/kitchen-card-layout.ts,NEW,F3/F4 Web UI and role guards,2809,cb07ae2185fbb94d087d81c7b0ec5b3ae98fbb03e75c088c393ce8d99d88541f,
+apps/web/src/features/kitchen/kitchen-display.module.css,MODIFIED,F3/F4 Web UI and role guards,11088,5a0057d0d722424c491cdbb544d2a2e365376c9494abcb62e121e4c0919fe96e,
+apps/web/src/features/kitchen/kitchen-display.ts,MODIFIED,F3/F4 Web UI and role guards,8117,80d3e95137d9ba11090f5a190f57e39f0119ff4bc5d682a2d4c5f5e28acbf920,
+apps/web/src/features/kitchen/kitchen-queue.ts,MODIFIED,F3/F4 Web UI and role guards,6475,5df5e4faa7fe73717e1a7cb6abd52e8faa655e386012784c86851e60d9df1b0b,
+apps/web/src/features/kitchen/useKitchenContentScroll.ts,NEW,F3/F4 Web UI and role guards,1746,3da8bd6e23ebfcfcd133eda0130d9bff8162b1f5dadc0d0cb011718823cf2d94,
+apps/web/src/features/kitchen/useKitchenDisplay.ts,MODIFIED,F3/F4 Web UI and role guards,5508,3f96e71c4f6bf3f167ea4b30ff38205f2b60a5700fcfb8686e505a668b68a507,
+apps/web/src/features/kitchen/useKitchenTvQueue.ts,MODIFIED,F3/F4 Web UI and role guards,4183,98f69451dc40ec0d7cd7a627961189d440175b3729b6fc385754868a6be402de,
+apps/web/src/features/pos/PosActiveOrdersPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,10637,76f1243c8e5d85a5a03a3d8317ca0ea4c6c9142c3aedd2960ca97e485b45cf7d,
+apps/web/src/features/pos/PosCustomerNotificationButton.tsx,NEW,F3/F4 Web UI and role guards,12213,e36935d0fc98c4044b18f27e2bfe5f40fe7980971a26de92c16f4f7140ffb5c8,
+apps/web/src/features/pos/PosDeliveryPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,13494,fb4f9316dab14b9217c5b3d01de1f6e6cd20cd3c76f01cc91bd1225de160c3ff,
+apps/web/src/features/pos/PosOrderMetadataPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,5543,feae9eb1f8bf327a477b1718268e2077d3aa03e92ecae53e1997566b6895cbb3,
+apps/web/src/features/pos/PosPaymentPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,5623,3aec3b25e5f1d2072be643daafa949b3e84b15049ac45d7391234c0b9774fd7f,
+apps/web/src/features/pos/PosProductBrowser.tsx,MODIFIED,F3/F4 Web UI and role guards,2899,605878fc4defdbbd239ce079678bf03111c5218537a2b9b13f3344cffba606af,
+apps/web/src/features/pos/PosProductGrid.tsx,MODIFIED,F3/F4 Web UI and role guards,3943,24c963ed6837645b1d44f093b699d15c5fd1c4ad7566e4bda95b99677a0335ea,
+apps/web/src/features/pos/PosWhatsappReceiptModal.tsx,MODIFIED,F3/F4 Web UI and role guards,7646,e1b6d792b542411977661a77a507c6eb3838d78334466b48f04c30df872aab6b,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/pos/customer-notification.contracts.ts,NEW,F3/F4 Web UI and role guards,7202,6d3dc27ebb585d9db73d379c2756525c3d7c23cb9980ea8e9a14be4750930cb8,
+apps/web/src/features/pos/hooks/usePosWhatsappReceipt.ts,NEW,F3/F4 Web UI and role guards,2969,d278b3f739718c7bed6dae59a4a11b5c895752029584f1182689bc07f86feaaa,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/pos/payment-method-presentation.ts,NEW,F3/F4 Web UI and role guards,726,ee5e2dbed966e53e9bcf52dd811437b3986b22cd796bfcf39420f1efa984a538,
+apps/web/src/features/pos/pos-availability-rules.test.mjs,NEW,F3/F4 Web UI and role guards,1541,370b4e8192d8ec6a1ce471adceca800ec1c35916dd259cf157d178631a690070,
+apps/web/src/features/pos/pos-availability-rules.ts,NEW,F3/F4 Web UI and role guards,1742,1c3c58416a619bf47d66e449cc9816ebf45014d1d6b11e8fc168f02d1b9d10ff,
+apps/web/src/features/pos/pos-order-presentation.ts,NEW,F3/F4 Web UI and role guards,2951,1eda8130896072e6ba89e84baab5682ff58641a8cf30ace322c41e93cdb2cbe1,
+apps/web/src/features/pos/pos-pending-service.ts,NEW,F3/F4 Web UI and role guards,1104,9e5f1f61ced136948a63c63726cda562816a75064c41d2678006bd5acee6089c,
+apps/web/src/features/pos/pos.types.ts,MODIFIED,F3/F4 Web UI and role guards,8438,207172378237272c329df9c416e67abf45e03da1eb3fe548ad4805b884769774,
+apps/web/src/features/pos/whatsapp-receipt.contracts.ts,NEW,F3/F4 Web UI and role guards,2521,15c3d5d7fb359a75a08b8fc066e3e5cdbc7b4c2afa0984c3fa5a428bd1672455,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/settings/TransactionalWhatsappApprovals.tsx,NEW,F3/F4 Web UI and role guards,6166,756f4bb9c8de4825e184590934ec9e00081ffd5548a0a82b4591518be793f112,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/settings/WhatsAppClosingGroupSelector.tsx,NEW,F3/F4 Web UI and role guards,6343,39dd57adbfec9d2dfc0a045b447bc6e134e7c1894f231cc991cc63942342f1d1,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/settings/WhatsAppOperationalReadiness.tsx,NEW,F3/F4 Web UI and role guards,3716,94d32042fcd54f308edf5b77ad17215c0475820cb89682ec726160d56b19c9bd,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/settings/WhatsAppSettingsPanel.tsx,NEW,F3/F4 Web UI and role guards,8402,7e6740e220ac576a184aaf34ba5e10d560564a3859c103dd2255a578fff2dba0,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/settings/WhatsAppSystemChannel.tsx,NEW,F3/F4 Web UI and role guards,15240,20811253ab7060ef934a196277eebc8dd2ea9e9883d873eb5caa1f10c497fc2f,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/settings/transactional-whatsapp-approvals.contracts.ts,NEW,F3/F4 Web UI and role guards,1883,4a5b0cfadd5bfd4858b3e72964147add70e240de510460d863a79eb9dd7a3945,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/settings/whatsapp-channel-contracts.ts,NEW,F3/F4 Web UI and role guards,4919,3fef6906e9632744f77fd3d7a5a8de7be736db662e9b88d0767b006b7d5f5c46,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/settings/whatsapp-control-contracts.ts,NEW,F3/F4 Web UI and role guards,1110,266fc8bf7437763a8c6d190bb3708cf4a3fc7a75b628f2a63f69d806bc2e5d7c,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/contracts.ts,MODIFIED,F3/F4 Web UI and role guards,28919,8a48ac919170c29386c60cc8ae4951bef21e60f4fa201d21a2860f17386ce86b,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/conversations/ConversationDetailPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,6417,974fb384a447a358430170abb0f8096c6237018e08e2ee260b54b020b11f82b9,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/conversations/ConversationsInboxView.tsx,MODIFIED,F3/F4 Web UI and role guards,10306,c55840bafd1572a855fcb5a9750fd7a507ec11e93d94d4d6e65ed9f422a8f7bc,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/conversations/format.ts,MODIFIED,F3/F4 Web UI and role guards,6858,79b5b09b9555b3d00f7cd9042c25cbc8208e057104a2a388b44dc1013e6a7478,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/CrmOverview.tsx,MODIFIED,F3/F4 Web UI and role guards,7554,5b3a3154e62262ece3abfea8a6e28d33deb05ba4ec75a74bfd1d32f4b2bf4d5e,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/campaigns/CampaignCard.tsx,MODIFIED,F3/F4 Web UI and role guards,5420,46701c6ecb743160ca237e0182e0213922dd4c97e6e6ca05a1fa4d5d70a14203,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/campaigns/CampaignsView.tsx,MODIFIED,F3/F4 Web UI and role guards,5555,7c9e3f97b89afbbd2f0e87c7a5d4bc730d08e8787783b33f47539f3ded588699,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/campaigns/CreateCampaignForm.tsx,MODIFIED,F3/F4 Web UI and role guards,4835,bc0c3de4926af6d1ba39106e9cb9beafe271212240d10a109689d26ac1c403e0,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/crm-operational.ts,NEW,F3/F4 Web UI and role guards,1999,7958d9063f7809495c4acbb35d3060351c31d883202650a7dcb85dcabb3856c1,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/customer-360/ActivityPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,11848,2ab250e3e1d03e3feb3ee6361cfb3d15bd3bd7aec0138c2d41dc42f72852830b,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/customer-360/CasesPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,4720,c066909a5b3afd68be12aadbc1c6e349778a426d56089fe9ecaae3ebfc0a851a,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/customer-360/ConsentsPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,7853,46776256c6b0e9c1c64140fb1932de4b82037e05166c1936617f6f49d3f35858,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/customer-360/IdentityPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,4197,f00efa4e6fd218e626ebc99a2de9b9149caf5c99b1ec1ac47c41100333a9dd76,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/customer-360/NotesPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,5382,063ea10016616da0cc5cce0253c6a784c757aa2e1149250eecf681a30638b68d,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/customer-360/TagsPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,6614,28a870fa67dab11bd8feee2811925660bd92a382a9b5668b5c5442fd199d2482,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/mutation-contracts.ts,NEW,F3/F4 Web UI and role guards,4307,a03acf41440794d4dbbf870627ec6d58ab5430ccab451d01289364a9db110c95,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/pipeline/CreateLeadForm.tsx,MODIFIED,F3/F4 Web UI and role guards,6964,851948cd6cef4cb845e2295e656fb4352b637b693ecb350f90f6f8a6544f2473,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/pipeline/CustomerPicker.tsx,MODIFIED,F3/F4 Web UI and role guards,5561,a8257f76dc469f9c2f4186aadc4c7c3f04b010f9c58453b9bf0c8111bac5797e,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/pipeline/PipelineBoard.tsx,MODIFIED,F3/F4 Web UI and role guards,5268,c699fa110a476ee78d28adf8be0822882954e174948ac8715c0e13bbc6ee5bf7,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/pipeline/TransitionLeadForm.tsx,MODIFIED,F3/F4 Web UI and role guards,4490,6ed65628b3a812d1d3d0bcc6a4d266f287f0405fc06373d06b6f970031b0b143,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/segments/CreateSegmentForm.tsx,MODIFIED,F3/F4 Web UI and role guards,3505,adfd1c9fc6c8a29cec188952d1287f15796ff9fe6034e97a8aad0bb1f4b075e0,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/segments/SegmentsListView.tsx,MODIFIED,F3/F4 Web UI and role guards,2330,404f3771cc95db6c763d88a675864c9fa1c8c62546c4b3dea1471d0e15740aa3,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/tasks/CreateTaskForm.tsx,MODIFIED,F3/F4 Web UI and role guards,7995,dc9ee5eada79aaa5e806424f97079fcf144f5f8065a9deec2691535300349be5,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/tasks/TaskRow.tsx,MODIFIED,F3/F4 Web UI and role guards,8166,a361d534a0c1cb3d661bd7e93310d08c8b35ff4742a22e38e75b5574464f7fa6,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/crm/tasks/TasksView.tsx,MODIFIED,F3/F4 Web UI and role guards,7290,1b24f99ca70caca95534b9e334108cb3e86fe18747a502bcb65a9f73c2258f54,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/navigation.ts,MODIFIED,F3/F4 Web UI and role guards,4124,ff06984d3eb6ab010efb5888cee3501379a7ba356594a1aa62b0efbf05fad6af,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/operational-summary.ts,NEW,F3/F4 Web UI and role guards,1486,1f9736d05beb9bbcfbf0b743870d09b56914d3fd7d6ca473fcd7e69894963b73,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/queries.ts,MODIFIED,F3/F4 Web UI and role guards,30030,808d32b7be1f39dae89dfdc80d275deb4d13640b00219e374db62356f3832984,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/query-scope.ts,NEW,F3/F4 Web UI and role guards,440,dd1ca3789deb281951aa7499c51f48063c4c7e59861b6bb4f0e1d4632307da98,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/safety/WhatsAppChannelCard.tsx,MODIFIED,F3/F4 Web UI and role guards,6811,1d558856859378848546472638175b303338f617c8fb92593a40a5639b8c2094,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/safety/labels.ts,MODIFIED,F3/F4 Web UI and role guards,7704,cf7eeae4de4d83641735924474d19a030a8af7983a7b2f04aa6a85327f244f5b,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/validation/CasesPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,19889,7fbb8ccb21e0bf374c935bcbfdbceddf65ed3565fedc564e07b4632c8b2d84e5,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/validation/CommandsPanel.tsx,MODIFIED,F3/F4 Web UI and role guards,22559,1d7cab3b2fbc3de2b03af35d2d057d0c37ebb7cb152baf22239a37c42adeac74,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/validation/ValidationTabs.tsx,MODIFIED,F3/F4 Web UI and role guards,2039,d07da6ea2437dae104253a640c8a49488913ecec7d792cfb432dcace9e468f90,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/validation/labels.ts,MODIFIED,F3/F4 Web UI and role guards,6099,f6cc214e819b3cabdc53d6fb27484d402f3cb947726b1a59d796763a5d62ec94,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/validation/operations.ts,NEW,F3/F4 Web UI and role guards,5108,0de5126d41e2dc9e2bb58d51442c116aa825f37341b2d51036822f694a874ce7,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/sofia/whatsapp-qr/QrStatusCard.tsx,MODIFIED,F3/F4 Web UI and role guards,7760,d9ab2744c83277696ec9b096000452ed160cbe517cdaca91bbb198a6ec6eaeca,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/src/features/waiter/waiter-catalog.ts,NEW,F3/F4 Web UI and role guards,1774,8d80beba2b95fa7a41fd334d1ea083f24ced8a8333a9891e81a95a6e31451489,
+apps/web/src/features/waiter/waiter-workspace-state.ts,MODIFIED,F3/F4 Web UI and role guards,6542,f8c295fe265e285255d193eff7009164696826d0b52186de7c175c002a6cf89d,
+apps/web/src/lib/catalog-product-order.ts,NEW,F3/F4 Web UI and role guards,2009,733374f2d17b98dea5008d86db212487cf47719f055a2100cbb011c0c284f3a8,
+apps/web/src/lib/jornada-product-counters.ts,NEW,F3/F4 Web UI and role guards,1550,94f5c43d5fc4dcba47c7f54c2313e111e6ceafe3cf9bb153316825910f684178,
+apps/web/src/lib/thermal-receipt.test.ts,MODIFIED,F5 Web QA,11575,353463e71b754becb544954f51710659a6eec04a94f7cef6d672c2e38a3555ab,
+apps/web/src/lib/thermal-receipt.ts,MODIFIED,F3/F4 Web UI and role guards,14398,d80b27b6abac8fcc5df4945de278766da83fa91765e8742058367f6f54086db6,
+apps/web/tests/app-shell-navigation.test.mjs,NEW,F5 Web QA and licensed assets,8245,6145a3c1a286e5b6c7f702c2ff644f8b740218f1af3d90f845faf779fea1d121,
+apps/web/tests/cash-payment-presentation.test.mjs,NEW,F5 Web QA and licensed assets,4320,2c78d56b57cb293aa75f85619bf5cc3180fac77b7d4d2b1bad3d7c8b8b9d8dab,
+apps/web/tests/catalog-product-order.test.mjs,NEW,F5 Web QA and licensed assets,9305,619c39b01eb21827b4b11d0fb40810fe171ed32b372e8cc3ad3a6edd093151ca,
+apps/web/tests/delivery-operations-presentation.test.mjs,NEW,F5 Web QA and licensed assets,14084,0c331507cd05f831986780075a0a5881d6131a95908ced1dd1cb7e6ddbaa736b,
+apps/web/tests/delivery-workspace.test.mjs,MODIFIED,F5 Web QA and licensed assets,39487,b8f6d6108b3db55f9465618d21a49897f97b0b4502b27f02aa543937f55d3693,
+apps/web/tests/expenses-workspace.test.mjs,NEW,F5 Web QA and licensed assets,11296,48114331eb5077e1698d76c5d7825c918dbeb1a1fa04590f4a33cd9ad6676af2,
+apps/web/tests/jornada-product-counters.test.mjs,NEW,F5 Web QA and licensed assets,2607,27df20ed2d10b1d81e5de30c1a25fd9cdc96a95ec3beaaeb73df9696cba60fe6,
+apps/web/tests/kitchen-audio.test.mjs,MODIFIED,F5 Web QA and licensed assets,19530,27ccf07445c991b799578acfd65c0d6da1ebfa10acae1145c7e5c89954c9e643,
+apps/web/tests/kitchen-board-hook.test.mjs,MODIFIED,F5 Web QA and licensed assets,18047,0a79b74a38f7f8aa5a361686fa702acb3fad84bdceff112d3f81ada4e59df095,
+apps/web/tests/kitchen-complete-cards.test.mjs,NEW,F5 Web QA and licensed assets,4564,6c6d57d47e33c8688e2ae34a18ccf025634d97e2eb28e1f1e32c052ef243de7a,
+apps/web/tests/kitchen-display.test.mjs,MODIFIED,F5 Web QA and licensed assets,11432,481342274e31307a0b77dc994c65f455c0f31a848843e4a31074a79d14e62226,
+apps/web/tests/kitchen-preparation.test.mjs,NEW,F5 Web QA and licensed assets,7360,0909db3b3039e36e84b51abca5fb2279f8a66ed874d6c76cef4c92af70eae2d1,
+apps/web/tests/kitchen-query-auth.test.mjs,MODIFIED,F5 Web QA and licensed assets,9097,144eff68072ee16fbe3969a874755d76c7cb010406bd26b15aab9db9533bc334,
+apps/web/tests/kitchen-queue.test.mjs,MODIFIED,F5 Web QA and licensed assets,12557,0692ed7c9d9b3bfb2a9ca8c282eab1ec414d421b4a6f3a814ff3f403e5abb009,
+apps/web/tests/kitchen-serve.test.mjs,MODIFIED,F5 Web QA and licensed assets,8918,83d7a644d905f50a332c665591c024ab0e00daa7fb82964f5b4c37709741381b,
+apps/web/tests/kitchen-ui.test.mjs,MODIFIED,F5 Web QA and licensed assets,21929,633130c9aaa7ceb17a7b5380d17870bb0a437d2f6eb85621cb549ced1624022e,
+apps/web/tests/operational-login-input-colors.test.mjs,NEW,F5 Web QA and licensed assets,4823,de377648dc4abcd4a1484b473746638f52c3d02382cf11563f1d2480549e2f91,
+apps/web/tests/pos-customer-notification.test.mjs,NEW,F5 Web QA and licensed assets,19887,3e3e331c14c8d002af45a0815f4eb5df88a18f7985bf2be52119c9719e177174,
+apps/web/tests/pos-delivery-quote-input.test.mjs,MODIFIED,F5 Web QA and licensed assets,8065,33e385e59197593d7f59d890cf0bd24f0144d95272cdb65def1010960b4e343d,
+apps/web/tests/pos-global-adjustment.test.mjs,MODIFIED,F5 Web QA and licensed assets,36000,d4341773c2cb4e383fd068459ad9f9653328c4461d32825c631a5241745e4279,
+apps/web/tests/pos-no-manual-coordinates.test.mjs,NEW,F5 Web QA and licensed assets,681,cc754751cd475b8e7f384a8ceb914cf99fd8bfaa3c1b930543039bd0671fb7c0,
+apps/web/tests/pos-order-presentation.test.mjs,NEW,F5 Web QA and licensed assets,11609,7f3618e477af11e88a1c0a0b67e74b6545f5681e2e02f0b3da9c27ed62fb368d,
+apps/web/tests/pos-paid-service.test.mjs,MODIFIED,F5 Web QA and licensed assets,15186,2f059dabb7c83940d0447736c8822390a41cacf95b6667731a1c8aa7d8437714,
+apps/web/tests/pos-payment-presentation.test.mjs,NEW,F5 Web QA and licensed assets,5622,aa37cbe4b745a3a1c89e09c864c0b3cb6098b6462f2fee229bd1a810ac90b689,
+apps/web/tests/receipt-business-settings.test.mjs,MODIFIED,F5 Web QA and licensed assets,21456,75ddc6d518a3f2e6c048935711ba7691e9fcb59101a86a1519ef74cd21c51dcd,
+apps/web/tests/sofia-channel-operations.test.mjs,NEW,F5 Web QA and licensed assets,9673,6fdec0682b418c0a7aac6f1e05d5ccf9e30f5285bb193bc7ddbfacdf6d33f42c,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/sofia-conversations-operations.test.mjs,NEW,F5 Web QA and licensed assets,11175,a2ab9f8ea740e5fb72999dbff33b2587334c03e18b5df6b85b6f5f072fd33484,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/sofia-crm-mutation-contracts.test.mjs,NEW,F5 Web QA and licensed assets,10640,ee7d6429dd46b6cf2a99a16073905f0e26c6b06de413bbd93292c2fa9e05e33d,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/sofia-crm-operational.test.mjs,NEW,F5 Web QA and licensed assets,14168,2e554ad80ef4598b9a78e6e8f445d5db7fc32892eb7aee5b04b73f68b1e1fc77,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/sofia-integrated-navigation.test.mjs,NEW,F5 Web QA and licensed assets,2671,4907a2d0ed49a3708a83894bb74acd20d244c7a11154baf5e3a350f041860e8d,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/sofia-operational-summary.test.mjs,NEW,F5 Web QA and licensed assets,8621,e9553dde53fd01f1ccd471aab5fa8156434adcabec74e5da9a6c7e1220650bf3,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/sofia-validation-operations.test.mjs,NEW,F5 Web QA and licensed assets,14380,6cac1d939fdcc1b9c1bebe287c9b13c249006d45937f1c15cfe6720448195124,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/tables-workspace.test.mjs,NEW,F5 Web QA and licensed assets,9488,a7c4d8aa7e233c8ee3675b45d39ac98c8e3f724535be2de6328f6f9e4923fa32,
+apps/web/tests/transactional-whatsapp-wiring.test.mjs,NEW,F5 Web QA and licensed assets,5315,e751c50131e85f7165fd22177054b66e88d0d7b971c1456cbba837b8cf4234da,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/transactional-whatsapp.test.mjs,NEW,F5 Web QA and licensed assets,15023,e7ded55718e673a87240a1b523d96c1037724dbe15110d3607ac3f40a2912d8c,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/waiter-cart-notes.test.mjs,MODIFIED,F5 Web QA and licensed assets,11056,c737de1b0eab867f2b5d3ffc6fee10e0b76a4484a25f1e52880a652e66463015,
+apps/web/tests/waiter-catalog.test.mjs,NEW,F5 Web QA and licensed assets,9213,eda721226a70c8b9f44fc4cb2635fbc527ab5827ea0ea47e7a82238b01524234,
+apps/web/tests/waiter-reserved-tables.test.mjs,NEW,F5 Web QA and licensed assets,4337,0788b729b2a46202735864fd8b8e4f84ac7fca52bddb3e075b8878b787996d61,
+apps/web/tests/waiter-served.test.mjs,MODIFIED,F5 Web QA and licensed assets,19338,64c1554577fad36cfb4feb9f47ea0814c272d7c1e47948f3f9a9bf80537f7d2f,
+apps/web/tests/whatsapp-closing-group.test.mjs,NEW,F5 Web QA and licensed assets,1361,0bc5be78b40fe26f7ba673cf8f13bf22ff743dddb03d8daf2dee0f186d228707,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/whatsapp-control-contracts.test.mjs,NEW,F5 Web QA and licensed assets,2935,0f4a1796343cdcc128ed1c83312499e95b16c0de3e8adddd3cbadbac22e2031d,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/whatsapp-settings-ui-integrity.test.cjs,NEW,F5 Web QA and licensed assets,2480,60a91a54be78b91058492243d870fada8147f6c6756cd14f49b2be6d39b063b6,EXTERNAL_EFFECTS_DISABLED_IN_QA
+apps/web/tests/whatsapp-system-channel.test.mjs,NEW,F5 Web QA and licensed assets,7663,2582ded23f3625d0563909d408a23286b4694825c2ff84eb7c069f36e8c5a534,EXTERNAL_EFFECTS_DISABLED_IN_QA
+docs/reports/2026-11-16-kds-catalog-fries-codex.md,NEW,F1/F5 documentation and evidence,6299,ea8500a913857ccd0e746e5aad34f130b06920a1544e166194bed53d9212110d,REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-16-kds-fries-normalization.md,NEW,F1/F5 documentation and evidence,3289,f036bade93203ad713e277b81c7c25a59d3fc3426e8b4a1228462c5cdc39330b,REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-16-pos-labels-and-waiter-catalog.md,NEW,F1/F5 documentation and evidence,4351,bc39027a1d26a6252e053b4f574e1070fef21ad1b5ba7bb1145e70578e9640a3,REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-16-pos-reservations-search-and-customer-notices.md,NEW,F1/F5 documentation and evidence,6143,34c50ccee6975c89dd534a56299d2318e4369e75f6e7838265ff7df0b767db22,REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-16-sofia-operational-workspace.md,NEW,F1/F5 documentation and evidence,6298,d07b9c4f0cd6fb12e34bda390cfb26787f4c9812bf04dfca7b2d6a3befa081dc,EXTERNAL_EFFECTS_DISABLED_IN_QA;REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-19-sofia-integrated-navigation.md,NEW,F1/F5 documentation and evidence,3863,727f58b1047e2a54e7bd4e33aab63acdbda9c817389f0c4ea83fadd3d5a677df,EXTERNAL_EFFECTS_DISABLED_IN_QA;REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-20-kitchen-complete-cards.md,NEW,F1/F5 documentation and evidence,3861,de29bee2cc11c6fbea7b195308558e5774117a21b1f39131186285058887ac13,REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-20-sofia-complete-operational-audit.md,NEW,F1/F5 documentation and evidence,6871,f73b7908d996385ab05f5b65dd6de61b47f69cfa63fcb392c5b954f2c3153a17,EXTERNAL_EFFECTS_DISABLED_IN_QA;REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-20-whatsapp-global-channel-authority.md,NEW,F1/F5 documentation and evidence,8759,35b169a5a6463d887255dc03377cc4c322efeec10d989f51c28d56da2be900c3,EXTERNAL_EFFECTS_DISABLED_IN_QA;REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-20-whatsapp-settings-and-operational-readiness.md,NEW,F1/F5 documentation and evidence,8764,c2d10a612e531d3c81d9cc244fb3d7b38760937e951bc8acf11909cd7f32d6a3,EXTERNAL_EFFECTS_DISABLED_IN_QA;REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-21-whatsapp-transactional-transport.md,NEW,F1/F5 documentation and evidence,7466,181c3cd37f718fd96b5065cf5ef40ccb53bb5f48ef471fc8996ecb0518e23418,EXTERNAL_EFFECTS_DISABLED_IN_QA;REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-22-auditoria-preproduccion-y-plan-unificacion-github.md,NEW,F1/F5 documentation and evidence,11157,ce3b8964887316a8fae4978a335add8976dfd975cf0f6f6b06d97a9a904dbccb,REVIEW_REPORT_PRIVACY
+docs/reports/2026-11-22-ui-whatsapp-phase-reconciliation.md,NEW,F1/F5 documentation and evidence,5875,268f9fdb2026dd4608fb8c1da5d2401da48ef9a41875d7b7425f7c30c703b2a5,EXTERNAL_EFFECTS_DISABLED_IN_QA;REVIEW_REPORT_PRIVACY
+docs/reports/cash-close-products-v2-20261116.md,NEW,F1/F5 documentation and evidence,4599,3611634c04b550d6866c34f6229f6c412a1d63f697c17466712bf3b03fb940a2,REVIEW_REPORT_PRIVACY
+docs/reports/fase1-depuracion-productos-directos-stock-cero-20261122.md,NEW,F1/F5 documentation and evidence,9098,1061260ffc42fd5c54c397026b754aab8c3d1cab399af5d6db52183d95bc29f7,REVIEW_REPORT_PRIVACY
+docs/reports/fase1-validacion-descuentos-productos-20261122.md,NEW,F1/F5 documentation and evidence,5328,89eec00b6ccd87eb204a98c2234f5974b2de4519d6f84c86f75b16988bd5cbfc,REVIEW_REPORT_PRIVACY
+docs/reports/fase2-conciliacion-historica-diagnostico-inicial-20261122.md,NEW,F1/F5 documentation and evidence,4385,109af8bca2f3b4d55773161f4e17ea55bf5bfa6083f77d66cfb2a40c845009ba,REVIEW_REPORT_PRIVACY
+docs/reports/fase2-recetas-antiguas-archivadas-20261122.md,NEW,F1/F5 documentation and evidence,4378,4fc364d6637a683b40dbdf78d42a613b601bf8bd27ba667693e9a315d247fde3,REVIEW_REPORT_PRIVACY
+docs/reports/fase3-limpieza-definitiva-recetas-y-validacion-20261122.md,NEW,F1/F5 documentation and evidence,5306,9e1d36e02ccee56b500c162008dedd3bf33a730e4d7fce6e527dc6e40d1f510d,REVIEW_REPORT_PRIVACY
+docs/reports/fase3-whatsapp-cierre-grupo-ui-validacion-20261122.md,NEW,F1/F5 documentation and evidence,7457,619094e45b7b746dc12c3ca60d0d7e3e1c12173fb2d10c266bb231c29390726a,EXTERNAL_EFFECTS_DISABLED_IN_QA;REVIEW_REPORT_PRIVACY
+docs/reports/fase3-whatsapp-operativo-integration-gated-20261122.md,NEW,F1/F5 documentation and evidence,8863,00665990425ca2db61ee04e061ee8105681c02e878b2371dce98e68a4046b41b,EXTERNAL_EFFECTS_DISABLED_IN_QA;REVIEW_REPORT_PRIVACY
+docs/reports/fase4-inventario-nuevo-validacion-20261122.md,NEW,F1/F5 documentation and evidence,8339,bfea41ba844cc59325cb5a8fd4452e70a75b2e1ad593dee7d5870b50cabb9636,REVIEW_REPORT_PRIVACY
+docs/reports/fase5-validacion-integral-20261122.md,NEW,F1/F5 documentation and evidence,10442,fb042e3602002e6379d3e06860e06d9596b23834ecd22afb08a25ccfa0729555,REVIEW_REPORT_PRIVACY
+docs/reports/fase6-palillos-y-empaques-hamburguesas-20261122.md,NEW,F1/F5 documentation and evidence,8597,7056a91392e161e8cc6c5a42a6d8a5b2c79e76a9864c44ad83dd41d25b3f4af8,REVIEW_REPORT_PRIVACY
+docs/reports/operational-polish-20261116.md,NEW,F1/F5 documentation and evidence,6738,e4f2d4e44856d6d499748fd575aaba97d8178275915d9c30c2ad9d822f24da73,REVIEW_REPORT_PRIVACY
+docs/reports/phase4-habitual-development-integration-20261122.md,NEW,F1/F5 documentation and evidence,8036,7f4fb29da32c2722bf7817bf67769fbbd934631be89b8dc390685f1dd80fd434,REVIEW_REPORT_PRIVACY
+docs/reports/phase5-products-inventory-audit-20261122.md,NEW,F1/F5 documentation and evidence,9883,4b17ac5a1182824a9a78f8027ba1c90b3848d2c90dde5e6b3790f8b2d724bfb0,REVIEW_REPORT_PRIVACY
+docs/reports/pos-module-coherence-20261116.md,NEW,F1/F5 documentation and evidence,9291,7d307114a209262db7762c074078202b9bbdfa096775ec84c4de4131d60ac47c,REVIEW_REPORT_PRIVACY
+docs/reports/reinicio-completo-api-web-whatsapp-20261122.md,NEW,F1/F5 documentation and evidence,3096,5dcb9f8957a2d81757bde6caeac6f5cbec2420631f2e49b1c31c84bf65396ea1,EXTERNAL_EFFECTS_DISABLED_IN_QA;REVIEW_REPORT_PRIVACY
+docs/reports/whatsapp-qr-handshake-incident-fix-20261122.md,NEW,F1/F5 documentation and evidence,6523,94d26a4ef097367085a7eb0d4584283e4bb3ebe6c33aba099f46d00f49064129,EXTERNAL_EFFECTS_DISABLED_IN_QA;REVIEW_REPORT_PRIVACY
+docs/runbooks/google-maps-monthly-budget.md,NEW,F1/F5 documentation and evidence,7743,1a78bc7dc194a5485377671fe614eec6c7f3380e9fb4d735dfd19d6c716d883b,
+docs/runbooks/product-bundle-migration-42-proposal.md,NEW,F1/F5 documentation and evidence,3238,7a4e781416d51a165558c38fe770ec4b8fd0ae82fe2bd8c659a5822aeb437a0e,
+docs/runbooks/sofia-local-canary-owner-approval.md,NEW,F1/F5 documentation and evidence,3072,0829d6372e81bf0c7d795c2880db6f4d759f47e46651f1382e32d0ce828d677c,EXTERNAL_EFFECTS_DISABLED_IN_QA
+docs/runbooks/whatsapp-transactional-activation.md,NEW,F1/F5 documentation and evidence,9525,ca13c5e22af57a2af5e29709fec5f8d5bebc294723713e39eee833d86158d955,EXTERNAL_EFFECTS_DISABLED_IN_QA
+docs/sofia-current-state.md,MODIFIED,F1/F5 documentation and evidence,30577,b297e9c5b6f537ff7d99fa8a2d08aea533749e4de86ee236a8dca72f6a76e15d,EXTERNAL_EFFECTS_DISABLED_IN_QA
+docs/superpowers/plans/2026-11-09-google-monthly-budget.md,NEW,F1/F5 documentation and evidence,1939,bd31ba75f9e487eafcb5d8b5f3d47b0a78d4309718bed947528cff088ecf93fa,
+docs/superpowers/plans/2026-11-16-local-whatsapp-governed-canary.md,NEW,F1/F5 documentation and evidence,6131,d803228f9c17eef940efc4a4bd68805625492852bc4dea3adfbef8f820c54820,EXTERNAL_EFFECTS_DISABLED_IN_QA
+docs/superpowers/plans/2026-11-16-pos-module-coherence.md,NEW,F1/F5 documentation and evidence,3664,ee8413f882a5dc1107a720e1dcdf8a01bf9ece2092a2314c0f08847a99a5c7e5,
+docs/superpowers/plans/2026-11-16-sofia-operational-workspace.md,NEW,F1/F5 documentation and evidence,3458,92ae4ca785663edaf963e66d665a9f8d4cb581de583ed96c796f1f66f1ae6eaa,EXTERNAL_EFFECTS_DISABLED_IN_QA
+docs/superpowers/plans/2026-11-20-kitchen-identity-and-transactional-whatsapp.md,NEW,F1/F5 documentation and evidence,3640,a244a089f83abb7665a6c5f132d569a08c5dde1165dc9ae705bc6293c3f02fcc,EXTERNAL_EFFECTS_DISABLED_IN_QA
+docs/superpowers/plans/2026-11-20-whatsapp-operational-activation.md,NEW,F1/F5 documentation and evidence,5223,0530cf92d5d9026a8475ada7e1370d63fbce1d0a38743cc94cd4d3b5b16c8f56,EXTERNAL_EFFECTS_DISABLED_IN_QA
+docs/superpowers/plans/2026-11-20-whatsapp-settings-channel-authority.md,NEW,F1/F5 documentation and evidence,2095,bf204057052598cf783d743d62ff93d4851288fd80e490ff49a16c527d1a462e,EXTERNAL_EFFECTS_DISABLED_IN_QA
+infra/scripts/sofia-local-canary-grant.test.ts,NEW,F5 build/security scripts,3865,9bb560dbad43af984d839507145a08bbe281e84f91fdf31be769cb5adf291b11,MANUAL_AUTHORITY_REVIEW;EXTERNAL_EFFECTS_DISABLED_IN_QA
+infra/scripts/sofia-local-canary-grant.ts,NEW,F5 build/security scripts,5328,763a42214725eb98330e0278d4d7e90ea652a66bf7378b22d07603b5125bbe69,MANUAL_AUTHORITY_REVIEW;EXTERNAL_EFFECTS_DISABLED_IN_QA
+infra/scripts/sofia-local-canary-owner-key.sh,NEW,F5 build/security scripts,1898,eaf2ad61f1f5d8d42bed34f2fad1990f1c3ea39b21b881655572d24a8f3e7a94,MANUAL_AUTHORITY_REVIEW;EXTERNAL_EFFECTS_DISABLED_IN_QA
+infra/scripts/sofia-local-canary-owner-key.test.mjs,NEW,F5 build/security scripts,1039,9c5ca2fbe2b54aaa2eae317bfaf60478e19bdede2df4767a6ecc98fece2ce8ab,MANUAL_AUTHORITY_REVIEW;EXTERNAL_EFFECTS_DISABLED_IN_QA
+infra/scripts/whatsapp-transactional-grant.test.ts,NEW,F4 WhatsApp security and delivery,8035,17c491d17061254ac3ae2468f54c1fc56337f624def8d9cee4753401eb34320d,MANUAL_AUTHORITY_REVIEW;EXTERNAL_EFFECTS_DISABLED_IN_QA
+infra/scripts/whatsapp-transactional-grant.ts,NEW,F4 WhatsApp security and delivery,14805,42a4a46aca6e85dfad8c3435b245da642b1f1f585273b609161094c74931403a,MANUAL_AUTHORITY_REVIEW;EXTERNAL_EFFECTS_DISABLED_IN_QA
+infra/scripts/whatsapp-transactional-owner-key.sh,NEW,F4 WhatsApp security and delivery,1923,8460b6fc861783eff3ee4abaa64cccfce8dfe969267754e3d00d0402dce3e1ba,MANUAL_AUTHORITY_REVIEW;EXTERNAL_EFFECTS_DISABLED_IN_QA
+infra/scripts/whatsapp-transactional-resolve-context.sh,NEW,F4 WhatsApp security and delivery,3866,6be2ef9b14d6f2a3362b37ca856347a135e9fbeb1cdddd88b37fe4f06faabaa6,EXTERNAL_EFFECTS_DISABLED_IN_QA
+infra/testing/kitchen-complete-cards-review.cjs,NEW,F5 QA and migration scripts,11037,203c8990dd9b22b9f48ff6a3707f1cd996618ec9f6c177cc1fcbd402cd9158c3,
+infra/testing/owner-parity.fixture.json,MODIFIED,F5 QA and migration scripts,74834,8d3ed9231d92b6b7281f95be567112bcbe7343c0c9b822405e6a90e5528a0976,
+infra/testing/owner-parity.guard-fixture.mjs,MODIFIED,F5 QA and migration scripts,13888,a53361ea7e504812a202824b09c1d7be929f2cc1a0eae1b454beb9d89d8488e3,
+infra/testing/phase1-all-active-product-debits.ts,NEW,F5 QA and migration scripts,8095,8742c04e60e2ff01606a3510a6aa363041206ecf4688aaa0fe921f4cb0cdad6c,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase1-direct-zero-catalog-cleanup.ts,NEW,F5 QA and migration scripts,6726,ef38d7651ac3b3d519046b6e86589b25ef3be0ea622dbb937abfd7861abf0296,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase1-direct-zero-regression.ts,NEW,F5 QA and migration scripts,4542,37de11108e6a38f25d094d627e448ebdc175799b144852c3743e2ff5de2c5dff,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase1-reinstate-direct-products.ts,NEW,F5 QA and migration scripts,5957,36d955e9e918cfe0163d33e3b3cd7c2fee903ca541aec1a5bc34585d9ec9ecfb,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase2-archive-legacy-recipes.ts,NEW,F5 QA and migration scripts,6168,9adb2a94e6bbd6636917df760c0b04d6fae12e11e73425c621b909b5d1fd4700,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase3-catalog-bootstrap.ts,NEW,F5 QA and migration scripts,9357,fbfee36df106de1189a1986b9a9b9c84560d64001e5d880854b24f448325d3f1,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase3-delete-legacy-recipes-with-snapshot.ts,NEW,F5 QA and migration scripts,8281,4befefbf5be9481001ed5b9537037a225a5767138d3296ba55755dd44af96c6d,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase3-kitchen-labels.ts,NEW,F5 QA and migration scripts,1728,e895be51d7c13d0b8c22101941605a27df3721e1614dd1308dcf8d5de585be91,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase3-preview-start.sh,NEW,F5 QA and migration scripts,2499,86f7f46baec8042cb22e552ae8a0efd29af6ba7b3699471c967590988ecaccb3,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase3-run-acceptance.sh,NEW,F5 QA and migration scripts,596,c8358a78db6c8d8e65b0493685036c335ec225b1247560eae3c96197283935c4,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase3-run-kitchen-finance.sh,NEW,F5 QA and migration scripts,668,9a6f10884289c5cde37fe5a3d8fd1dc0d7740886c58f545516b20f37c8a74964,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase3-run-regressions.sh,NEW,F5 QA and migration scripts,930,53fe6d64403216047eda8a8c22e90d20b044333eb9a6263221bc5923ae10bef8,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase4-adopt-approved-catalog.ts,NEW,F5 QA and migration scripts,9772,972c965408e6636a9990403f66de2ae156a6d790515f07b3ff818eda605f62ba,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase4-new-stock-conversion-regression.ts,NEW,F5 QA and migration scripts,4435,5431b98784762be89591881f9ec03f8553b8844520b43b886ad0a8d8435ccb8d,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase4-stock-purchases-and-debits-acceptance.ts,NEW,F5 QA and migration scripts,13910,1030278804626a1610e14ed1f5401992b39fc3b330a986ba8611b0c957577c24,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase5-meat-addition-fix.ts,NEW,F5 QA and migration scripts,4649,32bd95ac2e5603e928ca7faf417deb202aa814500945ea8738306a1d0b3dc958,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase5-meat-stock-regression.ts,NEW,F5 QA and migration scripts,4865,a736a0d00a3dc855fe2bda215b9f114a65e0c61f3b23712587ef1c408ed253fd,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/phase6-register-burger-consumables.ts,NEW,F5 QA and migration scripts,5709,10f2b243015a674928eab55494d3fc85efdc72c2d1947d5df60757ff8024b029,VERIFY_DB_ENV_GUARD;NEVER_AUTO_EXECUTE_DB_SCRIPT
+infra/testing/pos-module-browser-review.cjs,NEW,F5 QA and migration scripts,28938,e13c11e7a5f47849a795724b88d35d16167a47acc7579645704f8027f178dd2f,
+infra/testing/sofia-operations-browser-review.cjs,NEW,F5 QA and migration scripts,19043,1ca48f26c05971c0fe543d7efdd16f15b934ba402e5bdab491dfd4cfb7a5d261,EXTERNAL_EFFECTS_DISABLED_IN_QA
+infra/testing/whatsapp-control-plane-review.cjs,NEW,F5 QA and migration scripts,14334,c7956b230a782246a0f9b5a5eb96a1dbaf6c8a6606fa4110055c341566bb5e55,EXTERNAL_EFFECTS_DISABLED_IN_QA
+infra/testing/whatsapp-transactional-postgres-review.cjs,NEW,F5 QA and migration scripts,22292,18cfa4f118bf378922702af706313d3f0f0517beb70ce024af78c14f461ce15f,EXTERNAL_EFFECTS_DISABLED_IN_QA
+package.json,MODIFIED,F1/F5 dependencies and release config,2555,59d1d1ba86c180d402fc66f85af25406917fd158b833e06c8256dc4f690aaeaa,
+pnpm-lock.yaml,MODIFIED,F1/F5 dependencies and release config,340093,b0e31127d47cca5827e060715d0c4afb41d7ac44d250f984d5fe130cc7b2032c,
+prisma/migrations/20261122030000_product_bundle_inventory_evidence/migration.sql,NEW,F2 Database and migration,7044,5ddef423908bf3349480b4e24201eaa3263231ab7d4a1d351b8a29c32ec3cdda,REHEARSE_MIGRATION
+prisma/schema.prisma,MODIFIED,F2 Database and migration,128934,34fe759380ed42168f4ebdb0e3a5a46b2e05ad033ca5b0428d4711760c0c0fe6,
+prisma/seed.ts,MODIFIED,F2 Database and migration,20876,a7e5ce7745b04297ffa483a33e9830b5bab0a73cef8cafe79bf942b68c98a1cd,
+tests/e2e/ephemeral/kitchen-tv-served.spec.ts,MODIFIED,F5 E2E tests,100890,90a357639f0b3be375156194c41856798c545d6182a7fb17aecff5e0ae1cd849,
