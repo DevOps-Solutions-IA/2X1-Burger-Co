@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ProductBrand, ProductKind, Prisma } from '@prisma/client';
+import { InventoryMovementType, ProductBrand, ProductKind, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuditContext } from '../../common/types/audit-context.type';
@@ -43,24 +43,10 @@ export class ProductsService {
   ) {}
 
   async findAll(viewerPermissions?: string[]) {
+    // The inventory administrator must see archived products from EVERY category,
+    // including inactive drinks and water.  Sellable/POS flows use findSellable()
+    // (isActive=true) instead of hiding history in this catalog read.
     const products = await this.prisma.product.findMany({
-      where: {
-        NOT: {
-          isActive: false,
-          name: {
-            not: {
-              startsWith: 'Coca-Cola',
-            },
-          },
-          category: {
-            is: {
-              slug: {
-                in: ['bebidas', 'aguas'],
-              },
-            },
-          },
-        },
-      },
       include: {
         category: true,
         unit: true,
@@ -145,109 +131,157 @@ export class ProductsService {
 
   async create(dto: CreateProductDto, actorId: string, auditContext?: AuditContext) {
     this.assertStockShape(dto.kind, dto.trackStock, dto.currentStock);
+    if (dto.kind !== ProductKind.PREPARED && dto.requiresBundle) {
+      throw new BadRequestException('Solo los productos preparados pueden requerir componentes de combo.');
+    }
+    const openingStock = toDecimal(dto.currentStock ?? 0);
+    this.assertStockPrecision(openingStock);
 
-    const product = await this.prisma.product.create({
-      data: this.toCreateInput(dto),
-      include: {
-        category: true,
-        unit: true,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const product = await tx.product.create({
+        data: this.toCreateInput(dto),
+        include: { category: true, unit: true },
+      });
+      if (openingStock.greaterThan(0)) {
+        await tx.inventoryMovement.create({
+          data: {
+            productId: product.id,
+            type: InventoryMovementType.INITIAL,
+            quantity: openingStock,
+            balanceAfter: openingStock,
+            unitCost: product.costPrice ?? undefined,
+            referenceType: 'CATALOG_INITIAL_STOCK',
+            performedById: actorId,
+          },
+        });
+      }
+      await this.auditService.log({
+        userId: actorId,
+        action: 'CREATE',
+        module: this.resolveAuditModule(auditContext),
+        entity: 'product',
+        entityId: product.id,
+        newValues: this.attachAuditMetadata(dto, auditContext),
+      }, tx);
+      return product;
     });
-
-    await this.auditService.log({
-      userId: actorId,
-      action: 'CREATE',
-      module: this.resolveAuditModule(auditContext),
-      entity: 'product',
-      entityId: product.id,
-      newValues: this.attachAuditMetadata(dto, auditContext),
-    });
-
-    return product;
   }
 
   async update(id: string, dto: UpdateProductDto, actorId: string, auditContext?: AuditContext) {
-    // A65: internal read for audit-log oldValues / stock-shape validation must always see the
-    // full record (including costPrice) regardless of who is calling update() — cost visibility
-    // shaping only applies to the viewer-facing GET routes above, never to the audit trail.
-    const existing = await this.findOne(id, [COST_VISIBILITY_PERMISSION]);
-    this.assertStockShape(dto.kind ?? existing.kind, dto.trackStock ?? existing.trackStock, dto.currentStock);
+    // Lock the exact resource before checking stock/identity and before writing
+    // the audited movement, so concurrent sales cannot lose catalog adjustments.
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe('SELECT id FROM products WHERE id = $1 FOR UPDATE', id);
+      const existing = await tx.product.findUnique({
+        where: { id },
+        include: {
+          category: true,
+          unit: true,
+          recipes: { include: { items: { include: { ingredient: true } } } },
+        },
+      });
+      if (!existing) throw new NotFoundException('No se encontró el producto.');
+      this.assertStockShape(dto.kind ?? existing.kind, dto.trackStock ?? existing.trackStock, dto.currentStock);
+      if ((dto.kind ?? existing.kind) !== ProductKind.PREPARED && (dto.requiresBundle ?? existing.requiresBundle)) {
+        throw new BadRequestException('Solo los productos preparados pueden requerir componentes de combo.');
+      }
 
-    const product = await this.prisma.product.update({
-      where: { id },
-      data: this.toUpdateInput(dto),
-      include: {
-        category: true,
-        unit: true,
-      },
+      if (dto.requiresBundle === false && existing.requiresBundle) {
+        const priorVersions = await tx.productBundleVersion.count({ where: { productId: id } });
+        if (priorVersions > 0) {
+          throw new BadRequestException('No se puede quitar la obligación de componentes de un combo con versiones históricas.');
+        }
+      }
+      const nextStock = dto.currentStock != null ? toDecimal(dto.currentStock) : existing.currentStock;
+      this.assertStockPrecision(nextStock);
+      if ((dto.unitId && dto.unitId !== existing.unitId) || (dto.kind && dto.kind !== existing.kind)) {
+        const references = await tx.product.findUnique({
+          where: { id },
+          select: {
+            _count: { select: { recipes: true, purchaseItems: true, saleItems: true, orderItems: true, movements: true, stockCounts: true,
+              bundleVersions: true, bundleChildComponents: true } },
+          },
+        });
+        if (!existing.currentStock.isZero() || !references || Object.values(references._count).some((count) => count > 0)) {
+          throw new BadRequestException('No se puede cambiar la unidad o tipo de un producto con stock o historial. Crea otro SKU y concilia por movimientos.');
+        }
+      }
+
+      const product = await tx.product.update({
+        where: { id },
+        data: this.toUpdateInput(dto),
+        include: { category: true, unit: true },
+      });
+      const delta = nextStock.sub(existing.currentStock);
+      if (!delta.isZero()) {
+        await tx.inventoryMovement.create({
+          data: {
+            productId: id,
+            type: InventoryMovementType.ADJUSTMENT,
+            quantity: delta,
+            balanceAfter: nextStock,
+            unitCost: product.costPrice ?? undefined,
+            referenceType: 'CATALOG_STOCK_EDIT',
+            notes: 'Ajuste por edición de catálogo; diferencia entre saldo anterior y nuevo.',
+            performedById: actorId,
+          },
+        });
+      }
+      await this.auditService.log({
+        userId: actorId,
+        action: 'UPDATE',
+        module: this.resolveAuditModule(auditContext),
+        entity: 'product',
+        entityId: id,
+        oldValues: this.attachAuditMetadata(existing, auditContext),
+        newValues: this.attachAuditMetadata(dto, auditContext),
+      }, tx);
+      return product;
     });
-
-    await this.auditService.log({
-      userId: actorId,
-      action: 'UPDATE',
-      module: this.resolveAuditModule(auditContext),
-      entity: 'product',
-      entityId: id,
-      oldValues: this.attachAuditMetadata(existing, auditContext),
-      newValues: this.attachAuditMetadata(dto, auditContext),
-    });
-
-    return product;
   }
 
   async remove(id: string, actorId: string, auditContext?: AuditContext) {
-    // A65: same rationale as update() above — the audit trail must retain costPrice.
-    const existing = await this.findOne(id, [COST_VISIBILITY_PERMISSION]);
-
-    const usage = await this.prisma.product.findUnique({
-      where: { id },
-      select: {
-        _count: {
-          select: {
-            recipes: true,
-            purchaseItems: true,
-            saleItems: true,
-            orderItems: true,
-            movements: true,
-          },
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe('SELECT id FROM products WHERE id = $1 FOR UPDATE', id);
+      const existing = await tx.product.findUnique({
+        where: { id },
+        include: {
+          category: true, unit: true,
+          recipes: { include: { items: { include: { ingredient: true } } } },
         },
-      },
-    });
+      });
+      if (!existing) throw new NotFoundException('No se encontró el producto.');
 
-    if (!usage) {
-      throw new NotFoundException('No se encontró el producto.');
+      const usage = await tx.product.findUnique({
+        where: { id },
+        select: {
+          _count: { select: {
+            recipes: true, purchaseItems: true, saleItems: true,
+            orderItems: true, movements: true, stockCounts: true,
+            bundleVersions: true, bundleChildComponents: true,
+          } },
+        },
+      });
+      if (!existing.currentStock.isZero() || !usage || Object.values(usage._count).some((count) => count > 0)) {
+        throw new BadRequestException('Este producto tiene historial operativo o receta y no se puede eliminar. Desactívalo en su lugar.');
+      }
+      await tx.product.delete({ where: { id } });
+      await this.auditService.log({
+        userId: actorId,
+        action: 'DELETE',
+        module: this.resolveAuditModule(auditContext),
+        entity: 'product',
+        entityId: id,
+        oldValues: this.attachAuditMetadata(existing, auditContext),
+      }, tx);
+      return { success: true, id };
+    });
+  }
+
+  private assertStockPrecision(value: Prisma.Decimal) {
+    if (!value.isFinite() || value.isNegative() || value.decimalPlaces() > 3 || value.greaterThan('9999999.999')) {
+      throw new BadRequestException('El stock debe ser no negativo, máximo 3 decimales y estar dentro de la precisión de inventario.');
     }
-
-    const relatedRecords =
-      usage._count.recipes +
-      usage._count.purchaseItems +
-      usage._count.saleItems +
-      usage._count.orderItems +
-      usage._count.movements;
-
-    if (relatedRecords > 0) {
-      throw new BadRequestException(
-        'Este producto ya tiene historial operativo y no se puede eliminar. Desactívalo en su lugar.',
-      );
-    }
-
-    await this.prisma.product.delete({
-      where: { id },
-    });
-
-    await this.auditService.log({
-      userId: actorId,
-      action: 'DELETE',
-      module: this.resolveAuditModule(auditContext),
-      entity: 'product',
-      entityId: id,
-      oldValues: this.attachAuditMetadata(existing, auditContext),
-    });
-
-    return {
-      success: true,
-      id,
-    };
   }
 
   private assertStockShape(kind: ProductKind, trackStock: boolean | undefined, currentStock: number | undefined) {
@@ -261,7 +295,6 @@ export class ProductsService {
   }
 
   private toCreateInput(dto: CreateProductDto): Prisma.ProductUncheckedCreateInput {
-    const isDirectStock = dto.kind === ProductKind.DIRECT_STOCK || dto.kind === undefined;
     return {
       code: dto.code,
       name: dto.name,
@@ -274,6 +307,7 @@ export class ProductsService {
       salePrice: toDecimal(dto.salePrice),
       costPrice: dto.costPrice != null ? toDecimal(dto.costPrice) : undefined,
       trackStock: dto.trackStock ?? (dto.kind ? dto.kind === ProductKind.DIRECT_STOCK : undefined),
+      requiresBundle: dto.requiresBundle ?? false,
       currentStock:
         dto.currentStock != null
           ? toDecimal(dto.currentStock)
@@ -282,7 +316,6 @@ export class ProductsService {
             : undefined,
       stockMin: dto.stockMin != null ? toDecimal(dto.stockMin) : undefined,
       isActive: dto.isActive,
-      ...(isDirectStock ? {} : {}),
     };
   }
 
@@ -299,6 +332,7 @@ export class ProductsService {
       salePrice: dto.salePrice != null ? toDecimal(dto.salePrice) : undefined,
       costPrice: dto.costPrice != null ? toDecimal(dto.costPrice) : undefined,
       trackStock: dto.trackStock,
+      requiresBundle: dto.requiresBundle,
       currentStock:
         dto.currentStock != null
           ? toDecimal(dto.currentStock)

@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { CreateIngredientDto } from './dto/create-ingredient.dto';
 import { UpdateIngredientDto } from './dto/update-ingredient.dto';
+import { UpsertPackageConversionDto } from './dto/upsert-package-conversion.dto';
 import { IngredientsService } from './ingredients.service';
 
 @Controller('ingredients')
@@ -20,6 +21,23 @@ export class IngredientsController {
     // defense-in-depth shaping so cost doesn't leak automatically if 'ingredients.read' is ever
     // granted more broadly. Mirrors products.service.ts's A65 cost-visibility gate.
     return this.ingredientsService.findAll(permissions);
+  }
+
+  @Get(':id/package-conversions')
+  @Roles('ingredients.read')
+  findPackageConversions(@Param('id') id: string) {
+    return this.ingredientsService.findPackageConversions(id);
+  }
+
+  @Put(':id/package-conversions/:code')
+  @Roles('admin', 'inventory')
+  upsertPackageConversion(
+    @Param('id') id: string,
+    @Param('code') code: string,
+    @Body() dto: UpsertPackageConversionDto,
+    @CurrentUser('sub') actorId: string,
+  ) {
+    return this.ingredientsService.upsertPackageConversion(id, code, dto, actorId);
   }
 
   @Get(':id')

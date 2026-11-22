@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CashMovementType, CashSessionStatus, InventoryMovementType, Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { CashMovementType, CashSessionStatus, InventoryMovementType, Prisma, ProductKind } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { toDecimal } from '../../common/utils/decimal.util';
@@ -81,14 +82,16 @@ export class PurchasesService {
   }
 
   async create(dto: CreatePurchaseDto, actorId: string) {
-    const number = `PUR-${Date.now()}`;
+    const number = `PUR-${Date.now()}-${randomUUID().slice(0, 8)}`;
+    // Reserve the final purchase ID before writing its stock movements.
+    const purchaseId = randomUUID();
     const purchasedAt = dto.purchasedAt ? new Date(dto.purchasedAt) : new Date();
-    const supplier = await this.prisma.supplier.findUnique({
-      where: { id: dto.supplierId },
-    });
-
-    if (!supplier || !supplier.isActive) {
-      throw new BadRequestException('El proveedor no existe o está inactivo.');
+    const tempProviderName = dto.tempProviderName?.trim();
+    if (Boolean(dto.supplierId) === Boolean(tempProviderName)) {
+      throw new BadRequestException('Selecciona un proveedor o ingresa uno no registrado, pero no ambos.');
+    }
+    if (tempProviderName && (tempProviderName.length < 2 || tempProviderName.length > 120)) {
+      throw new BadRequestException('El nombre del proveedor no registrado debe tener de 2 a 120 caracteres.');
     }
 
     const [paymentMethod, currentSession] = await Promise.all([
@@ -109,8 +112,24 @@ export class PurchasesService {
 
     const purchase = await this.prisma.$transaction(async (tx) => {
       if (currentSession) await requireOpenCashSession(tx, currentSession.id);
-      const lineItems = await Promise.all(
-        dto.items.map(async (item) => {
+      // A one-off supplier is an INACTIVE historical record: never appears in the
+      // active supplier dropdown, while the purchase keeps an immutable FK.
+      // Created inside this transaction so any invalid line rolls it back.
+      const supplier = tempProviderName
+        ? await tx.supplier.create({
+            data: {
+              name: tempProviderName,
+              isActive: false,
+              notes: 'Proveedor puntual creado para una única compra; se conserva como referencia histórica.',
+            },
+          })
+        : await tx.supplier.findUnique({ where: { id: dto.supplierId! } });
+      if (!supplier || (!tempProviderName && !supplier.isActive)) {
+        throw new BadRequestException('El proveedor no existe o está inactivo.');
+      }
+      const lineItems: Prisma.PurchaseItemUncheckedCreateWithoutPurchaseInput[] = [];
+      // Sequential inside transaction: duplicate lines on one SKU cannot race each other.
+      for (const item of dto.items) {
           if ((item.ingredientId && item.productId) || (!item.ingredientId && !item.productId)) {
             throw new BadRequestException(
               'Cada línea de compra debe apuntar exactamente a un insumo o a un producto.',
@@ -119,6 +138,12 @@ export class PurchasesService {
 
           const quantity = toDecimal(item.quantity);
           const unitCost = toDecimal(item.unitCost);
+          if (!quantity.isFinite() || !quantity.greaterThan(0) || quantity.decimalPlaces() > 3) {
+            throw new BadRequestException('La cantidad de compra debe ser positiva y usar máximo tres decimales.');
+          }
+          if (item.presentationCode && !item.ingredientId) {
+            throw new BadRequestException('Las presentaciones por paquete solo aplican a insumos configurados.');
+          }
           const totalCost = quantity.mul(unitCost);
 
           if (item.ingredientId) {
@@ -129,16 +154,34 @@ export class PurchasesService {
               where: { id: item.ingredientId },
             });
 
-            if (!ingredient) {
-              throw new BadRequestException('No se encontró el insumo.');
+            if (!ingredient || !ingredient.isActive) {
+              throw new BadRequestException('El insumo no existe o está inactivo; reactívalo antes de comprar.');
             }
 
-            const nextStock = ingredient.currentStock.add(quantity);
+            const presentationCode = item.presentationCode?.trim().toUpperCase() || null;
+            const conversion = presentationCode ? await tx.ingredientPackageConversion.findUnique({
+              where: { ingredientId_presentationCode: { ingredientId: item.ingredientId, presentationCode } },
+            }) : null;
+            if (presentationCode && (!conversion || !conversion.isVerified)) {
+              throw new BadRequestException('La presentación de compra no existe o no tiene equivalencia verificada.');
+            }
+            const stockQuantity = quantity.mul(conversion?.unitsPerPackage ?? 1);
+            if (!stockQuantity.isFinite() || stockQuantity.decimalPlaces() > 3 ||
+                stockQuantity.greaterThan('9999999.999')) {
+              throw new BadRequestException('La cantidad convertida excede la precisión del inventario.');
+            }
+            const stockUnitCost = conversion
+              ? unitCost.div(conversion.unitsPerPackage).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
+              : unitCost;
+            const nextStock = ingredient.currentStock.add(stockQuantity);
+            if (nextStock.greaterThan('9999999.999')) {
+              throw new BadRequestException('La compra excedería la capacidad de stock del insumo.');
+            }
             await tx.ingredient.update({
               where: { id: item.ingredientId },
               data: {
                 currentStock: nextStock,
-                costPrice: unitCost,
+                costPrice: stockUnitCost,
               },
             });
 
@@ -146,24 +189,28 @@ export class PurchasesService {
               data: {
                 ingredientId: item.ingredientId,
                 type: InventoryMovementType.PURCHASE,
-                quantity,
-                unitCost,
+                quantity: stockQuantity,
+                unitCost: stockUnitCost,
                 balanceAfter: nextStock,
                 referenceType: 'purchase',
+                referenceId: purchaseId,
                 notes: dto.notes,
                 performedById: actorId,
                 occurredAt: purchasedAt,
               },
             });
 
-            return {
+            lineItems.push({
               ingredientId: item.ingredientId,
               quantity,
+              stockQuantity,
+              presentationCode,
               unitCost,
               totalCost,
               expirationAt: item.expirationAt ? new Date(item.expirationAt) : undefined,
               lotNumber: item.lotNumber,
-            };
+            });
+            continue;
           }
 
           // BLOQUEO CONCURRENCIA: Bloquear producto antes de leer/actualizar stock
@@ -173,11 +220,17 @@ export class PurchasesService {
             where: { id: item.productId },
           });
 
-          if (!product) {
-            throw new BadRequestException('No se encontró el producto.');
+          if (!product || !product.isActive ||
+              product.kind !== ProductKind.DIRECT_STOCK || !product.trackStock) {
+            throw new BadRequestException(
+              'Solo puedes comprar productos activos con inventario directo. Para combos y preparados compra sus insumos.',
+            );
           }
 
           const nextStock = product.currentStock.add(quantity);
+          if (nextStock.greaterThan('9999999.999')) {
+            throw new BadRequestException('La compra excedería la capacidad de stock del producto.');
+          }
           await tx.product.update({
             where: { id: item.productId },
             data: {
@@ -194,32 +247,34 @@ export class PurchasesService {
               unitCost,
               balanceAfter: nextStock,
               referenceType: 'purchase',
+              referenceId: purchaseId,
               notes: dto.notes,
               performedById: actorId,
               occurredAt: purchasedAt,
             },
           });
 
-          return {
+          lineItems.push({
             productId: item.productId,
             quantity,
+            stockQuantity: quantity,
             unitCost,
             totalCost,
             expirationAt: item.expirationAt ? new Date(item.expirationAt) : undefined,
             lotNumber: item.lotNumber,
-          };
-        }),
-      );
+          });
+      }
 
       const subtotal = lineItems.reduce(
-        (acc, item) => acc.add(item.totalCost),
+        (acc, item) => acc.add(item.totalCost.toString()),
         new Prisma.Decimal(0),
       );
 
       const createdPurchase = await tx.purchase.create({
         data: {
+          id: purchaseId,
           number,
-          supplierId: dto.supplierId,
+          supplierId: supplier.id,
           paymentMethodId: dto.paymentMethodId,
           cashSessionId: currentSession?.id,
           invoiceNumber: dto.invoiceNumber,
@@ -269,7 +324,12 @@ export class PurchasesService {
         entity: 'purchase',
         entityId: createdPurchase.id,
         before: { total: 0, received: false },
-        after: { total: createdPurchase.total, received: true, itemCount: createdPurchase.items.length },
+        after: {
+          total: createdPurchase.total,
+          received: true,
+          itemCount: createdPurchase.items.length,
+          oneOffSupplier: Boolean(tempProviderName),
+        },
       }, tx);
 
       return createdPurchase;

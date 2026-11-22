@@ -1,9 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import type { ProductAvailabilityService, RecipeAvailabilityService } from '../../application/contracts/sofia-domain-contracts';
+import { Prisma, SaleChannel } from '@prisma/client';
+import { burgerConsumableCodes, burgerCountFromRecipe } from './burger-consumables';
+import type { ProductAvailabilityService, RecipeAvailabilityService, RecipeAvailabilityDto } from '../../application/contracts/sofia-domain-contracts';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { ProductsService } from '../products/products.service';
 import { RecipesService } from '../recipes/recipes.service';
 import { InventoryService } from './inventory.service';
+
+type ResourceNeed = { key: string; id: string; type: 'PRODUCT' | 'INGREDIENT'; name: string; quantity: Prisma.Decimal };
+type ItemAnalysis = {
+  productId: string; quantity: number; reasonCode: string | null;
+  isDirectStock: boolean;
+  needs: ResourceNeed[];
+  recipeIngredients: Array<{ ingredientId: string; name: string }>;
+};
 
 @Injectable()
 export class DomainAvailabilityAdapter implements ProductAvailabilityService, RecipeAvailabilityService {
@@ -14,42 +24,124 @@ export class DomainAvailabilityAdapter implements ProductAvailabilityService, Re
     private readonly inventory: InventoryService,
   ) {}
 
-  async check(input: { productId: string; quantity: number }) {
+  async check(input: { productId: string; quantity: number; channel?: SaleChannel }): Promise<RecipeAvailabilityDto> {
+    const results = await this.checkCart([input], input.channel);
+    return results[0]!;
+  }
+
+  /** Advisory cart-wide stock check. Final checkout repeats validation under DB row locks. */
+  async checkCart(
+    items: Array<{ productId: string; quantity: number }>, channel?: SaleChannel,
+  ): Promise<RecipeAvailabilityDto[]> {
     const checkedAt = new Date().toISOString();
-    const product = await this.products.findOne(input.productId);
-    if (!product.isActive) return { productId: product.id, quantity: input.quantity, available: false, reasonCode: 'PRODUCT_INACTIVE', checkedAt, missingIngredients: [] };
-    if (product.kind === 'DIRECT_STOCK' && product.trackStock) {
+    const analyses: ItemAnalysis[] = [];
+    let burgerSupplies: Awaited<ReturnType<IngredientsService['findAll']>> | null = null;
+    for (const item of items) {
+      const base = await this.products.findOne(item.productId);
+      const analysis: ItemAnalysis = {
+        productId: base.id, quantity: item.quantity, reasonCode: null,
+        isDirectStock: base.kind === 'DIRECT_STOCK',
+        needs: [], recipeIngredients: [],
+      };
+      if (!Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > 9999999) {
+        analysis.reasonCode = 'QUANTITY_INVALID';
+      } else if (!base.isActive) {
+        analysis.reasonCode = 'PRODUCT_INACTIVE';
+      } else if (base.kind === 'DIRECT_STOCK') {
+        if (!base.trackStock) analysis.reasonCode = 'DIRECT_STOCK_NOT_TRACKED';
+        else analysis.needs.push({
+          key: 'PRODUCT:' + base.id, id: base.id, type: 'PRODUCT', name: base.name,
+          quantity: new Prisma.Decimal(item.quantity),
+        });
+      } else if (base.kind === 'PREPARED') {
+        // Prepared products normally have trackStock=false: NEVER bypass recipe validation.
+        const recipe = await this.recipes.findByProduct(base.id);
+        if (!recipe?.isActive || !recipe.items.length || Number(recipe.yieldQuantity) <= 0) {
+          analysis.reasonCode = 'RECIPE_UNAVAILABLE';
+        } else {
+          analysis.recipeIngredients = recipe.items.map((entry) => ({
+            ingredientId: entry.ingredientId, name: entry.ingredient.name,
+          }));
+          for (const entry of recipe.items) {
+            const qty = new Prisma.Decimal(item.quantity).mul(entry.quantity).div(recipe.yieldQuantity)
+              .mul(new Prisma.Decimal(1).add(new Prisma.Decimal(entry.wastePercent).div(100)))
+              .toDecimalPlaces(3, Prisma.Decimal.ROUND_UP);
+            analysis.needs.push({ key: 'INGREDIENT:' + entry.ingredientId,
+              id: entry.ingredientId, type: 'INGREDIENT', name: entry.ingredient.name, quantity: qty });
+          }
+          const burgerCount = burgerCountFromRecipe(recipe, new Prisma.Decimal(item.quantity));
+          if (burgerCount.greaterThan(0)) {
+            burgerSupplies ??= await this.ingredients.findAll();
+            const neededCodes = burgerConsumableCodes(channel);
+            for (const code of neededCodes) {
+              const supply = burgerSupplies.find(row => row.code === code && row.isActive);
+              if (!supply) {
+                analysis.reasonCode = 'BURGER_CONSUMABLE_UNCONFIGURED';
+                continue;
+              }
+              analysis.needs.push({
+                key: 'INGREDIENT:' + supply.id, id: supply.id, type: 'INGREDIENT',
+                name: supply.name, quantity: burgerCount,
+              });
+              analysis.recipeIngredients.push({ ingredientId: supply.id, name: supply.name });
+            }
+          }
+          const bundle = await this.recipes.findActiveBundle(base.id);
+          if (base.requiresBundle && !bundle) analysis.reasonCode = 'BUNDLE_UNAVAILABLE';
+          if (bundle) {
+            if (!bundle.components.length) analysis.reasonCode = 'BUNDLE_UNAVAILABLE';
+            for (const child of bundle.components) {
+              if (!child.product.isActive || child.product.kind !== 'DIRECT_STOCK' || !child.product.trackStock) {
+                analysis.reasonCode = 'BUNDLE_COMPONENT_INVALID';
+                continue;
+              }
+              analysis.needs.push({
+                key: 'PRODUCT:' + child.productId, id: child.productId,
+                type: 'PRODUCT', name: child.product.name,
+                quantity: new Prisma.Decimal(item.quantity).mul(child.quantity)
+                  .toDecimalPlaces(3, Prisma.Decimal.ROUND_UP),
+              });
+            }
+          }
+        }
+      } else analysis.reasonCode = 'PRODUCT_KIND_INVALID';
+      analyses.push(analysis);
+    }
+    // Inactive or unconfigured products have no stock requirements. Return their
+    // authoritative reasons without depending on an unrelated inventory read.
+    const stocks = new Map<string, number>();
+    if (analyses.some((analysis) => analysis.needs.length > 0)) {
       const stock = await this.inventory.findStock();
-      const current = stock.items.find((item) => item.itemType === 'PRODUCT' && item.id === product.id);
-      const available = current !== undefined && current.currentStock >= input.quantity;
-      return { productId: product.id, quantity: input.quantity, available, reasonCode: available ? 'AVAILABLE' : 'DIRECT_STOCK_INSUFFICIENT', checkedAt, missingIngredients: [] };
+      for (const row of stock.items) {
+        stocks.set(row.itemType + ':' + row.id, Number(row.currentStock));
+      }
     }
-    if (product.kind !== 'PREPARED' || !product.trackStock) {
-      return { productId: product.id, quantity: input.quantity, available: true, reasonCode: 'AVAILABLE', checkedAt, missingIngredients: [] };
+    const totalNeeds = new Map<string, Prisma.Decimal>();
+    for (const analysis of analyses) {
+      for (const need of analysis.needs) {
+        totalNeeds.set(need.key, (totalNeeds.get(need.key) ?? new Prisma.Decimal(0)).add(need.quantity));
+      }
     }
-    const recipe = await this.recipes.findByProduct(product.id);
-    if (!recipe?.isActive || !recipe.items.length || Number(recipe.yieldQuantity) <= 0) {
-      return { productId: product.id, quantity: input.quantity, available: false, reasonCode: 'RECIPE_UNAVAILABLE', checkedAt, missingIngredients: [] };
-    }
-    const currentIngredients = new Map(
-      await Promise.all(recipe.items.map(async (item) => [item.ingredientId, await this.ingredients.findOne(item.ingredientId)] as const)),
-    );
-    const missingIngredients = recipe.items.flatMap((item) => {
-      const required = input.quantity * Number(item.quantity) / Number(recipe.yieldQuantity) * (1 + Number(item.wastePercent) / 100);
-      const ingredient = currentIngredients.get(item.ingredientId);
-      const available = Number(ingredient?.currentStock ?? 0);
-      return !ingredient?.isActive || available < required
-        ? [{ ingredientId: item.ingredientId, name: ingredient?.name ?? item.ingredient.name, required, available }]
-        : [];
+    return analyses.map((analysis): RecipeAvailabilityDto => {
+      const missing = analysis.needs.filter((need) =>
+        !stocks.has(need.key) || Number(totalNeeds.get(need.key) ?? 0) > (stocks.get(need.key) ?? 0)
+      ).map((need) => ({
+        ingredientId: need.id, name: need.name, required: Number(totalNeeds.get(need.key) ?? need.quantity),
+        available: stocks.get(need.key) ?? 0,
+      }));
+      return {
+        productId: analysis.productId,
+        quantity: analysis.quantity,
+        available: !analysis.reasonCode && missing.length === 0,
+        reasonCode: analysis.reasonCode ?? (missing.length
+          ? analysis.needs.some((need) => need.type === 'PRODUCT' && missing.some((m) => m.ingredientId === need.id))
+            ? (analysis.isDirectStock ? 'DIRECT_STOCK_INSUFFICIENT' : 'BUNDLE_OR_PRODUCT_STOCK_INSUFFICIENT')
+            : 'INGREDIENT_STOCK_INSUFFICIENT'
+          : 'AVAILABLE'),
+        checkedAt,
+        missingIngredients: missing,
+        recipeIngredients: analysis.recipeIngredients,
+      };
     });
-    return {
-      productId: product.id,
-      quantity: input.quantity,
-      available: missingIngredients.length === 0,
-      reasonCode: missingIngredients.length ? 'INGREDIENT_STOCK_INSUFFICIENT' : 'AVAILABLE',
-      checkedAt,
-      missingIngredients,
-      recipeIngredients: recipe.items.map((item) => ({ ingredientId: item.ingredientId, name: item.ingredient.name })),
-    };
   }
 }

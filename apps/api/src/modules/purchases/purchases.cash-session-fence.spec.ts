@@ -18,7 +18,8 @@ function harness() {
       events.push(name);
     };
     const stock = {
-      findUnique: async () => ({ id: 'item', currentStock: read().stock, costPrice: read().cost }),
+      findUnique: async () => ({ id: 'item', currentStock: read().stock, costPrice: read().cost,
+        isActive: true, kind: 'DIRECT_STOCK', trackStock: true }),
       update: async ({ data }: { data: { currentStock: Prisma.Decimal; costPrice: Prisma.Decimal } }) => {
         event('stock-write');
         read().stock = data.currentStock;

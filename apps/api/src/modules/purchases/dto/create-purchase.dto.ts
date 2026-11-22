@@ -7,6 +7,8 @@ import {
   IsOptional,
   IsString,
   Min,
+  MaxLength,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -20,9 +22,13 @@ class PurchaseItemDto {
   productId?: string;
 
   @Type(() => Number)
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.001)
   quantity!: number;
+
+  @IsOptional()
+  @IsString()
+  presentationCode?: string;
 
   @Type(() => Number)
   @IsNumber()
@@ -39,8 +45,15 @@ class PurchaseItemDto {
 }
 
 export class CreatePurchaseDto {
+  @IsOptional()
   @IsString()
-  supplierId!: string;
+  supplierId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  tempProviderName?: string;
 
   @IsOptional()
   @IsString()

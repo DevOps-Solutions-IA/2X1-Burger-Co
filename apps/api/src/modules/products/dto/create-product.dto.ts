@@ -45,6 +45,10 @@ export class CreateProductDto {
   trackStock?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  requiresBundle?: boolean;
+
+  @IsOptional()
   @IsNumber()
   @Min(0)
   currentStock?: number;
