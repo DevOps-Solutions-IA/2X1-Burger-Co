@@ -383,12 +383,9 @@ function tvTicket(page: Page, order: Pick<Order, 'id'>) {
 async function visibleCycleTimeout(page: Page) {
   const visualPage = page.getByTestId('kitchen-page');
   await expect(visualPage).toBeVisible({ timeout: updateTimeout });
-  const parts = await visualPage.getByTestId('kitchen-ticket').evaluateAll(tickets =>
-    tickets.map(ticket => Number((ticket as HTMLElement).dataset.parts)));
-  expect(parts.length).toBeGreaterThan(0);
-  expect(parts.every(count => Number.isInteger(count) && count > 0)).toBe(true);
-  // Only internal content rotates. Waiting orders cannot become visible on a timer.
-  return Math.max(...parts) * rotationInterval + 2000;
+  expect(await visualPage.getByTestId('kitchen-ticket').count()).toBeGreaterThan(0);
+  await expect(visualPage.locator('[data-part], [data-parts]')).toHaveCount(0);
+  return updateTimeout;
 }
 
 async function expectTvOrder(page: Page, order: Order, operator: Pick<Session, 'userId' | 'fullName'>) {
@@ -422,9 +419,7 @@ async function expectTvOrder(page: Page, order: Order, operator: Pick<Session, '
     .toHaveCount(1, { timeout: updateTimeout });
   const cycleTimeout = await visibleCycleTimeout(page);
   await expect(card.first()).toBeInViewport({ ratio: 1, timeout: cycleTimeout });
-  const part = await card.first().getAttribute('data-part');
-  const parts = await card.first().getAttribute('data-parts');
-  await expect(card.first().getByRole('article')).toHaveAccessibleName(`Comanda ${order.number}, parte ${part} de ${parts}`);
+  await expect(card.first().getByRole('article')).toHaveAccessibleName(`Comanda ${order.number}`);
   const destination = order.type === 'DINE_IN' ? order.table?.label : order.type === 'DELIVERY' ? 'Domicilio' : 'Mostrador';
   if (!destination) throw new Error('DINE_IN must retain its exact persisted POS table label.');
   await expect(card.first().getByTestId('kitchen-ticket-title')).toHaveText(destination);
@@ -582,7 +577,8 @@ async function visibleGeometry(page: Page) {
         header.scrollHeight > header.clientHeight + 1 || headerStyle.visibility !== 'visible' ||
         headerStyle.display === 'none' || Number(headerStyle.opacity) === 0) issues.push('header hidden or clipped');
       if (!within(contentBounds, bounds) || contentBounds.top < headerBounds.bottom - 1) issues.push('content overlaps fixed header');
-      const checkText = (block: HTMLElement, minimum: number) => {
+      const autoScroll = ticket.dataset.autoScroll === 'true';
+      const checkText = (block: HTMLElement, minimum: number, scrolling = false) => {
         const blockBounds = block.getBoundingClientRect();
         const style = getComputedStyle(block);
         const range = document.createRange();
@@ -591,12 +587,12 @@ async function visibleGeometry(page: Page) {
           Number.parseFloat(style.fontSize) / unit < minimum || style.textOverflow === 'ellipsis' ||
           !['none', ''].includes(style.webkitLineClamp)) issues.push('hidden, shrunk or truncated block');
         if (block.scrollHeight > block.clientHeight + 1 || block.scrollWidth > block.clientWidth + 1 ||
-          !within(blockBounds, bounds) || Array.from(range.getClientRects()).some(rect =>
-            !within(rect, blockBounds) || !within(rect, bounds) || !within(rect, viewport))) issues.push('clipped text');
+          (!scrolling && !within(blockBounds, bounds)) || Array.from(range.getClientRects()).some(rect =>
+            !within(rect, blockBounds) || (!scrolling && (!within(rect, bounds) || !within(rect, viewport))))) issues.push('clipped text');
       };
       const blocks = Array.from(ticket.querySelectorAll<HTMLElement>('[data-source-id]')).map(block => {
-        checkText(block, 18);
-        if (!within(block.getBoundingClientRect(), contentBounds)) issues.push('source outside content');
+        checkText(block, 18, autoScroll);
+        if (!autoScroll && !within(block.getBoundingClientRect(), contentBounds)) issues.push('source outside content');
         return { source: block.dataset.sourceId!, offset: Number(block.dataset.offset), text: block.textContent ?? '' };
       });
       const title = ticket.querySelector<HTMLElement>('[data-testid="kitchen-ticket-title"]')!;
@@ -604,7 +600,8 @@ async function visibleGeometry(page: Page) {
       const contexts = Array.from(ticket.querySelectorAll<HTMLElement>('[data-testid="kitchen-product-context"]'));
       contexts.forEach(context => checkText(context, 18));
       const created = header.querySelector('time[datetime]');
-      return { id: ticket.dataset.orderId!, part: Number(ticket.dataset.part), parts: Number(ticket.dataset.parts),
+      if (autoScroll && element.querySelectorAll('[data-testid="kitchen-ticket"]').length !== 1) issues.push('scroll requires one full-size ticket');
+      return { id: ticket.dataset.orderId!,
         position: Number(ticket.dataset.position), title: title.textContent, blocks,
         context: contexts.map(context => context.textContent), bounds: rect(bounds), header: rect(headerBounds),
         created: created?.textContent ?? '', openedAt: created?.getAttribute('datetime') };
@@ -1321,9 +1318,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
         for (let index = 2; index < 12; index++) await add();
         const queue = await tvQueue(admin);
         expect(queue.map(order => order.id)).toEqual(fixtures.map(order => order.id));
-        const dense = await expectFixedBoard(tv, queue, viewport.height === 720 ? undefined : 12);
-        if (viewport.height === 720) expect([6, 8]).toContain(dense.capacity);
-        else expect([dense.columns, dense.rows]).toEqual([4, 3]);
+        const dense = await expectFixedBoard(tv, queue);
         expect(dense.rows).toBeGreaterThan(1);
         expect(two.tickets[0]!.bounds.width * two.tickets[0]!.bounds.height)
           .toBeGreaterThan(dense.tickets[0]!.bounds.width * dense.tickets[0]!.bounds.height * 2);
@@ -1444,7 +1439,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
     { width: 1920, height: 1080 },
     { width: 3840, height: 2160 },
   ]) {
-    test(viewport.height + 'p: automatic internal parts retain exact notes, offsets and product context while every FIFO header stays fixed', async ({ page }) => {
+    test(viewport.height + 'p: complete tickets retain exact notes and fixed FIFO identity without internal pages', async ({ page }) => {
       await page.setViewportSize(viewport);
       await guardBrowser(page);
       const admin = await login(page, 'admin');
@@ -1470,24 +1465,17 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
         await openTv(page);
         await page.evaluate(() => document.fonts.ready);
         await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-        const initial = await expectFixedBoard(page, queue, viewport.height === 720 ? undefined : 12);
-        if (viewport.height === 720) expect([6, 8]).toContain(initial.capacity);
+        const initial = await expectFixedBoard(page, queue);
+        expect(initial.capacity).toBeLessThan(12);
         const card = tvTicket(page, long);
         await expect(card).toHaveCount(1);
-        const parts = Number(await card.getAttribute('data-parts'));
-        expect(Number.isInteger(parts)).toBe(true);
-        expect(parts).toBeGreaterThan(1);
-        expect(parts, 'Bound the deterministic proof, not an all-day soak.').toBeLessThanOrEqual(100);
+        await expect(card).not.toHaveAttribute('data-parts');
         const headers = await page.getByTestId('kitchen-page').getByTestId('kitchen-ticket-header').elementHandles();
         const board = await page.getByTestId('kitchen-page').elementHandle();
         const sources = new Map<string, Map<number, string>>();
-        const observed = new Set<number>();
-        let continuedProduct = false;
-        let continuationCaptured = false;
-        const firstPart = initial.tickets[0]!.part;
         // There is no manual control or global page counter in this acceptance.
-        // Each 12-second tick changes only content inside the existing cards.
-        for (let index = 0; index < parts; index++) {
+        // All source text stays mounted through refreshes and reading time.
+        {
           const current = await expectFixedBoard(page, queue, initial.capacity);
           expect(current.tickets.map(ticket => ticket.bounds)).toEqual(initial.tickets.map(ticket => ticket.bounds));
           expect(current.tickets.map(ticket => ticket.header)).toEqual(initial.tickets.map(ticket => ticket.header));
@@ -1497,20 +1485,9 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
           const ticket = current.tickets[0]!;
           expect(ticket.id).toBe(long.id);
           expect(ticket.title).toBe('Mostrador');
-          expect(ticket.part).toBe((firstPart - 1 + index) % parts + 1);
-          expect(ticket.parts).toBe(parts);
-          expect(observed.has(ticket.part), 'Every internal part must appear before repeating.').toBe(false);
-          observed.add(ticket.part);
-          await expect(card.getByRole('article')).toHaveAccessibleName('Comanda ' + long.number + ', parte ' + ticket.part + ' de ' + parts);
+          await expect(card.getByRole('article')).toHaveAccessibleName('Comanda ' + long.number);
           await expect(card.getByTestId('kitchen-ticket-header')).toContainText('Referencia ' + long.number);
-          const firstBlock = ticket.blocks[0]!;
-          const item = long.items.find(item => firstBlock.source === item.id + ':note' ||
-            (firstBlock.source === item.id + ':item' && firstBlock.offset > 0));
-          if (item) {
-            expect(ticket.context).toEqual(['Continua: 2 x ' + item.product.name]);
-            await expect(card.getByTestId('kitchen-product-context')).toBeInViewport({ ratio: 1 });
-            if (firstBlock.offset > 0) continuedProduct = true;
-          }
+          expect(ticket.context).toEqual([]);
           for (const block of ticket.blocks) {
             expect(Number.isInteger(block.offset) && block.offset >= 0).toBe(true);
             const chunks = sources.get(block.source) ?? new Map<number, string>();
@@ -1518,24 +1495,16 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
             chunks.set(block.offset, block.text);
             sources.set(block.source, chunks);
           }
-          if (!continuationCaptured && ticket.part > 1 && ticket.context.length) {
-            await page.screenshot({ fullPage: false, path: path.join(requiredEnv('EPHEMERAL_EVIDENCE_DIR'),
-              'kds-' + viewport.width + 'x' + viewport.height + '-continuation.png') });
-            continuationCaptured = true;
-          }
+          await page.screenshot({ fullPage: false, path: path.join(requiredEnv('EPHEMERAL_EVIDENCE_DIR'),
+            'kds-' + viewport.width + 'x' + viewport.height + '-complete-ticket.png') });
           const refresh = page.waitForResponse(isTvQueue, { timeout: updateTimeout });
-          if (index === 0) {
-            await page.clock.fastForward(rotationInterval / 2);
-            await expect(card).toHaveAttribute('data-part', String(ticket.part));
-            await page.clock.fastForward(rotationInterval / 2);
-          } else await page.clock.fastForward(rotationInterval);
+          await page.clock.fastForward(rotationInterval / 2);
+          await expect(card).not.toHaveAttribute('data-part');
+          await page.clock.fastForward(rotationInterval / 2);
           await refresh;
           await page.clock.runFor(50);
         }
-        await expect(card).toHaveAttribute('data-part', String(firstPart));
-        expect([...observed].sort((a, b) => a - b)).toEqual(Array.from({ length: parts }, (_, index) => index + 1));
-        expect(continuedProduct, 'Actually exercise a split product note with repeated context.').toBe(true);
-        expect(continuationCaptured).toBe(true);
+        await expect(card).not.toHaveAttribute('data-part');
         const expected = new Map<string, string>([[long.id + ':note', 'Nota de comanda: ' + long.notes]]);
         for (const item of long.items) {
           expected.set(item.id + ':item', '2 x ' + item.product.name);

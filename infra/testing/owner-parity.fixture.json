@@ -709,16 +709,40 @@
   ],
   "exceptions": [
     {
+      "path": "apps/api/src/delivery/delivery-location.service.spec.ts",
+      "classification": "GOOGLE_BUDGET_REGRESSION_TEST",
+      "reason": "Existing positive Google transport fixtures explicitly supply admission; original origin, cache and disabled-provider assertions remain intact.",
+      "reviewedSha256": "9287927f147d8f98228fb13d4489593e173e74f6ece2b622bb71a467719c1b24"
+    },
+    {
+      "path": "apps/api/src/delivery/delivery.module.ts",
+      "classification": "GOOGLE_BUDGET_GUARD",
+      "reason": "Registers the durable monthly admission service in the existing module without adding controllers, migrations or provider activation.",
+      "reviewedSha256": "a2950ff058b0ea57bb7eddfe82db76f277171a33ec730f00dd099320364b57ab"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-geocoding.provider.spec.ts",
+      "classification": "GOOGLE_BUDGET_REGRESSION_TEST",
+      "reason": "Existing focus tests retain their assertions and now verify explicit test admission before the mocked Google transport.",
+      "reviewedSha256": "97c809f28a3d9e10352185a9b516e9ec0da43cf7d5f43221321c56f256caad0c"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-geocoding.provider.ts",
+      "classification": "GOOGLE_BUDGET_GUARD",
+      "reason": "Both existing direct and reverse geocoding transports carry mandatory budget admission; result mapping and pricing authority are unchanged.",
+      "reviewedSha256": "fb761ef4124757b4d839e25c20878c0609ee038259c0bf99bf7c265c10cbabe4"
+    },
+    {
       "path": "apps/api/src/delivery/delivery-location.service.ts",
       "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
       "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
-      "reviewedSha256": "62e85298b9920de5754a28a263c7cc5d2945b4e483296d35a7bcff04ccb10e6f"
+      "reviewedSha256": "684d6020910bf2023dc9d60aab327a007b5eef5ed96b05cf66f372256ab79196"
     },
     {
       "path": "apps/api/src/delivery/providers/delivery-external-data.service.ts",
       "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
       "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
-      "reviewedSha256": "1480d8f7d3604c727b00c98d2f9817ca6972a91e6c8336610380365485289e66"
+      "reviewedSha256": "5be169f1f30a8ea243ad45b3766840d93e43c9213de7e27d58aff40be2bbd818"
     },
     {
       "path": "apps/api/src/delivery/providers/openrouteservice-geocoding.provider.spec.ts",
@@ -736,7 +760,7 @@
       "path": "apps/web/src/app/(app)/pos/page.tsx",
       "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
       "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
-      "reviewedSha256": "7c66fd6e7b9cfe914e5091f3d11064477342f09772ec3ee853d33592cb69299d"
+      "reviewedSha256": "6d93f48f4ef8ee8938c67dd16ee651d24ee6e0c93c59a406e9ef2ff87c0aea77"
     },
     {
       "path": "apps/web/src/app/(delivery)/delivery/page.tsx",
@@ -754,7 +778,7 @@
       "path": "apps/web/src/features/pos/PosDeliveryPanel.tsx",
       "classification": "DELIVERY_PRECISION_AND_RIDER_HISTORY",
       "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
-      "reviewedSha256": "317d3c81b53c496b47798322a18db86cb42e2669a8bae7887b62ecf9e978686f"
+      "reviewedSha256": "fb4f9316dab14b9217c5b3d01de1f6e6cd20cd3c76f01cc91bd1225de160c3ff"
     },
     {
       "path": "apps/web/src/features/pos/pos.types.ts",
@@ -766,7 +790,7 @@
       "path": "apps/web/tests/delivery-workspace.test.mjs",
       "classification": "DELIVERY_REGRESSION_TEST",
       "reason": "Reviewed delivery correction: precise provider destinations, consistent quote acknowledgement and scoped rider history; no historical rewrite or migration.",
-      "reviewedSha256": "37be44c91f99c8cd956d95c7102d302507bb839336c942b5e9655f6039d3d5a3"
+      "reviewedSha256": "e331f6cdc01fb293e922f342333049cc53e928c9c8d2d7d8ccb44ca72dff7a5d"
     },
     {
       "path": "tests/e2e/fixtures/pdf-observer.ts",
@@ -897,6 +921,96 @@
   ],
   "supplements": [
     {
+      "path": "apps/api/scripts/reconcile-google-budget.ts",
+      "classification": "GOOGLE_BUDGET_GUARD",
+      "reason": "Offline local-only operator reconciliation verifies exact Docker IPv4 binding, external-usage confirmation and monotonic recovery; no reset or provider activation.",
+      "sha256": "2cd28ac63a90885f398f974f32e6d18880fd72e6ff590f8af0a3f7e8f6afcf72"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-routes.provider.ts",
+      "classification": "GOOGLE_BUDGET_GUARD",
+      "reason": "The existing single-route provider forwards mandatory durable admission to the shared HTTP boundary; no alternate routing engine is introduced.",
+      "sha256": "dfa544fd1739cb8134d2dc8bce6a5bcebfd275ad16dc8ab8c835c7aa2776ff7c"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/provider-http.ts",
+      "classification": "GOOGLE_BUDGET_GUARD",
+      "reason": "Reviewed pre-HTTP reservation, immutable classified snapshot, Google hostname detection, blocked redirects and bounded dispatch prevent unaccounted Google requests.",
+      "sha256": "9cd823bc2165fef14557d59719fbda58a141dcbe1a94c045188bf23a5f5bf4b1"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-budget-architecture.spec.ts",
+      "classification": "GOOGLE_BUDGET_REGRESSION_TEST",
+      "reason": "Executable contracts pin fixed caps, mandatory existing-adapter wiring, no environment bypass and no controller reconciliation/reset authority.",
+      "sha256": "ae4f56261b82d10ac4e64cb1e3cbae626dac156f5dd938d7c030d76834f6ab08"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-budget-reconciliation.spec.ts",
+      "classification": "GOOGLE_BUDGET_REGRESSION_TEST",
+      "reason": "Requires complete recent external-consumption attestation and rejects partial, negative, assumed-zero, secret-bearing or reset input.",
+      "sha256": "7e9c18747bfca122d9708db1ec34a1fb785231c1a4737c25e8957a5ba40e6ce5"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-budget-reconciliation.ts",
+      "classification": "GOOGLE_BUDGET_GUARD",
+      "reason": "Atomic audited offline initialization and locked RAISE_ONLY recovery take the maximum of verified external, legacy and current usage without replenishment.",
+      "sha256": "6b257ad572e8bea517a425a37013957a646f34e66d3206b94cdecc7440e59488"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-budget-wiring.spec.ts",
+      "classification": "GOOGLE_BUDGET_REGRESSION_TEST",
+      "reason": "Exercises all existing Google adapters, missing/denied admission, shared geocoding budget and cache hits with no real provider calls.",
+      "sha256": "9fdfda6e498985ba47464d168acbe8c501f3d0fc85605d918f6ce1bca72cefd2"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-request-budget.integration.spec.ts",
+      "classification": "GOOGLE_BUDGET_REGRESSION_TEST",
+      "reason": "Real isolated PostgreSQL proves 100-way one-slot admission, concurrent initialization, audit-fault rollback, no refunds, monotonic recovery and Pacific billing boundaries.",
+      "sha256": "f1032b702d9f92b949e8c8051f9b0c070c256f7fc62149bde36b344204ab20df"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-request-budget.service.ts",
+      "classification": "GOOGLE_BUDGET_GUARD",
+      "reason": "Existing-table durable monthly counters reserve atomically before transport; unknown/unreconciled/corrupt/exhausted state and database failures block Google.",
+      "sha256": "9a4828e100a6e9dfbbe3164b456164d35ee804b8fa07de6b6eb46fab5aa6a486"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-request-budget.spec.ts",
+      "classification": "GOOGLE_BUDGET_REGRESSION_TEST",
+      "reason": "Pure admission tests independently cover fixed caps, malformed/unknown outcomes, missing baseline, error privacy, SQL clock and no retry/refund behavior.",
+      "sha256": "7ec1948b8473221a5c8cf30a06aec81dc3556cef0b028e027934b962d1f2086b"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-request-policy.spec.ts",
+      "classification": "GOOGLE_BUDGET_REGRESSION_TEST",
+      "reason": "Pins allowed billing shapes and Pacific rollover windows, rejecting unknown endpoints, higher-tier masks and expensive route options.",
+      "sha256": "060e0ad23dedd486891e0b19ed5d9331c0f0d9c079ea7a11d724021eabb187ec"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-request-policy.ts",
+      "classification": "GOOGLE_BUDGET_GUARD",
+      "reason": "Classifies only approved Google endpoint, method, field-mask and single-route shapes; no account-controlled or user-supplied budget increases.",
+      "sha256": "39db4a4f07889169ca475a6b155baafa0246c8cdc9ac441680c6ecd13e8886df"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/provider-http.google-budget.spec.ts",
+      "classification": "GOOGLE_BUDGET_REGRESSION_TEST",
+      "reason": "Proves no transport without admission, no refund, immutable dispatch under mutation, hostname-label bypass rejection and no unbudgeted redirects.",
+      "sha256": "efc1303040ba004e796a656fffdd465b7ddca3131d7c996c79472597e023d85f"
+    },
+    {
+      "path": "docs/runbooks/google-maps-monthly-budget.md",
+      "classification": "GOOGLE_BUDGET_RUNBOOK",
+      "reason": "Documents verified monthly scope, operator attestation, monotonic recovery, restore restrictions and external Cloud quotas without promising global zero charges.",
+      "sha256": "1a78bc7dc194a5485377671fe614eec6c7f3380e9fb4d735dfd19d6c716d883b"
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-location.provider-selection.spec.ts",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Independently reviewed restoration of explicit Google Places selection over ORS geocoding; master gate, missing key, provider denial and no silent substitution remain fail-closed.",
+      "sha256": "099ea75f8cdf4a5798b5ec5c7118fe3ab0eb34cbd86ded1a7c4a6669423d6510"
+    },
+    {
       "path": "apps/web/src/features/pos/delivery-quote-input.ts",
       "classification": "DELIVERY_CONTRACT_AND_RIDER_HISTORY",
       "reason": "Reviewed quote input parity for metadata-before-items persistence and frozen quote restoration; no changes to item pricing or canonical totals.",
@@ -906,7 +1020,13 @@
       "path": "apps/web/tests/pos-delivery-quote-input.test.mjs",
       "classification": "DELIVERY_REGRESSION_TEST",
       "reason": "Executable regression coverage for existing-order subtotal input, frozen quote restoration and discarded stale request callbacks.",
-      "sha256": "e136f02020067bce40e876808c59cdba1cabc2c887f5fe4d3ae710299f4f8ca1"
+      "sha256": "33e385e59197593d7f59d890cf0bd24f0144d95272cdb65def1010960b4e343d"
+    },
+    {
+      "path": "apps/web/tests/pos-no-manual-coordinates.test.mjs",
+      "classification": "DELIVERY_REGRESSION_TEST",
+      "reason": "Owner-requested removal of the manual coordinate menu, independently reviewed: provider suggestions and quote safety remain; backend GPS contracts are unchanged.",
+      "sha256": "cc754751cd475b8e7f384a8ceb914cf99fd8bfaa3c1b930543039bd0671fb7c0"
     },
     {
       "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.service.ts",

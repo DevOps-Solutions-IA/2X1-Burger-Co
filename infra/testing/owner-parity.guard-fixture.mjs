@@ -3,6 +3,10 @@ import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 
 const exceptions = new Map([
+  ['apps/api/src/delivery/delivery-location.service.spec.ts', 'GOOGLE_BUDGET_REGRESSION_TEST'],
+  ['apps/api/src/delivery/delivery.module.ts', 'GOOGLE_BUDGET_GUARD'],
+  ['apps/api/src/delivery/providers/google-geocoding.provider.spec.ts', 'GOOGLE_BUDGET_REGRESSION_TEST'],
+  ['apps/api/src/delivery/providers/google-geocoding.provider.ts', 'GOOGLE_BUDGET_GUARD'],
   ["apps/api/src/delivery/delivery-location.service.ts", "DELIVERY_PRECISION_AND_RIDER_HISTORY"],
   ["apps/api/src/delivery/providers/delivery-external-data.service.ts", "DELIVERY_PRECISION_AND_RIDER_HISTORY"],
   ["apps/api/src/delivery/providers/openrouteservice-geocoding.provider.spec.ts", "DELIVERY_REGRESSION_TEST"],
@@ -37,8 +41,24 @@ const exceptions = new Map([
 ]);
 
 const supplements = new Map([
+  ['apps/api/scripts/reconcile-google-budget.ts', 'GOOGLE_BUDGET_GUARD'],
+  ['apps/api/src/delivery/providers/google-routes.provider.ts', 'GOOGLE_BUDGET_GUARD'],
+  ['apps/api/src/delivery/providers/provider-http.ts', 'GOOGLE_BUDGET_GUARD'],
+  ['apps/api/src/delivery/providers/google-budget-architecture.spec.ts', 'GOOGLE_BUDGET_REGRESSION_TEST'],
+  ['apps/api/src/delivery/providers/google-budget-reconciliation.spec.ts', 'GOOGLE_BUDGET_REGRESSION_TEST'],
+  ['apps/api/src/delivery/providers/google-budget-reconciliation.ts', 'GOOGLE_BUDGET_GUARD'],
+  ['apps/api/src/delivery/providers/google-budget-wiring.spec.ts', 'GOOGLE_BUDGET_REGRESSION_TEST'],
+  ['apps/api/src/delivery/providers/google-request-budget.integration.spec.ts', 'GOOGLE_BUDGET_REGRESSION_TEST'],
+  ['apps/api/src/delivery/providers/google-request-budget.service.ts', 'GOOGLE_BUDGET_GUARD'],
+  ['apps/api/src/delivery/providers/google-request-budget.spec.ts', 'GOOGLE_BUDGET_REGRESSION_TEST'],
+  ['apps/api/src/delivery/providers/google-request-policy.spec.ts', 'GOOGLE_BUDGET_REGRESSION_TEST'],
+  ['apps/api/src/delivery/providers/google-request-policy.ts', 'GOOGLE_BUDGET_GUARD'],
+  ['apps/api/src/delivery/providers/provider-http.google-budget.spec.ts', 'GOOGLE_BUDGET_REGRESSION_TEST'],
+  ['docs/runbooks/google-maps-monthly-budget.md', 'GOOGLE_BUDGET_RUNBOOK'],
+  ['apps/api/src/delivery/delivery-location.provider-selection.spec.ts', 'DELIVERY_REGRESSION_TEST'],
   ['apps/web/src/features/pos/delivery-quote-input.ts', 'DELIVERY_CONTRACT_AND_RIDER_HISTORY'],
   ['apps/web/tests/pos-delivery-quote-input.test.mjs', 'DELIVERY_REGRESSION_TEST'],
+  ['apps/web/tests/pos-no-manual-coordinates.test.mjs', 'DELIVERY_REGRESSION_TEST'],
   ["apps/api/src/delivery/delivery-pricing/delivery-pricing.service.ts", "DELIVERY_CONTRACT_AND_RIDER_HISTORY"],
   ["apps/api/src/delivery/dto/delivery-location.dto.ts", "DELIVERY_CONTRACT_AND_RIDER_HISTORY"],
   ["apps/api/src/modules/orders/dto/create-order-ticket.dto.ts", "DELIVERY_CONTRACT_AND_RIDER_HISTORY"],
