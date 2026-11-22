@@ -53,7 +53,7 @@ export type AvailabilityDto = {
 };
 
 export interface ProductAvailabilityService {
-  check(input: { productId: string; quantity: number }): Promise<AvailabilityDto>;
+  check(input: { productId: string; quantity: number; channel?: 'MOSTRADOR' | 'PARA_LLEVAR' | 'MESA' | 'DOMICILIO' }): Promise<AvailabilityDto>;
 }
 
 export type RecipeAvailabilityDto = AvailabilityDto & {
@@ -62,7 +62,9 @@ export type RecipeAvailabilityDto = AvailabilityDto & {
 };
 
 export interface RecipeAvailabilityService {
-  check(input: { productId: string; quantity: number }): Promise<RecipeAvailabilityDto>;
+  check(input: { productId: string; quantity: number; channel?: 'MOSTRADOR' | 'PARA_LLEVAR' | 'MESA' | 'DOMICILIO' }): Promise<RecipeAvailabilityDto>;
+  /** Optional until all adapters implement aggregated, cart-wide availability checks. */
+  checkCart?(items: Array<{ productId: string; quantity: number }>): Promise<RecipeAvailabilityDto[]>;
 }
 
 export type CustomerResolutionDto = {

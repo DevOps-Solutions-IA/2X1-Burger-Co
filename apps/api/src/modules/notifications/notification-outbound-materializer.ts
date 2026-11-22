@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { deterministicNotificationHash } from './domain';
 import type { NotificationCommandBinding } from './notification-dispatch.ports';
+import type { TransactionalUsage } from '../whatsapp-channel/transactional-authorization';
 
 const HASH = /^[a-f0-9]{64}$/;
 const SAFE_ID = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -31,6 +32,7 @@ export class PrismaNotificationOutboundMaterializer extends NotificationOutbound
     if (deterministicNotificationHash(facts) !== intent.factHash) {
       throw new Error('NOTIFICATION_FACT_HASH_MISMATCH');
     }
+    const transactionalUsage = this.transactionalUsage(intent, facts);
     const conversationId = this.safeId(facts.conversationId);
     const accountId = this.safeId(facts.accountId);
     const recipientIdentityHash = this.hash(facts.recipientIdentityHash);
@@ -114,9 +116,28 @@ export class PrismaNotificationOutboundMaterializer extends NotificationOutbound
           bodyHash,
           accountId,
           expectedConversationVersion: Number(expectedConversationVersion),
+          ...(transactionalUsage === undefined ? {} : { transactionalUsage, notificationFactHash: intent.factHash }),
         }),
       });
     });
+  }
+
+  private transactionalUsage(intent: NotificationIntent, facts: Record<string, Prisma.JsonValue>): TransactionalUsage | undefined {
+    if (!Object.prototype.hasOwnProperty.call(facts, 'usage')) return undefined;
+    let expected: TransactionalUsage;
+    switch (intent.eventType) {
+      case 'READY_FOR_PICKUP': expected = 'orderReady'; break;
+      case 'IN_TRANSIT': expected = 'deliveryDispatch'; break;
+      case 'SALE_RECEIPT':
+      case 'INVOICE': expected = 'invoice'; break;
+      case 'PAYMENT_RECEIPT': expected = 'paymentReceipt'; break;
+      case 'CASH_CLOSE': expected = 'cashClose'; break;
+      default: throw new Error('NOTIFICATION_TRANSACTIONAL_USAGE_INVALID');
+    }
+    if (intent.purpose !== 'SERVICE' || facts.usage !== expected) {
+      throw new Error('NOTIFICATION_TRANSACTIONAL_USAGE_INVALID');
+    }
+    return expected;
   }
 
   private sameBinding(

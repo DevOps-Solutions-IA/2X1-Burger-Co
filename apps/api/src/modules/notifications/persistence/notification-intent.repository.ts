@@ -6,6 +6,8 @@ import type {
   Prisma,
 } from '@prisma/client';
 
+export type NotificationIntentCreateClient = Pick<Prisma.TransactionClient, 'notificationIntent'>;
+
 export type CreateNotificationIntentInput = Readonly<{
   eventType: string;
   sourceEventId: string;
@@ -116,6 +118,8 @@ export type DeferNotificationReconciliationInput = NotificationIntentVersionInpu
   secureCommandId: string;
   outboundMessageId: string | null;
   nextRetryAt: Date;
+  now: Date;
+  errorCode?: string | null;
 }>;
 
 export type NotificationMaintenanceCandidate = Readonly<{
@@ -135,7 +139,7 @@ export type SettleNotificationMaintenanceInput = NotificationIntentVersionInput 
 }>;
 
 export abstract class NotificationIntentRepository {
-  abstract create(input: CreateNotificationIntentInput): Promise<NotificationIntent>;
+  abstract create(input: CreateNotificationIntentInput, client?: NotificationIntentCreateClient): Promise<NotificationIntent>;
   abstract findById(notificationIntentId: string): Promise<NotificationIntent | null>;
   abstract findClaimCandidates(now: Date, limit: number, maxAttempts: number): Promise<readonly NotificationClaimCandidate[]>;
   abstract findReconciliationCandidates(

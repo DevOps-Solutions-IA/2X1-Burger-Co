@@ -118,6 +118,23 @@ export function captureKitchenServedSnapshot(
   };
 }
 
+/** Only pass persisted lines from a ticket proven fully served, never proposed edits. */
+export function extendKitchenServedSnapshot(
+  snapshot: unknown,
+  newlyEligibleServedItems: readonly KitchenPreparationItem[],
+): KitchenServedSnapshot {
+  const served = servedQuantities(snapshot);
+  for (const [key, { quantity }] of groupedItems(newlyEligibleServedItems)) {
+    // Existing recorded quantities stay authoritative, including partial baselines.
+    if (!served.has(key)) served.set(key, quantity);
+  }
+  return {
+    version: 1,
+    items: [...served].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([key, quantity]) => ({ key, quantity: quantityString(quantity) })),
+  };
+}
+
 /** Unknown/legacy baselines require an explicit caller gate; they are never treated as empty. */
 export function pendingKitchenPreparation<T extends KitchenPreparationItem>(
   items: readonly T[],

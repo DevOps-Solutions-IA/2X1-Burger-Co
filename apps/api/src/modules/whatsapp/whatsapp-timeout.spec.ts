@@ -17,7 +17,7 @@ describe('legacy WhatsApp transport retirement', () => {
       expect.objectContaining({
         enabled: false,
         connectionState: 'DISABLED',
-        authority: 'SOFIA_QR_GATEWAY',
+        authority: 'WHATSAPP_CHANNEL',
         readOnly: true,
       }),
     );

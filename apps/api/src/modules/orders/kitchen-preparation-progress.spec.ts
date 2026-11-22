@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   captureKitchenServedSnapshot,
+  extendKitchenServedSnapshot,
   kitchenPreparationKey,
   pendingKitchenPreparation,
   type KitchenPreparationItem,
@@ -15,6 +16,21 @@ const empty: KitchenServedSnapshot = { version: 1, items: [] };
 const baselineKey = kitchenPreparationKey(burger(1));
 
 describe('kitchen preparation progress', () => {
+  it('extends a recorded served baseline only with missing preparation keys, without modifying old quantities or input', () => {
+    const fries = { productId: 'catalog-fries', quantity: 2, notes: 'Sin sal' };
+    const drink = { productId: 'prepared-drink', quantity: 1 };
+    const snapshot = captureKitchenServedSnapshot([burger(2), drink]);
+    const before = JSON.stringify(snapshot);
+    const expanded = extendKitchenServedSnapshot(snapshot, [fries, burger(99)]);
+    expect(JSON.stringify(snapshot)).toBe(before);
+    expect(expanded).toEqual(captureKitchenServedSnapshot([burger(2), drink, fries]));
+    expect(pendingKitchenPreparation([burger(2), drink, { ...fries, quantity: 3 }], expanded)
+      .map(item => [item.productId, item.quantity.toString()])).toEqual([['catalog-fries', '1']]);
+    expect(() => extendKitchenServedSnapshot(null, [fries])).toThrow(ConflictException);
+    expect(() => extendKitchenServedSnapshot({ version: 1, items: [] , unexpected: true }, [fries]))
+      .toThrow(ConflictException);
+  });
+
   it('shows only one pending when two served become three', () => {
     const snapshot = captureKitchenServedSnapshot([burger('2')]);
     const pending = pendingKitchenPreparation([burger('3')], snapshot);

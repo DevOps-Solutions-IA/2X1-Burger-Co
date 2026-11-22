@@ -95,11 +95,7 @@ export class DeliveryWorkflowPolicy {
       return { allowed: false, reason: 'ORDER_NOT_READY' };
     }
 
-    if (current === next) {
-      return { allowed: true, noOp: true };
-    }
-
-    if (!LEGAL_TRANSITIONS[current].includes(next)) {
+    if (current !== next && !LEGAL_TRANSITIONS[current].includes(next)) {
       return { allowed: false, reason: 'ILLEGAL_TRANSITION' };
     }
 
@@ -114,6 +110,10 @@ export class DeliveryWorkflowPolicy {
       !context.hasAssignedRider
     ) {
       return { allowed: false, reason: 'RIDER_REQUIRED' };
+    }
+
+    if (current === next) {
+      return { allowed: true, noOp: true };
     }
 
     if (

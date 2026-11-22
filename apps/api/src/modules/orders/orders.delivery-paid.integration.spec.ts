@@ -51,7 +51,7 @@ describe('prepaid delivery through the original order authority (isolated Postgr
 
     await orders.assignDeliveryRider(f.ticket.id, { riderId: f.rider.sub }, f.actor);
     await expect(orders.updateDeliveryWorkflow(f.ticket.id, { workflowStatus: 'IN_TRANSIT' }, f.rider))
-      .rejects.toMatchObject({ code: 'ORDER_NOT_READY' });
+      .rejects.toMatchObject({ status: 409, response: { code: 'ORDER_NOT_READY' } });
     const beforeServe = await prisma.orderTicket.findUniqueOrThrow({ where: { id: f.ticket.id } });
     await orders.transitionKitchen(f.ticket.id, { action: 'MARK_SERVED', expectedRevision: beforeServe.revision }, f.actor);
     await orders.updateDeliveryWorkflow(f.ticket.id, { workflowStatus: 'IN_TRANSIT' }, f.rider);

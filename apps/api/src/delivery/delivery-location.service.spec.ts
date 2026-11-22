@@ -1,5 +1,7 @@
 import { DeliveryLocationService } from './delivery-location.service';
 
+const testBudget = () => ({ reserve: jest.fn().mockResolvedValue(undefined) }) as never;
+
 describe('DeliveryLocationService base-location integration', () => {
   const originalFetch = global.fetch;
   const keys = [
@@ -33,7 +35,7 @@ describe('DeliveryLocationService base-location integration', () => {
       latitude: 3.2546323, longitude: -76.5565635, label: '2X1 Burger Co', address: null,
       configured: true, source: 'settings',
     }) };
-    const service = new DeliveryLocationService(undefined, undefined, originSettings as never);
+    const service = new DeliveryLocationService(undefined, undefined, originSettings as never, testBudget());
 
     await service.search({ query: 'Avenida sin coincidencia' });
 
@@ -59,7 +61,7 @@ describe('DeliveryLocationService base-location integration', () => {
     ];
     const originSettings = { resolve: jest.fn().mockImplementation(async () => origins.shift()) };
     const cache = { get: jest.fn().mockResolvedValue(null), set: jest.fn(), delete: jest.fn() };
-    const service = new DeliveryLocationService(cache as never, undefined, originSettings as never);
+    const service = new DeliveryLocationService(cache as never, undefined, originSettings as never, testBudget());
 
     await service.search({ query: 'Avenida sin coincidencia' });
     await service.search({ query: 'Avenida sin coincidencia' });
@@ -78,13 +80,18 @@ describe('DeliveryLocationService base-location integration', () => {
       results: [{
         formatted_address: 'Dirección, Jamundí, Colombia',
         geometry: { location: { lat: 3.25, lng: -76.55 }, location_type: 'ROOFTOP' },
+        address_components: [
+          { long_name: 'Jamundí', short_name: 'Jamundí', types: ['locality', 'political'] },
+          { long_name: 'Valle del Cauca', short_name: 'VAC', types: ['administrative_area_level_1', 'political'] },
+          { long_name: 'Colombia', short_name: 'CO', types: ['country', 'political'] },
+        ],
       }],
     }), { status: 200, headers: { 'content-type': 'application/json' } }));
     global.fetch = fetch;
     const originSettings = { resolve: jest.fn()
       .mockResolvedValueOnce({ latitude: 3.2546323, longitude: -76.5565635, configured: true })
       .mockResolvedValueOnce({ latitude: null, longitude: null, configured: false }) };
-    const service = new DeliveryLocationService(undefined, undefined, originSettings as never);
+    const service = new DeliveryLocationService(undefined, undefined, originSettings as never, testBudget());
 
     await service.resolve({ fallbackText: 'Dirección de prueba' });
     await service.resolve({ fallbackText: 'Otra dirección de prueba' });

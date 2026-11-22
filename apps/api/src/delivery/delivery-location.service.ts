@@ -10,6 +10,8 @@ import { matchLocalZone } from './providers/local-zone-match';
 import { DeliveryOriginSettingsService } from './providers/delivery-origin-settings.service';
 import { OpenRouteServiceGeocodingProvider } from './providers/openrouteservice-geocoding.provider';
 import { readLocationCandidate, storeLocationCandidate } from './providers/delivery-location-candidate';
+import { GoogleRequestBudgetService } from './providers/google-request-budget.service';
+import type { GoogleBudgetAdmission } from './providers/google-request-policy';
 
 const PLACE_SEARCH_TTL_SECONDS = 7 * 24 * 60 * 60;
 const PLACE_DETAILS_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -33,7 +35,13 @@ export class DeliveryLocationService {
     @Optional() private readonly cache?: PrismaExternalCache,
     @Optional() private readonly providerUsage?: DeliveryProviderUsageService,
     @Optional() private readonly originSettings?: DeliveryOriginSettingsService,
+    @Optional() private readonly googleBudget?: GoogleRequestBudgetService,
   ) {}
+
+  private readonly reserveGoogleRequest: GoogleBudgetAdmission = async sku => {
+    if (!this.googleBudget) throw new DeliveryProviderError('Google budget unavailable', 'PROVIDER_USAGE_UNAVAILABLE', 'google');
+    await this.googleBudget.reserve(sku);
+  };
 
   async search(input: {
     query: string;
@@ -52,9 +60,16 @@ export class DeliveryLocationService {
       return { suggestions: [], warnings: local.ambiguous ? ['LOCAL_ZONE_AMBIGUOUS'] : [] };
     }
 
-    if (this.orsEnabled()) return this.searchOrs(input);
+    // Places and routing/geocoding have independent provider selectors.
+    // An enabled ORS geocoder must not override an explicitly selected Google search.
+    if (process.env.DELIVERY_PLACES_PROVIDER !== 'google' && this.orsEnabled()) return this.searchOrs(input);
 
     if (!this.googlePlacesEnabled()) {
+      if (process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
+        process.env.DELIVERY_PLACES_PROVIDER === 'google' &&
+        process.env.DELIVERY_GOOGLE_PLACES_ENABLED === 'true' && !process.env.GOOGLE_MAPS_API_KEY) {
+        return { suggestions: [], warnings: ['PROVIDER_API_KEY_MISSING'] };
+      }
       return { suggestions: [], warnings: ['EXTERNAL_PROVIDERS_DISABLED'] };
     }
 
@@ -111,6 +126,7 @@ export class DeliveryLocationService {
             } : {}),
           }),
         },
+        this.reserveGoogleRequest,
       );
 
       const suggestions = (response.places ?? [])
@@ -181,6 +197,7 @@ export class DeliveryLocationService {
               'X-Goog-FieldMask': 'id,name,formattedAddress,displayName,location',
             },
           },
+          this.reserveGoogleRequest,
         );
         const resolved = toResolvedLocation(place);
         await this.providerUsage?.recordSuccess('google', 'place-details').catch(() => undefined);
@@ -252,7 +269,7 @@ export class DeliveryLocationService {
       const quota = await this.beforeGoogleCall('geocoding');
       quota.warnings.forEach((warning) => warnings.add(warning));
       if (!quota.allowed) return blockedResolve([...warnings]);
-      const geocoder = new GoogleGeocodingProvider(this.timeoutMs(), this.apiKeyOrThrow());
+      const geocoder = new GoogleGeocodingProvider(this.timeoutMs(), this.apiKeyOrThrow(), undefined, this.reserveGoogleRequest);
       const result = await geocoder.geocodeAddress({
         addressText: fallbackText,
         city: 'Jamundí',

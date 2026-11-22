@@ -2,13 +2,14 @@ import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import type { ExternalCache, ExternalCacheLookup } from './external-cache.interface';
 import { InMemoryExternalCache } from './in-memory-external-cache';
 import { matchLocalZone } from './local-zone-match';
-import { warningFromError } from './provider-errors';
+import { DeliveryProviderError, warningFromError } from './provider-errors';
 import type { GeocodingProvider } from './geocoding-provider.interface';
 import type { RoutingProvider } from './routing-provider.interface';
 import type {
   DeliveryContextRequest,
   DeliveryContextResult,
   DeliveryDestinationContext,
+  DeliveryLocationResolveResult,
   DeliveryOriginContext,
   GeocodeResult,
   ProviderConfidence,
@@ -27,6 +28,8 @@ import { PrismaExternalCache } from './prisma-external-cache';
 import { DeliveryProviderUsageService } from './delivery-provider-usage.service';
 import { DeliveryOriginSettingsService, type ResolvedDeliveryOrigin } from './delivery-origin-settings.service';
 import { readLocationCandidate } from './delivery-location-candidate';
+import { GoogleRequestBudgetService } from './google-request-budget.service';
+import type { GoogleBudgetAdmission } from './google-request-policy';
 
 const WEATHER_TTL_SECONDS = 15 * 60;
 const GEOCODE_TTL_SECONDS = 90 * 24 * 60 * 60;
@@ -64,6 +67,7 @@ export class DeliveryExternalDataService {
     @Optional() private readonly prismaExternalCache?: PrismaExternalCache,
     @Optional() private readonly providerUsage?: DeliveryProviderUsageService,
     @Optional() originSettings?: DeliveryOriginSettingsService,
+    @Optional() private readonly googleBudget?: GoogleRequestBudgetService,
   ) {
     this.originSettings = originSettings;
     this.configureFromEnvironment();
@@ -71,6 +75,11 @@ export class DeliveryExternalDataService {
       this.cache = this.prismaExternalCache;
     }
   }
+
+  private readonly reserveGoogleRequest: GoogleBudgetAdmission = async sku => {
+    if (!this.googleBudget) throw new DeliveryProviderError('Google budget unavailable', 'PROVIDER_USAGE_UNAVAILABLE', 'google');
+    await this.googleBudget.reserve(sku);
+  };
 
   static createForTesting(options: DeliveryExternalDataOptions) {
     const service = new DeliveryExternalDataService();
@@ -95,6 +104,35 @@ export class DeliveryExternalDataService {
       const candidate = await readLocationCandidate(this.prismaExternalCache, request.locationPlaceId, origin);
       if (!candidate || candidate.formattedAddress !== request.addressText?.trim() ||
           candidate.formattedAddress !== request.locationFormattedAddress?.trim() ||
+          candidate.latitude !== request.latitude || candidate.longitude !== request.longitude) {
+        throw new BadRequestException({ code: 'DELIVERY_LOCATION_EXPIRED', message: 'Selecciona de nuevo la dirección sugerida para cotizar.' });
+      }
+      request = { ...request, latitude: candidate.latitude!, longitude: candidate.longitude!,
+        locationConfidence: candidate.confidence };
+    }
+    if (request.locationProvider === 'google') {
+      if (!this.providersEnabled || process.env.DELIVERY_PLACES_PROVIDER !== 'google' ||
+          process.env.DELIVERY_GOOGLE_PLACES_ENABLED !== 'true' ||
+          process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED !== 'true' || !process.env.GOOGLE_MAPS_API_KEY) {
+        throw new BadRequestException({ code: 'EXTERNAL_PROVIDERS_DISABLED', message: 'El proveedor de direcciones no está habilitado.' });
+      }
+      const placeId = request.locationPlaceId?.trim();
+      let candidate: DeliveryLocationResolveResult | null;
+      try {
+        candidate = placeId ? await this.cache.get<DeliveryLocationResolveResult>({
+          provider: 'google',
+          cacheType: 'PLACE_DETAILS',
+          cacheKey: `details-v1:${normalizeCachePart(placeId)}`,
+        }) : null;
+      } catch {
+        throw new BadRequestException({ code: 'CACHE_UNAVAILABLE', message: 'No fue posible validar la dirección seleccionada.' });
+      }
+
+      if (!candidate || candidate.provider !== 'google' || candidate.placeId !== placeId ||
+          !candidate.formattedAddress?.trim() ||
+          candidate.formattedAddress.trim() !== request.locationFormattedAddress?.trim() ||
+          !isValidCoordinate(candidate.latitude, candidate.longitude) ||
+          !['HIGH', 'MEDIUM', 'LOW'].includes(candidate.confidence) ||
           candidate.latitude !== request.latitude || candidate.longitude !== request.longitude) {
         throw new BadRequestException({ code: 'DELIVERY_LOCATION_EXPIRED', message: 'Selecciona de nuevo la dirección sugerida para cotizar.' });
       }
@@ -253,7 +291,7 @@ export class DeliveryExternalDataService {
     const geocodingProvider = process.env.DELIVERY_GEOCODING_PROVIDER ?? 'openrouteservice';
     const geocodingFallback = process.env.DELIVERY_GEOCODING_FALLBACK_PROVIDER ?? 'nominatim';
     if (geocodingProvider === 'google' && process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED === 'true') {
-      this.geocodingProvider = new GoogleGeocodingProvider(safeTimeoutMs, process.env.GOOGLE_MAPS_API_KEY);
+      this.geocodingProvider = new GoogleGeocodingProvider(safeTimeoutMs, process.env.GOOGLE_MAPS_API_KEY, undefined, this.reserveGoogleRequest);
     } else if (geocodingProvider === 'openrouteservice' && process.env.OPENROUTESERVICE_API_KEY) {
       this.geocodingProvider = new OpenRouteServiceGeocodingProvider(
         safeTimeoutMs,
@@ -274,7 +312,7 @@ export class DeliveryExternalDataService {
     const routingProvider = process.env.DELIVERY_ROUTING_PROVIDER ?? 'openrouteservice';
     const routingFallback = process.env.DELIVERY_ROUTING_FALLBACK_PROVIDER ?? 'osrm';
     if (routingProvider === 'google' && process.env.DELIVERY_GOOGLE_ROUTES_ENABLED === 'true') {
-      this.routingProvider = new GoogleRoutesProvider(safeTimeoutMs, process.env.GOOGLE_MAPS_API_KEY);
+      this.routingProvider = new GoogleRoutesProvider(safeTimeoutMs, process.env.GOOGLE_MAPS_API_KEY, undefined, this.reserveGoogleRequest);
     } else if (routingProvider === 'openrouteservice' && process.env.OPENROUTESERVICE_API_KEY) {
       this.routingProvider = new OpenRouteServiceRoutingProvider(
         safeTimeoutMs,

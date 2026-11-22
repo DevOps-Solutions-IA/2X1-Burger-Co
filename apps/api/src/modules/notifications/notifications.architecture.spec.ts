@@ -9,7 +9,7 @@ describe('Notifications architecture', () => {
 
     expect(ports).not.toContain('ModuleRef');
     expect(ports).not.toContain('strict: false');
-    expect(notificationsModule).toContain('imports: [SofiaModule, SecureCommandModule]');
+    expect(notificationsModule).toContain('imports: [SofiaModule, SecureCommandModule, WhatsappTransactionalPolicyModule]');
     expect(sofiaModule).not.toContain('NotificationsModule');
     expect(sofiaModule).not.toContain('forwardRef');
   });

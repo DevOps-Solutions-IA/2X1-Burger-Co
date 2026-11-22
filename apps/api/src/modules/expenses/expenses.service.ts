@@ -6,6 +6,8 @@ import { toDecimal } from '../../common/utils/decimal.util';
 import { requireOpenCashSession } from '../../common/utils/cash-session-lock.util';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
+import { requireExpenseAmount } from './expense-amount';
+import { requireAvailableExpenseCategory } from './expense-categories';
 
 @Injectable()
 export class ExpensesService {
@@ -39,6 +41,9 @@ export class ExpensesService {
   }
 
   async create(dto: CreateExpenseDto, actorId: string) {
+    const amount = requireExpenseAmount(dto.amount);
+    const classification = dto.classification?.trim() || dto.concept.trim();
+    requireAvailableExpenseCategory(classification);
     const spentAt = dto.spentAt ? new Date(dto.spentAt) : new Date();
     if (dto.paymentMethodId) {
       const paymentMethod = await this.prisma.paymentMethod.findUnique({
@@ -60,9 +65,9 @@ export class ExpensesService {
       const expense = await tx.expense.create({
         data: {
           concept: dto.concept,
-          classification: dto.classification?.trim() || dto.concept.trim(),
+          classification,
           description: dto.description,
-          amount: toDecimal(dto.amount),
+          amount: toDecimal(amount),
           spentAt,
           paymentMethodId: dto.paymentMethodId,
           cashSessionId: currentSession?.id,
@@ -79,7 +84,7 @@ export class ExpensesService {
           data: {
             cashSessionId: currentSession.id,
             type: CashMovementType.EXPENSE,
-            amount: toDecimal(dto.amount),
+            amount: toDecimal(amount),
             description: dto.concept,
             paymentMethodId: dto.paymentMethodId,
             referenceType: 'expense',
@@ -103,6 +108,7 @@ export class ExpensesService {
   }
 
   async update(id: string, dto: UpdateExpenseDto, actorId: string) {
+    const amount = dto.amount != null ? requireExpenseAmount(dto.amount) : undefined;
     const existing = await this.prisma.expense.findUnique({
       where: { id },
       include: {
@@ -118,6 +124,10 @@ export class ExpensesService {
       throw new BadRequestException('No puedes editar un gasto de una sesión de caja ya cerrada.');
     }
 
+    if (dto.classification?.trim()) {
+      requireAvailableExpenseCategory(dto.classification, existing.classification);
+    }
+
     const expense = await this.prisma.$transaction(async (tx) => {
       if (existing.cashSessionId) await requireOpenCashSession(tx, existing.cashSessionId);
       const updatedExpense = await tx.expense.update({
@@ -126,7 +136,7 @@ export class ExpensesService {
           concept: dto.concept,
           classification: dto.classification?.trim() || undefined,
           description: dto.description,
-          amount: dto.amount != null ? toDecimal(dto.amount) : undefined,
+          amount: amount != null ? toDecimal(amount) : undefined,
           paymentMethodId: dto.paymentMethodId,
           spentAt: dto.spentAt ? new Date(dto.spentAt) : undefined,
         },
@@ -138,7 +148,7 @@ export class ExpensesService {
       // CashReconciliationService.buildForSession(), so this was never a cash-closing math bug —
       // but the CashMovement row itself (used by the movements list/forensic log) went stale
       // after an edit, which is a ledger-detail inconsistency this closes.
-      if (dto.amount != null && existing.cashSessionId) {
+      if (amount != null && existing.cashSessionId) {
         await tx.cashMovement.updateMany({
           where: {
             cashSessionId: existing.cashSessionId,
@@ -146,7 +156,7 @@ export class ExpensesService {
             referenceId: id,
           },
           data: {
-            amount: toDecimal(dto.amount),
+            amount: toDecimal(amount),
           },
         });
       }

@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import type { AuditContextService } from '../audit/audit-context.service';
 import { SettingsService } from './settings.service';
 import { resolveReceiptBusinessProfile } from '../orders/receipt-business-profile';
+import { PUBLIC_SETTING_KEYS } from './public-settings';
 
 describe('SettingsService reserved internal settings', () => {
   const findMany = jest.fn();
@@ -32,7 +33,7 @@ describe('SettingsService reserved internal settings', () => {
     await service.findAll();
 
     expect(findMany).toHaveBeenCalledWith({
-      where: { key: { notIn: ['SOFIA_CRM_HASH_GENERATION_FENCE'] } },
+      where: { key: { in: [...PUBLIC_SETTING_KEYS] } },
       orderBy: [{ category: 'asc' }, { key: 'asc' }],
     });
   });
@@ -77,6 +78,14 @@ describe('SettingsService reserved internal settings', () => {
     expect(auditLog).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['SOFIA_WHATSAPP_QR_SESSION_STATE', 'SOFIA_QR_SESSION_OWNER:main', `SOFIA_WHATSAPP_QR_SESSION_OWNER:${'a'.repeat(64)}`, 'whatsapp.control-plane.v1'])('cannot read or overwrite private channel state through generic settings: %s', async key => {
+    findMany.mockResolvedValue([{ key, value: { qrString: 'private-fixture', sessionName: 'private' } }]);
+    expect(await service.findAll()).toEqual([]);
+    await expect(service.update({ items: [{ key, value: { effective: true } }] }, 'operator-1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
   it('resolves only existing business profiles read-only, preserving unrelated values and metadata', async () => {
     const profile = { name: 'Owner business', address: 'Bogota, Colombia', phone: '3000000000', currency: 'COP', custom: { untouched: true } };
     const rows = [
@@ -88,7 +97,6 @@ describe('SettingsService reserved internal settings', () => {
     const resolved = resolveReceiptBusinessProfile(profile);
     expect(await service.findAll()).toEqual([
       { ...rows[0], value: { ...profile, ...resolved, nit: resolved.taxId } },
-      rows[1],
     ]);
     expect(rows[0]!.value).toBe(profile);
     expect(upsert).not.toHaveBeenCalled();
@@ -285,8 +293,8 @@ describe('SettingsService atomic update and audit (in-memory transaction boundar
   });
 
   it('does not commit settings when audit sanitization rejects an oversized batch', async () => {
-    const oversizedItems = Array.from({ length: 40 }, (_, index) => ({
-      key: `fixture.setting.${index}`, value: { text: 'x'.repeat(512) },
+    const oversizedItems = Array.from({ length: 40 }, () => ({
+      key: 'business.profile', value: { text: 'x'.repeat(512) },
     }));
     await expect(service.update({ items: oversizedItems }, 'admin-1')).rejects.toBeInstanceOf(BadRequestException);
     expect([...committed]).toEqual([['business.profile', originalProfile]]);

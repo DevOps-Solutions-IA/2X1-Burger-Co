@@ -10,10 +10,10 @@ import { loadBrandLogo } from '../orders/delivery-receipt.renderer';
 import { resolveThermalPrinterSettings } from './thermal-printer-settings';
 import { renderThermalPrinterTestPdf } from './thermal-printer-test.renderer';
 import { normalizeDeliveryOriginSetting } from '../../delivery/providers/delivery-origin-settings.service';
+import { PUBLIC_SETTING_KEYS, isPublicSettingKey, canUpdatePublicSettingKey } from './public-settings';
 
 const BUSINESS_TIMEZONE = 'America/Bogota';
 const BACKUP_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}\.dump$/;
-const INTERNAL_SETTING_KEYS = ['SOFIA_CRM_HASH_GENERATION_FENCE'] as const;
 
 @Injectable()
 export class SettingsService {
@@ -24,12 +24,17 @@ export class SettingsService {
 
   async findAll() {
     const settings = await this.prisma.setting.findMany({
-      where: { key: { notIn: [...INTERNAL_SETTING_KEYS] } },
+      where: { key: { in: [...PUBLIC_SETTING_KEYS] } },
       orderBy: [{ category: 'asc' }, { key: 'asc' }],
     });
     return settings
-      .filter(setting => !INTERNAL_SETTING_KEYS.includes(setting.key as (typeof INTERNAL_SETTING_KEYS)[number]))
+      .filter(setting => isPublicSettingKey(setting.key))
       .map(setting => {
+        if (setting.key === 'whatsapp.closing-summary') {
+          const value = this.publicProfileValue(setting.value);
+          return { ...setting, value: { enabled: value.enabled === true,
+            groupLabel: typeof value.groupLabel === 'string' ? value.groupLabel.slice(0, 120) : '' } };
+        }
         if (setting.key === 'business.profile') {
           const value = this.publicProfileValue(setting.value);
           const profile = resolveReceiptBusinessProfile(value);
@@ -108,9 +113,7 @@ export class SettingsService {
   }
 
   async update(dto: UpdateSettingsDto, actorId: string) {
-    if (dto.items.some(({ key }) => INTERNAL_SETTING_KEYS.includes(
-      key as (typeof INTERNAL_SETTING_KEYS)[number],
-    ))) {
+    if (dto.items.some(({ key }) => !canUpdatePublicSettingKey(key))) {
       throw new ForbiddenException('SETTING_KEY_RESERVED');
     }
     // Validate the complete batch before constructing any Prisma write operations.

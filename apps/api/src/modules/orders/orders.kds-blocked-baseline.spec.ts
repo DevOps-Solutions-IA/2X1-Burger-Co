@@ -15,6 +15,7 @@ function ticket(id: string, kitchenServedSnapshot: Prisma.JsonValue | null) {
 function harness(rows: ReturnType<typeof ticket>[]) {
   const write = jest.fn();
   const prisma = {
+    product: { findMany: jest.fn().mockResolvedValue([]) },
     setting: { findUnique: jest.fn().mockResolvedValue(null), upsert: write },
     orderTicket: { count: jest.fn().mockResolvedValue(rows.length),
       findMany: jest.fn().mockResolvedValue(rows), update: write, updateMany: write },
@@ -30,6 +31,15 @@ const query = { view: 'tv' as const, station: 'preparation' as const,
   snapshot: 'complete' as const, page: 1, limit: 100 };
 
 describe('KDS per-ticket unknown baseline isolation (no database)', () => {
+  it.each(['COUNTER','TAKEAWAY','DELIVERY'])('projects only the sanitized customer name for %s, not contacts or financial data',async type=>{
+    const row={...ticket('customer',null),type,customerName:'Ana cliente@example.test 3001234567',
+      customerPhone:'3001234567',deliveryAddress:'Direccion privada',subtotal:90000};
+    const result=await harness([row]).service.listKitchenQueue({view:'tv',snapshot:'complete',page:1,limit:100});
+    expect(result.items[0]!.customerName).toContain('Ana');
+    const json=JSON.stringify(result);
+    expect(json).not.toContain('cliente@example.test');expect(json).not.toContain('3001234567');
+    expect(json).not.toContain('Direccion privada');expect(json).not.toContain('90000');
+  });
   it('retains blocked legacy/corrupt tickets beside verified incremental preparation without writes', async () => {
     const rows = [ticket('legacy', null), ticket('corrupt', { privateMarker: 'private-baseline' }),
       ticket('valid', captureKitchenServedSnapshot([{ ...line, quantity: 2 }]))];

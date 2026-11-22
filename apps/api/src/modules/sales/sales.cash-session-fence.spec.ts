@@ -29,8 +29,13 @@ function harness() {
     sale: { ...mutations(), findUnique: jest.fn().mockResolvedValue(sale) },
     saleConversion: { ...mutations(), findUnique: jest.fn().mockResolvedValue({ orderTicketId: order.id }) },
     orderTicket: { ...mutations(), findMany: jest.fn().mockResolvedValue([]), findUniqueOrThrow: jest.fn() },
-    orderTicketItem: mutations(), product: { ...mutations(), findUnique: jest.fn().mockResolvedValue(product) },
-    ingredient: mutations(), inventoryMovement: mutations(), cashMovement: mutations(), diningTable: mutations(),
+    orderTicketItem: mutations(), product: {
+      ...mutations(),
+      findUnique: jest.fn().mockResolvedValue(product),
+      findMany: jest.fn().mockResolvedValue([{...product,recipes:[],bundleVersions:[]}]),
+    },
+    ingredient: mutations(), inventoryMovement: mutations(), saleInventoryDebit: mutations(),
+    cashMovement: mutations(), diningTable: mutations(),
     paymentMethod: { findMany: jest.fn().mockResolvedValue([]) },
   };
   writes.push(tx.$executeRaw);

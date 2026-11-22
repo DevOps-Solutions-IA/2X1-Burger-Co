@@ -8,6 +8,7 @@ import { resetDatabase } from '../../tests/helpers/test-data';
 import type { KitchenTransitionDto } from './dto/kitchen-transition.dto';
 import type { ListOperationalOrdersDto } from './dto/list-operational-orders.dto';
 import { OrdersService } from './orders.service';
+import { CustomerNotificationService } from './customer-notifications/customer-notification.service';
 import { captureKitchenServedSnapshot } from './kitchen-preparation-progress';
 
 describe('Kitchen TV and served handover use the original ticket (isolated PG)', () => {
@@ -37,7 +38,7 @@ describe('Kitchen TV and served handover use the original ticket (isolated PG)',
       createdById: type === 'DINE_IN' ? waiter.sub : cashier.sub,
       assignedWaiterId: type === 'DINE_IN' ? waiter.sub : null,
       cashSessionId: f.cashSession.id, subtotal: 35_000,
-      customerName: 'Must not reach TV', customerPhone: 'private-customer-value',
+      customerName: 'Cliente de mostrador', customerPhone: 'private-customer-value',
       notes: 'Observacion de cocina',
       items: { create: f.items.map((item, index) => ({ ...item, totalPrice: item.unitPrice,
         notes: `Nota ${index}`, modifiersSnapshot: [{ label: 'Sin cebolla' }] })) },
@@ -78,7 +79,7 @@ describe('Kitchen TV and served handover use the original ticket (isolated PG)',
     expect(page1.total).toBe(2); expect(page1.items[0]!.id).not.toBe(f.order.id);
     const entry = page2.items[0]!;
     expect(entry.id).toBe(f.order.id);
-    expect(entry).not.toHaveProperty('customerName'); expect(entry).not.toHaveProperty('customerPhone');
+    expect(entry.customerName).toBe('Cliente de mostrador'); expect(entry).not.toHaveProperty('customerPhone');
     expect(entry).not.toHaveProperty('orderCheckout'); expect(entry).not.toHaveProperty('subtotal');
     expect(entry.items[0]).toMatchObject({ notes: 'Nota 0', modifiersSnapshot: [{ label: 'Sin cebolla' }] });
     expect(entry.items[0]).not.toHaveProperty('unitPrice');
@@ -184,6 +185,59 @@ describe('Kitchen TV and served handover use the original ticket (isolated PG)',
     await expect(orders.transitionKitchen(f.order.id, serveDto(0), other)).rejects.toThrow();
     await orders.transitionKitchen(f.order.id, serveDto(0), f.waiter);
     expect((await orders.findWaiterActive(f.waiter)).map(x => x.id)).not.toContain(f.order.id);
+  });
+
+  it('one SERVIDA operator gesture stages at most one pickup notification, never sends', async () => {
+    const f = await fixture('TAKEAWAY');
+    const notifications = app.get(CustomerNotificationService);
+    const spy = jest.spyOn(notifications, 'onTakeawayServed');
+    const oldEnabled = process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
+    const oldStart = process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
+    try {
+      process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = 'true';
+      process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = new Date(Date.now() - 1000).toISOString();
+      const served = await orders.transitionKitchen(f.order.id, serveDto(f.order.revision), f.cashier);
+      expect(served).toMatchObject({
+        servedAt: expect.any(Date), alreadyServed: false,
+        notification: { sent: false, status: 'BLOCKED' },
+      });
+      expect(spy).toHaveBeenCalledTimes(1);
+      const notice = await prisma.notificationIntent.findMany({ where: {
+        aggregateId: f.order.id, eventType: 'READY_FOR_PICKUP',
+      } });
+      expect(notice).toHaveLength(1);
+      expect(notice[0]!.status).toBe('SUPPRESSED');
+      expect(await prisma.whatsappOutboundMessage.count()).toBe(0);
+      const again = await orders.transitionKitchen(f.order.id, serveDto(f.order.revision), f.cashier);
+      expect(again).toMatchObject({ alreadyServed: true });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(await prisma.notificationIntent.count({ where: { aggregateId: f.order.id } })).toBe(1);
+      expect((await tv()).items.find(row => row.id === f.order.id)).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+      if (oldEnabled === undefined) delete process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
+      else process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = oldEnabled;
+      if (oldStart === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
+      else process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = oldStart;
+    }
+  });
+
+  it('SERVIDA succeeds and leaves kitchen even when WhatsApp registration crashes', async () => {
+    const f = await fixture('TAKEAWAY');
+    const notifications = app.get(CustomerNotificationService);
+    const spy = jest.spyOn(notifications, 'onTakeawayServed')
+      .mockRejectedValue(new Error('private provider credential - never reveal'));
+    try {
+      const served = await orders.transitionKitchen(f.order.id, serveDto(f.order.revision), f.cashier);
+      expect(served).toMatchObject({ alreadyServed: false, notification: {
+        status: 'NOT_REGISTERED', sent: false, reasonCode: 'NOTIFICATION_REGISTRATION_UNCONFIRMED',
+      } });
+      expect(JSON.stringify(served)).not.toContain('private provider credential');
+      expect((await tv()).items.find(row => row.id === f.order.id)).toBeUndefined();
+      expect(await prisma.whatsappOutboundMessage.count()).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('preserves PAYMENT_PENDING and excludes cancelled tickets without mutation', async () => {

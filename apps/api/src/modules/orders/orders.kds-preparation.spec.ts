@@ -6,11 +6,16 @@ import { OrdersService } from './orders.service';
 import { captureKitchenServedSnapshot } from './kitchen-preparation-progress';
 
 const preparationProducts = {
-  OR: [{ kind: ProductKind.PREPARED }, { category: { slug: 'hamburguesas' } }],
+  OR: [
+    { kind: ProductKind.PREPARED },
+    { category: { slug: 'hamburguesas' } },
+    { code: { in: ['porción de papitas', 'PAPA FRANCESA'] } },
+  ],
 };
 
 function setup() {
   const prisma = {
+    product: { findMany: jest.fn().mockResolvedValue([]) },
     setting: { findUnique: jest.fn().mockResolvedValue(null) },
     orderTicket: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
@@ -33,7 +38,10 @@ it('preparation opt-in filters both ticket count and item projection by canonica
     where: ticketWhere,
     select: expect.objectContaining({ items: expect.objectContaining({
       where: { product: preparationProducts },
-      select: expect.objectContaining({ quantity: true, notes: true, modifiersSnapshot: true }),
+      select: expect.objectContaining({
+        quantity: true, notes: true, modifiersSnapshot: true,
+        product: { select: { name: true, code: true, category: { select: { slug: true } } } },
+      }),
     }) }),
     orderBy: [{ openedAt: 'asc' }, { id: 'asc' }], skip: 0, take: 10001,
   }));

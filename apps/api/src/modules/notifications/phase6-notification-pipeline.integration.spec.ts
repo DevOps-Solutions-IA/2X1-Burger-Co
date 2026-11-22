@@ -180,7 +180,7 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
       attempts: 0,
       providerMessageId: null,
       sentAt: null,
-      secureCommandId: null,
+      secureCommandId: command.id,
       unknownResult: false,
     });
     expect(command).toMatchObject({
@@ -397,6 +397,24 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
         status: 'ACTIVE',
       },
     });
+    const inboundProviderMessageId = 'domain-delivery-inbound-001';
+    await prisma.whatsappMessage.create({ data: {
+      conversationId: conversation.id,
+      direction: 'INBOUND',
+      provider: 'qr_gateway',
+      providerMessageId: inboundProviderMessageId,
+      body: 'Confirmación de domicilio de prueba',
+      status: 'PROCESSED',
+    } });
+    await prisma.whatsappInboundEvent.create({ data: {
+      provider: 'qr_gateway',
+      providerMessageId: inboundProviderMessageId,
+      phone: conversation.phone,
+      eventHash: createHash('sha256').update('domain-delivery-inbound-001').digest('hex'),
+      processedAt: new Date(),
+      processingStatus: 'PROCESSED',
+      accountId: account.id,
+    } });
     const cashSession = await prisma.cashSession.create({
       data: { openedById: seed.adminUser.id, openingAmount: 0 },
     });
@@ -409,6 +427,7 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
         createdById: seed.adminUser.id,
         deliveryWorkflowStatus: DeliveryWorkflowStatus.PENDING_ASSIGNMENT,
         subtotal: 30_000,
+        customerPhone: '3000000002',
       },
     });
     await prisma.whatsappDeliveryOrder.create({

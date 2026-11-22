@@ -27,12 +27,14 @@ import { TablesModule } from './modules/tables/tables.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { WhatsappModule } from './modules/whatsapp/whatsapp.module';
+import { WhatsappTransactionalModule } from './modules/whatsapp-channel/whatsapp-transactional.module';
 import { SofiaModule } from './modules/sofia/sofia.module';
 import { DeliveryModule } from './delivery/delivery.module';
 import { ReleaseModule } from './release/release.module';
 import { GlobalSearchModule } from './modules/search/global-search.module';
 import { SecureCommandModule } from './modules/secure-command/secure-command.module';
 import { OrderCheckoutModule } from './modules/order-checkout/order-checkout.module';
+import { WhatsappControlPlaneModule } from './modules/whatsapp-control-plane/whatsapp-control-plane.module';
 
 @Module({
   imports: [
@@ -63,6 +65,7 @@ import { OrderCheckoutModule } from './modules/order-checkout/order-checkout.mod
     ExpensesModule,
     ReportsModule,
     SettingsModule,
+    WhatsappControlPlaneModule,
     HealthModule,
     UnitsModule,
     PaymentMethodsModule,
@@ -71,6 +74,7 @@ import { OrderCheckoutModule } from './modules/order-checkout/order-checkout.mod
     DeliveryModule,
     RealtimeModule,
     WhatsappModule,
+    WhatsappTransactionalModule,
     SofiaModule,
     ReleaseModule,
     GlobalSearchModule,

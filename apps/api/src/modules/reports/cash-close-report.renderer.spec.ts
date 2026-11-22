@@ -73,6 +73,48 @@ function fixture(): CashCloseReportData {
 }
 
 describe('Cash close A4 report (pure renderer, no database)', () => {
+  it('prints four truthful combo counts and preserves future drinks, additions and their amounts', async () => {
+    const data = fixture();
+    data.sales.byProduct.push(
+      { productName: 'Hamburguesa Doble', quantity: 3, total: 45000 },
+      { productName: 'Jugo Mango 600 ml', quantity: 4, total: 12000.35 },
+      { productName: 'Adicion futura', quantity: 5, total: 2500 },
+      { productName: 'Coca Cola 400 ml', quantity: 6, total: 18000 },
+      { productName: 'Coca Cola 1.5 L', quantity: 7, total: 35000 },
+    );
+    const before = JSON.stringify(data);
+    const text = pdfText(await renderCashCloseReportPdf(data));
+    expect(text).toContain('COMBO 2X1DOBLE TODOMAXY FAMILYCOMBO 12310');
+    expect(text).toContain('COMBO 2X12$\u00a035.000');
+    expect(text).toContain('DOBLE TODO3$\u00a045.000');
+    expect(text).not.toContain('Hamburguesa Doble');
+    expect(text).toContain('Jugo Mango 600 ml4$\u00a012.000,35');
+    expect(text).toContain('Adicion futura5$\u00a02.500');
+    expect(text).toContain('Coca Cola 400 ml6$\u00a018.000');
+    expect(text).toContain('Coca Cola 1.5 L7$\u00a035.000');
+    expect(text).toContain('Total recaudado$\u00a073.000');
+    expect(JSON.stringify(data)).toBe(before);
+  });
+
+  it('consumes recipe metadata without printing diagnostics or a PII notice and keeps notes last', async () => {
+    const data = fixture();
+    data.sales.soldComponents = {
+      meat: 3, bread: 2, friesPortions: null, drinks: null,
+      coverage: { meat: 'partial', bread: 'partial', friesPortions: 'unavailable', drinks: 'unavailable' },
+      basis: 'current_recipe', warnings: Array.from({ length: 100 }, (_, i) => `Diagnostic ${i} verbose calculation`),
+    };
+    const before = JSON.stringify(data);
+    const pdf = await renderCashCloseReportPdf(data);
+    const text = pdfText(pdf);
+    expect(text).toContain('Preparaci\u00f3n \u00b7 receta actual');
+    // PDFKit's built-in fonts encode the em dash as WinAnsi 0x97.
+    expect(text).toContain('Porciones de papas\x97');
+    expect(text).not.toMatch(/Diagnostic|verbose calculation|Uso interno|datos personales|parcial/);
+    expect(pages(pdf).length).toBeLessThan(3);
+    expect(text.indexOf(data.observations!)).toBeGreaterThan(text.indexOf('Digital catalogo'));
+    expect(JSON.stringify(data)).toBe(before);
+  });
+
   it('accepts actual daily, operational and historical payload types without importing the service at runtime', () => {
     const daily = (data: Awaited<ReturnType<ReportsService['getDaily']>>): CashCloseReportData => data;
     const operational = (data: Awaited<ReturnType<ReportsService['getOperational']>>): CashCloseReportData => data;
@@ -86,7 +128,7 @@ describe('Cash close A4 report (pure renderer, no database)', () => {
     expect(pages(pdf)).toHaveLength(1);
     expect(pdf.toString('latin1')).toMatch(/\/MediaBox\s*\[0 0 595\.28 841\.89\]/);
     const text = pdfText(pdf);
-    for (const value of ['CIERRE DE CAJA', 'Hamburguesa 2x1', 'Maxy Family', 'Bebida catalogo',
+    for (const value of ['CIERRE DE CAJA', 'COMBO 2X1', 'MAXY FAMILY', 'Bebida catalogo',
       'Conciliaci\u00f3n', 'Efectivo esperado', 'Efectivo contado', 'Diferencia de efectivo',
       'Descuentos registrados', 'Recargos manuales', 'Digital catalogo', 'Observaciones de cierre']) {
       expect(text).toContain(value);

@@ -24,6 +24,46 @@ describe('SOFIA thermal identity reused by sale receipts', () => {
   };
   const render = (data = sale) => renderer.renderSaleReceiptPdf(data);
 
+  it('orders operational identity before customer and purchase details', async () => {
+    const text = pdfText(await render({ ...sale, referenceLabel: 'Mesa 4', customerName: 'Cliente de prueba',
+      operator: { label: 'Cajero', name: 'Operador de prueba' } }));
+    const labels = ['Comprobante', 'Estado', 'Canal', 'Fecha', 'Cajero', 'Referencia', 'Cliente', 'DETALLE'];
+    for (let index = 1; index < labels.length; index++) {
+      expect(text.indexOf(labels[index]!)).toBeGreaterThan(text.indexOf(labels[index - 1]!));
+    }
+  });
+
+  it('omits internal notes and modifiers only from the document and preserves canonical reference', async () => {
+    const data = { ...sale, referenceLabel: 'Mesa 4', notes: 'Reapertura por incidencia interna',
+      items: [{ ...sale.items[0]!, notes: 'Sin cebolla; modificador interno' }] };
+    const before = structuredClone(data);
+    const text = pdfText(await render(data));
+    expect(text).not.toContain(data.notes);
+    expect(text).not.toContain('Sin cebolla');
+    expect(text).not.toContain('modificador interno');
+    expect(text).toContain('ReferenciaMesa 4');
+    expect(text).toContain('Original product');
+    expect(data).toEqual(before);
+  });
+
+  it('keeps delivery version, current state, address and mandatory notices while omitting internal notes', async () => {
+    const data: renderer.DeliveryReceiptRenderData = { ...sale, orderNumber: 'DOM-TEST',
+      updated: true, version: 3, deliveryReference: 'Direccion de entrega',
+      notes: 'Restaurada desde venta: incidencia interna',
+      items: [{ ...sale.items[0]!, notes: 'Sin cebolla' }] };
+    const before = structuredClone(data);
+    const text = pdfText(await renderer.renderDeliveryReceiptPdf(data));
+    expect(text).not.toContain(data.notes);
+    expect(text).not.toContain('Sin cebolla');
+    expect(text).toContain('VERSIÓN 3');
+    expect(text).toContain('VIGENTE');
+    expect(text).toContain('Direccion de entrega');
+    expect(text).toContain('La tarifa de domicilio');
+    expect(text).toContain('únicamente para facilitar la entrega');
+    expect(text).toContain('reemplaza las versiones anteriores');
+    expect(data).toEqual(before);
+  });
+
   it('prints the serving staff in the first receipt block, before products and totals', async () => {
     const text = pdfText(await render({ ...sale, operator: { label: 'Mesero', name: 'Staff identity' } }));
     expect(text).toContain('MeseroStaff identity');

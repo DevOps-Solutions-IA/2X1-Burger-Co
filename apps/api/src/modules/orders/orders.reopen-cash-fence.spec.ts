@@ -25,7 +25,15 @@ function harness(lockedStatus: CashSessionStatus) {
     // This earlier read is deliberately stale: only the locked read can fence a completed close.
     cashSession: { findFirst: jest.fn().mockResolvedValue({ id: 'cash', status: CashSessionStatus.OPEN }) },
     product: { findUnique: jest.fn().mockResolvedValue(product), update: jest.fn() },
-    ingredient: { update: jest.fn() }, inventoryMovement: { create: jest.fn() },
+    ingredient: { update: jest.fn() },
+    inventoryMovement: { create: jest.fn().mockResolvedValue({ id: 'return-movement' }) },
+    saleInventoryDebit: {
+      findMany: jest.fn().mockResolvedValue([{
+        id: 'original-debit', saleId: 'sale', productId: 'product',
+        ingredientId: null, quantity: new Prisma.Decimal(1), reversal: null,
+      }]),
+    },
+    saleInventoryReversal: { create: jest.fn() },
     cashMovement: { create: jest.fn() }, sale: { update: jest.fn() },
   };
   const prisma = { orderTicket: { findUnique: jest.fn().mockResolvedValue(order) },

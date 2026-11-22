@@ -3,6 +3,7 @@ import { DeliveryProviderError } from './provider-errors';
 import { fetchJsonWithTimeout } from './provider-http';
 import type { GeocodeRequest, GeocodeResult, ReverseGeocodeRequest, ReverseGeocodeResult } from './provider-types';
 import { geocodingFocusBounds } from './geocoding-focus';
+import type { GoogleBudgetAdmission } from './google-request-policy';
 
 type GoogleGeocodeResponse = {
   status?: string;
@@ -17,6 +18,7 @@ type GoogleGeocodeResponse = {
     };
     address_components?: Array<{
       long_name?: string;
+      short_name?: string;
       types?: string[];
     }>;
   }>;
@@ -31,6 +33,7 @@ export class GoogleGeocodingProvider implements GeocodingProvider {
     private readonly timeoutMs: number,
     private readonly apiKey: string | undefined,
     private readonly baseUrl = 'https://maps.googleapis.com/maps/api/geocode/json',
+    private readonly admission?: GoogleBudgetAdmission,
   ) {}
 
   async geocodeAddress(request: GeocodeRequest): Promise<GeocodeResult> {
@@ -55,6 +58,8 @@ export class GoogleGeocodingProvider implements GeocodingProvider {
       url.toString(),
       this.timeoutMs,
       'GEOCODING_UNAVAILABLE',
+      undefined,
+      this.admission,
     );
 
     return mapGoogleGeocodeResponse(response, this.providerName);
@@ -75,6 +80,8 @@ export class GoogleGeocodingProvider implements GeocodingProvider {
       url.toString(),
       this.timeoutMs,
       'GEOCODING_UNAVAILABLE',
+      undefined,
+      this.admission,
     );
     const result = response.results?.[0];
 
@@ -121,7 +128,24 @@ export function mapGoogleGeocodeResponse(response: GoogleGeocodeResponse, provid
   }
 
   const locationType = result.geometry?.location_type;
-  const matchQuality = locationType === 'ROOFTOP' || locationType === 'GEOMETRIC_CENTER' ? 'EXACT' : 'STRONG';
+  if (!isJamundiAddress(result.address_components)) {
+    return {
+      provider,
+      latitude: null,
+      longitude: null,
+      formattedAddress: result.formatted_address ?? null,
+      neighborhood: extractNeighborhood(result.address_components),
+      matchQuality: 'AMBIGUOUS',
+      confidence: 'LOW',
+      warnings: ['GEOCODING_AMBIGUOUS', 'GEOCODING_OUTSIDE_SERVICE_AREA'],
+      rawSummary: { locationType, components: result.address_components?.length ?? 0 },
+    };
+  }
+
+  const matchQuality = locationType === 'ROOFTOP' ? 'EXACT'
+    : locationType === 'RANGE_INTERPOLATED' ? 'STRONG' : 'PARTIAL';
+  const confidence = locationType === 'ROOFTOP' ? 'HIGH'
+    : locationType === 'RANGE_INTERPOLATED' ? 'MEDIUM' : 'LOW';
   return {
     provider,
     latitude: location.lat,
@@ -129,13 +153,25 @@ export function mapGoogleGeocodeResponse(response: GoogleGeocodeResponse, provid
     formattedAddress: result.formatted_address ?? null,
     neighborhood: extractNeighborhood(result.address_components),
     matchQuality,
-    confidence: 'HIGH',
-    warnings: [],
+    confidence,
+    warnings: matchQuality === 'PARTIAL' ? ['GEOCODING_AMBIGUOUS'] : [],
     rawSummary: {
       locationType,
       components: result.address_components?.length ?? 0,
     },
   };
+}
+
+function isJamundiAddress(components: GoogleAddressComponent[] | undefined) {
+  if (!Array.isArray(components)) return false;
+  const country = components.find((component) => component.types?.includes('country'));
+  const department = components.find((component) => component.types?.includes('administrative_area_level_1'));
+  const municipality = components.filter((component) =>
+    component.types?.some((type) => ['administrative_area_level_2', 'administrative_area_level_3', 'locality'].includes(type)),
+  );
+  const normalize = (value?: string) => (value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  return country?.short_name?.toUpperCase() === 'CO' && normalize(department?.long_name) === 'valle del cauca' &&
+    municipality.some((component) => normalize(component.long_name).includes('jamundi'));
 }
 
 function extractNeighborhood(components: GoogleAddressComponent[] | undefined) {

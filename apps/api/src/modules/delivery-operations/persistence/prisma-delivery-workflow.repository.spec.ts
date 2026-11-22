@@ -2,6 +2,7 @@ import {
   DeliveryWorkflowStatus,
   OrderTicketStatus,
   OrderTicketType,
+  Prisma,
 } from '@prisma/client';
 import { DeliveryWorkflowError } from './delivery-workflow.repository';
 import { PrismaDeliveryWorkflowRepository } from './prisma-delivery-workflow.repository';
@@ -90,6 +91,9 @@ describe('PrismaDeliveryWorkflowRepository', () => {
         idempotencyKey: input.idempotencyKey,
         fromStatus: DeliveryWorkflowStatus.ASSIGNED,
         toStatus: DeliveryWorkflowStatus.IN_TRANSIT,
+        actorId: input.actorId,
+        reasonCode: input.reasonCode,
+        sanitizedMetadata: input.sanitizedMetadata,
       },
     });
 
@@ -115,6 +119,66 @@ describe('PrismaDeliveryWorkflowRepository', () => {
     await expect(repository.transition(input, allow)).rejects.toMatchObject({
       code: 'DELIVERY_WORKFLOW_IDEMPOTENCY_CONFLICT',
     });
+  });
+
+  it.each([
+    { actorId: 'other-operator' },
+    { reasonCode: 'OTHER_REASON' },
+    { sanitizedMetadata: { source: 'OTHER_SOURCE' } },
+    { assignedRiderId: 'other-rider' },
+    { assignedRiderId: null },
+  ])('rejects a replay with changed command content: %j', async (changes) => {
+    const { repository, tx } = harness({ replay: {
+      orderTicketId: input.orderTicketId,
+      version: 3,
+      idempotencyKey: input.idempotencyKey,
+      fromStatus: DeliveryWorkflowStatus.ASSIGNED,
+      toStatus: input.toStatus,
+      actorId: input.actorId,
+      reasonCode: input.reasonCode,
+      sanitizedMetadata: input.sanitizedMetadata,
+    } });
+    await expect(repository.transition({ ...input, ...changes }, allow)).rejects.toMatchObject({
+      code: 'DELIVERY_WORKFLOW_IDEMPOTENCY_CONFLICT',
+    });
+    expect(tx.orderTicket.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('persists authoritative rider evidence instead of trusting caller metadata', async () => {
+    const { repository, tx } = harness();
+    await repository.transition({ ...input, assignedRiderId: 'rider-1',
+      sanitizedMetadata: { assignedRiderId: 'forged-rider' } }, allow);
+    expect(tx.deliveryWorkflowEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+      sanitizedMetadata: { assignedRiderId: 'rider-1' },
+    }) });
+  });
+
+  it('replays a persisted assignment without requiring caller-provided rider metadata', async () => {
+    const { repository, tx } = harness();
+    const assignment = { ...input, toStatus: DeliveryWorkflowStatus.ASSIGNED,
+      assignedRiderId: 'rider-1', sanitizedMetadata: { nested: { b: 2, a: 1 } } };
+    await repository.transition(assignment, allow);
+    const event = tx.deliveryWorkflowEvent.create.mock.calls[0]![0].data;
+    tx.deliveryWorkflowEvent.findUnique.mockResolvedValue(event);
+    await expect(repository.transition({ ...assignment,
+      sanitizedMetadata: { nested: { a: 1, b: 2 } } }, allow))
+      .resolves.toMatchObject({ state: 'DETERMINISTIC_REPLAY', version: 3 });
+    expect(tx.orderTicket.updateMany).toHaveBeenCalledTimes(1);
+    expect(tx.deliveryWorkflowEvent.create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['P2002', 'P2034'])('validates replay content after concurrent %s recovery', async (code) => {
+    const { repository, prisma } = harness();
+    prisma.$transaction.mockRejectedValue(new Prisma.PrismaClientKnownRequestError(
+      'Concurrent write', { code, clientVersion: 'test' },
+    ));
+    prisma.deliveryWorkflowEvent.findUnique.mockResolvedValue({
+      ...input, version: 3, fromStatus: DeliveryWorkflowStatus.ASSIGNED,
+    } as never);
+    await expect(repository.transition(input, allow))
+      .resolves.toMatchObject({ state: 'DETERMINISTIC_REPLAY' });
+    await expect(repository.transition({ ...input, actorId: 'other-operator' }, allow))
+      .rejects.toMatchObject({ code: 'DELIVERY_WORKFLOW_IDEMPOTENCY_CONFLICT' });
   });
 
   it('persists nothing when the existing workflow policy rejects the transition', async () => {

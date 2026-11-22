@@ -1894,7 +1894,7 @@ describe('Critical business flows', () => {
       .post('/expenses')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
-        concept: 'Gas',
+        concept: 'Carne',
         amount: 15000,
         paymentMethodId: paymentCash.id,
       });

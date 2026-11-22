@@ -1,7 +1,10 @@
 import PDFDocument from 'pdfkit';
+import type { SoldComponents } from './sold-components';
+import { orderReportPayments } from './report-payment-order';
+import { summarizeReportProducts, type ReportProductRow } from './report-product-summary';
 
 type Amount = number | null;
-type ProductRow = { productId?: string; productName: string; categoryName?: string | null; quantity: number; total: number };
+type ProductRow = ReportProductRow;
 type StockRow = { currentStock: number; stockMin?: number | null; unit?: string };
 type IngredientAlert = StockRow & { ingredientId?: string; ingredientName: string };
 type ProductAlert = StockRow & { productId?: string; productName: string };
@@ -48,7 +51,8 @@ export interface CashCloseReportData {
     count: number;
     itemsSold?: number;
     byProduct: ProductRow[];
-    byPaymentMethod?: { paymentMethod: string; total: number }[];
+    soldComponents?: SoldComponents;
+    byPaymentMethod?: { paymentMethod: string; code?: string; total: number }[];
     adjustments?: { total: number };
     manualCharges?: { total: number };
   };
@@ -220,6 +224,19 @@ class ReportLayout {
     this.y += 48;
   }
 
+  combos(rows: ReturnType<typeof summarizeReportProducts>['combos']) {
+    this.ensure(32);
+    const width = this.width / rows.length;
+    rows.forEach((row, index) => {
+      const x = MARGIN + index * width;
+      this.text(row.label, x + 6, this.y, width - 12, true, 8);
+    });
+    rows.forEach((row, index) => {
+      this.text(numberLabel(row.quantity), MARGIN + index * width + 6, this.y + 14, width - 12, true, 10);
+    });
+    this.y += 32;
+  }
+
   table(title: string, headers: string[], fractions: number[], rows: TableRow[], numericColumns: number[] = []) {
     const widths = fractions.map(fraction => fraction * this.width);
     const tableHeader = (continuation = false) => {
@@ -262,15 +279,13 @@ class ReportLayout {
         offset += take;
       }
     });
-    this.y += 12;
+    this.y += 8;
   }
 
   observations(value?: string) {
-    this.ensure(56);
+    this.ensure(34);
     this.text('Observaciones de cierre', MARGIN, this.y, this.width, true, 11);
     this.y += 22;
-    this.drawLines('Uso interno. Notas preservadas; pueden contener datos personales. No es un documento an\u00f3nimo.',
-      this.width, false, 7);
     for (const line of this.wrap(value?.trim() || 'Sin observaciones.', this.width)) {
       this.ensure(LINE_HEIGHT);
       this.text(line, MARGIN, this.y, this.width);
@@ -298,7 +313,7 @@ function dateLabel(value: string, timezone = 'America/Bogota') {
 }
 
 function numberLabel(value: Amount | undefined) {
-  return finite(value) ? value.toLocaleString('es-CO', { maximumFractionDigits: 3 }) : 'No disponible';
+  return finite(value) ? value.toLocaleString('es-CO', { maximumFractionDigits: 3 }) : '\u2014';
 }
 
 function stockRows(supply: CashCloseReportData['replenishment']): TableRow[] {
@@ -343,14 +358,34 @@ export function renderCashCloseReportPdf(data: CashCloseReportData, assets: Cash
       layout.header(data, assets);
       layout.summary(data, money);
 
-      const categories = data.sales.byProduct.some(product => product.categoryName?.trim());
-      const products = data.sales.byProduct.map(product => categories
-        ? [product.productName, product.categoryName?.trim() || '-', numberLabel(product.quantity), money(product.total)]
-        : [product.productName, numberLabel(product.quantity), money(product.total)]);
+      const productSummary = summarizeReportProducts(data.sales.byProduct);
+      layout.combos(productSummary.combos);
+      const categories = productSummary.products.some(product => product.categoryName?.trim());
+      const products = productSummary.products.map(product => {
+        const name = product.presentation ? `${product.productName} \u00b7 ${product.presentation}` : product.productName;
+        return categories
+          ? [name, product.categoryName?.trim() || '-', numberLabel(product.quantity), money(product.total)]
+          : [name, numberLabel(product.quantity), money(product.total)];
+      });
       layout.table('Subtotal productos', categories ? ['Producto', 'Categor\u00eda', 'Cant.', 'Importe'] : ['Producto', 'Cant.', 'Importe'],
         categories ? [0.43, 0.27, 0.1, 0.2] : [0.66, 0.12, 0.22],
         products.length ? products : [categories ? ['Sin ventas registradas', '-', '-', '-'] : ['Sin ventas registradas', '-', '-']],
         categories ? [2, 3] : [1, 2]);
+
+      const components = data.sales.soldComponents;
+      if (components) {
+        const componentLabel = (key: 'meat' | 'bread' | 'friesPortions' | 'drinks') => {
+          const value = components[key];
+          return components.coverage?.[key] === 'unavailable' || !finite(value)
+            ? '\u2014' : value.toLocaleString('es-CO', { maximumSignificantDigits: 15 });
+        };
+        layout.table('Preparaci\u00f3n \u00b7 receta actual', ['Componente', 'Cantidad'], [0.7, 0.3], [
+          ['Carnes', componentLabel('meat')],
+          ['Panes', componentLabel('bread')],
+          ['Porciones de papas', componentLabel('friesPortions')],
+          ['Bebidas', componentLabel('drinks')],
+        ], [1]);
+      }
 
       const cash = data.cash;
       const physical = cash.physical;
@@ -381,7 +416,7 @@ export function renderCashCloseReportPdf(data: CashCloseReportData, assets: Cash
       if (finite(deliveryFee)) finance.push(['Tarifa de domicilios', money(deliveryFee)]);
       layout.table('Conciliaci\u00f3n', ['Concepto', 'Importe'], [0.7, 0.3], finance, [1]);
 
-      const payments = data.sales.byPaymentMethod ?? [];
+      const payments = orderReportPayments(data.sales.byPaymentMethod ?? []);
       if (payments.length) layout.table('Recaudo por m\u00e9todo de pago', ['M\u00e9todo', 'Importe'], [0.7, 0.3],
         payments.map(payment => [payment.paymentMethod, money(payment.total)]), [1]);
       const stock = stockRows(data.replenishment);

@@ -126,6 +126,16 @@ describe('DeliveryWorkflowPolicy', () => {
     expect(canWriteDeliveryEta('CLIENT')).toBe(false);
   });
 
+  it.each([
+    [DeliveryWorkflowStatus.PENDING_ASSIGNMENT, true, 'RIDER_MUST_BE_CLEARED'],
+    [DeliveryWorkflowStatus.ASSIGNED, false, 'RIDER_REQUIRED'],
+    [DeliveryWorkflowStatus.IN_TRANSIT, false, 'RIDER_REQUIRED'],
+    [DeliveryWorkflowStatus.DELIVERED, false, 'RIDER_REQUIRED'],
+  ] as const)('rejects inconsistent rider state even on a %s no-op', (status, hasAssignedRider, reason) => {
+    expect(policy.evaluate(status, status, { ...readyDelivery, hasAssignedRider }))
+      .toEqual({ allowed: false, reason });
+  });
+
   it('rejects new transitions from the transactional cancelled snapshot, including assignment and delivery', () => {
     for (const [from, to] of [[DeliveryWorkflowStatus.PENDING_ASSIGNMENT, DeliveryWorkflowStatus.ASSIGNED],
       [DeliveryWorkflowStatus.IN_TRANSIT, DeliveryWorkflowStatus.DELIVERED],

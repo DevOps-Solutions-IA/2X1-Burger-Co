@@ -4,7 +4,11 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { WhatsappPaidSaleNotifications } from '../whatsapp-channel/transactional-documents/whatsapp-paid-sale-notifications';
+import { resolveTransactionalRecipient } from '../whatsapp-channel/transactional-documents/transactional-recipient';
 import {
   CashMovementType,
   CashSessionStatus,
@@ -14,7 +18,6 @@ import {
   DeliveryIssueType,
   DeliveryLocationInboxStatus,
   DiningTableStatus,
-  InventoryMovementType,
   DeliveryWorkflowStatus,
   OperationalAlertSeverity,
   OperationalAlertStatus,
@@ -36,7 +39,8 @@ import { assertRecoveryFinancialEvidence, assertRecoverySaleCycle, recoveryFinan
 import { resolveThermalPrinterSettings } from '../settings/thermal-printer-settings';
 import { kitchenTvModifiers, kitchenTvNote } from './kitchen-tv-privacy';
 import { kitchenTvPaidScope } from './kitchen-tv-scope';
-import { captureKitchenServedSnapshot, kitchenPreparationKey, pendingKitchenPreparation } from './kitchen-preparation-progress';
+import { captureKitchenServedSnapshot, extendKitchenServedSnapshot, kitchenPreparationKey, pendingKitchenPreparation, type KitchenServedSnapshot } from './kitchen-preparation-progress';
+import { resolveKitchenPreparationProducts } from './kitchen-preparation-products';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { toDecimal, toNumber } from '../../common/utils/decimal.util';
@@ -44,6 +48,7 @@ import { requireOpenCashSession } from '../../common/utils/cash-session-lock.uti
 import type { AuthUser } from '../../common/types/auth-user.type';
 import { CreateSaleDto } from '../sales/dto/create-sale.dto';
 import { SalesService } from '../sales/sales.service';
+import { restoreSaleStockFromEvidence } from '../sales/sale-stock-evidence';
 import { RealtimeService } from '../realtime/realtime.service';
 import { TablesService } from '../tables/tables.service';
 import { DeliveryPricingService } from '../../delivery/delivery-pricing/delivery-pricing.service';
@@ -61,9 +66,14 @@ import type { ListOperationalOrdersDto } from './dto/list-operational-orders.dto
 import { normalizeSearchText, normalizePhone, normalizeAddressText as normalizeAddrForCustomer } from '../../common/normalization/customer-normalization';
 import { classifyReferenceTextChange } from '../../delivery/destination-state/spatial-change-classifier';
 import { resolveAtomicCoordinatePair } from '../../delivery/destination-state/destination-coordinate-pair';
-import { DeliveryWorkflowService } from '../delivery-operations/delivery-workflow.service';
+import { DeliveryWorkflowService, type TransitionDeliveryWorkflowCommand } from '../delivery-operations/delivery-workflow.service';
+import { DeliveryWorkflowError } from '../delivery-operations/persistence/delivery-workflow.repository';
 import { DeliveryLocationPolicy } from '../delivery-operations/delivery-location.policy';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service';
+import { CustomerNotificationService } from './customer-notifications/customer-notification.service';
+import { deliveryOnTheWayMessage } from './customer-notifications/customer-notification.copy';
+import { orderNoticeRolloutAllows } from './customer-notifications/customer-notification.rollout';
+import { isApprovedOperationalTestRecipient } from './customer-notifications/customer-notification.pilot-guard';
 import { assertMoney, calculateOrderTotal, resolveDesiredOrderTotal } from './order-total-adjustment';
 
 const ACTIVE_ORDER_STATUSES: OrderTicketStatus[] = [
@@ -78,10 +88,6 @@ const KITCHEN_MANAGED_STATUSES = new Set<OrderTicketStatus>([
   OrderTicketStatus.IN_PREPARATION,
   OrderTicketStatus.SERVED,
 ]);
-
-const KITCHEN_PREPARATION_PRODUCTS: Prisma.ProductWhereInput = {
-  OR: [{ kind: ProductKind.PREPARED }, { category: { slug: 'hamburguesas' } }],
-};
 
 const orderInclude = {
   table: true,
@@ -524,6 +530,7 @@ export class OrdersService {
     private readonly tablesService: TablesService,
     private readonly deliveryWorkflow: DeliveryWorkflowService,
     private readonly notificationOutbox: NotificationOutboxService,
+    @Optional() private readonly modules?: ModuleRef,
   ) {}
 
   private isPrivilegedOrderOperator(actor: AuthUser) {
@@ -790,6 +797,22 @@ export class OrdersService {
     });
   }
 
+  findPosPendingService() {
+    return this.prisma.orderTicket.findMany({
+      where: { status: OrderTicketStatus.PAID, servedAt: null },
+      select: {
+        id: true, number: true, type: true, status: true, revision: true,
+        servedAt: true, openedAt: true, updatedAt: true, customerName: true,
+        waiterNameSnapshot: true,
+        table: { select: { label: true } },
+        createdBy: { select: { fullName: true } },
+        assignedWaiter: { select: { fullName: true } },
+        items: { select: { quantity: true, product: { select: { name: true } } }, orderBy: { createdAt: 'asc' } },
+      },
+      orderBy: [{ openedAt: 'desc' }, { id: 'asc' }],
+    });
+  }
+
   async findAll(status?: string, activeOnly = false, viewerPermissions?: string[]) {
     const filterStatuses = activeOnly
       ? ACTIVE_ORDER_STATUSES
@@ -890,7 +913,7 @@ export class OrdersService {
       // Catalog burgers may be DIRECT_STOCK; kind alone would silently hide them.
       // Keep this opt-in: cashier/waiter serving panels still need the complete ticket.
       const preparationProducts: Prisma.ProductWhereInput | undefined = query.station === 'preparation'
-        ? KITCHEN_PREPARATION_PRODUCTS
+        ? await resolveKitchenPreparationProducts(this.prisma)
         : undefined;
       const complete = query.snapshot === 'complete';
       if (preparationProducts && !complete) throw new BadRequestException({ code: 'KITCHEN_STATION_REQUIRES_COMPLETE_SNAPSHOT' });
@@ -916,7 +939,9 @@ export class OrdersService {
             assignedWaiter: { select: { fullName: true } },
             items: { ...(preparationProducts ? { where: { product: preparationProducts } } : {}),
               select: { id: true, productId: true, quantity: true, notes: true,
-              modifiersSnapshot: true, product: { select: { name: true, code: true } } },
+              modifiersSnapshot: true, product: { select: {
+                name: true, code: true, category: { select: { slug: true } },
+              } } },
               orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
           orderBy: [{ openedAt: 'asc' }, { id: 'asc' }],
           skip: complete ? 0 : (query.page - 1) * query.limit, take: complete ? 10001 : query.limit,
@@ -947,19 +972,23 @@ export class OrdersService {
         const time = (a.kitchenPendingSince ?? a.openedAt).getTime() - (b.kitchenPendingSince ?? b.openedAt).getTime();
         return time || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
       });
-      return { items: pending.map(ticket => ({
-        id: ticket.id, number: ticket.number, revision: ticket.revision, status: ticket.status,
-        type: ticket.type, servedAt: ticket.servedAt, openedAt: ticket.openedAt, updatedAt: ticket.updatedAt,
-        ...(preparationProducts ? { kitchenPendingSince: ticket.kitchenPendingSince,
-          kitchenRoundId: `${ticket.id}:${(ticket.kitchenPendingSince ?? ticket.openedAt).toISOString()}` } : {}),
-        ...(ticket.preparationBlocked ? { preparationBlocked: ticket.preparationBlocked } : {}),
-        table: ticket.table,
-        assignedWaiter: ticket.assignedWaiter ? { fullName: kitchenTvNote(ticket.assignedWaiter.fullName) ?? 'Mesero' } : null,
-        notes: kitchenTvNote(ticket.notes, ticket.customerName),
-        items: ticket.items.map(item => ({ id: item.id, productId: item.productId,
-          quantity: item.quantity, product: item.product, notes: kitchenTvNote(item.notes, ticket.customerName),
-          modifiersSnapshot: kitchenTvModifiers(item.modifiersSnapshot, ticket.customerName) })),
-      })), page: query.page, limit: complete ? 10000 : query.limit, total: preparationProducts ? pending.length : total,
+      return { items: pending.map(ticket => {
+        const customerName = ticket.type !== 'DINE_IN' ? kitchenTvNote(ticket.customerName) : null;
+        return {
+          id: ticket.id, number: ticket.number, revision: ticket.revision, status: ticket.status,
+          type: ticket.type, servedAt: ticket.servedAt, openedAt: ticket.openedAt, updatedAt: ticket.updatedAt,
+          ...(preparationProducts ? { kitchenPendingSince: ticket.kitchenPendingSince,
+            kitchenRoundId: `${ticket.id}:${(ticket.kitchenPendingSince ?? ticket.openedAt).toISOString()}` } : {}),
+          ...(ticket.preparationBlocked ? { preparationBlocked: ticket.preparationBlocked } : {}),
+          table: ticket.table,
+          ...(customerName ? { customerName: customerName.replace(/\s+/g, ' ').slice(0, 120) } : {}),
+          assignedWaiter: ticket.assignedWaiter ? { fullName: kitchenTvNote(ticket.assignedWaiter.fullName) ?? 'Mesero' } : null,
+          notes: kitchenTvNote(ticket.notes, ticket.customerName),
+          items: ticket.items.map(item => ({ id: item.id, productId: item.productId,
+            quantity: item.quantity, product: item.product, notes: kitchenTvNote(item.notes, ticket.customerName),
+            modifiersSnapshot: kitchenTvModifiers(item.modifiersSnapshot, ticket.customerName) })),
+        };
+      }), page: query.page, limit: complete ? 10000 : query.limit, total: preparationProducts ? pending.length : total,
         ...(complete ? { snapshotComplete: true } : {}) };
     }
     const where: Prisma.OrderTicketWhereInput = {
@@ -1038,9 +1067,11 @@ export class OrdersService {
     this.assertKitchenTransitionPolicy(order.status, nextStatus);
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      const preparationProducts = nextStatus === OrderTicketStatus.SERVED
+        ? await resolveKitchenPreparationProducts(tx) : undefined;
       const servedSnapshot = nextStatus === OrderTicketStatus.SERVED
         ? captureKitchenServedSnapshot(await tx.orderTicketItem.findMany({ where: {
-          orderTicketId: id, product: KITCHEN_PREPARATION_PRODUCTS,
+          orderTicketId: id, product: preparationProducts,
         } })) : undefined;
       const result = await tx.orderTicket.updateMany({
         where: {
@@ -1106,24 +1137,36 @@ export class OrdersService {
     items: Array<{ productId: string; quantity: Prisma.Decimal; notes?: string | null;
       modifiersSnapshot?: Prisma.InputJsonValue }>,
     expectedRevision?: number,
-  ): Promise<{ kitchenPendingSince?: Date | null; servedAt?: null; status?: OrderTicketStatus }> {
+  ): Promise<{ kitchenPendingSince?: Date | null; servedAt?: null; status?: OrderTicketStatus;
+    kitchenServedSnapshot?: KitchenServedSnapshot }> {
     if (expectedRevision === undefined) throw new ConflictException({ code: 'EXPECTED_ORDER_REVISION_REQUIRED' });
     // Unknown historical evidence is not a zero-served baseline.
     if (current.kitchenServedSnapshot == null) {
       throw new ConflictException({ code: 'KITCHEN_SERVED_BASELINE_REQUIRED',
         message: 'La comanda anterior no tiene registro verificable de preparacion servida. No se reenviara a cocina por inferencia.' });
     }
+    const preparationProducts = await resolveKitchenPreparationProducts(tx);
     const products = await tx.product.findMany({ where: {
-      AND: [KITCHEN_PREPARATION_PRODUCTS, { id: { in: items.map(item => item.productId) } }],
+      AND: [preparationProducts, { id: { in: items.map(item => item.productId) } }],
     }, select: { id: true } });
     const ids = new Set(products.map(product => product.id));
-    const after = pendingKitchenPreparation(items.filter(item => ids.has(item.productId)), current.kitchenServedSnapshot);
     const previous = await tx.orderTicketItem.findMany({ where: {
-      orderTicketId: current.id, product: KITCHEN_PREPARATION_PRODUCTS,
-    } });
-    const before = pendingKitchenPreparation(previous, current.kitchenServedSnapshot);
+      orderTicketId: current.id, product: preparationProducts,
+    }, include: { product: { select: { kind: true, category: { select: { slug: true } } } } } });
+    // A pre-fix SERVIDA ticket may omit adiciones fries from its recorded baseline.
+    // Its servedAt plus no open round proves the persisted (not proposed) lines served.
+    // Never rebuild legacy preparation keys or treat unknown/pending evidence as fully served.
+    const newlyEligibleServed = current.servedAt && current.kitchenPendingSince == null
+      ? previous.filter(item => item.product.kind !== ProductKind.PREPARED && item.product.category.slug !== 'hamburguesas')
+      : [];
+    const expandedBaseline = newlyEligibleServed.length
+      ? extendKitchenServedSnapshot(current.kitchenServedSnapshot, newlyEligibleServed) : undefined;
+    const baseline = expandedBaseline ?? current.kitchenServedSnapshot;
+    const before = pendingKitchenPreparation(previous, baseline);
+    const after = pendingKitchenPreparation(items.filter(item => ids.has(item.productId)), baseline);
     const hasPending = after.length > 0;
     return {
+      ...(expandedBaseline ? { kitchenServedSnapshot: expandedBaseline } : {}),
       kitchenPendingSince: hasPending
         ? before.length > 0 ? current.kitchenPendingSince ?? current.openedAt
           : new Date(Math.max(Date.now(), (current.servedAt?.getTime() ?? 0) + 1))
@@ -1145,10 +1188,11 @@ export class OrdersService {
     const result = await this.prisma.$transaction(async tx => {
       // Serialize with checkout/reopen/item updates; serving never rewrites their snapshots.
       await tx.$queryRaw`SELECT id FROM order_tickets WHERE id = ${id} FOR UPDATE`;
+      const preparationProducts = await resolveKitchenPreparationProducts(tx);
       const current = await tx.orderTicket.findUnique({ where: { id }, select: {
         id: true, status: true, revision: true, servedAt: true, type: true,
         kitchenPendingSince: true,
-        items: { where: { product: KITCHEN_PREPARATION_PRODUCTS }, select: {
+        items: { where: { product: preparationProducts }, select: {
           productId: true, quantity: true, notes: true, modifiersSnapshot: true,
         } },
         tableId: true, createdById: true, assignedWaiterId: true,
@@ -1188,6 +1232,21 @@ export class OrdersService {
       this.realtimeService.publishOrderUpdated({ entityId: result.id, status: result.status,
         orderType: result.type, actorId: actor.sub });
       this.realtimeService.publishOperationalRefresh('orders');
+    }
+    // A kitchen transition and an outbound message have different authorities.
+    // SERVIDA is already committed: never let a disconnected WhatsApp account
+    // undo kitchen progress or imply a message was sent.
+    if (!result.alreadyServed && result.type === OrderTicketType.TAKEAWAY && this.modules) {
+      try {
+        const notification = await this.modules.get(CustomerNotificationService, { strict: false })
+          .onTakeawayServed(result.id, result.revision, actor, result.servedAt!);
+        return { ...result, notification };
+      } catch {
+        return { ...result, notification: {
+          status: 'NOT_REGISTERED' as const, sent: false as const,
+          reasonCode: 'NOTIFICATION_REGISTRATION_UNCONFIRMED',
+        } };
+      }
     }
     return result;
   }
@@ -2986,7 +3045,8 @@ export class OrdersService {
           const table = await this.resolveTableForOrder(tx, dto.tableId, OrderTicketType.DINE_IN, current.id);
           await this.tablesService.assertWaiterCanOperateTable(actor, table?.id, tx);
           const nextStatus = (dto.status as OrderTicketStatus | undefined) ?? current.status;
-          const kitchenProgress: { status?: OrderTicketStatus; servedAt?: null; kitchenPendingSince?: Date | null } = !inputsUnchanged
+          const kitchenProgress: { status?: OrderTicketStatus; servedAt?: null; kitchenPendingSince?: Date | null;
+            kitchenServedSnapshot?: KitchenServedSnapshot } = !inputsUnchanged
             ? await this.kitchenProgressAfterEdit(tx, current, items, observedRevision) : {};
           this.assertKitchenStatusIsNotChangedOutsideKitchenAuthority(
             current.status,
@@ -3293,6 +3353,32 @@ export class OrdersService {
     return canViewOrderCost(actor.permissions) ? claimed : this.stripOrderItemsCost(claimed);
   }
 
+  async findDeliveryRiders() {
+    return this.prisma.user.findMany({
+      where: { isActive: true, roles: { some: { role: { name: 'delivery' } } } },
+      select: { id: true, fullName: true },
+      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  private async transitionDeliveryWorkflow(command: TransitionDeliveryWorkflowCommand) {
+    try {
+      return await this.deliveryWorkflow.transition(command);
+    } catch (error) {
+      if (!(error instanceof DeliveryWorkflowError)) throw error;
+      const response = { code: error.code };
+      switch (error.code) {
+        case 'DELIVERY_WORKFLOW_NOT_FOUND':
+          throw new NotFoundException(response);
+        case 'INVALID_DELIVERY_WORKFLOW_COMMAND':
+        case 'NOT_DELIVERY_FULFILLMENT':
+          throw new BadRequestException(response);
+        default:
+          throw new ConflictException(response);
+      }
+    }
+  }
+
   async assignDeliveryRider(id: string, dto: AssignDeliveryRiderDto, actor: AuthUser) {
     const current = await this.prisma.orderTicket.findUnique({
       where: { id },
@@ -3326,7 +3412,7 @@ export class OrdersService {
       throw new BadRequestException('Selecciona un domiciliario activo y válido.');
     }
 
-    const transition = await this.deliveryWorkflow.transition({
+    const transition = await this.transitionDeliveryWorkflow({
       orderTicketId: id,
       expectedVersion: current.deliveryWorkflowVersion,
       toStatus: DeliveryWorkflowStatus.ASSIGNED,
@@ -3626,6 +3712,12 @@ export class OrdersService {
 
   async reconcilePendingDeliveryWorkflowConsequences(limit = 25): Promise<number> {
     const boundedLimit = Math.max(1, Math.min(limit, 100));
+    const now = new Date();
+    // Never let reconciliation resurrect old notifications from before the
+    // tightly scoped rollout. Historical audit/alert recovery remains separate.
+    const notificationCutoff = orderNoticeRolloutAllows(now, now)
+      ? new Date(Math.max(Date.parse(process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT!), now.getTime() - 15 * 60_000))
+      : new Date('9999-01-01T00:00:00.000Z');
     const candidates = await this.prisma.$queryRaw<Array<{
       orderTicketId: string;
       version: number;
@@ -3639,7 +3731,8 @@ export class OrdersService {
         FROM audit_logs audit
         WHERE audit.idempotency_key = CONCAT('delivery:workflow:event:', event.id)
       ) OR (
-        event.to_status::text IN ('ASSIGNED', 'IN_TRANSIT', 'DELIVERED', 'ISSUE')
+        event.to_status::text = 'IN_TRANSIT'
+        AND event.created_at >= ${notificationCutoff}
         AND NOT EXISTS (
           SELECT 1
           FROM notification_intents notification
@@ -3674,13 +3767,32 @@ export class OrdersService {
     order: {
       id: string;
       number: string;
+      customerName?: string | null;
     };
   }): Promise<void> {
-    const message = this.deliveryWorkflowCustomerMessage(result.event.toStatus, result.order.number);
-    if (!message) return;
-    const binding = await this.prisma.orderTicket.findUnique({
+    const message = this.deliveryWorkflowCustomerMessage(result.event.toStatus, result.order.number, result.order.customerName);
+    // Scope is strictly operator order-ready/delivery-dispatch, not status
+    // marketing or Sofia; only actual IN_TRANSIT evidence can stage a dispatch.
+    if (!message || message.eventType !== 'IN_TRANSIT' || !orderNoticeRolloutAllows(result.event.createdAt)) return;
+    await this.prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM order_tickets WHERE id = ${result.order.id} FOR UPDATE`;
+    const existing = await tx.notificationIntent.findUnique({
+      where: { aggregateType_sourceEventId_channel_purpose: {
+        aggregateType: 'DELIVERY_WORKFLOW_EVENT', sourceEventId: result.event.id, channel: 'WHATSAPP', purpose: 'SERVICE',
+      } },
+      select: { id: true, aggregateId: true, aggregateVersion: true, eventType: true },
+    });
+    if (existing) {
+      if (existing.aggregateId !== result.order.id || existing.aggregateVersion !== result.event.version
+        || existing.eventType !== message.eventType) {
+        throw new ConflictException({ code: 'NOTIFICATION_EVENT_IDENTITY_CONFLICT' });
+      }
+      return;
+    }
+    const binding = await tx.orderTicket.findUnique({
       where: { id: result.order.id },
       select: {
+        customerPhone: true,
         whatsappDeliveryOrder: { select: { conversationId: true } },
         orderCheckout: {
           select: {
@@ -3690,23 +3802,16 @@ export class OrdersService {
         },
       },
     });
-    const conversationId = binding?.whatsappDeliveryOrder?.conversationId
-      ?? binding?.orderCheckout?.sofiaDraft?.conversationId
-      ?? null;
-    const conversation = conversationId
-      ? await this.prisma.whatsappConversation.findUnique({
-          where: { id: conversationId },
-          select: { id: true, customerId: true, phone: true, provider: true, handoffVersion: true },
-        })
-      : null;
-    const account = conversation
-      ? await this.prisma.whatsappProviderAccount.findFirst({
-          where: { provider: conversation.provider, status: 'VERIFIED_RECEIVE_ONLY' },
-          orderBy: [{ lastVerifiedAt: 'desc' }, { createdAt: 'desc' }],
-          select: { id: true },
-        })
-      : null;
-    const canMaterialize = Boolean(conversation && account);
+    // Do not queue a test dispatch to any customer outside the one explicitly
+    // verified pilot destination, even if a historical conversation resolves.
+    if (!isApprovedOperationalTestRecipient(binding?.customerPhone)) return;
+    const recipient = await resolveTransactionalRecipient(tx, {
+      conversationIds: [binding?.whatsappDeliveryOrder?.conversationId,
+        binding?.orderCheckout?.sofiaDraft?.conversationId].filter((id): id is string => Boolean(id)),
+      customerId: binding?.orderCheckout?.customerId ?? null,
+      phone: binding?.customerPhone ?? null,
+    });
+    const usage = result.event.toStatus === DeliveryWorkflowStatus.IN_TRANSIT ? { usage: 'deliveryDispatch' } : {};
     const bodyHash = createHash('sha256').update(message.body).digest('hex');
     await this.notificationOutbox.enqueue({
       eventType: message.eventType,
@@ -3714,41 +3819,45 @@ export class OrdersService {
       aggregateType: 'DELIVERY_WORKFLOW_EVENT',
       aggregateId: result.order.id,
       aggregateVersion: result.event.version,
-      customerId: conversation?.customerId ?? binding?.orderCheckout?.customerId ?? null,
-      conversationId: conversation?.id ?? null,
+      customerId: recipient.allowed ? recipient.customerId : null,
+      conversationId: recipient.allowed ? recipient.conversationId : null,
       channel: CustomerConsentChannel.WHATSAPP,
       purpose: CustomerConsentPurpose.SERVICE,
-      factEnvelope: canMaterialize
+      factEnvelope: recipient.allowed
         ? {
+            ...usage,
             orderNumber: result.order.number,
             workflowStatus: result.event.toStatus,
-            conversationId: conversation!.id,
-            accountId: account!.id,
-            recipientIdentityHash: createHash('sha256').update(conversation!.phone).digest('hex'),
-            expectedConversationVersion: conversation!.handoffVersion,
+            conversationId: recipient.conversationId,
+            accountId: recipient.accountId,
+            recipientIdentityHash: recipient.recipientIdentityHash,
+            expectedConversationVersion: recipient.expectedConversationVersion,
             body: message.body,
             bodyHash,
           }
         : {
+            ...usage,
             orderNumber: result.order.number,
             workflowStatus: result.event.toStatus,
             notificationBindingAvailable: false,
           },
-      policyOutcome: canMaterialize ? 'ALLOWED' : 'SUPPRESSED',
-      policyReason: canMaterialize ? null : 'WHATSAPP_NOTIFICATION_BINDING_UNAVAILABLE',
+      policyOutcome: recipient.allowed ? 'ALLOWED' : 'SUPPRESSED',
+      policyReason: recipient.allowed ? null : recipient.reasonCode,
       expiresAt: new Date(result.event.createdAt.getTime() + 24 * 60 * 60 * 1_000),
+    }, new Date(), tx);
     });
   }
 
   private deliveryWorkflowCustomerMessage(
     status: DeliveryWorkflowStatus,
     orderNumber: string,
+    customerName?: string | null,
   ): { eventType: string; body: string } | null {
     if (status === DeliveryWorkflowStatus.ASSIGNED) {
       return { eventType: 'DELIVERY_ASSIGNED', body: `Tu pedido ${orderNumber} fue asignado para entrega.` };
     }
     if (status === DeliveryWorkflowStatus.IN_TRANSIT) {
-      return { eventType: 'IN_TRANSIT', body: `Tu pedido ${orderNumber} va en camino.` };
+      return { eventType: 'IN_TRANSIT', body: deliveryOnTheWayMessage(customerName) };
     }
     if (status === DeliveryWorkflowStatus.DELIVERED) {
       return { eventType: 'DELIVERED', body: `Tu pedido ${orderNumber} fue marcado como entregado.` };
@@ -3828,11 +3937,13 @@ export class OrdersService {
       throw new ConflictException('Asigna un domiciliario antes de cambiar el estado del reparto.');
     }
 
-    const transition = await this.deliveryWorkflow.transition({
+    const transition = await this.transitionDeliveryWorkflow({
       orderTicketId: id,
       expectedVersion: current.deliveryWorkflowVersion,
       toStatus: nextStatus,
-      assignedRiderId: access.shouldAssignToActor ? actor.sub : undefined,
+      assignedRiderId: nextStatus === DeliveryWorkflowStatus.PENDING_ASSIGNMENT
+        ? null
+        : access.shouldAssignToActor ? actor.sub : undefined,
       actorId: actor.sub,
       reasonCode: `DELIVERY_WORKFLOW_${nextStatus}`,
       idempotencyKey: `delivery:status:${id}:${current.deliveryWorkflowVersion}:${nextStatus}`,
@@ -4018,10 +4129,8 @@ export class OrdersService {
         tx,
       );
 
-      return {
-        order: updatedOrder,
-        sale,
-      };
+      if (this.modules) await this.modules.get(WhatsappPaidSaleNotifications,{strict:false}).enqueue(sale.id,actorId,tx);
+      return { order: updatedOrder, sale };
     });
 
     this.realtimeService.publishDeliveryWorkflowUpdated({
@@ -4341,6 +4450,15 @@ export class OrdersService {
 
     if (table.status === DiningTableStatus.OUT_OF_SERVICE) {
       throw new BadRequestException('La mesa seleccionada está fuera de servicio.');
+    }
+
+    if (table.status === DiningTableStatus.RESERVED) {
+      const current = currentOrderId
+        ? await tx.orderTicket.findUnique({ where: { id: currentOrderId }, select: { tableId: true } })
+        : null;
+      if (current?.tableId !== table.id) {
+        throw new ConflictException({ code: 'TABLE_RESERVED', message: 'La mesa está reservada. Libera la reserva antes de abrir o trasladar una comanda.' });
+      }
     }
 
     if (table.orderTickets.length) {
@@ -5734,94 +5852,18 @@ export class OrdersService {
     actorId: string,
     saleId: string,
   ) {
-    for (const item of items) {
-      const product = item.product;
-
-      if (product.kind === ProductKind.DIRECT_STOCK) {
-        // BLOQUEO CONCURRENCIA: Bloquear producto antes de restaurar stock
-        await tx.$queryRawUnsafe(`SELECT id FROM products WHERE id = $1 FOR UPDATE`, product.id);
-        const refreshedProduct = await tx.product.findUnique({ where: { id: product.id } });
-        if (!refreshedProduct) {
-          throw new BadRequestException(`El producto ${product.name} ya no está disponible.`);
-        }
-
-        const nextStock = refreshedProduct.currentStock.add(item.quantity);
-        await tx.product.update({
-          where: { id: product.id },
-          data: { currentStock: nextStock },
-        });
-        await tx.inventoryMovement.create({
-          data: {
-            productId: product.id,
-            type: InventoryMovementType.RETURN,
-            quantity: item.quantity,
-            unitCost: refreshedProduct.costPrice ?? undefined,
-            balanceAfter: nextStock,
-            performedById: actorId,
-            referenceType: 'order_reopen',
-            referenceId: saleId,
-            notes: 'Reversa de stock por reapertura de comanda cobrada.',
-          },
-        });
-        continue;
-      }
-
-      const recipe = product.recipes[0];
-      if (!recipe || !recipe.items.length) {
-        throw new BadRequestException(`El producto preparado ${product.name} no tiene receta activa para revertir stock.`);
-      }
-
-      for (const recipeItem of recipe.items) {
-        // BLOQUEO CONCURRENCIA: Bloquear insumo antes de restaurar stock
-        await tx.$queryRawUnsafe(`SELECT id FROM ingredients WHERE id = $1 FOR UPDATE`, recipeItem.ingredientId);
-        const refreshedIngredient = await tx.ingredient.findUnique({ where: { id: recipeItem.ingredientId } });
-        if (!refreshedIngredient) {
-          throw new BadRequestException(`El insumo ${recipeItem.ingredient.name} ya no está disponible.`);
-        }
-
-        const restoredQuantity = item.quantity
-          .mul(recipeItem.quantity)
-          .div(recipe.yieldQuantity)
-          .mul(new Prisma.Decimal(1).add(recipeItem.wastePercent.div(100)));
-        const nextStock = refreshedIngredient.currentStock.add(restoredQuantity);
-
-        await tx.ingredient.update({
-          where: { id: recipeItem.ingredientId },
-          data: { currentStock: nextStock },
-        });
-        await tx.inventoryMovement.create({
-          data: {
-            ingredientId: recipeItem.ingredientId,
-            type: InventoryMovementType.RETURN,
-            quantity: restoredQuantity,
-            unitCost: refreshedIngredient.costPrice ?? undefined,
-            balanceAfter: nextStock,
-            performedById: actorId,
-            referenceType: 'order_reopen',
-            referenceId: saleId,
-            notes: `Reversa de receta por reapertura de ${product.name}.`,
-          },
-        });
-      }
-    }
-
-    await this.auditService.log(
-      {
-        userId: actorId,
-        action: 'INVENTORY_RETURN_FOR_ORDER_REOPEN',
-        module: 'inventory',
-        entity: 'sale',
-        entityId: saleId,
-        before: { stockImpact: 'consumed' },
-        after: {
-          stockImpact: 'restored',
-          itemCount: items.length,
-          totalProductQuantity: items.reduce((sum, item) => sum.add(item.quantity), new Prisma.Decimal(0)),
-        },
-        metadata: { transactional: true, source: 'order_reopen' },
-      },
-      tx,
-    );
+    void items;
+    await restoreSaleStockFromEvidence(tx, saleId, actorId, 'order_reopen');
+    await this.auditService.log({
+      userId: actorId,
+      action: 'INVENTORY_RETURN_FOR_ORDER_REOPEN',
+      module: 'inventory',
+      entity: 'sale',
+      entityId: saleId,
+      before: { stockImpact: 'consumed' },
+      after: { stockImpact: 'restored', basis: 'original_debit_evidence' },
+      metadata: { transactional: true, source: 'order_reopen' },
+    }, tx);
   }
 
   private async generateOrderNumber(

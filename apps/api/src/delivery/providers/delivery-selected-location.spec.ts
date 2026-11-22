@@ -6,7 +6,11 @@ import type { DeliveryOriginSettingsService } from './delivery-origin-settings.s
 
 describe('selected ORS location authority', () => {
   const originalFetch = global.fetch;
-  const keys = ['DELIVERY_EXTERNAL_PROVIDERS_ENABLED', 'DELIVERY_GEOCODING_PROVIDER', 'OPENROUTESERVICE_API_KEY'] as const;
+  const keys = [
+    'DELIVERY_EXTERNAL_PROVIDERS_ENABLED', 'DELIVERY_GEOCODING_PROVIDER', 'OPENROUTESERVICE_API_KEY',
+    'DELIVERY_PLACES_PROVIDER', 'DELIVERY_GOOGLE_PLACES_ENABLED', 'DELIVERY_GOOGLE_GEOCODING_ENABLED',
+    'GOOGLE_MAPS_API_KEY',
+  ] as const;
   const original = Object.fromEntries(keys.map(key => [key, process.env[key]]));
   beforeEach(() => {
     process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED = 'true';
@@ -75,5 +79,48 @@ describe('selected ORS location authority', () => {
     });
     expect(context.destination.confidence).toBe('MEDIUM');
     expect(context.geocoding.result).toMatchObject({ matchQuality: 'STRONG', confidence: 'MEDIUM' });
+  });
+
+  it('uses server-cached Google Place details and rejects forged client coordinates', async () => {
+    process.env.DELIVERY_PLACES_PROVIDER = 'google';
+    process.env.DELIVERY_GOOGLE_PLACES_ENABLED = 'true';
+    process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED = 'true';
+    process.env.GOOGLE_MAPS_API_KEY = 'synthetic-test-key';
+    const { cache, service } = setup();
+    const placeId = 'ChIJJamundiTest';
+    const selected = {
+      provider: 'google', placeId, formattedAddress: 'Carrera 22 # 8-04, Jamundí, Colombia',
+      latitude: 3.258, longitude: -76.542, confidence: 'HIGH' as const,
+    };
+    await cache.set({ provider: 'google', cacheType: 'PLACE_DETAILS', cacheKey: 'details-v1:chijjamunditest' }, selected, 1800);
+
+    const request = {
+      addressText: selected.formattedAddress, locationFormattedAddress: selected.formattedAddress,
+      locationProvider: 'google', locationPlaceId: placeId, latitude: selected.latitude,
+      longitude: selected.longitude, locationConfidence: 'LOW' as const,
+    };
+    const context = await service.resolveDeliveryContext(request);
+    expect(context.destination).toMatchObject({ latitude: selected.latitude, longitude: selected.longitude, confidence: 'HIGH' });
+
+    await expect(service.resolveDeliveryContext({ ...request, latitude: 40, longitude: -74 }))
+      .rejects.toMatchObject({ response: { code: 'DELIVERY_LOCATION_EXPIRED' } });
+  });
+
+  it('rejects unverified Google places and blocks a selection after the provider is disabled', async () => {
+    process.env.DELIVERY_PLACES_PROVIDER = 'google';
+    process.env.DELIVERY_GOOGLE_PLACES_ENABLED = 'true';
+    process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED = 'true';
+    process.env.GOOGLE_MAPS_API_KEY = 'synthetic-test-key';
+    const { service } = setup();
+    const request = {
+      addressText: address, locationFormattedAddress: address, locationProvider: 'google',
+      locationPlaceId: 'ChIJUncached', latitude: 3.258, longitude: -76.542,
+    };
+    await expect(service.resolveDeliveryContext(request))
+      .rejects.toMatchObject({ response: { code: 'DELIVERY_LOCATION_EXPIRED' } });
+
+    process.env.DELIVERY_GOOGLE_PLACES_ENABLED = 'false';
+    await expect(service.resolveDeliveryContext(request))
+      .rejects.toMatchObject({ response: { code: 'EXTERNAL_PROVIDERS_DISABLED' } });
   });
 });

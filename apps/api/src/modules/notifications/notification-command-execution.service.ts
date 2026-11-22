@@ -83,7 +83,7 @@ export class NotificationCommandExecutionService {
       // genuinely unknown (dependency failure, lease-recovery, provider unknown-result, or an
       // ambiguous post-handler conflict). reconcile() itself decides DEFER vs a terminal
       // transition based on `observation` -- see NotificationOutboxService.reconcile().
-      await this.outbox.reconcile({
+      const reconciled = await this.outbox.reconcile({
         notificationIntentId: candidate.id,
         expectedVersion: candidate.version,
         currentStatus: NotificationIntentStatus.COMMAND_PENDING,
@@ -93,6 +93,10 @@ export class NotificationCommandExecutionService {
         errorCode,
         now,
       });
+      if (reconciled?.status === NotificationIntentStatus.FAILED || reconciled?.status === NotificationIntentStatus.UNKNOWN_RESULT) {
+        return this.result(candidate.id, reconciled.status === NotificationIntentStatus.FAILED ? 'FAILED' : 'UNKNOWN_RESULT',
+          reconciled.lastErrorCode ?? errorCode);
+      }
       if (observation === 'COMMAND_PENDING') {
         return this.result(candidate.id, 'DEFERRED', errorCode);
       }

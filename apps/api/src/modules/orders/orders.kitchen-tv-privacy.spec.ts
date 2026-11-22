@@ -1,8 +1,8 @@
 import { OrdersService } from './orders.service';
 
 it('TV preserves kitchen instructions but never returns customer contacts or internal checkout references from free text', async () => {
-  const ticket = { id: 'tv-1', notes: 'Sin cebolla\nCheckout SOFIA:private-reference\nOrigen: FAC-987654\nReabierta: motivo de caja\nRestaurada desde FAC-654987: motivo financiero\nLlamar a Cliente Privado +57 300 123 4567 test@example.invalid',
-    customerName: 'Cliente Privado', customerPhone: '573001234567',
+  const ticket = { id: 'tv-1', type: 'TAKEAWAY', notes: 'Sin cebolla\nCheckout SOFIA:private-reference\nOrigen: FAC-987654\nReabierta: motivo de caja\nRestaurada desde FAC-654987: motivo financiero\nLlamar a Ana Pérez +57 300 123 4567 test@example.invalid',
+    customerName: 'Ana Pérez', customerPhone: '573001234567',
     items: [{ notes: 'Salsa aparte, Cliente Privado', modifiersSnapshot: [{ label: 'Sin queso', token: 'internal-token' }] }] };
   const prisma = { setting: { findUnique: jest.fn().mockResolvedValue(null) }, orderTicket: {
     count: jest.fn().mockResolvedValue(1), findMany: jest.fn().mockResolvedValue([ticket]),
@@ -11,9 +11,10 @@ it('TV preserves kitchen instructions but never returns customer contacts or int
     {} as never, {} as never, {} as never, {} as never);
   const response = await service.listKitchenQueue({ view: 'tv', page: 1, limit: 100 });
   const serialized = JSON.stringify(response);
-  for (const forbidden of ['Cliente Privado', '300 123 4567', '573001234567', 'test@example.invalid', 'private-reference', 'internal-token', 'FAC-987654', 'motivo de caja', 'motivo financiero']) {
+  for (const forbidden of ['300 123 4567', '573001234567', 'test@example.invalid', 'private-reference', 'internal-token', 'FAC-987654', 'motivo de caja', 'motivo financiero']) {
     expect(serialized).not.toContain(forbidden);
   }
+  expect(response.items[0]).toMatchObject({ customerName: 'Ana Pérez' });
   expect(serialized).toContain('Sin cebolla');
   expect(serialized).toContain('Salsa aparte');
   expect(serialized).toContain('Sin queso');

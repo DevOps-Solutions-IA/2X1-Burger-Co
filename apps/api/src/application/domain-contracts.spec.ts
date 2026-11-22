@@ -61,9 +61,17 @@ describe('Phase 1 authoritative domain contracts', () => {
 
   it('returns missing recipe ingredients using the authoritative recipe shape', async () => {
     const products = { findOne: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, kind: 'PREPARED', trackStock: true }) };
-    const recipes = { findByProduct: jest.fn().mockResolvedValue({ isActive: true, yieldQuantity: 1, items: [{ ingredientId: 'i1', quantity: 2, wastePercent: 0, ingredient: { name: 'Carne', currentStock: 1, isActive: true } }] }) };
+    const recipes = {
+      findByProduct: jest.fn().mockResolvedValue({ isActive: true, yieldQuantity: 1,
+        items: [{ ingredientId: 'i1', quantity: 2, wastePercent: 0,
+          ingredient: { name: 'Carne', currentStock: 1, isActive: true } }] }),
+      findActiveBundle: jest.fn().mockResolvedValue(null),
+    };
     const ingredients = { findOne: jest.fn().mockResolvedValue({ id: 'i1', name: 'Carne', currentStock: 1, isActive: true }) };
-    const adapter = new DomainAvailabilityAdapter(products as never, recipes as never, ingredients as never, {} as never);
+    const inventory = { findStock: jest.fn().mockResolvedValue({
+      items: [{ id: 'i1', itemType: 'INGREDIENT', currentStock: 1 }],
+    }) };
+    const adapter = new DomainAvailabilityAdapter(products as never, recipes as never, ingredients as never, inventory as never);
     await expect(adapter.check({ productId: 'p1', quantity: 1 })).resolves.toMatchObject({ available: false, reasonCode: 'INGREDIENT_STOCK_INSUFFICIENT', missingIngredients: [{ ingredientId: 'i1' }] });
   });
 

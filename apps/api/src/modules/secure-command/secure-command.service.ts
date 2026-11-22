@@ -41,6 +41,7 @@ export class SecureCommandService {
 
   approve(input: {
     commandId: string;
+    expectedCommandVersion?: number;
     approver: CommandActor;
     binding: ApprovalBinding;
     expiresAt: Date;

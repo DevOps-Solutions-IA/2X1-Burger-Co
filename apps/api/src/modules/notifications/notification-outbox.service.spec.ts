@@ -285,6 +285,8 @@ describe('NotificationOutboxService', () => {
       secureCommandId: 'command-1',
       outboundMessageId: null,
       nextRetryAt: new Date('2026-08-08T12:00:05.000Z'),
+      now,
+      errorCode: null,
     });
     expect(repository.claim).not.toHaveBeenCalled();
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({

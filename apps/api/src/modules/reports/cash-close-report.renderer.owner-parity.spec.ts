@@ -87,7 +87,7 @@ describe('Owner parity and selective cashclose40a renderer improvements (no DB)'
     const text = pdfText(await renderCashCloseReportPdf(data));
     expect(text).toContain(observations);
     expect(text).not.toMatch(/dato personal omitido|enlace omitido|anonimizado|libre de PII/i);
-    expect(text).toContain('Uso interno');
+    expect(text).not.toContain('Uso interno');
     expect(JSON.stringify(data)).toBe(before);
   });
 

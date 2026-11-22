@@ -25,6 +25,7 @@ export class CommandApprovalService {
 
   async grant(input: {
     commandId: string;
+    expectedCommandVersion?: number;
     approver: CommandActor;
     binding: ApprovalBinding;
     expiresAt: Date;
@@ -32,7 +33,8 @@ export class CommandApprovalService {
     policyReference: string;
   }) {
     const command = await this.requiredCommand(input.commandId);
-    if (command.status !== 'APPROVAL_REQUIRED' || input.expiresAt.getTime() <= Date.now() || input.expiresAt > command.expiresAt) {
+    if ((input.expectedCommandVersion !== undefined && command.version !== input.expectedCommandVersion) ||
+      command.status !== 'APPROVAL_REQUIRED' || input.expiresAt.getTime() <= Date.now() || input.expiresAt > command.expiresAt) {
       throw new SecureCommandError('SOFIA_COMMAND_APPROVAL_INVALID');
     }
     this.assertBinding(command, input.binding);

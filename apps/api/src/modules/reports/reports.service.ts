@@ -19,6 +19,7 @@ import { loadBrandLogo } from '../orders/delivery-receipt.renderer';
 import { resolveReceiptBusinessProfile } from '../orders/receipt-business-profile';
 import { renderCashCloseReportPdf } from './cash-close-report.renderer';
 import type { CashCloseReportData } from './cash-close-report.renderer';
+import { summarizeSoldComponents } from './sold-components';
 
 const DAILY_CLOSURE_TYPE = 'DAILY_CLOSURE';
 const CASH_SESSION_SNAPSHOT_PREFIX = 'cash-close-';
@@ -35,7 +36,13 @@ function canViewCost(viewerPermissions: string[] | undefined) {
   return (viewerPermissions ?? []).includes(COST_VISIBILITY_PERMISSION);
 }
 
-type ClosurePayload = Awaited<ReturnType<ReportsService['buildSummary']>>;
+type LiveClosurePayload = Awaited<ReturnType<ReportsService['buildSummary']>>;
+// Legacy immutable captures do not contain the newly added recipe breakdown.
+type ClosurePayload = Omit<LiveClosurePayload, 'sales'> & {
+  sales: Omit<LiveClosurePayload['sales'], 'soldComponents'> & {
+    soldComponents?: LiveClosurePayload['sales']['soldComponents'];
+  };
+};
 type ReportPdfData = Omit<ClosurePayload, 'journey' | 'sales'> & {
   journey: Omit<ClosurePayload['journey'], 'status'> & {
     status: string;
@@ -213,6 +220,7 @@ export class ReportsService {
           byTable: [],
           byDelivery: [],
           byProduct: [],
+          soldComponents: summarizeSoldComponents([]),
           bestSellers: [],
           leastSellers: [],
           nonMovingProducts: [],
@@ -1044,7 +1052,33 @@ export class ReportsService {
           createdBy: true,
           items: {
             include: {
-              product: true,
+              product: {
+                select: {
+                  name: true,
+                  code: true,
+                  kind: true,
+                  category: { select: { slug: true } },
+                  unit: { select: { code: true } },
+                  recipes: {
+                    select: {
+                      isActive: true,
+                      updatedAt: true,
+                      yieldQuantity: true,
+                      items: {
+                        select: {
+                          quantity: true,
+                          ingredient: {
+                            select: {
+                              code: true, createdAt: true, updatedAt: true,
+                              unit: { select: { code: true, createdAt: true, updatedAt: true } },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
           payments: {
@@ -1168,8 +1202,18 @@ export class ReportsService {
     const purchasesTotal = purchases.reduce((acc, purchase) => acc + toNumber(purchase.total), 0);
     const expensesTotal = expenses.reduce((acc, expense) => acc + toNumber(expense.amount), 0);
 
-    const salesByPaymentMethod = paymentMethods.map((paymentMethod) => ({
+    // A method disabled today must not disappear from the period's already-paid sales.
+    const reportPaymentMethods = new Map(paymentMethods.map(method => [method.id, method]));
+    for (const sale of sales) {
+      for (const payment of sale.payments) {
+        if (!reportPaymentMethods.has(payment.paymentMethodId)) {
+          reportPaymentMethods.set(payment.paymentMethodId, payment.paymentMethod);
+        }
+      }
+    }
+    const salesByPaymentMethod = [...reportPaymentMethods.values()].map<{ paymentMethod: string; code?: string; total: number }>((paymentMethod) => ({
       paymentMethod: paymentMethod.name,
+      code: paymentMethod.code,
       total: sales.reduce(
         (acc, sale) =>
           acc.add(
@@ -1182,17 +1226,18 @@ export class ReportsService {
 
     const salesByProduct = Object.values(
       sales.flatMap((sale) => sale.items).reduce<
-        Record<string, { productId: string; productName: string; quantity: number; total: number; cost: number }>
+        Record<string, { productId: string; productCode: string; productName: string; quantity: number; total: number; cost: number }>
       >((acc, item) => {
         const current = acc[item.productId] ?? {
           productId: item.productId,
+          productCode: item.product.code,
           productName: item.product.name,
           quantity: 0,
           total: 0,
           cost: 0,
         };
 
-        current.quantity += toNumber(item.quantity);
+        current.quantity = new Prisma.Decimal(current.quantity).add(item.quantity).toNumber();
         current.total = new Prisma.Decimal(current.total).add(item.totalPrice).toNumber();
         current.cost += toNumber(item.estimatedCost);
         acc[item.productId] = current;
@@ -1238,7 +1283,7 @@ export class ReportsService {
         return left.productName.localeCompare(right.productName, 'es');
       });
 
-    const itemsSold = salesByProduct.reduce((acc, item) => acc + item.quantity, 0);
+    const itemsSold = salesByProduct.reduce((acc, item) => acc.add(item.quantity), new Prisma.Decimal(0)).toNumber();
     const [canceledCount, pendingCount] = await Promise.all([
       db.sale.count({
         where: {
@@ -1427,12 +1472,14 @@ export class ReportsService {
           revenue: reconciliation.digitalRevenue,
           expenses:
             reconciliation.expensesByMethod.nequi +
+            reconciliation.expensesByMethod.bold +
             reconciliation.expensesByMethod.daviplata +
             reconciliation.expensesByMethod.transfer +
             reconciliation.expensesByMethod.card +
             reconciliation.expensesByMethod.other,
           purchases:
             reconciliation.purchasesByMethod.nequi +
+            reconciliation.purchasesByMethod.bold +
             reconciliation.purchasesByMethod.daviplata +
             reconciliation.purchasesByMethod.transfer +
             reconciliation.purchasesByMethod.card +
@@ -1454,6 +1501,7 @@ export class ReportsService {
         byTable: salesByTable,
         byDelivery: salesByDelivery,
         byProduct: salesByProduct,
+        soldComponents: summarizeSoldComponents(sales),
         bestSellers: salesByProduct.slice(0, 10),
         leastSellers: rankedProductPerformance.filter((item) => item.quantity > 0).slice(0, 10),
         nonMovingProducts: rankedProductPerformance.filter((item) => item.quantity === 0).slice(0, 10),

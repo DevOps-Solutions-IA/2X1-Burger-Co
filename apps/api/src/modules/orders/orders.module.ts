@@ -11,11 +11,16 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { DeliveryWorkflowConsequenceWorker } from './delivery-workflow-consequence.worker';
 import { DeliveryRiderHistoryController } from './delivery-rider-history.controller';
 import { DeliveryRiderHistoryService } from './delivery-rider-history.service';
+import { CustomerNotificationController } from './customer-notifications/customer-notification.controller';
+import { CustomerNotificationService } from './customer-notifications/customer-notification.service';
+import { OperationalWhatsappReadinessController } from './customer-notifications/operational-whatsapp-readiness.controller';
+import { SecureCommandModule } from '../secure-command/secure-command.module';
+import { WhatsappTransactionalPolicyModule } from '../whatsapp-channel/transactional-policy/whatsapp-transactional-policy.module';
 
 @Module({
-  imports: [SalesModule, RealtimeModule, DeliveryModule, DeliveryOperationsModule, NotificationsModule, TablesModule, SofiaModule],
-  controllers: [OrdersController, DeliveryRiderHistoryController],
-  providers: [OrdersService, DeliveryWorkflowConsequenceWorker, DeliveryRiderHistoryService],
+  imports: [SalesModule, RealtimeModule, DeliveryModule, DeliveryOperationsModule, NotificationsModule, TablesModule, SofiaModule, SecureCommandModule, WhatsappTransactionalPolicyModule],
+  controllers: [OrdersController, DeliveryRiderHistoryController, CustomerNotificationController, OperationalWhatsappReadinessController],
+  providers: [OrdersService, DeliveryWorkflowConsequenceWorker, DeliveryRiderHistoryService, CustomerNotificationService],
   exports: [OrdersService],
 })
 export class OrdersModule {}

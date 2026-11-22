@@ -1,12 +1,13 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { WhatsappPaidSaleNotifications } from '../whatsapp-channel/transactional-documents/whatsapp-paid-sale-notifications';
 import QRCode from 'qrcode';
+import { randomUUID } from 'node:crypto';
 import {
   CashMovementType,
   CashSessionStatus,
   DiningTableStatus,
-  InventoryMovementType,
   OrderTicketType,
-  ProductKind,
   Prisma,
   SaleChannel,
   SaleStatus,
@@ -23,6 +24,7 @@ import { assertMoney, calculateOrderTotal } from '../orders/order-total-adjustme
 import { renderSaleReceiptPdf } from '../orders/delivery-receipt.renderer';
 import { resolveReceiptBusinessProfile } from '../orders/receipt-business-profile';
 import { getSaleReceiptFinancials } from './sale-receipt.financials';
+import { prelockSaleCartResources, consumeSaleItemStock, restoreSaleStockFromEvidence, type SaleStockDebit } from './sale-stock-evidence';
 import { resolveReceiptOperator } from '../orders/receipt-operator';
 import { assertRecoveryFinancialEvidence, assertRecoverySaleCycle, recoveryFinancialEvidenceSelect, requireRecoveryReason } from '../orders/order-recovery.policy';
 import { captureKitchenServedSnapshot, pendingKitchenPreparation } from '../orders/kitchen-preparation-progress';
@@ -45,6 +47,7 @@ export class SalesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    @Optional() private readonly modules?: ModuleRef,
   ) {}
 
   // A69/A70 (CRITICAL, blind red-team finding): `createdBy: true` used to fetch and serialize the
@@ -520,8 +523,22 @@ export class SalesService {
     });
 
     const paymentTotal = normalizedPayments.reduce((acc, payment) => acc.add(payment.amount), new Prisma.Decimal(0));
-    const saleNumber = `SAL-${Date.now()}`;
+    const saleChannel = (dto.channel as SaleChannel | undefined) ?? SaleChannel.MOSTRADOR;
+    if (saleChannel === SaleChannel.DOMICILIO && !options?.orderTicketId) {
+      throw new BadRequestException(
+        'Las ventas de domicilio deben cerrarse desde una comanda con tarifa automática válida.',
+      );
+    }
+    await prelockSaleCartResources(tx, dto.items, saleChannel);
+    const saleNumber = `SAL-${Date.now()}-${randomUUID().slice(0, 8)}`;
+    // Generate immutable sale/item IDs before consuming stock. Persist debit evidence
+    // atomically only after the sale is created in this same Prisma transaction.
+    const saleId = randomUUID();
+    const pendingDebits: SaleStockDebit[] = [];
+
     const itemsData: Array<{
+      id: string;
+      bundleVersionId?: string;
       productId: string;
       quantity: Prisma.Decimal;
       unitPrice: Prisma.Decimal;
@@ -589,92 +606,15 @@ export class SalesService {
         });
       }
 
-      if (product.kind === ProductKind.DIRECT_STOCK) {
-        if (!product.trackStock) {
-          throw new BadRequestException(`El producto ${product.name} está mal configurado: el stock directo está deshabilitado.`);
-        }
-
-        // BLOQUEO CONCURRENCIA: Re-bloquear fila del producto antes de validar stock actualizado
-        await tx.$queryRawUnsafe(`SELECT id FROM products WHERE id = $1 FOR UPDATE`, product.id);
-        const refreshedProduct = await tx.product.findUnique({ where: { id: product.id } });
-        if (!refreshedProduct) {
-          throw new BadRequestException(`El producto ${product.name} ya no está disponible.`);
-        }
-
-        if (refreshedProduct.currentStock.lessThan(quantity)) {
-          throw new BadRequestException(`Stock insuficiente para ${product.name}.`);
-        }
-
-        const nextStock = refreshedProduct.currentStock.sub(quantity);
-        await tx.product.update({
-          where: { id: product.id },
-          data: { currentStock: nextStock },
-        });
-
-        await tx.inventoryMovement.create({
-          data: {
-            productId: product.id,
-            type: InventoryMovementType.SALE,
-            quantity: quantity.neg(),
-            unitCost: refreshedProduct.costPrice ?? undefined,
-            balanceAfter: nextStock,
-            performedById: actorId,
-            referenceType: 'sale',
-          },
-        });
-
-        estimatedCost = (refreshedProduct.costPrice ?? new Prisma.Decimal(0)).mul(quantity);
-      } else {
-        const recipe = product.recipes[0];
-        if (!recipe || recipe.items.length === 0) {
-          throw new BadRequestException(`El producto preparado ${product.name} no tiene una receta activa.`);
-        }
-
-        for (const recipeItem of recipe.items) {
-          const requiredQuantity = quantity
-            .mul(recipeItem.quantity)
-            .div(recipe.yieldQuantity)
-            .mul(new Prisma.Decimal(1).add(recipeItem.wastePercent.div(100)));
-
-          // BLOQUEO CONCURRENCIA: Bloquear insumo antes de leer/actualizar stock
-          await tx.$queryRawUnsafe(`SELECT id FROM ingredients WHERE id = $1 FOR UPDATE`, recipeItem.ingredientId);
-          const refreshedIngredient = await tx.ingredient.findUnique({ where: { id: recipeItem.ingredientId } });
-          if (!refreshedIngredient) {
-            throw new BadRequestException(`El insumo ${recipeItem.ingredient.name} ya no está disponible.`);
-          }
-
-          if (refreshedIngredient.currentStock.lessThan(requiredQuantity)) {
-            throw new BadRequestException(
-              `Stock insuficiente del insumo ${refreshedIngredient.name}.`,
-            );
-          }
-
-          const nextStock = refreshedIngredient.currentStock.sub(requiredQuantity);
-          await tx.ingredient.update({
-            where: { id: recipeItem.ingredientId },
-            data: { currentStock: nextStock },
-          });
-
-          await tx.inventoryMovement.create({
-            data: {
-              ingredientId: recipeItem.ingredientId,
-              type: InventoryMovementType.SALE,
-              quantity: requiredQuantity.neg(),
-              unitCost: refreshedIngredient.costPrice ?? undefined,
-              balanceAfter: nextStock,
-              performedById: actorId,
-              referenceType: 'sale',
-            },
-          });
-
-          estimatedCost = estimatedCost.add(
-            (refreshedIngredient.costPrice ?? new Prisma.Decimal(0)).mul(requiredQuantity),
-          );
-        }
-      }
+      const saleItemId = randomUUID();
+      const consumption = await consumeSaleItemStock(tx, product, quantity, actorId, saleId, saleItemId, saleChannel);
+      estimatedCost = consumption.estimatedCost;
+      pendingDebits.push(...consumption.debits);
 
       itemsSubtotal = itemsSubtotal.add(totalPrice);
       itemsData.push({
+        id: saleItemId,
+        ...(consumption.bundleVersionId ? { bundleVersionId: consumption.bundleVersionId } : {}),
         productId: item.productId,
         quantity,
         unitPrice,
@@ -682,14 +622,6 @@ export class SalesService {
         estimatedCost,
         notes: item.notes,
       });
-    }
-
-    const saleChannel = (dto.channel as SaleChannel | undefined) ?? SaleChannel.MOSTRADOR;
-
-    if (saleChannel === SaleChannel.DOMICILIO && !options?.orderTicketId) {
-      throw new BadRequestException(
-        'Las ventas de domicilio deben cerrarse desde una comanda con tarifa automática válida.',
-      );
     }
 
     const deliveryFee = dto.deliveryFee != null ? toDecimal(dto.deliveryFee) : new Prisma.Decimal(0);
@@ -737,6 +669,7 @@ export class SalesService {
 
     const createdSale = await tx.sale.create({
       data: {
+        id: saleId,
         number: saleNumber,
         status: SaleStatus.PAID,
         channel: saleChannel,
@@ -787,6 +720,19 @@ export class SalesService {
         },
       },
     });
+
+    if (pendingDebits.length) {
+      await tx.saleInventoryDebit.createMany({
+        data: pendingDebits.map((debit) => ({
+          saleId: createdSale.id,
+          saleItemId: debit.saleItemId,
+          inventoryMovementId: debit.inventoryMovementId,
+          ingredientId: debit.ingredientId,
+          productId: debit.productId,
+          quantity: debit.quantity,
+        })),
+      });
+    }
 
     await this.auditSaleItemPriceOverrides(tx, actorId, options?.actorRole, createdSale.id, priceOverrides);
     if (hasOrderAdjustment) {
@@ -852,6 +798,9 @@ export class SalesService {
       tx,
     );
 
+    if (this.modules && !options?.orderTicketId) {
+      await this.modules.get(WhatsappPaidSaleNotifications,{strict:false}).enqueue(createdSale.id,actorId,tx);
+    }
     return createdSale;
   }
 
@@ -1279,98 +1228,18 @@ export class SalesService {
     actorId: string,
     saleId: string,
   ) {
-    for (const item of items) {
-      const product = item.product;
-
-      if (!product.isActive) {
-        throw new BadRequestException(`El producto ${product.name} ya no está activo y no se puede pasar a comanda.`);
-      }
-
-      if (product.kind === ProductKind.DIRECT_STOCK) {
-        // BLOQUEO CONCURRENCIA: Bloquear producto antes de restaurar stock
-        await tx.$queryRawUnsafe(`SELECT id FROM products WHERE id = $1 FOR UPDATE`, product.id);
-        const refreshedProduct = await tx.product.findUnique({ where: { id: product.id } });
-        if (!refreshedProduct) {
-          throw new BadRequestException(`El producto ${product.name} ya no está disponible.`);
-        }
-
-        const nextStock = refreshedProduct.currentStock.add(item.quantity);
-        await tx.product.update({
-          where: { id: product.id },
-          data: { currentStock: nextStock },
-        });
-        await tx.inventoryMovement.create({
-          data: {
-            productId: product.id,
-            type: InventoryMovementType.RETURN,
-            quantity: item.quantity,
-            unitCost: refreshedProduct.costPrice ?? undefined,
-            balanceAfter: nextStock,
-            performedById: actorId,
-            referenceType: 'sale_conversion',
-            referenceId: saleId,
-            notes: 'Reversa de stock por venta directa pasada a comanda.',
-          },
-        });
-        continue;
-      }
-
-      const recipe = product.recipes[0];
-      if (!recipe || !recipe.items.length) {
-        throw new BadRequestException(`El producto preparado ${product.name} no tiene receta activa para revertir stock.`);
-      }
-
-      for (const recipeItem of recipe.items) {
-        // BLOQUEO CONCURRENCIA: Bloquear insumo antes de restaurar stock
-        await tx.$queryRawUnsafe(`SELECT id FROM ingredients WHERE id = $1 FOR UPDATE`, recipeItem.ingredientId);
-        const refreshedIngredient = await tx.ingredient.findUnique({ where: { id: recipeItem.ingredientId } });
-        if (!refreshedIngredient) {
-          throw new BadRequestException(`El insumo ${recipeItem.ingredient.name} ya no está disponible.`);
-        }
-
-        const restoredQuantity = item.quantity
-          .mul(recipeItem.quantity)
-          .div(recipe.yieldQuantity)
-          .mul(new Prisma.Decimal(1).add(recipeItem.wastePercent.div(100)));
-        const nextStock = refreshedIngredient.currentStock.add(restoredQuantity);
-
-        await tx.ingredient.update({
-          where: { id: recipeItem.ingredientId },
-          data: { currentStock: nextStock },
-        });
-        await tx.inventoryMovement.create({
-          data: {
-            ingredientId: recipeItem.ingredientId,
-            type: InventoryMovementType.RETURN,
-            quantity: restoredQuantity,
-            unitCost: refreshedIngredient.costPrice ?? undefined,
-            balanceAfter: nextStock,
-            performedById: actorId,
-            referenceType: 'sale_conversion',
-            referenceId: saleId,
-            notes: `Reversa de receta por ${product.name} pasado a comanda.`,
-          },
-        });
-      }
-    }
-
-    await this.auditService.log(
-      {
-        userId: actorId,
-        action: 'INVENTORY_RETURN_FOR_SALE_CONVERSION',
-        module: 'inventory',
-        entity: 'sale',
-        entityId: saleId,
-        before: { stockImpact: 'consumed' },
-        after: {
-          stockImpact: 'restored',
-          itemCount: items.length,
-          totalProductQuantity: items.reduce((sum, item) => sum.add(item.quantity), new Prisma.Decimal(0)),
-        },
-        metadata: { transactional: true, source: 'sale_conversion' },
-      },
-      tx,
-    );
+    void items;
+    await restoreSaleStockFromEvidence(tx, saleId, actorId, 'sale_conversion');
+    await this.auditService.log({
+      userId: actorId,
+      action: 'INVENTORY_RETURN_FOR_SALE_CONVERSION',
+      module: 'inventory',
+      entity: 'sale',
+      entityId: saleId,
+      before: { stockImpact: 'consumed' },
+      after: { stockImpact: 'restored', basis: 'original_debit_evidence' },
+      metadata: { transactional: true, source: 'sale_conversion' },
+    }, tx);
   }
 
   private adjustmentForReopenedSale(sale: {
