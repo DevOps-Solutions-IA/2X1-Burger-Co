@@ -5,8 +5,11 @@ import {
   Logger,
   NotFoundException,
   OnModuleDestroy,
+  Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
 import type {
   BaileysEventMap,
@@ -20,7 +23,12 @@ import QRCode from 'qrcode';
 import type { AuthUser } from '../../../../common/types/auth-user.type';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { AuditService } from '../../../audit/audit.service';
-import { SofiaWhatsappService } from '../../sofia-whatsapp.service';
+import { WhatsappInboundConsumer } from '../../../whatsapp-channel/whatsapp-inbound-consumer';
+import { assertTransactionalPermit, peekTransactionalPermit, type TransactionalSendPermit } from '../../../whatsapp-channel/transactional-authorization';
+import { assertTransactionalChannelRequested } from '../../../whatsapp-channel/transactional-send/transactional-send.gates';
+import { sha256, transactionalPayloadHash, type ApprovedWhatsappSendInput, type ApprovedWhatsappSendResult } from '../../../whatsapp-channel/transactional-send/transactional-send.types';
+import { deterministicNotificationHash } from '../../../notifications/domain';
+import { parseChannelPolicy, WHATSAPP_CHANNEL_POLICY_SETTING_KEY } from '../../../whatsapp-control-plane/channel-policy/whatsapp-channel-policy.types';
 import { redactSensitiveText } from '../../privacy/sofia-pii-redaction';
 import { SofiaWhatsappQrGatewayProvider } from './sofia-whatsapp-qr-gateway.provider';
 import {
@@ -42,11 +50,6 @@ const QR_SESSION_LEASE_MS = 30_000;
 const QR_SESSION_HEARTBEAT_MS = 10_000;
 /** Bootstrap-only: cuánto vive en memoria un resultado de `WHATSAPP_QR_DISCOVERY_MODE` sin leerse. */
 const QR_DISCOVERY_RESULT_TTL_MS = 5 * 60_000;
-const QR_RUNTIME_GATE_SETTING_KEYS = {
-  globalPaused: 'SOFIA_GLOBAL_PAUSED',
-  killSwitch: 'SOFIA_KILL_SWITCH',
-  qrRealAllowed: 'SOFIA_QR_REAL_ALLOWED',
-} as const;
 
 type QrSessionState = {
   status?: SofiaWhatsappQrConnectionStatus;
@@ -86,6 +89,14 @@ type VerifiedQrBinding = {
   sessionOwner: string;
 };
 
+type TransactionalAccountBinding = {
+  provider: string;
+  status: string;
+  externalAccountHash: string;
+  businessIdentityHash: string;
+  sessionOwnerHash: string;
+};
+
 @Injectable()
 export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
   private readonly logger = new Logger(SofiaWhatsappQrGatewayService.name);
@@ -96,6 +107,8 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
   private reconnectAttempts = 0;
   private intentionalShutdown = false;
   private fencedEffects = 0;
+  private pendingCredsSave: Promise<void> | null = null;
+  private preverifiedHandshakeDropLogged = false;
   /** Solo `WHATSAPP_QR_DISCOVERY_MODE` — nunca persistido, se lee una vez y se borra. */
   private discoveryResult: SofiaWhatsappQrDiscoveryResult | null = null;
 
@@ -120,8 +133,9 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly configService: ConfigService,
-    private readonly sofiaWhatsappService: SofiaWhatsappService,
+    private readonly inboundConsumer: WhatsappInboundConsumer,
     private readonly qrProvider: SofiaWhatsappQrGatewayProvider,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {
     this.ownership = new QrSessionOwnershipCoordinator(this.prisma, QR_SESSION_LEASE_MS);
   }
@@ -137,6 +151,225 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
   /* ================================================================ */
   /*  PUBLIC API                                                       */
   /* ================================================================ */
+
+
+  /**
+   * Lista grupos del socket YA conectado. No abre una sesión, no acepta invitaciones
+   * ni permite enviar al grupo. Los JID solo se entregan al servicio interno.
+   */
+  async listConnectedGroupsReadOnly(): Promise<{ accountHash: string; groups: { jid: string; label: string }[] } | null> {
+    const socket = this.real.socket;
+    const lease = this.activeLease;
+    const verified = this.real.verifiedBinding;
+    if (!socket || !lease || !verified || this.intentionalShutdown || this.real.connectionStatus !== 'CONNECTED') return null;
+    try {
+      const gate = await this.getQrRuntimeGate();
+      if (!gate.allowed) return null;
+      await this.ownership.assertCurrent(lease);
+      const current = this.connectedAccountBinding(socket, lease.fencingToken);
+      if (!current.ok || !this.sameVerifiedTransactionalBinding(current.value, verified)) return null;
+      // Fetch es solo lectura, con tiempo acotado. Nunca incluir participantes.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let data: Awaited<ReturnType<typeof socket.groupFetchAllParticipating>>;
+      try {
+        data = await Promise.race([
+          socket.groupFetchAllParticipating(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('GROUP_DISCOVERY_TIMEOUT')), 8000);
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      await this.ownership.assertCurrent(lease);
+      if (this.intentionalShutdown || this.real.socket !== socket || this.real.verifiedBinding !== verified
+        || this.real.connectionStatus !== 'CONNECTED' || this.activeLease?.fencingToken !== lease.fencingToken) return null;
+      const groups = Object.values(data ?? {})
+        .filter(group => /^[0-9]{5,40}(?:-[0-9]{1,20})?@g\.us$/.test(group.id))
+        .map(group => ({ jid: group.id, label: String(group.subject ?? '').replace(/\p{Cc}/gu, ' ').trim().slice(0, 100) }))
+        .filter(group => group.label.length > 0)
+        .sort((a, b) => a.label.localeCompare(b.label, 'es'))
+        .slice(0, 100);
+      return { accountHash: sha256(verified.providerAccountId), groups };
+    } catch {
+      // Ante cualquier duda de sesión, no exponer ni aceptar grupos.
+      return null;
+    }
+  }
+
+  /** Internal readiness read only. Never establishes a socket or renews ownership. */
+  async getVerifiedTransactionalAccountId(): Promise<string | null> {
+    try {
+      const socket = this.real.socket;
+      const lease = this.activeLease;
+      const verified = this.real.verifiedBinding;
+      if (!socket || !lease || !verified || this.intentionalShutdown || this.real.connectionStatus !== 'CONNECTED') return null;
+      const gate = await this.getQrRuntimeGate();
+      if (!gate.allowed) return null;
+      await this.ownership.assertCurrent(lease);
+      const live = this.connectedAccountBinding(socket, lease.fencingToken);
+      if (!live.ok || !this.sameVerifiedTransactionalBinding(live.value, verified)) return null;
+      const account = await this.prisma.whatsappProviderAccount.findUnique({
+        where: { provider_externalAccountHash: { provider: 'qr_gateway', externalAccountHash: sha256(verified.providerAccountId) } },
+        select: { id: true, provider: true, status: true, externalAccountHash: true, businessIdentityHash: true, sessionOwnerHash: true },
+      });
+      // Re-read ownership after DB work, still without acquiring or renewing a lease.
+      await this.ownership.assertCurrent(lease);
+      if (this.intentionalShutdown || this.real.socket !== socket || this.real.verifiedBinding !== verified
+        || this.activeLease?.fencingToken !== lease.fencingToken || this.real.connectionStatus !== 'CONNECTED'
+        || !account || !this.matchesVerifiedTransactionalAccount(account, verified)) return null;
+      return account.id;
+    } catch {
+      return null;
+    }
+  }
+
+  private sameVerifiedTransactionalBinding(left: VerifiedQrBinding, right: VerifiedQrBinding): boolean {
+    return left.providerAccountId === right.providerAccountId && left.businessIdentity === right.businessIdentity
+      && left.sessionOwner === right.sessionOwner;
+  }
+
+  private matchesVerifiedTransactionalAccount(account: TransactionalAccountBinding, binding: VerifiedQrBinding): boolean {
+    return account.provider === 'qr_gateway' && account.status === 'VERIFIED_RECEIVE_ONLY'
+      && account.externalAccountHash === sha256(binding.providerAccountId)
+      && account.businessIdentityHash === sha256(binding.businessIdentity)
+      && account.sessionOwnerHash === sha256(binding.sessionOwner);
+  }
+
+  /** Dedicated externally approved transport. Legacy provider/test-send remain blocked. */
+  async sendApproved(input: ApprovedWhatsappSendInput, permit: TransactionalSendPermit): Promise<ApprovedWhatsappSendResult> {
+    input = Object.freeze({ ...input });
+    if (!/^\+?\d{6,20}$/.test(input.to) || !input.body.trim() || input.body.length > 2_000) {
+      throw new ForbiddenException('WHATSAPP_APPROVED_INPUT_INVALID');
+    }
+    // Own the bytes before awaits: a caller cannot mutate the document during gate checks.
+    const document = input.document ? { ...input.document, bytes: Buffer.from(input.document.bytes) } : null;
+    const binding = { commandId: input.commandId, outboundMessageId: input.outboundMessageId,
+      recipientIdentityHash: sha256(input.to), bodyHash: sha256(input.body), documentHash: document ? sha256(document.bytes) : null };
+    const context = peekTransactionalPermit(permit, binding);
+    if (document && (!document.bytes.length || document.bytes.length > 10 * 1024 * 1024
+      || document.bytes.subarray(0, 5).toString('ascii') !== '%PDF-'
+      || sha256(document.bytes) !== document.sha256 || !/^[A-Za-z0-9._-]{1,120}\.pdf$/.test(document.fileName))) {
+      throw new ForbiddenException('WHATSAPP_APPROVED_DOCUMENT_INVALID');
+    }
+    const socket = this.real.socket;
+    const fencingToken = this.activeLease?.fencingToken;
+    if (!socket || fencingToken === undefined || this.real.connectionStatus !== 'CONNECTED' || this.intentionalShutdown) {
+      throw new ForbiddenException('WHATSAPP_APPROVED_SOCKET_UNAVAILABLE');
+    }
+    let invoked = false;
+    const unknown = (): ApprovedWhatsappSendResult => ({ code: 'WHATSAPP_UNKNOWN_RESULT', providerMessageId: null,
+      acceptedAt: null, retryable: false, unknownResult: true });
+    try {
+      const result = await this.runFencedOwnerEffect(socket, fencingToken, async (): Promise<ApprovedWhatsappSendResult> =>
+        this.prisma.$transaction(async tx => {
+        const gate = await this.getQrRuntimeGate();
+        if (!gate.allowed) throw new ForbiddenException('WHATSAPP_APPROVED_CHANNEL_BLOCKED');
+        // Same order as canonical revokeApproval: approval first, then command.
+        const lockedApprovals = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT a.id FROM sofia_command_approvals a
+          JOIN sofia_command_attempts t ON t.approval_id = a.id
+          WHERE t.command_id = ${input.commandId}
+          ORDER BY t.attempt_number DESC LIMIT 1 FOR UPDATE OF a`;
+        await tx.$queryRaw`SELECT id FROM sofia_commands WHERE id = ${input.commandId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM whatsapp_outbound_messages WHERE id = ${input.outboundMessageId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM notification_intents WHERE secure_command_id = ${input.commandId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM whatsapp_provider_accounts WHERE id = ${context.accountId} FOR SHARE NOWAIT`;
+        const outbound = await tx.whatsappOutboundMessage.findUnique({ where: { id: input.outboundMessageId },
+          include: { account: true, conversation: true, notificationIntent: true, secureCommand: { include: {
+            attempts: { orderBy: { attemptNumber: 'desc' }, take: 1, include: { approval: true } },
+          } } } });
+        const account = outbound?.account;
+        const verified = this.real.verifiedBinding;
+        const live = this.connectedAccountBinding(socket, fencingToken);
+        const command = outbound?.secureCommand;
+        const attempt = command?.attempts[0];
+        const approval = attempt?.approval;
+        const intent = outbound?.notificationIntent;
+        const now = new Date();
+        if (!outbound || outbound.secureCommandId !== input.commandId || outbound.accountId !== context.accountId
+          || outbound.body !== input.body || outbound.recipientIdentityHash !== binding.recipientIdentityHash
+          || outbound.conversation.phone !== input.to || outbound.mediaUrl || outbound.purpose !== 'SERVICE'
+          || outbound.provider !== 'qr_gateway' || outbound.unknownResult || outbound.sentAt || outbound.providerMessageId
+          || !['APPROVAL_PENDING', 'QUEUED'].includes(outbound.status)
+          || !account || !verified || !live.ok || !this.sameVerifiedTransactionalBinding(live.value, verified)
+          || !this.matchesVerifiedTransactionalAccount(account, verified)
+          || !command || command.commandType !== 'WHATSAPP_SEND_TRANSACTIONAL' || command.status !== 'EXECUTING'
+          || command.version !== context.executionVersion || command.claimOwnerHash !== context.claimOwnerHash
+          || command.targetId !== outbound.id || command.payloadHash !== context.payloadHash
+          || command.expectedVersion !== String(outbound.conversation.handoffVersion)
+          || command.expiresAt <= now || !command.leaseExpiresAt || command.leaseExpiresAt <= now
+          || !attempt || attempt.outcome !== 'CLAIMED' || attempt.finishedAt || attempt.leaseExpiresAt <= now
+          || attempt.claimOwnerHash !== command.claimOwnerHash
+          || !approval || lockedApprovals.length !== 1 || approval.id !== lockedApprovals[0]?.id
+          || approval.status !== 'APPROVED' || approval.revokedAt || approval.expiresAt <= now
+          || approval.payloadHash !== command.payloadHash || approval.expectedVersion !== command.expectedVersion
+          || approval.targetId !== command.targetId || approval.targetType !== command.targetType || approval.source !== command.source) {
+          throw new ForbiddenException('WHATSAPP_APPROVED_BINDING_INVALID');
+        }
+        const facts = intent?.factEnvelope;
+        if (!intent || intent.status !== 'COMMAND_PENDING' || intent.secureCommandId !== command.id
+          || intent.outboundMessageId !== outbound.id || intent.conversationId !== outbound.conversationId
+          || intent.channel !== 'WHATSAPP' || intent.purpose !== 'SERVICE'
+          || (intent.expiresAt && intent.expiresAt <= now)
+          || !facts || typeof facts !== 'object' || Array.isArray(facts)
+          || deterministicNotificationHash(facts) !== intent.factHash || facts.usage !== context.usage
+          || transactionalPayloadHash({ outboundMessageId: outbound.id, conversationId: outbound.conversationId,
+            recipientIdentityHash: binding.recipientIdentityHash, purpose: outbound.purpose,
+            bodyHash: binding.bodyHash, accountId: context.accountId, notificationIntentId: intent.id,
+            notificationFactHash: intent.factHash, usage: context.usage }) !== context.payloadHash) {
+          throw new ForbiddenException('WHATSAPP_APPROVED_INTENT_INVALID');
+        }
+        const { WhatsappTransactionalDocumentService } = await import('../../../whatsapp-channel/transactional-documents/whatsapp-transactional-document.service');
+        const documents = this.moduleRef?.get(WhatsappTransactionalDocumentService, { strict: false });
+        if (!documents || typeof documents.assertCurrentForIntent !== 'function') {
+          throw new ForbiddenException('WHATSAPP_CANONICAL_SOURCE_AUTHORITY_UNAVAILABLE');
+        }
+        // Canonical source locks remain held by this transaction through the socket outcome.
+        await documents.assertCurrentForIntent(intent, tx);
+        const { WhatsappTransactionalPolicyService } = await import('../../../whatsapp-channel/transactional-policy/whatsapp-transactional-policy.service');
+        const policy = this.moduleRef?.get(WhatsappTransactionalPolicyService, { strict: false });
+        if (!policy || typeof policy.assertExecutionState !== 'function') {
+          throw new ForbiddenException('WHATSAPP_EXECUTION_STATE_AUTHORITY_UNAVAILABLE');
+        }
+        await policy.assertExecutionState({ conversationId: outbound.conversationId,
+          customerId: outbound.conversation.customerId, usage: context.usage,
+          consentVersion: intent.consentVersion, handoffVersion: outbound.conversation.handoffVersion }, tx);
+        await assertTransactionalChannelRequested(tx, context.usage);
+        await assertTransactionalPermit(permit, binding);
+        // No awaits between the final owner/socket check and the provider invocation.
+        if (this.intentionalShutdown || this.real.socket !== socket || this.activeLease?.fencingToken !== fencingToken
+          || this.real.connectionStatus !== 'CONNECTED' || this.real.verifiedBinding !== verified
+          || command.leaseExpiresAt <= new Date() || command.expiresAt <= new Date() || approval.expiresAt <= new Date()
+          || attempt.leaseExpiresAt <= new Date() || (intent.expiresAt && intent.expiresAt <= new Date())) {
+          throw new ForbiddenException('WHATSAPP_APPROVED_FENCE_LOST');
+        }
+        let timeout: NodeJS.Timeout | undefined;
+        try {
+          invoked = true;
+          const sent = await Promise.race([
+            socket.sendMessage(`${input.to.replace(/^\+/, '')}@s.whatsapp.net`, document
+              ? { document: document.bytes, mimetype: 'application/pdf', fileName: document.fileName, caption: input.body }
+              : { text: input.body }),
+            new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('WHATSAPP_SEND_TIMEOUT')), 15_000); }),
+          ]);
+          const providerMessageId = sent?.key?.id;
+          if (!providerMessageId || !/^[A-Za-z0-9_-]{1,256}$/.test(providerMessageId)) return unknown();
+          return { code: 'WHATSAPP_SENT', providerMessageId, acceptedAt: new Date(), retryable: false, unknownResult: false };
+        } catch {
+          return unknown();
+        } finally {
+          if (timeout) clearTimeout(timeout);
+        }
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, maxWait: 5_000, timeout: 30_000 }));
+      if (!result) throw new ForbiddenException('WHATSAPP_APPROVED_FENCE_LOST');
+      return result;
+    } catch (error) {
+      // Includes failure to commit the ownership fence after the socket may have accepted.
+      if (invoked) return unknown();
+      throw error;
+    }
+  }
 
   async getStatus(): Promise<SofiaWhatsappQrStatusResponse> {
     const now = new Date();
@@ -159,13 +392,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
         },
       }),
       this.ensureSessionStorageReady(false),
-      // Sin este bypass, el estado siempre reporta DISABLED/qrAvailable:false
-      // mientras la gobernanza no esté aprobada — lo que en la práctica
-      // haría invisible el QR real ya generado por connect() en modo
-      // descubrimiento y el operador nunca podría escanearlo. connectionStatus
-      // nunca llega a CONNECTED durante el descubrimiento (ver
-      // completeDiscoverySession), así que esto no expone un estado
-      // "conectado" falso — solo el QR_READY necesario para escanear.
+      // Discovery may capture identity, but never bypasses the global channel policy.
       this.getQrRuntimeGate({ skipGovernanceApproval: discoveryMode }),
     ]);
 
@@ -183,13 +410,15 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       ? 'DISABLED'
       : this.real.socket
         ? this.real.connectionStatus
-        : this.safePersistedStatus(state.status);
+        : this.real.connectionStatus === 'FAILED'
+          ? 'FAILED'
+          : this.safePersistedStatus(state.status);
 
-    const qrAvailable = realQrAvailable;
+    const qrAvailable = runtimeGate.allowed && realQrAvailable;
 
-    const connected = realConnected;
+    const connected = runtimeGate.allowed && realConnected;
     const adapterReal = Boolean(this.real.socket);
-    const ok = adapterReal && (qrAvailable || connected);
+    const ok = runtimeGate.allowed && adapterReal && (qrAvailable || connected);
     const reason = runtimeGate.allowed
       ? this.statusReason({ status, adapterReal, qrAvailable, connected })
       : runtimeGate.reason;
@@ -197,7 +426,11 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       ? this.operatorMessage({ status, adapterReal, qrAvailable, connected })
       : runtimeGate.reason === 'QR_GATEWAY_DISABLED'
         ? 'WhatsApp QR está deshabilitado por configuración.'
-        : 'WhatsApp QR está bloqueado por gobernanza operativa.';
+        : runtimeGate.reason === 'CHANNEL_PAUSED'
+          ? 'El canal está pausado desde Configuración.'
+          : runtimeGate.reason === 'CHANNEL_DISABLED'
+            ? 'Habilita el canal desde Configuración para iniciar la vinculación.'
+            : 'La configuración del canal requiere revisión antes de conectar.';
 
     return {
       provider: 'qr_gateway',
@@ -240,8 +473,8 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       blockers: this.blockers(),
       warnings: [
         this.real.socket
-          ? 'F8B: adapter real Baileys activo en receive_only.'
-          : 'F8B: adapter real pendiente de iniciar; no hay QR/CONNECTED sin socket Baileys vivo.',
+          ? 'Canal de recepción activo; los envíos tienen autorización independiente.'
+          : 'Conecta una cuenta de WhatsApp para iniciar la recepción.',
         'El envío real permanece bloqueado.',
         'Escanea el QR con WhatsApp Business para conectar.',
       ],
@@ -434,7 +667,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
 
   private assertSessionMutationAccess(actor: AuthUser) {
     const hasAllowedRole = Array.isArray(actor?.roles)
-      && actor.roles.some((role) => role === 'admin' || role === 'supervisor');
+      && actor.roles.includes('admin');
     const hasCapability = Array.isArray(actor?.permissions)
       && actor.permissions.includes('settings.update');
     if (!actor?.sub || !hasAllowedRole || !hasCapability) {
@@ -493,7 +726,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       };
     }
 
-    const result = await this.sofiaWhatsappService.processInboundWebhook(
+    const result = await this.inboundConsumer.processInboundWebhook(
       'qr_gateway',
       rawPayload,
       {
@@ -646,16 +879,19 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     });
 
     this.real.socket = socket;
+    this.preverifiedHandshakeDropLogged = false;
     this.real.connectionStatus = 'WAITING_QR';
     const fencingToken = this.activeLease!.fencingToken;
 
     /* ---- Event handlers ---- */
     socket.ev.on('creds.update', () => {
-      void this.runFencedOwnerEffect(socket, fencingToken, saveCreds).catch((error) => {
-        this.logger.warn(
-          `QR credential write blocked: ${this.sanitizeErrorMessage(error instanceof Error ? error.message : String(error))}`,
-        );
-      });
+      this.pendingCredsSave = this.runFencedLeaseEffect(saveCreds)
+        .then(() => undefined)
+        .catch((error) => {
+          this.logger.warn(
+            `QR credential write blocked: ${this.sanitizeErrorMessage(error instanceof Error ? error.message : String(error))}`,
+          );
+        });
     });
 
     socket.ev.on('connection.update', (update) => {
@@ -782,6 +1018,11 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       return;
     }
 
+    // Baileys may emit history/messages before connection=open has verified the
+    // provider identity. Never process those events, but don't tear down a
+    // legitimate pairing handshake merely because events arrived early.
+    if (!this.real.verifiedBinding && this.dropPreverifiedHandshakeEvent(socket)) return;
+
     for (const msg of payload.messages) {
       const binding = this.real.verifiedBinding;
       if (!binding) {
@@ -856,7 +1097,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
 
       try {
         await this.runFencedOwnerEffect(socket, fencingToken, () =>
-          this.sofiaWhatsappService.processInboundWebhook(
+          this.inboundConsumer.processInboundWebhook(
             'qr_gateway',
             rawPayload,
             {
@@ -880,8 +1121,10 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     socket: WASocket,
     fencingToken: number,
   ) {
+    if (!updates.length) return;
     const binding = this.real.verifiedBinding;
     if (!binding) {
+      if (this.dropPreverifiedHandshakeEvent(socket)) return;
       await this.rejectUnverifiedInbound(socket);
       return;
     }
@@ -893,7 +1136,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       if (!messageId || !recipient || !status) continue;
       try {
         await this.runFencedOwnerEffect(socket, fencingToken, () =>
-          this.sofiaWhatsappService.processInboundWebhook(
+          this.inboundConsumer.processInboundWebhook(
             'qr_gateway',
             {
               provider: 'qr_gateway',
@@ -1132,6 +1375,9 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
 
   private async teardownRealSocket(resetPhone: boolean) {
     const socket = this.real.socket;
+    const pendingCredsSave = this.pendingCredsSave;
+    this.pendingCredsSave = null;
+    if (pendingCredsSave) await pendingCredsSave.catch(() => undefined);
     this.real.socket = null;
     this.real.verifiedBinding = null;
 
@@ -1234,7 +1480,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     return 'DISCONNECTED';
   }
 
-  private async getQrRuntimeGate(options: { skipGovernanceApproval?: boolean } = {}) {
+  private async getQrRuntimeGate(_options: { skipGovernanceApproval?: boolean } = {}) {
     if (this.configService.get<boolean>('WHATSAPP_QR_ENABLED') !== true) {
       return { allowed: false, reason: 'QR_GATEWAY_DISABLED' as const };
     }
@@ -1253,45 +1499,17 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     if (this.configService.get<boolean>('WHATSAPP_QR_ALLOW_REAL_SEND') === true) {
       return { allowed: false, reason: 'QR_REAL_SEND_MUST_REMAIN_DISABLED' as const };
     }
-    if (
-      this.configService.get<boolean>('SOFIA_AUTO_REPLY_ENABLED') === true ||
-      this.configService.get<boolean>('SOFIA_AUTO_SAFE_ENABLED') === true ||
-      this.configService.get<boolean>('SOFIA_WHATSAPP_OUTBOUND_HANDLER_ENABLED') === true
-    ) {
-      return { allowed: false, reason: 'QR_AUTOMATION_MUST_REMAIN_DISABLED' as const };
-    }
-
     const settings = await this.prisma.setting.findMany({
-      where: { key: { in: Object.values(QR_RUNTIME_GATE_SETTING_KEYS) } },
+      where: { key: { in: [WHATSAPP_CHANNEL_POLICY_SETTING_KEY] } },
       select: { key: true, value: true },
     });
-    const values = new Map(
-      settings.map((setting) => [
-        setting.key,
-        setting.value && typeof setting.value === 'object' && !Array.isArray(setting.value)
-          ? (setting.value as Record<string, unknown>)
-          : {},
-      ]),
-    );
-
-    if (values.get(QR_RUNTIME_GATE_SETTING_KEYS.killSwitch)?.active === true) {
-      return { allowed: false, reason: 'KILL_SWITCH_ACTIVE' as const };
-    }
-    if (values.get(QR_RUNTIME_GATE_SETTING_KEYS.globalPaused)?.paused === true) {
-      return { allowed: false, reason: 'GLOBAL_PAUSED' as const };
-    }
-    // La aprobación de gobernanza (`qrRealAllowed`) exige un `@lid` con
-    // formato válido ya configurado (`qrReceiveOnlyConfigurationIsSafe()`
-    // en sofia-governance.service.ts) — imposible de tener antes de un
-    // primer descubrimiento. `WHATSAPP_QR_DISCOVERY_MODE` es la ÚNICA
-    // razón legítima para omitir esta verificación; todo lo demás arriba
-    // (kill-switch, pausa, real-send, auto-reply/auto-safe/handler) se
-    // sigue exigiendo sin excepción.
-    if (!options.skipGovernanceApproval && values.get(QR_RUNTIME_GATE_SETTING_KEYS.qrRealAllowed)?.allowed !== true) {
-      return { allowed: false, reason: 'QR_GOVERNANCE_NOT_APPROVED' as const };
-    }
-
-    return { allowed: true, reason: 'QR_GOVERNANCE_APPROVED' as const };
+    const row = settings.find(setting => setting.key === WHATSAPP_CHANNEL_POLICY_SETTING_KEY);
+    if (!row) return { allowed: false, reason: 'CHANNEL_DISABLED' as const };
+    const policy = parseChannelPolicy(row.value);
+    if (!policy) throw new ServiceUnavailableException('WHATSAPP_CHANNEL_POLICY_UNAVAILABLE');
+    if (!policy.enabled) return { allowed: false, reason: 'CHANNEL_DISABLED' as const };
+    if (policy.paused) return { allowed: false, reason: 'CHANNEL_PAUSED' as const };
+    return { allowed: true, reason: 'CHANNEL_ENABLED' as const };
   }
 
   private connectedPhoneNumber(socket: WASocket): string | null {
@@ -1387,6 +1605,20 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
   private lidIdentity(value: string): string | null {
     const match = value.trim().match(/^(\d{6,20})(?::\d+)?@lid$/i);
     return match ? `${match[1]}@lid` : null;
+  }
+
+  /** Drop unauthenticated history/status events during pairing; this is not an
+   * authorization to receive them. A missing binding AFTER connection=open
+   * remains a fatal, fail-closed error handled by rejectUnverifiedInbound.
+   */
+  private dropPreverifiedHandshakeEvent(socket: WASocket): boolean {
+    const beforeVerification = this.real.socket === socket && !this.real.verifiedBinding &&
+      ['CONNECTING', 'WAITING_QR', 'QR_READY', 'RECONNECTING'].includes(this.real.connectionStatus);
+    if (beforeVerification && !this.preverifiedHandshakeDropLogged) {
+      this.preverifiedHandshakeDropLogged = true;
+      this.logger.warn('WhatsApp event discarded during initial pairing; awaiting verified connection.');
+    }
+    return beforeVerification;
   }
 
   private async rejectUnverifiedInbound(_socket: WASocket): Promise<void> {

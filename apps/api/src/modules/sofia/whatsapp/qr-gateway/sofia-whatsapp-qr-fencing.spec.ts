@@ -18,6 +18,7 @@ type FencingSubject = {
     runFenced: jest.Mock;
   };
   real: { socket: object | null };
+  pendingCredsSave: Promise<void> | null;
   clearAuthDir(): Promise<void>;
   getSessionState(): Promise<object>;
   getStatus(): Promise<object>;
@@ -37,7 +38,7 @@ describe('SofiaWhatsappQrGatewayService fencing boundaries', () => {
     email: 'operator@example.test',
     fullName: 'Operator',
     sessionVersion: 1,
-    roles: ['supervisor'],
+    roles: ['admin'],
     permissions: ['settings.update'],
   };
 
@@ -117,5 +118,27 @@ describe('SofiaWhatsappQrGatewayService fencing boundaries', () => {
       'fence-end',
       'release',
     ]);
+  });
+
+  it('awaits a pending credential save before tearing down the socket', async () => {
+    const service = subject();
+    const ordering: string[] = [];
+    const socket = {
+      ev: { removeAllListeners: jest.fn() },
+      end: jest.fn(async () => {
+        ordering.push('end');
+      }),
+    };
+    service.real.socket = socket;
+    service.pendingCredsSave = (async () => {
+      await Promise.resolve();
+      ordering.push('creds-saved');
+    })();
+
+    await service.teardownRealSocket(false);
+
+    expect(ordering).toEqual(['creds-saved', 'end']);
+    expect(service.real.socket).toBeNull();
+    expect(service.pendingCredsSave).toBeNull();
   });
 });

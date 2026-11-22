@@ -17,6 +17,8 @@ export type SofiaCatalogSeedItem = {
   name: string;
   type: SofiaCatalogItemType;
   status: SofiaCatalogItemStatus;
+  /** Stable canonical SKU; independent of display-name changes and legacy product names. */
+  linkedProductCode?: string | null;
   linkedProductName?: string | null;
   priceSource: SofiaCatalogPriceSource;
   imageUrl?: string | null;
@@ -34,6 +36,7 @@ export const SOFIA_COMMERCIAL_CATALOG_SEED: SofiaCatalogSeedItem[] = [
     name: 'Maxi Family',
     type: SofiaCatalogItemType.OFFER,
     status: SofiaCatalogItemStatus.ACTIVE,
+    linkedProductCode: 'CMB-MAXY-FAMILY',
     linkedProductName: null,
     priceSource: SofiaCatalogPriceSource.NONE,
     imageUrl: '/uploads/sofia-offers/maxi-family.webp',
@@ -53,6 +56,7 @@ export const SOFIA_COMMERCIAL_CATALOG_SEED: SofiaCatalogSeedItem[] = [
     name: '2x1 Hamburguesas',
     type: SofiaCatalogItemType.OFFER,
     status: SofiaCatalogItemStatus.ACTIVE,
+    linkedProductCode: 'CMB-DOS-POR-UNO',
     linkedProductName: 'Hamburguesa 2x1',
     priceSource: SofiaCatalogPriceSource.PRODUCT,
     imageUrl: '/uploads/sofia-offers/2x1-hamburguesas.webp',
@@ -72,6 +76,7 @@ export const SOFIA_COMMERCIAL_CATALOG_SEED: SofiaCatalogSeedItem[] = [
     name: 'Doble Todo',
     type: SofiaCatalogItemType.OFFER,
     status: SofiaCatalogItemStatus.ACTIVE,
+    linkedProductCode: 'CMB-DOBLE-TODO',
     linkedProductName: null,
     priceSource: SofiaCatalogPriceSource.NONE,
     imageUrl: '/uploads/sofia-offers/doble-todo.webp',
@@ -110,6 +115,7 @@ export const SOFIA_COMMERCIAL_CATALOG_SEED: SofiaCatalogSeedItem[] = [
     name: 'Carne extra',
     type: SofiaCatalogItemType.ADDITION,
     status: SofiaCatalogItemStatus.ACTIVE,
+    linkedProductCode: 'PRD-ADICION-CARNE-100G',
     linkedProductName: null,
     priceSource: SofiaCatalogPriceSource.NONE,
     shortDescription: 'Adición de carne extra si existe disponibilidad operativa.',
@@ -152,6 +158,7 @@ export const SOFIA_COMMERCIAL_CATALOG_SEED: SofiaCatalogSeedItem[] = [
     name: 'Papitas adicionales',
     type: SofiaCatalogItemType.ADDITION,
     status: SofiaCatalogItemStatus.ACTIVE,
+    linkedProductCode: 'PRD-PORCION-PAPAS-120G',
     linkedProductName: null,
     priceSource: SofiaCatalogPriceSource.NONE,
     shortDescription: 'Porciones adicionales de papitas.',

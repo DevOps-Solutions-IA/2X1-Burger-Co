@@ -78,6 +78,9 @@ describe('SofiaCommercialCatalogService availability truth', () => {
   };
 
   let service: SofiaCommercialCatalogService;
+  const availability = {
+    check: jest.fn(async () => ({ available: true, reasonCode: 'AVAILABLE' })),
+  };
   const catalogRead = {
     listActive: jest.fn(async () => {
       const product = await prisma.product.findUnique();
@@ -89,8 +92,8 @@ describe('SofiaCommercialCatalogService availability truth', () => {
       }];
     }),
     getActiveById: jest.fn(),
-    findActive: jest.fn(async ({ name }: { name?: string }) => {
-      const product = await prisma.product.findFirst({ where: { name } });
+    findActive: jest.fn(async ({ name, code }: { name?: string; code?: string }) => {
+      const product = await prisma.product.findFirst({ where: { ...(name ? { name } : {}), ...(code ? { code } : {}) } });
       return product && product.isActive
         ? { ...product, persistedPrice: Number(product.salePrice), category: product.category ?? null }
         : null;
@@ -101,7 +104,8 @@ describe('SofiaCommercialCatalogService availability truth', () => {
     jest.clearAllMocks();
     prisma.sofiaCommercialCatalogItem.upsert.mockImplementation(({ create }: { create: unknown }) => create);
     prisma.product.findFirst.mockResolvedValue(null);
-    service = new SofiaCommercialCatalogService(prisma as never, catalogRead as never);
+    availability.check.mockResolvedValue({available: true,reasonCode: 'AVAILABLE'});
+    service = new SofiaCommercialCatalogService(prisma as never, catalogRead as never, availability as never);
   });
 
   it('keeps an unlinked Maxi Family as policy-only with exact copy and no price', async () => {
@@ -167,21 +171,52 @@ describe('SofiaCommercialCatalogService availability truth', () => {
     });
   });
 
-  it('does not erase an operator-established product link for policy seed entries', async () => {
+  it('links confirmed offers and additions to canonical SKUs and keeps unfinished items policy-only', async () => {
     await service.ensureSeedCatalog();
+    const calls=prisma.sofiaCommercialCatalogItem.upsert.mock.calls.map(([call]) => call);
+    const codeLookups = catalogRead.findActive.mock.calls.map(([args]) => args.code).filter(Boolean);
+    expect(codeLookups).toEqual(expect.arrayContaining([
+      'CMB-MAXY-FAMILY','CMB-DOS-POR-UNO','CMB-DOBLE-TODO',
+      'PRD-ADICION-CARNE-100G','PRD-PORCION-PAPAS-120G',
+    ]));
+    expect(codeLookups).toHaveLength(5);
+    for(const slug of ['hamburguesa-sencilla','tocineta','queso']) {
+      const item=calls.find(call=>call.where.slug===slug);
+      expect(item).toBeDefined();
+      expect(item?.update).not.toHaveProperty('linkedProductId');
+      expect(item?.update).not.toHaveProperty('linkedProductName');
+      expect(item?.update).not.toHaveProperty('priceSource');
+    }
+  });
 
-    const maxiUpsert = prisma.sofiaCommercialCatalogItem.upsert.mock.calls
-      .map(([call]) => call)
-      .find((call) => call.where.slug === 'maxi-family');
-    expect(maxiUpsert.update).not.toHaveProperty('linkedProductId');
-    expect(maxiUpsert.update).not.toHaveProperty('linkedProductName');
-    expect(maxiUpsert.update).not.toHaveProperty('priceSource');
+  it('blocks a linked offer when inventory fails, and explains why without inventing a price', async () => {
+    prisma.sofiaCommercialCatalogItem.findUnique.mockResolvedValue(
+      catalogRow({
+        linkedProductId:'product-2x1',linkedProductName:'COMBO 2X1 — dos hamburguesas',
+        priceSource:SofiaCatalogPriceSource.PRODUCT,
+      }),
+    );
+    prisma.product.findUnique.mockResolvedValue({
+      id:'product-2x1',name:'COMBO 2X1 — dos hamburguesas',isActive:true,
+      salePrice:new Prisma.Decimal(20000),
+    });
+    availability.check.mockResolvedValueOnce({available:false,reasonCode:'INGREDIENT_STOCK_INSUFFICIENT'});
+    await expect(service.findBySlug('maxi-family')).resolves.toMatchObject({
+      availability:'CONFIGURATION_ONLY',availabilityReason:'STOCK_UNAVAILABLE',
+      purchasable:false,price:null,priceSource:'NONE',
+    });
+    availability.check.mockRejectedValueOnce(new Error('availability server offline'));
+    await expect(service.findBySlug('maxi-family')).resolves.toMatchObject({
+      availabilityReason:'STOCK_UNAVAILABLE',purchasable:false,price:null,
+    });
+    availability.check.mockResolvedValueOnce({available:false,reasonCode:'INGREDIENT_STOCK_INSUFFICIENT'});
+    await expect(service.explainOffer('maxi-family')).resolves.toContain('no hay inventario suficiente');
   });
 });
 
 describe('SofiaCommercialCatalogService.toAvailableOfferSnapshots', () => {
   it('excludes configuration-only entries and additions from the AI offer snapshot', () => {
-    const service = new SofiaCommercialCatalogService({} as never, {} as never);
+    const service = new SofiaCommercialCatalogService({} as never, {} as never, {} as never);
     const available = snapshot({
       id: 'catalog-item-2',
       slug: '2x1-hamburguesas',
