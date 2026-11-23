@@ -39,6 +39,17 @@ pnpm 10.16.0, Docker Engine/Compose y herramientas del proyecto.
 Las pruebas de navegador también requieren Playwright, Chromium, Ghostscript.
 Usar el repositorio original y **no crear un checkout sucio**.
 
+## Ejecución completa en un solo comando
+
+```bash
+bash infra/ci/run_quota_free.sh \n  /home/wundah/inventario-preprod-unified-20261122 45217161332
+```
+
+El orquestador reanuda automáticamente las fases ya certificadas para
+el **mismo SHA** y detiene las fases siguientes al primer fallo. El reporte
+se intenta publicar también al fallar. El ID de calidad es obligatorio
+cuando todavía no existe una prueba importada y válida para ese SHA.
+
 ## Ejecución por fases
 
 Estando en la máquina de pruebas, con `TOOL` apuntando al archivo
