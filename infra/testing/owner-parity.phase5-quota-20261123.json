@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "approvalId": "preprod-unified-phase5-quota-independent-rebuild-20261123-v1",
+  "parentApprovalSha256": "92abd59a08bbb8ec1462ac195fec576be77c795cfc62efbf1903f7a9c249931b",
+  "sourceCommit": "79d59ee358dfccd1f786d9100ea779f96a4b7155",
+  "changes": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "classification": "CI_QUOTA_INDEPENDENT_VERIFIED_REBUILDS",
+      "previousSha256": "89d89ca655597a55f3b61fd4483a52014728984da18538c3fe877392115ee1df",
+      "approvedSha256": "27fa3644162237feda5e9eb478292d1a5d770a043627653d89e8e0fdbd333ca6",
+      "reason": "GitHub run 45217161332 passed the first 44 quality steps but could not upload artifacts because repository storage quota was exhausted. Preserve independent E2E, recovery and rollback jobs using deterministic source rebuilds and byte-exact runtime attestation, with a separate GitHub CI-only private seed derived uniquely per run; retain all production and real-message safety gates.",
+      "evidence": [
+        "CI_45217161332_QUALITY_44_STEPS_PASS",
+        "CI_45217161332_ARTIFACT_STORAGE_QUOTA",
+        "GITHUB_ACTIONS_ARTIFACT_COUNT_ZERO",
+        "CROSS_JOB_DIGEST_AND_YAML_LOCAL_PASS"
+      ]
+    }
+  ]
+}

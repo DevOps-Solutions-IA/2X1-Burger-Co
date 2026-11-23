@@ -434,22 +434,26 @@ jobs:
       - name: Owner frontend cash formatter regression
         # src/features is outside the existing tests/*.test.mjs glob.
         run: pnpm --dir apps/web exec node --test src/features/cash/cash-format.test.mjs
+      - name: Quota-independent candidate identity and private per-run secret contracts
+        run: node --test infra/release/cross-job-candidate.test.mjs infra/release/derive-preprod-ci-secret.test.mjs
       - name: Generate CycloneDX SBOM
         run: SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD) node infra/release/generate-sbom.mjs --output .release/sbom.cdx.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Check quality SBOM and retain digest in signed workflow logs
         if: always()
-        with:
-          name: ci-evidence-${{ github.sha }}
-          path: |
-            .release/sbom.cdx.json
-            apps/api/coverage
-          if-no-files-found: ignore
-          retention-days: 14
+        run: |
+          test -s .release/sbom.cdx.json
+          echo "Quality SBOM for ${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum .release/sbom.cdx.json | tee -a "$GITHUB_STEP_SUMMARY"
+
 
   artifact:
     needs: quality
+    outputs:
+      candidate_sha256: ${{ steps.candidate_identity.outputs.candidate_sha256 }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -460,7 +464,7 @@ jobs:
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
         run: |
-          RELEASE_REPRODUCIBILITY_SECRET="$(openssl rand -hex 32)"
+          RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
           export RELEASE_REPRODUCIBILITY_SECRET
           FIRST_OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
           FIRST_RECORD="${FIRST_OUTPUT##*$'\n'}"
@@ -469,19 +473,21 @@ jobs:
           test -f "$FIRST_RECORD"
           test -f "$SECOND_RECORD"
           node infra/release/verify-artifact-reproducibility.mjs "$FIRST_RECORD" "$SECOND_RECORD"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: release-metadata-${{ github.sha }}
-          path: ${{ runner.temp }}/release-artifacts
-          compression-level: 0
-          # Large image bundles are needed only by downstream jobs in this run.
-          # Expired bundle recovery: docs/runbooks/ci-artifact-retention.md
-          retention-days: 1
+      - name: Verify saved images and export compact cross-job candidate identity
+        id: candidate_identity
+        run: |
+          RECORD="$(find "${{ runner.temp }}/release-artifacts" -name artifact-record.json -type f -print -quit)"
+          test -s "$RECORD"
+          bash infra/release/load-artifacts.sh "$RECORD"
+          node infra/release/cross-job-candidate.mjs emit "$RECORD" "${{ github.sha }}" | tee -a "$GITHUB_OUTPUT"
+
 
   ephemeral-e2e:
     needs: [quality, artifact]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 100
+    env:
+      CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -494,10 +500,19 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: release-metadata-${{ github.sha }}
-          path: ${{ runner.temp }}/release-artifacts
+      - name: Rebuild exact candidate and verify against upstream runtime attestation
+        env:
+          RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
+          EXPECTED_CANDIDATE_SHA256: ${{ needs.artifact.outputs.candidate_sha256 }}
+        run: |
+          test -n "$EXPECTED_CANDIDATE_SHA256"
+          RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
+          export RELEASE_REPRODUCIBILITY_SECRET
+          OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
+          RECORD="${OUTPUT##*$'\n'}"
+          test -s "$RECORD"
+          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "${{ github.sha }}"
+          bash infra/release/load-artifacts.sh "$RECORD"
       - name: Install Chromium for isolated UI tests
         run: pnpm exec playwright install --with-deps chromium
       - name: Install PDF verification runtime
@@ -515,18 +530,23 @@ jobs:
           EPHEMERAL_API_IMAGE="$(node -p "require(process.argv[1]).api.tag" "$ARTIFACT_RECORD")" \
           EPHEMERAL_WEB_IMAGE="$(node -p "require(process.argv[1]).web.tag" "$ARTIFACT_RECORD")" \
             pnpm test:e2e:core
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Assert ephemeral-e2e evidence and record SHA256 hashes in CI logs
         if: always()
-        with:
-          name: ephemeral-e2e-evidence-${{ github.sha }}
-          path: .engineering/evidence/phase-2-3/runs
-          if-no-files-found: error
-          retention-days: 14
+        run: |
+          DIRECTORY=".engineering/evidence/phase-2-3/runs"
+          test -d "$DIRECTORY"
+          test "$(find "$DIRECTORY" -type f | wc -l)" -gt 0
+          find "$DIRECTORY" -type f -print0 | sort -z | xargs -0 sha256sum > "${{ runner.temp }}/ephemeral-e2e.sha256"
+          echo "ephemeral-e2e evidence inventory digest" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "${{ runner.temp }}/ephemeral-e2e.sha256" | tee -a "$GITHUB_STEP_SUMMARY"
+
 
   recovery-drill:
     needs: [quality, artifact]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
+    env:
+      CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -539,28 +559,42 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: release-metadata-${{ github.sha }}
-          path: ${{ runner.temp }}/release-artifacts
+      - name: Rebuild exact candidate and verify against upstream runtime attestation
+        env:
+          RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
+          EXPECTED_CANDIDATE_SHA256: ${{ needs.artifact.outputs.candidate_sha256 }}
+        run: |
+          test -n "$EXPECTED_CANDIDATE_SHA256"
+          RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
+          export RELEASE_REPRODUCIBILITY_SECRET
+          OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
+          RECORD="${OUTPUT##*$'\n'}"
+          test -s "$RECORD"
+          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "${{ github.sha }}"
+          bash infra/release/load-artifacts.sh "$RECORD"
       - name: Encrypted backup, isolated restore and reconciliation
         run: |
           ARTIFACT_RECORD="$(find "${{ runner.temp }}/release-artifacts" -name artifact-record.json -type f -print -quit)"
           test -n "$ARTIFACT_RECORD"
           bash infra/release/load-artifacts.sh "$ARTIFACT_RECORD"
           RECOVERY_ARTIFACT_RECORD="$ARTIFACT_RECORD" bash infra/recovery/run-ephemeral-recovery-drill.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Assert recovery-drill evidence and record SHA256 hashes in CI logs
         if: always()
-        with:
-          name: recovery-drill-evidence-${{ github.sha }}
-          path: .engineering/evidence/phase-2-4/runs
-          if-no-files-found: error
-          retention-days: 14
+        run: |
+          DIRECTORY=".engineering/evidence/phase-2-4/runs"
+          test -d "$DIRECTORY"
+          test "$(find "$DIRECTORY" -type f | wc -l)" -gt 0
+          find "$DIRECTORY" -type f -print0 | sort -z | xargs -0 sha256sum > "${{ runner.temp }}/recovery-drill.sha256"
+          echo "recovery-drill evidence inventory digest" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "${{ runner.temp }}/recovery-drill.sha256" | tee -a "$GITHUB_STEP_SUMMARY"
+
 
   canary-rollback:
     needs: [quality, artifact]
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 120
+    env:
+      CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -573,10 +607,19 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: release-metadata-${{ github.sha }}
-          path: ${{ runner.temp }}/release-artifacts
+      - name: Rebuild exact candidate and verify against upstream runtime attestation
+        env:
+          RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
+          EXPECTED_CANDIDATE_SHA256: ${{ needs.artifact.outputs.candidate_sha256 }}
+        run: |
+          test -n "$EXPECTED_CANDIDATE_SHA256"
+          RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
+          export RELEASE_REPRODUCIBILITY_SECRET
+          OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
+          RECORD="${OUTPUT##*$'\n'}"
+          test -s "$RECORD"
+          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "${{ github.sha }}"
+          bash infra/release/load-artifacts.sh "$RECORD"
       - name: Exact candidate canary, rollback and candidate restoration
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/canary-release-artifacts
@@ -599,10 +642,9 @@ jobs:
           bash infra/release/load-artifacts.sh "$CANDIDATE_RECORD"
           bash infra/release/rollback-drill.sh "$BASELINE_RECORD" "$CANDIDATE_RECORD" "$STATE_DIR"
           test -f "$STATE_DIR/rollback-drill.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Require rollback evidence and log its SHA256 checksum
         if: always()
-        with:
-          name: canary-rollback-evidence-${{ github.sha }}
-          path: ${{ runner.temp }}/phase7-canary-state/rollback-drill.json
-          if-no-files-found: error
-          retention-days: 14
+        run: |
+          EVIDENCE="${{ runner.temp }}/phase7-canary-state/rollback-drill.json"
+          test -s "$EVIDENCE"
+          sha256sum "$EVIDENCE" | tee -a "$GITHUB_STEP_SUMMARY"
