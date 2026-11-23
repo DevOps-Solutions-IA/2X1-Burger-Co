@@ -1,0 +1,76 @@
+name: Phase 3 Operations
+
+on:
+  pull_request:
+    paths:
+      - 'apps/api/src/modules/orders/**'
+      - 'apps/api/src/modules/cash-register/**'
+      - 'apps/api/src/modules/inventory/**'
+      - 'apps/api/src/modules/sales/**'
+      - 'apps/api/src/modules/reports/**'
+      - 'apps/api/src/tests/app.critical.spec.ts'
+      - 'apps/api/src/tests/helpers/**'
+      - 'infra/testing/phase3-*'
+      - 'prisma/**'
+      - '.github/workflows/phase3-operational-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  operational-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+        env:
+          POSTGRES_USER: phase3_ci
+          POSTGRES_PASSWORD: phase3-synthetic-no-production
+          POSTGRES_DB: pos_global_adjustment_phase3_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U phase3_ci -d pos_global_adjustment_phase3_ci_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://phase3_ci:phase3-synthetic-no-production@127.0.0.1:5432/pos_global_adjustment_phase3_ci_test?schema=public
+      TEST_DATABASE_URL: postgresql://phase3_ci:phase3-synthetic-no-production@127.0.0.1:5432/pos_global_adjustment_phase3_ci_test?schema=public
+      JWT_ACCESS_SECRET: phase3-ci-isolated-access-secret-only-synthetic
+      JWT_REFRESH_SECRET: phase3-ci-isolated-refresh-secret-only-synthetic
+      ADMIN_PASSWORD: phase3-ci-only
+      SOFIA_PRODUCTION_ENABLED: 'false'
+      SOFIA_AUTO_REPLY_ENABLED: 'false'
+      SOFIA_AUTO_SAFE_ENABLED: 'false'
+      SOFIA_AI_MODE: disabled
+      WHATSAPP_INTERNAL_ENABLED: 'false'
+      WHATSAPP_QR_ENABLED: 'false'
+      WHATSAPP_QR_ALLOW_REAL_SEND: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.16.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: PRISMA_GENERATE_SKIP_AUTOINSTALL=1 pnpm exec prisma generate --schema prisma/schema.prisma
+      - run: pnpm exec prisma migrate deploy --schema prisma/schema.prisma
+      - name: Unmodified owner release-integrity guard
+        run: node --test infra/testing/owner-parity.test.mjs
+      - name: KDS, cash close atomicity and retry safety
+        run: |
+          pnpm --dir apps/api exec jest \
+            src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts \
+            src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts \
+            src/modules/orders/orders.kitchen-rounds.integration.spec.ts \
+            --runInBand --detectOpenHandles
+      - name: POS, inventory, purchase, checkout, reversal and reports
+        run: |
+          pnpm --dir apps/api exec jest src/tests/app.critical.spec.ts \
+            --runInBand --detectOpenHandles \
+            --testNamePattern='create purchase updates stock|create sale reduces direct stock product|converts a direct paid sale into an open order with stock and cash reversal|reopens a converted paid order restoring the original sale composition|create sale reduces recipe ingredients|create sale persists manual adjustment and exposes it in daily report|create sale fails on insufficient stock|close cash session with daily summary|close cash session stores a historical daily closure snapshot|cash daily summary separates physical cash from digital revenue and operating result|purchases use payment method for cash drawer and operating expenses|delivery sale is counted once with its stored delivery fee|cancelled sales are excluded from physical cash and total revenue|open order ticket and checkout frees table|can reopen a paid order by reversing its linked sale safely|supports multiple open order tickets simultaneously|supports controlled cash reopen and classified manual movements|guided stock counts adjust stock and persist the count session|builds reorder suggestions and executive report datasets|daily PDF endpoint returns a printable enriched document|operational dashboard resets after daily close'
