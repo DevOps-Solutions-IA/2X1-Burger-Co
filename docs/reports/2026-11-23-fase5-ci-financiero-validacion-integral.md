@@ -28,17 +28,25 @@ No cambia `OrdersService`, `SalesService`, los DTO, stock, caja, inventario ni l
 | 42 migraciones Prisma desde cero | PASS |
 | Mismas 14 suites financieras completas del CI con `--runInBand --detectOpenHandles` | **14/14 PASS** |
 | Casos individuales del bloque financiero | **252/252 PASS** |
+| 36 suites operativas posteriores al bloque financiero, con PostgreSQL 16 independiente | **36/36 PASS** |
+| 337 casos de caja, cocina, permisos, reportes y conversión | **337/337 PASS** |
 | Guardas de identidad y migración del ejecutor POS | **11/11 PASS** |
-| Paridad de propietario con enmiendas encadenadas | **21/21 PASS** |
+| Paridad de propietario con tres enmiendas encadenadas | **23/23 PASS** |
 | API TypeScript, compilación y ESLint | PASS, 13 advertencias existentes sin errores |
 | Web TypeScript | PASS |
 | Escaneo de secretos y `git diff --check` | PASS |
 
-Evidencia local: `/tmp/2x1-phase5-pos-full-isolated-701514.log`, final `PHASE5_POS_ALL_SUITES_ISOLATED_PASS` / `PHASE5_POS_EXIT=0`. El contenedor PostgreSQL y su base temporal se eliminaron al terminar.
+Evidencia local: `/tmp/2x1-phase5-pos-full-isolated-701514.log`, final `PHASE5_POS_ALL_SUITES_ISOLATED_PASS` / `PHASE5_POS_EXIT=0`; y `/tmp/2x1-phase5-owner-cash-isolated-831966.log`, final `PHASE5_OWNER_36_SUITES_ALL_PASS` / `PHASE5_OWNER_CASH_EXIT=0`. Ambos contenedores PostgreSQL temporales fueron eliminados al terminar.
 
 ## Protección histórica de 176 archivos
 
 El guard conservó sin modificar el manifiesto original de release (SHA256 `946f613cf7d68e8d239c186d419f675c03584552faa6423d0cc0bcd7b9d3ef98`) y su enmienda inicial de fase 5 (SHA256 `7c90fb50babbc50d26f35b2d7eb2671047ff2b76a57f0bd0b8e7ee23c9303a90`). La nueva enmienda `infra/testing/owner-parity.phase5-financial-20261123.json`, con módulo `owner-parity.phase5-financial.mjs`, enlaza el segundo manifiesto mediante SHA256, declara como base el commit `41f03f67d34703f94db12b86f69eb76152c75f19`, y acepta hashes exactos de **solo dos archivos** del arnés financiero. Las nuevas pruebas rechazan ausencia de archivos, cambios no autorizados, comodines, duplicados, alteración de hashes, cadenas rotas o pruebas no validadas.
+
+## Corrección adicional anticipada — fixture de conversión de ventas
+
+La ejecución local del paso siguiente del workflow identificó **1/337 fallos nuevos** en `apps/api/src/modules/sales/sales.conversion-baseline.spec.ts`: su transacción simulada no incluía la tabla `saleInventoryDebit`, requerida por la nueva reversión basada en consumos históricos inmutables. El simulador ahora aporta un débito original identificado y un movimiento de reversión; la propia prueba exige que `saleInventoryReversal.create()` registre el `debitId`, el movimiento y el actor correctos. No se cambió el código real de conversión, las reglas financieras, el stock o la base operativa. La prueba aislada **2/2 PASS** y el **conjunto completo 36/36 suites, 337/337 pruebas PASS**.
+
+Para no desactivar el guard del propietario, se encadenó una tercera aprobación exacta: `infra/testing/owner-parity.phase5-owner-cash-20261123.json`, SHA256 `ede41fb54dd09717c426ac565e365d5fb0bd536b9865293540a531e6dbb9bba0`. Se ancla al manifiesto financiero anterior SHA256 `cb3f14335c81500e53e16224884acad8e6a5b3df56f6412b92966d031501f545`, al commit `f6263b2a2a481c718ab18cf86ed5565770911643` y solo al SKU de archivo `apps/api/src/modules/sales/sales.conversion-baseline.spec.ts`. Las 23 pruebas de paridad impiden ampliaciones o cambios posteriores.
 
 ## Puertas obligatorias para cierre
 

@@ -19,8 +19,15 @@ describe('owner sale conversion baseline and financial snapshots retained (no DB
         ? [{ id: 'cash', status: 'OPEN' }] : []),
       $queryRawUnsafe: jest.fn(), $executeRaw: jest.fn(),
       sale: { findUnique: jest.fn().mockResolvedValue(sale), update: jest.fn() },
+      // A conversion must reverse the exact immutable debit evidence rather
+      // than infer today's consumption from the product or recipe snapshot.
+      saleInventoryDebit: { findMany: jest.fn().mockResolvedValue([{
+        id: 'original-debit', saleId: 'sale', productId: 'product', ingredientId: null,
+        quantity: decimal('1.001'), reversal: null,
+      }]) },
+      saleInventoryReversal: { create: jest.fn().mockResolvedValue({ id: 'reversal' }) },
       product: { findUnique: jest.fn().mockResolvedValue(product), update: jest.fn() },
-      inventoryMovement: { create: jest.fn() },
+      inventoryMovement: { create: jest.fn().mockResolvedValue({ id: 'reversal-movement' }) },
       orderTicket: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn().mockResolvedValue(order) },
       saleConversion: { create: jest.fn().mockResolvedValue({ id: 'conversion' }) },
     };
@@ -40,6 +47,13 @@ describe('owner sale conversion baseline and financial snapshots retained (no DB
       items: { create: [{ productId: 'product', quantity: h.sale.items[0]!.quantity,
         unitPrice: h.sale.items[0]!.unitPrice, totalPrice: h.sale.items[0]!.totalPrice, notes: 'Original' }] },
     }) }));
+    expect(h.tx.saleInventoryDebit.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { saleId: 'sale' }, include: { reversal: true },
+    }));
+    expect(h.tx.saleInventoryReversal.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+      debitId: 'original-debit', inventoryMovementId: 'reversal-movement',
+      reason: 'sale_conversion', actorId: 'operator',
+    }) });
     expect(h.audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'CONVERT_TO_ORDER' }), h.tx);
   });
 
