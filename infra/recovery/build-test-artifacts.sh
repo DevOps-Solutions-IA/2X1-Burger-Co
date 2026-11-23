@@ -67,6 +67,7 @@ fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
 NODE
 
 common_args=(
+  --build-arg "SOURCE_DATE_EPOCH=$HEAD_EPOCH"
   --build-arg "OCI_REVISION=$HEAD_COMMIT"
   --build-arg "OCI_CREATED=$BUILD_TIMESTAMP"
   --build-arg "OCI_VERSION=0.1.0-${HEAD_SHORT}-phase24"
@@ -77,7 +78,11 @@ if ! docker build "${common_args[@]}" -f "$TEMP_DIR/infra/docker/Dockerfile.api"
   cat "$OUTPUT_DIR/api-build.log" >&2
   exit 1
 fi
-if ! docker build "${common_args[@]}" -f "$TEMP_DIR/infra/docker/Dockerfile.web" -t "$WEB_TAG" "$TEMP_DIR" \
+# Web uses a BuildKit-only secret for Server Actions, never a committed key.
+export RELEASE_REPRODUCIBILITY_SECRET="$(openssl rand -hex 32)"
+if ! docker build "${common_args[@]}" --build-arg "NEXT_PUBLIC_API_URL=/api" \
+  --secret id=release_reproducibility_secret,env=RELEASE_REPRODUCIBILITY_SECRET \
+  -f "$TEMP_DIR/infra/docker/Dockerfile.web" -t "$WEB_TAG" "$TEMP_DIR" \
   >"$OUTPUT_DIR/web-build.log" 2>&1; then
   cat "$OUTPUT_DIR/web-build.log" >&2
   exit 1
