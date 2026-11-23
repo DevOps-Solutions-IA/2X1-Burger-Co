@@ -132,7 +132,9 @@ describe('owner kitchen/financial separation retained', () => {
   it.each([OrderTicketStatus.PAID, OrderTicketStatus.PAYMENT_PENDING])('serving preserves %s and only changes kitchen evidence/revision', async status => {
     const current = { id: 'order', type: OrderTicketType.TAKEAWAY, status, revision: 2,
       servedAt: null, kitchenPendingSince: null, items: [] };
-    const tx = { $queryRaw: jest.fn(), orderTicket: {
+    const tx = { $queryRaw: jest.fn(),
+      product: { findMany: jest.fn().mockResolvedValue([]) },
+      orderTicket: {
       findUnique: jest.fn().mockResolvedValue(current),
       update: jest.fn().mockResolvedValue({ ...current, revision: 3, servedAt: new Date() }),
     } };

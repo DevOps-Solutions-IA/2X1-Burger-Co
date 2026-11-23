@@ -7,8 +7,11 @@ import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { inspectParity, reviewPolicy } from './owner-parity.guard-fixture.mjs';
+import { inspectReviewedRelease } from './owner-parity.release-approval.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
+const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
+const approvedRelease = JSON.parse(approvedReleaseBytes.toString('utf8'));
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
@@ -58,12 +61,14 @@ test('snapshot176 inventory has its independent original path/hash fingerprint a
   assert.doesNotMatch(JSON.stringify(fixture), /\/home\/|\/Users\/|[A-Za-z]:\\|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i);
 });
 
-test('all 176 owner paths and explicit-policy supplements exist with only explicitly pinned changes', () => {
-  const result = inspectParity(fixture, readRepository);
-  assert.deepEqual(result.failures, [], 'Unreviewed source drift; do not regenerate pins to make this pass.');
+test('all 176 original owner paths and explicit supplements remain protected by an exact, reviewed release overlay', () => {
+  assert.equal(sha256(approvedReleaseBytes), '946f613cf7d68e8d239c186d419f675c03584552faa6423d0cc0bcd7b9d3ef98');
+  assert.equal(approvedRelease.sourceCommit, '95753cc844d1b36042b182ab7d3093f294aeb37b');
+  const result = inspectReviewedRelease(fixture, approvedRelease, readRepository);
+  assert.deepEqual(result.failures, [], 'Changed code requires individually verified release pins; do not bypass the guard.');
   assert.equal(result.checkedOwner, 176);
-  assert.equal(result.exact + result.reviewed, 176);
-  assert.equal(result.supplemental, supplementCount);
+  assert.equal(result.releaseApproved, 75);
+  assert.equal(result.exact + result.reviewed + result.supplemental + result.releaseApproved, 176 + supplementCount);
 });
 
 test('interface exceptions are limited to explicitly reviewed cash, KDS and delivery boundaries', () => {
@@ -205,5 +210,40 @@ test('malformed inventory and blanket/unclassified/unpinned exceptions are rejec
     const snapshot = structuredClone(fixture);
     mutate(snapshot);
     assert.throws(() => inspectParity(snapshot, () => assert.fail('must validate before reading')), /OWNER_PARITY_FIXTURE/);
+  }
+});
+
+test('every release-approved owner file still rejects a subsequent unreviewed modification', () => {
+  for (const entry of approvedRelease.changes) {
+    const changed = path => path === entry.path
+      ? Buffer.from('unreviewed post-approval replacement')
+      : readRepository(path);
+    const result = inspectReviewedRelease(fixture, approvedRelease, changed);
+    assert.ok(result.failures.some(item =>
+      item.path === entry.path && item.code === 'HASH_MISMATCH'), entry.path);
+  }
+});
+
+test('reviewed release manifest is immutable, explicit, and cannot approve globs, missing proofs or unrelated paths', () => {
+  const mutations = [
+    item => { item.changes.pop(); },
+    item => { item.changes[1] = item.changes[0]; },
+    item => { item.changes[0].path = 'apps/api/**'; },
+    item => { item.changes[0].path = '../outside'; },
+    item => { item.changes[0].path = 'untracked-source.ts'; },
+    item => { item.changes[0].approvedSha256 = '0'.repeat(64); item.changes[0].previousSha256 = '0'.repeat(64); },
+    item => { item.changes[0].reason = 'approved'; },
+    item => { item.changes[0].classification = 'ANY_CHANGE'; },
+    item => { item.changes[0].evidence = []; },
+    item => { item.changes[0].evidence = ['INVENTED_TEST']; },
+    item => { item.changes[0].previousSha256 = '1'.repeat(64); },
+    item => { item.changes[0].approvedSha256 = item.changes[0].previousSha256; },
+    item => { item.baseline = 'unreviewed-baseline'; },
+  ];
+  for (const mutate of mutations) {
+    const attempt = structuredClone(approvedRelease);
+    mutate(attempt);
+    assert.throws(() => inspectReviewedRelease(fixture, attempt, readRepository),
+      /OWNER_RELEASE_APPROVAL_INVALID/);
   }
 });
