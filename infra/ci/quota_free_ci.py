@@ -24,6 +24,8 @@ try:
 except ImportError as exc:
     raise SystemExit("PyYAML is required on the test host (python3-yaml)") from exc
 
+from isolate_network import reserve as reserve_test_network, release as release_test_network
+
 REPO = "DevOps-Solutions-IA/2X1-Burger-Co"
 BRANCH = "integration/preprod-unified-20261122"
 PR_URL = "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/64"
@@ -293,7 +295,15 @@ def workflow_stage(directory: Path, repo: Path, runtime: Path, sha: str, phase: 
                 records.append({"name": name, "exit": 0, "source": "verified-local-artifact"})
             elif action.startswith("actions/upload-artifact@"):
                 opts = step.get("with", {})
-                files = verify_local_path(repo, opts.get("path", ""), sha, runtime,
+                declared = opts.get("path", "")
+                evidence_redirects = {
+                    ("e2e", ".engineering/evidence/phase-2-3/runs"):
+                        str(directory / "e2e-evidence"),
+                    ("recovery", ".engineering/evidence/phase-2-4/runs"):
+                        str(directory / "recovery-evidence"),
+                }
+                local_path = evidence_redirects.get((phase, declared), declared)
+                files = verify_local_path(repo, local_path, sha, runtime,
                                           opts.get("if-no-files-found", "warn") == "error")
                 records.append({"name": name, "exit": 0, "source": "local-retained-evidence",
                                 "count": len(files),
@@ -306,7 +316,24 @@ def workflow_stage(directory: Path, repo: Path, runtime: Path, sha: str, phase: 
         job_env = dict(env)
         for key, value in step.get("env", {}).items():
             job_env[key] = replace_expr(str(value), sha, runtime)
-        records.append(run_command(directory, repo, phase, name, cmd, job_env, i))
+        reserved_steps = {
+            "e2e": "Ephemeral contracts, RBAC, business and UI E2E",
+            "recovery": "Encrypted backup, isolated restore and reconciliation",
+            "canary": "Exact candidate canary, rollback and candidate restoration",
+        }
+        if name == reserved_steps.get(phase):
+            reservation = reserve_test_network(phase, job_env, directory)
+            network_path = directory / f"{phase}-network.json"
+            json_write(network_path, {**reservation, "state": "reserved", "timestamp": utcnow()})
+            try:
+                record = run_command(directory, repo, phase, name, cmd, job_env, i)
+            finally:
+                cleanup = release_test_network(reservation)
+                json_write(network_path, {**reservation, "state": "clean",
+                                          "cleanup": cleanup, "timestamp": utcnow()})
+            records.append(record)
+        else:
+            records.append(run_command(directory, repo, phase, name, cmd, job_env, i))
     return records
 
 

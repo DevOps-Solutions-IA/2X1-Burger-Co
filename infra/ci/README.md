@@ -32,6 +32,22 @@ archivos localmente, y publica únicamente los estados de commit mediante
   pasos de esa etapa se completaron correctamente. Si una fase no se ha
   ejecutado, no se marca aprobada.
 
+## Servidores con Docker y redes saturadas
+
+El comando local **no ejecuta** `docker network prune`, no reinicia Docker
+y no toca las conexiones de otros proyectos. Antes de cada etapa
+E2E, recuperación y canary, `isolate_network.py` reserva con una
+subred /28 libre y verificada de `10.252.64.0/20`, con etiquetas de
+propiedad de Docker Compose. Rechaza cualquier nombre ocupado o
+solapamiento con redes/ rutas conocidas del host. Docker Compose
+utiliza y elimina esa red al concluir la etapa; si quedan contenedores
+conectados el sistema falla cerrado y exige investigación.
+
+Las pruebas completas se realizan contra imágenes del **SHA exacto**.
+Para conservar el árbol de origen limpio, las capturas y archivos de
+E2E/recuperación se redirigen al almacén privado del servidor; el sistema
+comprueba que existan y toma sus hashes antes de aprobar la etapa.
+
 ## Requisitos
 
 Python 3 + PyYAML, Git, GitHub CLI autenticado con `repo`, Node.js 22,
