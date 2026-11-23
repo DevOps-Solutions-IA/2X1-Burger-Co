@@ -361,11 +361,15 @@ jobs:
         # step must keep running on every CI build — removing it would let the
         # unsafe fail-by-accident behavior regress silently.
         run: bash infra/scripts/__tests__/wait-for-postgres.test.sh
+      - name: Install Chromium for quality Web and KDS browser regressions
+        # Real browser tests run in the quality job before ephemeral-e2e starts.
+        # That later job has its own isolated runner and browser installation.
+        run: pnpm exec playwright install --with-deps chromium
       - name: POS adjustment integrity (isolated job-local database)
         run: |
           node --test infra/testing/pos-adjustment-ci.test.mjs infra/testing/pos-adjustment-migration40.test.mjs
           node infra/testing/pos-adjustment-ci.mjs
-          pnpm --dir apps/web exec node --test tests/*.test.mjs
+          KDS_VISUAL_GEOMETRY=true pnpm --dir apps/web exec node --test tests/*.test.mjs
           pnpm --dir apps/api exec tsx --test ../web/src/lib/thermal-receipt.test.ts
       - name: Owner cash closure, receipts, origin and KDS regression suites
         # The POS harness above creates/migrates this disposable database. Resolve
