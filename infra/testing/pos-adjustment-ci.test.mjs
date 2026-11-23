@@ -22,6 +22,12 @@ test('only the exact quality job can derive a separate disposable test database'
   assert.equal(target.hostname, 'localhost');
   assert.equal(target.port, '5432');
   assert.equal(target.pathname, '/pos_global_adjustment_quality_test');
+  // The disposable fixture needs one connection per held/queued transaction
+  // plus an independent observer; never inherit Prisma's 3-slot default pool.
+  assert.equal(target.searchParams.get('schema'), 'public');
+  assert.equal(target.searchParams.get('connection_limit'), '12');
+  assert.equal(target.searchParams.get('pool_timeout'), '30');
+  assert.deepEqual([...target.searchParams.keys()].sort(), ['connection_limit', 'pool_timeout', 'schema']);
   assert.equal(result.pgEnvironment.PGDATABASE, 'inventory_fastfood_system_test');
   assert.equal(result.pgEnvironment.PGHOST, 'localhost');
   assert.equal(result.pgEnvironment.PGPORT, '5432');

@@ -9,12 +9,15 @@ import test from 'node:test';
 import { inspectParity, reviewPolicy } from './owner-parity.guard-fixture.mjs';
 import { inspectReviewedRelease } from './owner-parity.release-approval.mjs';
 import { inspectPhase5AmendedRelease } from './owner-parity.phase5-amendment.mjs';
+import { inspectFinancialAmendedRelease } from './owner-parity.phase5-financial.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
 const approvedRelease = JSON.parse(approvedReleaseBytes.toString('utf8'));
 const phase5AmendmentBytes = readFileSync(new URL('./owner-parity.phase5-amendment-20261123.json', import.meta.url));
 const phase5Amendment = JSON.parse(phase5AmendmentBytes.toString('utf8'));
+const financialAmendmentBytes = readFileSync(new URL('./owner-parity.phase5-financial-20261123.json', import.meta.url));
+const financialAmendment = JSON.parse(financialAmendmentBytes.toString('utf8'));
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
@@ -68,17 +71,19 @@ test('all 176 original owner paths and explicit supplements remain protected by 
   assert.equal(sha256(approvedReleaseBytes), '946f613cf7d68e8d239c186d419f675c03584552faa6423d0cc0bcd7b9d3ef98');
   assert.equal(approvedRelease.sourceCommit, '95753cc844d1b36042b182ab7d3093f294aeb37b');
   assert.equal(sha256(phase5AmendmentBytes), '7c90fb50babbc50d26f35b2d7eb2671047ff2b76a57f0bd0b8e7ee23c9303a90');
-  const result = inspectPhase5AmendedRelease(fixture, approvedRelease, phase5Amendment, readRepository);
+  assert.equal(sha256(financialAmendmentBytes), 'cb3f14335c81500e53e16224884acad8e6a5b3df56f6412b92966d031501f545');
+  const result = inspectFinancialAmendedRelease(fixture, approvedRelease, phase5Amendment, financialAmendment, readRepository);
   assert.deepEqual(result.failures, [], 'Changed code requires individually verified release pins; do not bypass the guard.');
   assert.equal(result.checkedOwner, 176);
   assert.equal(result.releaseApproved, 75);
   assert.equal(result.phase5Approved, 2);
+  assert.equal(result.financeApproved, 2);
   // The orders-service amendment supersedes one of the 75 existing approval
   // pins; CI workflow is newly amended, so owner coverage gains only one slot.
   const superseded = phase5Amendment.changes.filter(item =>
     approvedRelease.changes.some(reviewed => reviewed.path === item.path)).length;
   assert.equal(superseded, 1);
-  assert.equal(result.exact + result.reviewed + result.supplemental + result.releaseApproved + result.phase5Approved - superseded, 176 + supplementCount);
+  assert.equal(result.exact + result.reviewed + result.supplemental + result.releaseApproved + result.phase5Approved + result.financeApproved - superseded, 176 + supplementCount);
 });
 
 test('phase5 two-file amendment fails closed on any later byte change or unrelated owner edit', () => {
@@ -123,6 +128,59 @@ test('phase5 amendment rejects omitted, widened, unreviewed, and incorrectly cha
   const rejected = inspectPhase5AmendedRelease(fixture, approvedRelease, changedDigest, readRepository);
   assert.ok(rejected.failures.some(item =>
     item.path === '.github/workflows/ci.yml' && item.code === 'HASH_MISMATCH'));
+});
+
+test('finance CI exact two-file amendment still rejects later edits, missing sources and unrelated changes', () => {
+  for (const entry of financialAmendment.changes) {
+    const altered = inspectFinancialAmendedRelease(fixture, approvedRelease, phase5Amendment, financialAmendment,
+      path => path === entry.path ? Buffer.from('unreviewed finance CI alteration') : readRepository(path));
+    assert.ok(altered.failures.some(item => item.path === entry.path && item.code === 'HASH_MISMATCH'), entry.path);
+    assert.equal(altered.financeApproved, 1);
+    const missing = inspectFinancialAmendedRelease(fixture, approvedRelease, phase5Amendment, financialAmendment,
+      path => {
+        if (path === entry.path) throw new Error('simulated missing protected file');
+        return readRepository(path);
+      });
+    assert.ok(missing.failures.some(item =>
+      item.path === entry.path && item.code === 'MISSING_OR_UNREADABLE'));
+  }
+  const unrelated = inspectFinancialAmendedRelease(fixture, approvedRelease, phase5Amendment, financialAmendment,
+    path => path === 'apps/web/src/app/(app)/pos/page.tsx'
+      ? Buffer.from('unapproved POS finance change') : readRepository(path));
+  assert.equal(unrelated.financeApproved, 2);
+  assert.ok(unrelated.failures.some(item =>
+    item.path === 'apps/web/src/app/(app)/pos/page.tsx' && item.code === 'HASH_MISMATCH'));
+});
+
+test('finance CI amendment rejects broad, duplicate, unreviewed and incorrectly chained authorization', () => {
+  const mutations = [
+    item => { item.changes.pop(); },
+    item => { item.changes[1] = item.changes[0]; },
+    item => { item.changes[0].path = 'infra/testing/**'; },
+    item => { item.changes[1].path = 'apps/api/src/modules/orders/orders.service.ts'; },
+    item => { item.changes[0].previousSha256 = '0'.repeat(64); },
+    item => { item.changes[1].approvedSha256 = item.changes[1].previousSha256; },
+    item => { item.changes[0].classification = 'ANY_CHANGE'; },
+    item => { item.changes[0].evidence = ['POS_252_PASS']; },
+    item => { item.changes[1].evidence.push('UNVERIFIED'); },
+    item => { item.changes[0].reason = 'approved'; },
+    item => { item.sourceCommit = '0'.repeat(40); },
+    item => { item.parentApprovalSha256 = '0'.repeat(64); },
+    item => { item.approvalId = 'anything'; },
+    item => { item.changes[0].extra = true; },
+  ];
+  for (const mutate of mutations) {
+    const attempt = structuredClone(financialAmendment);
+    mutate(attempt);
+    assert.throws(() =>
+      inspectFinancialAmendedRelease(fixture, approvedRelease, phase5Amendment, attempt, readRepository),
+      /OWNER_FINANCIAL_AMENDMENT_INVALID/);
+  }
+  const digestWrong = structuredClone(financialAmendment);
+  digestWrong.changes[1].approvedSha256 = '0'.repeat(64);
+  const result = inspectFinancialAmendedRelease(fixture, approvedRelease, phase5Amendment, digestWrong, readRepository);
+  assert.ok(result.failures.some(item =>
+    item.path === 'infra/testing/pos-adjustment-ci.test.mjs' && item.code === 'HASH_MISMATCH'));
 });
 
 test('interface exceptions are limited to explicitly reviewed cash, KDS and delivery boundaries', () => {

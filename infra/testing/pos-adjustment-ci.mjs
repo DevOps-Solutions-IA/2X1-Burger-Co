@@ -16,6 +16,13 @@ export function qualityDatabaseTarget(env) {
       url.username !== 'postgres' || !url.password || url.hash || url.search !== '?schema=public') fail();
   const target = new URL(url);
   target.pathname = `/${database}`;
+  // This job-local database deliberately runs three competing transactions
+  // plus an independent pg_stat_activity observer. Prisma's default pool of
+  // three can starve that observer, leaving the row-lock holder unreleased
+  // until its 10-second transaction deadline. Reserve enough connections for
+  // the actual concurrency proof; the guarded source/port remain unchanged.
+  target.searchParams.set('connection_limit', '12');
+  target.searchParams.set('pool_timeout', '30');
   return {
     database,
     url: target.href,

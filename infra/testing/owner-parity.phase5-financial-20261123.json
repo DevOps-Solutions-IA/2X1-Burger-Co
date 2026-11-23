@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "approvalId": "preprod-unified-phase5-financial-20261123-two-file-amendment-v1",
+  "parentApprovalSha256": "7c90fb50babbc50d26f35b2d7eb2671047ff2b76a57f0bd0b8e7ee23c9303a90",
+  "sourceCommit": "41f03f67d34703f94db12b86f69eb76152c75f19",
+  "changes": [
+    {
+      "path": "infra/testing/pos-adjustment-ci.mjs",
+      "classification": "CI_FINANCIAL_ISOLATION",
+      "previousSha256": "bba7f29f3c14446ec31036e904debebaafefbc725afd96f233cfc4620caaebf1",
+      "approvedSha256": "4a8047bd0ba5efb0428f7e2ee51a435673fcd97a1065393bb60cec7ae16a5534",
+      "reason": "Reviewed isolated PostgreSQL financial verification only: reserves twelve job-local database connections for three competing transactions and a separate row-lock observer, preventing a three-slot test pool from blocking the assertion that releases the held transaction. Operational database connection settings and payment logic are unchanged.",
+      "evidence": [
+        "POS_252_PASS",
+        "MIGRATIONS_42_PASS",
+        "OWNER_ISOLATION_11_PASS"
+      ]
+    },
+    {
+      "path": "infra/testing/pos-adjustment-ci.test.mjs",
+      "classification": "FINANCIAL_GUARD_REGRESSION",
+      "previousSha256": "81780f8b3de1d76d9febeebb12d1e48aa43cda53bac61c50ac4c5f2996b421c5",
+      "approvedSha256": "d5a4ba98daa208cedd392f44f1b708e0e75fc32c40fa6d3d9ea2dcb87a269f88",
+      "reason": "Reviewed the exact quality database and connection-pool guard regression: rejects owner, foreign host, non-test database and query injection; asserts the disposable target has twelve connections and a bounded pool wait. All fourteen POS financial suites passed against a fresh fully migrated PostgreSQL 16 database.",
+      "evidence": [
+        "POS_252_PASS",
+        "MIGRATIONS_42_PASS",
+        "OWNER_ISOLATION_11_PASS"
+      ]
+    }
+  ]
+}
