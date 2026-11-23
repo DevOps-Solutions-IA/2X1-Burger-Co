@@ -2041,6 +2041,12 @@ export class OrdersService {
           await this.auditItemPriceOverrides(tx, actor, created.id, priceOverrides);
 
           return created;
+        }, {
+          // The shared PostgreSQL advisory lock serializes numbering across
+          // counter, dine-in and delivery orders. Under parallel traffic the
+          // default 5s interactive-transaction timeout can expire while queued.
+          maxWait: 15_000,
+          timeout: 30_000,
         });
         break;
       } catch (error) {

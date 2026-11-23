@@ -5197,6 +5197,31 @@ describe('Critical business flows', () => {
   });
 
   it('processes Sofia conversational sandbox messages without inventing data or creating operational orders', async () => {
+    // This test suite still seeds the legacy HAMB-2X1 code. The commercial
+    // catalog now resolves the 2x1 offer exclusively through CMB-DOS-POR-UNO.
+    // Repair only this disposable fixture: real SOFIA must never invent a
+    // product, price or stock when that canonical reference is absent.
+    const historicalBurger = await prisma.product.findUniqueOrThrow({
+      where: { code: 'HAMB-2X1' }, include: { recipes: { include: { items: true } } },
+    });
+    const originalRecipe = historicalBurger.recipes.find((recipe) => recipe.isActive);
+    expect(originalRecipe).toBeDefined();
+    await prisma.product.create({
+      data: {
+        code: 'CMB-DOS-POR-UNO', name: 'Hamburguesa 2x1',
+        categoryId: historicalBurger.categoryId, unitId: historicalBurger.unitId,
+        kind: historicalBurger.kind, brand: historicalBurger.brand,
+        salePrice: historicalBurger.salePrice, trackStock: false,
+        recipes: { create: {
+          isActive: true, yieldQuantity: originalRecipe!.yieldQuantity,
+          items: { create: originalRecipe!.items.map((item) => ({
+            ingredientId: item.ingredientId, quantity: item.quantity,
+            wastePercent: item.wastePercent,
+          })) },
+        } },
+      },
+    });
+    await prisma.product.update({ where: { id: historicalBurger.id }, data: { isActive: false } });
     const { accessToken } = await login();
     const soda = await prisma.product.findUniqueOrThrow({ where: { code: 'CC-ORG-400' } });
     const stockBefore = Number(soda.currentStock);

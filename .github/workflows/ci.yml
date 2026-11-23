@@ -250,6 +250,8 @@ jobs:
             --detectOpenHandles
       - name: Phase 5 canonical payment regression
         run: TEST_DATABASE_URL="$DATABASE_URL" pnpm --dir apps/api exec jest src/tests/phase5-order-payment.integration.spec.ts --runInBand --detectOpenHandles
+      - name: Phase 5 cross-channel order sequence under PostgreSQL lock contention
+        run: TEST_DATABASE_URL="$DATABASE_URL" pnpm --dir apps/api exec jest src/modules/orders/orders.consecutive-lock.integration.spec.ts --runInBand --detectOpenHandles
       - name: Critical integration
         run: pnpm --dir apps/api exec jest src/tests/app.critical.spec.ts --runInBand --detectOpenHandles
       - name: Linea C - PR#40 security regression coverage guard
