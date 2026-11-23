@@ -151,6 +151,26 @@ test('POS product titles use commercial names without replacing the original car
   assert.equal(added[0], original);
 });
 
+test('approved catalog stock labels distinguish source gaps from live physical balance', () => {
+  const source = readFileSync(new URL('../src/app/(app)/products/page.tsx', import.meta.url), 'utf8');
+  const ast = ts.createSourceFile('page.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const required = new Set(['approvedCatalogStock', 'approvedStockDisplay']);
+  const declarations = ast.statements.filter(node => ts.isFunctionDeclaration(node)
+    && node.name && required.has(node.name.text)).map(node => node.getText(ast));
+  assert.equal(declarations.length, 2);
+  const js = ts.transpileModule(declarations.join('\n'), { compilerOptions: {
+    target: ts.ScriptTarget.ES2022,
+  }}).outputText;
+  const show = Function('formatNumber', `${js}\nreturn approvedStockDisplay;`)(String);
+  const description = stock => `Catálogo comercial definitivo aprobado 2026-11-22; SKU COM-EXAMPLE-001. Estado inventario del catálogo: ${stock}.`;
+  assert.equal(show({ kind: 'DIRECT_STOCK', currentStock: 4, description: description('recorded (31)') }), '4');
+  assert.equal(show({ kind: 'DIRECT_STOCK', currentStock: 0, description: description('recorded (31)') }), '0');
+  assert.equal(show({ kind: 'DIRECT_STOCK', currentStock: 0, description: description('unassigned') }), 'Por asignar');
+  assert.equal(show({ kind: 'DIRECT_STOCK', currentStock: 2, description: description('unassigned') }), '2');
+  assert.equal(show({ kind: 'PREPARED', currentStock: 0, description: description('recorded (95)') }), '95 (PDF)');
+  assert.equal(show({ kind: 'PREPARED', currentStock: 0, description: description('shared') }), 'Compartido');
+});
+
 test('actual catalog filter retains search/kind/brand/status before ordering', () => {
   const source = readFileSync(new URL('../src/app/(app)/products/page.tsx', import.meta.url), 'utf8');
   const ast = ts.createSourceFile('page.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

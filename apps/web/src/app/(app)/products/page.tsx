@@ -97,6 +97,15 @@ function approvedCatalogStock(product: Product): string | null {
   return { shared: 'Compartido', unassigned: 'Por asignar', not_recorded: 'Sin dato' }[match[1] as 'shared' | 'unassigned' | 'not_recorded'] ?? null;
 }
 
+function approvedStockDisplay(product: Product): string {
+  const reference = approvedCatalogStock(product);
+  if (product.kind === 'PREPARED') return reference ?? 'Por receta';
+  // An unknown/unassigned starting balance is not a verified zero; display its
+  // source state until an audited stock movement provides a real numeric count.
+  if (Number(product.currentStock) === 0 && reference && !reference.endsWith('(PDF)')) return reference;
+  return formatNumber(product.currentStock);
+}
+
 function sanitizeCurrencyInput(value: string) {
   const digits = value.replace(/\D/g, '');
   if (!digits) {
@@ -416,7 +425,7 @@ export default function ProductsPage() {
                       </div>
                       <div className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-center">
                         <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">{product.kind === 'PREPARED' ? 'Catálogo / receta' : 'Stock'}</p>
-                        <p className={`mt-0.5 text-[12px] font-extrabold tabular-nums ${lowStock ? 'text-red-600' : 'text-ink'}`}>{product.kind === 'PREPARED' ? approvedCatalogStock(product) ?? 'Por receta' : formatNumber(product.currentStock)}</p>
+                        <p className={`mt-0.5 text-[12px] font-extrabold tabular-nums ${lowStock ? 'text-red-600' : 'text-ink'}`}>{approvedStockDisplay(product)}</p>
                       </div>
                     </div>
                   </button>

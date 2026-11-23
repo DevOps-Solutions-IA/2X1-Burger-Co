@@ -7,6 +7,7 @@ on:
       - 'infra/catalogo/**'
       - 'infra/testing/approved-catalog-phase2.test.mjs'
       - 'infra/testing/approved-commercial-catalog.test.mjs'
+      - 'apps/web/src/app/(app)/products/page.tsx'
       - 'apps/web/src/lib/catalog-product-order.ts'
       - 'apps/web/tests/catalog-product-order.test.mjs'
       - '.github/workflows/approved-commercial-catalog.yml'
