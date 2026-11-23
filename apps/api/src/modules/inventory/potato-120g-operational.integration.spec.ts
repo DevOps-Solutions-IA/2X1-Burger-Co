@@ -5,7 +5,7 @@ import { closeTestApp, createTestApp } from '../../tests/helpers/test-app';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DomainAvailabilityAdapter } from './product-availability.adapter';
 
-describe('Papas a la francesa: 120 g por porción individual, no combo',()=>{
+describe('Papas a la francesa: 1 porción por venta (equivalente a 120 g), no combo',()=>{
   let app:INestApplication|undefined;
   let db:PrismaService;
   let token:string;
@@ -17,7 +17,7 @@ describe('Papas a la francesa: 120 g por porción individual, no combo',()=>{
     const url=new URL(process.env.DATABASE_URL??'http://invalid');
     if(process.env.POTATO_120G_TEST_CLONE!=='true' ||
       url.protocol!=='postgresql:' || url.hostname!=='127.0.0.1' ||
-      url.pathname!=='/inventory_potato_120g_rehearsal_test' || !url.port)
+      url.pathname!=='/inventory_potato_portion_rehearsal_test' || !url.port)
       throw Error('POTATO_TEST_ISOLATED_CLONE_ONLY');
     ({app,prisma:db}=await createTestApp());
     const role=await db.role.findUniqueOrThrow({where:{name:'admin'}});
@@ -35,7 +35,7 @@ describe('Papas a la francesa: 120 g por porción individual, no combo',()=>{
   },45000);
   afterAll(async()=>{await closeTestApp(app);},30000);
 
-  it('has exactly one approved individual prepared potato product and one 120g gram recipe, not bundle',async()=>{
+  it('has exactly one approved individual prepared potato product and one unit-based recipe, not bundle',async()=>{
     const product=await db.product.findUniqueOrThrow({where:{code:'ACO-PORCION-DE-PAPAS-A-LA-FRANCESA-011'}});
     expect(product.kind).toBe('PREPARED');
     expect(product.requiresBundle).toBe(false);
@@ -45,16 +45,16 @@ describe('Papas a la francesa: 120 g por porción individual, no combo',()=>{
     expect(recipe.isActive).toBe(true);
     expect(recipe.yieldQuantity.toNumber()).toBe(1);
     expect(recipe.items).toHaveLength(1);
-    expect(recipe.items[0]!.quantity.toNumber()).toBe(120);
+    expect(recipe.items[0]!.quantity.toNumber()).toBe(1);
     expect(recipe.items[0]!.wastePercent.toNumber()).toBe(0);
-    expect(recipe.items[0]!.ingredient.code).toBe('INS-PAPA-FRANCESA-G');
-    expect(recipe.items[0]!.ingredient.unit.code).toBe('gram');
+    expect(recipe.items[0]!.ingredient.code).toBe('INS-PAPA-FRANCESA-PORCION');
+    expect(recipe.items[0]!.ingredient.unit.code).toBe('unit');
     expect(recipe.items[0]!.ingredient.currentStock.toNumber()).toBe(0);
     expect(await db.productBundleVersion.count({where:{productId:product.id,isActive:true}})).toBe(0);
     expect(await db.ingredient.count()).toBe(7);
     expect(await db.ingredient.count({where:{code:'INS-PAPAS-GRAMO'}})).toBe(0);
   });
-  it('prevents sales with 0 g instead of inventing stock',async()=>{
+  it('prevents sales with 0 portions instead of inventing stock',async()=>{
     const product=await db.product.findUniqueOrThrow({where:{code:'ACO-PORCION-DE-PAPAS-A-LA-FRANCESA-011'}});
     const available=await app!.get(DomainAvailabilityAdapter).check({productId:product.id,quantity:1});
     expect(available.available).toBe(false);
@@ -64,11 +64,11 @@ describe('Papas a la francesa: 120 g por porción individual, no combo',()=>{
     expect([400,409]).toContain(invalid.status);
     expect(await Promise.all([db.sale.count(),db.inventoryMovement.count()])).toEqual(prev);
   });
-  it('after synthetic stock count, selling 2 portions consumes exactly 240 g and rollback restores it once',async()=>{
+  it('after synthetic stock count, selling 2 portions consumes exactly 2 units and rollback restores it once',async()=>{
     const product=await db.product.findUniqueOrThrow({where:{code:'ACO-PORCION-DE-PAPAS-A-LA-FRANCESA-011'}});
-    const potato=await db.ingredient.findUniqueOrThrow({where:{code:'INS-PAPA-FRANCESA-G'}});
+    const potato=await db.ingredient.findUniqueOrThrow({where:{code:'INS-PAPA-FRANCESA-PORCION'}});
     const adjustment=await post('/inventory/adjustments',{
-      ingredientId:potato.id,quantity:600,reason:'TEST_ONLY_SYNTHETIC_600G_POTATO_REPLENISHMENT',
+      ingredientId:potato.id,quantity:15,reason:'TEST_ONLY_SYNTHETIC_15_POTATO_PORTIONS',
       movementType:'ADJUSTMENT',
     });
     expect(adjustment.status).toBe(201);
@@ -78,22 +78,22 @@ describe('Papas a la francesa: 120 g por porción individual, no combo',()=>{
       items:[{productId:product.id,quantity:2}],
       payments:[{paymentMethodId:pay,amount:product.salePrice.toNumber()*2}]});
     expect(sale.status).toBe(201);
-    expect((await db.ingredient.findUniqueOrThrow({where:{id:potato.id}})).currentStock.toNumber()).toBe(360);
+    expect((await db.ingredient.findUniqueOrThrow({where:{id:potato.id}})).currentStock.toNumber()).toBe(13);
     const debits=await db.saleInventoryDebit.findMany({where:{saleId:sale.body.id}});
     expect(debits).toHaveLength(1);
     expect(debits[0]!.ingredientId).toBe(potato.id);
-    expect(debits[0]!.quantity.toNumber()).toBe(240);
+    expect(debits[0]!.quantity.toNumber()).toBe(2);
     const reverted=await post('/sales/'+sale.body.id+'/convert-to-order',{
-      type:'COUNTER',reason:'Synthetic potato 120g inventory rollback',
+      type:'COUNTER',reason:'Synthetic potato portions inventory rollback',
     });
     expect(reverted.status).toBe(201);
-    expect((await db.ingredient.findUniqueOrThrow({where:{id:potato.id}})).currentStock.toNumber()).toBe(600);
+    expect((await db.ingredient.findUniqueOrThrow({where:{id:potato.id}})).currentStock.toNumber()).toBe(15);
     expect(await db.saleInventoryReversal.count({where:{debit:{saleId:sale.body.id}}})).toBe(1);
     const duplicate=await post('/sales/'+sale.body.id+'/convert-to-order',{
       type:'COUNTER',reason:'Do not reverse twice',
     });
     expect([400,409]).toContain(duplicate.status);
-    console.log('POTATO_120G_EXACT_DEBIT_AND_ROLLBACK_PASS');
+    console.log('POTATO_UNIT_PORTION_EXACT_DEBIT_AND_ROLLBACK_PASS');
   },60000);
   it('does not offer archived/direct duplicate potatoes as sellable bundle components',async()=>{
     const all=await get('/products');

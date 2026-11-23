@@ -40,8 +40,8 @@ try {
     if(record.sku==='ACO-PORCION-DE-PAPAS-A-LA-FRANCESA-011'){
       const row=recipe[0];
       if(!row || row.yieldQuantity.toNumber()!==1 || row.items.length!==1 ||
-         row.items[0]?.quantity.toNumber()!==120 ||
-         row.items[0]?.ingredient.code!=='INS-PAPA-FRANCESA-G' ||
+         row.items[0]?.quantity.toNumber()!==1 ||
+         row.items[0]?.ingredient.code!=='INS-PAPA-FRANCESA-PORCION' ||
          row.items[0]?.wastePercent.toNumber()!==0)
         mismatch.push('POTATO_120G_RECIPE_INVALID');
     }
@@ -59,10 +59,10 @@ try {
   const extraActive=await db.product.count({where:{code:{notIn:manifest.products.map(x=>x.sku)},isActive:true}});
   if(url.pathname==='/inventory_local_kds_clean_test'){
     if(ingredients!==7) mismatch.push('POTATO_ONE_CANONICAL_INGREDIENT_MISSING');
-    const potato=await db.ingredient.findUnique({where:{code:'INS-PAPA-FRANCESA-G'},include:{unit:true}});
-    if(!potato || !potato.isActive || potato.unit.code!=='gram' ||
+    const potato=await db.ingredient.findUnique({where:{code:'INS-PAPA-FRANCESA-PORCION'},include:{unit:true}});
+    if(!potato || !potato.isActive || potato.unit.code!=='unit' ||
        potato.currentStock.lessThan(0))
-      mismatch.push('POTATO_GRAMS_STOCK_NEEDS_PHYSICAL_COUNT_OR_INVALID');
+      mismatch.push('POTATO_PORTIONS_STOCK_NEEDS_PHYSICAL_COUNT_OR_INVALID');
   }
   if(url.pathname==='/inventory_local_kds_clean_test' && legacy!==14) mismatch.push('REFERENCED_LEGACY_PRODUCTS_DRIFT');
   if(active!==68 || extraActive!==0) mismatch.push('UNEXPECTED_SELLABLE_ROWS');

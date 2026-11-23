@@ -101,8 +101,8 @@ export function BundleEditor({
       </div>
       <p className="mt-2 text-sm text-stone-600">
         Solo productos comerciales de stock directo activos, como una botella de gaseosa.
-        Las papas a la francesa son un producto preparado individual: su receta descuenta
-        120 gramos del insumo de papa, no un acompañamiento directo ni un producto duplicado.
+        Las papas a la francesa son un producto preparado individual de 120 g por porción:
+        cada venta descuenta 1 unidad del inventario de porciones, no gramos ni otro producto.
       </p>
       {requiresBundle && !activeBundle.data ? (
         <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">

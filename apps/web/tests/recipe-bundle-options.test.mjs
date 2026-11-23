@@ -45,5 +45,5 @@ test('editor rejects saved obsolete components instead of silently replacing qua
   assert.match(editor,/uniqueActiveBundleProducts\(catalog.data \?\? \[\]\)/);
   assert.match(editor,/directProducts\.some\(\(p\) => p\.id === row\.productId\)/);
   assert.match(editor,/Componente antiguo o inactivo — requiere reemplazo/);
-  assert.match(editor,/120 gramos del insumo de papa/);
+  assert.match(editor,/cada venta descuenta 1 unidad del inventario de porciones/);
 });
