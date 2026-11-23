@@ -97,9 +97,17 @@ if [[ ! -f "$INITIALIZED_FILE" ]]; then
   CANARY_DB_PORT="$(read_env_value CANARY_POSTGRES_PORT)"
   CANARY_ADMIN_EMAIL="$(read_env_value CANARY_ADMIN_EMAIL)"
   CANARY_ADMIN_PASSWORD="$(read_env_value CANARY_ADMIN_PASSWORD)"
-  DATABASE_URL="postgresql://$CANARY_DB_USER:$CANARY_DB_PASSWORD@127.0.0.1:$CANARY_DB_PORT/$CANARY_DB?schema=public" \
-  ADMIN_EMAIL="$CANARY_ADMIN_EMAIL" ADMIN_PASSWORD="$CANARY_ADMIN_PASSWORD" \
-    pnpm --dir "$ROOT_DIR/apps/api" exec tsx "$ROOT_DIR/prisma/seed.ts"
+  RECORD_COMMIT="$(read_field .manifest.gitCommit)"
+  CURRENT_COMMIT="$(git -C "$ROOT_DIR" rev-parse HEAD)"
+  if [[ "$RECORD_COMMIT" == "$CURRENT_COMMIT" ]]; then
+    # Only the candidate's own schema may use the checkout seed/client.
+    DATABASE_URL="postgresql://$CANARY_DB_USER:$CANARY_DB_PASSWORD@127.0.0.1:$CANARY_DB_PORT/$CANARY_DB?schema=public" \
+    ADMIN_EMAIL="$CANARY_ADMIN_EMAIL" ADMIN_PASSWORD="$CANARY_ADMIN_PASSWORD" \
+      pnpm --dir "$ROOT_DIR/apps/api" exec tsx "$ROOT_DIR/prisma/seed.ts"
+  else
+    # Historic rollback baselines must use their own schema, not today's seed.
+    "$ROOT_DIR/infra/release/seed-canary-compatible.sh" "$ARTIFACT_RECORD" "$ENV_FILE"
+  fi
   : >"$INITIALIZED_FILE"
   chmod 600 "$INITIALIZED_FILE"
 fi

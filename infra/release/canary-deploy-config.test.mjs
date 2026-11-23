@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -70,12 +70,61 @@ test('canary deployment waits for bounded service health before smoke', () => {
 test('rollback canary rebuilds the exact forward-compatible bridge source', () => {
   const status = JSON.parse(readFileSync('.engineering/sofia-production/master-status.json', 'utf8'));
   const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
-  const forwardCompatibleBridge = '4156efdf27097463aacd6b5a73c3e103404c849c';
+  const forwardCompatibleBridge = '34babf150c860883a476af9e6015648ee892ff77';
 
   assert.match(status.productionSha, /^[a-f0-9]{40}$/);
   assert.ok(
-    workflow.includes(`build-artifacts.sh ${forwardCompatibleBridge}`),
-    'rollback baseline must match the reviewed forward-compatible bridge SHA',
+    workflow.includes(`BASELINE_SHA=${forwardCompatibleBridge}`) &&
+    workflow.includes('build-artifacts.sh "$BASELINE_SHA"'),
+    'rollback baseline must match the audited migration-compatible artifact SHA',
   );
+  assert.ok(workflow.includes('git diff --exit-code "$BASELINE_SHA" "${GITHUB_SHA}" -- prisma/schema.prisma prisma/migrations'),
+    'rollback baseline must fail closed on any changed schema or migration');
+  const schema = spawnSync('git', ['diff', '--exit-code', forwardCompatibleBridge, 'HEAD', '--',
+    'prisma/schema.prisma', 'prisma/migrations'], { encoding: 'utf8' });
+  assert.equal(schema.status, 0, 'rollback baseline must have the same full migration history as the candidate');
   assert.notEqual(forwardCompatibleBridge, status.productionSha);
+});
+
+test('historical canary seeding refuses invalid artifact commits without opening a network', () => {
+  const temp = mkdtempSync(path.join(tmpdir(), 'inventory-canary-invalid-sha-'));
+  try {
+    const record = path.join(temp, 'record.json');
+    const environment = path.join(temp, 'canary.env');
+    writeFileSync(record, JSON.stringify({ manifest: { gitCommit: 'INVALID-COMMIT' } }));
+    writeFileSync(environment, 'CANARY_POSTGRES_DB=inventory_canary_test\n', { mode: 0o600 });
+    const result = spawnSync('bash', ['infra/release/seed-canary-compatible.sh', record, environment],
+      { cwd: process.cwd(), encoding: 'utf8' });
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /Invalid canary artifact commit/);
+  } finally { rmSync(temp, { recursive: true, force: true }); }
+});
+
+test('historical canary seeding rejects operational databases before migration or SQL', () => {
+  const temp = mkdtempSync(path.join(tmpdir(), 'inventory-canary-operation-guard-'));
+  try {
+    const record = path.join(temp, 'record.json');
+    const environment = path.join(temp, 'canary.env');
+    writeFileSync(record, JSON.stringify({ manifest: {
+      gitCommit: '4156efdf27097463aacd6b5a73c3e103404c849c',
+    } }));
+    writeFileSync(environment, 'CANARY_POSTGRES_DB=inventory_production\n', { mode: 0o600 });
+    const result = spawnSync('bash', ['infra/release/seed-canary-compatible.sh', record, environment],
+      { cwd: process.cwd(), encoding: 'utf8' });
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /Refusing to seed a non-test database/);
+  } finally { rmSync(temp, { recursive: true, force: true }); }
+});
+
+test('canary historical baseline seeds only from its exact source commit and image client', () => {
+  const deploy = readFileSync('infra/release/canary-deploy.sh', 'utf8');
+  const historical = readFileSync('infra/release/seed-canary-compatible.sh', 'utf8');
+  assert.match(deploy, /if \[\[ "\$RECORD_COMMIT" == "\$CURRENT_COMMIT" \]\]; then/);
+  assert.match(deploy, /seed-canary-compatible\.sh" "\$ARTIFACT_RECORD" "\$ENV_FILE"/);
+  assert.match(historical, /git -C "\$ROOT_DIR" show "\$COMMIT:prisma\/\$file"/);
+  assert.match(historical, /--external:@prisma\/client --external:bcryptjs/);
+  assert.match(historical, /--no-deps/);
+  assert.match(historical, /historical-seed\.cjs:ro/);
+  assert.match(historical, /SEED_ALLOW_LIVE_DATABASE=false/);
+  assert.doesNotMatch(historical, /SEED_ALLOW_LIVE_DATABASE=true|docker network prune/);
 });

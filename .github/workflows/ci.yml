@@ -591,7 +591,11 @@ jobs:
           trap cleanup EXIT
           RELEASE_REPRODUCIBILITY_SECRET="$(openssl rand -hex 32)"
           export RELEASE_REPRODUCIBILITY_SECRET
-          BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh 4156efdf27097463aacd6b5a73c3e103404c849c)"
+          # A code-only rollback must retain its exact migration history; never
+          # point the prior binary at a database with incompatible migrations.
+          BASELINE_SHA=34babf150c860883a476af9e6015648ee892ff77
+          git diff --exit-code "$BASELINE_SHA" "${GITHUB_SHA}" -- prisma/schema.prisma prisma/migrations
+          BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh "$BASELINE_SHA")"
           BASELINE_RECORD="${BASELINE_OUTPUT##*$'\n'}"
           test -f "$BASELINE_RECORD"
           CANDIDATE_RECORD="$(find "${{ runner.temp }}/release-artifacts" -name artifact-record.json -type f -print -quit)"

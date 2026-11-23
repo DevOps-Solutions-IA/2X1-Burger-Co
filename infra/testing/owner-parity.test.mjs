@@ -13,6 +13,7 @@ import { inspectFinancialAmendedRelease } from './owner-parity.phase5-financial.
 import { inspectConversionFixtureAmendedRelease } from './owner-parity.phase5-owner-cash.mjs';
 import { inspectCiBrowserAmendedRelease } from './owner-parity.phase5-browser.mjs';
 import { inspectCiRunnerAmendedRelease } from './owner-parity.phase5-runner.mjs';
+import { inspectPhase6E2eRelease, validatePhase6E2eAmendment } from './owner-parity.phase6-e2e.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -27,6 +28,8 @@ const browserAmendmentBytes = readFileSync(new URL('./owner-parity.phase5-browse
 const browserAmendment = JSON.parse(browserAmendmentBytes.toString('utf8'));
 const runnerAmendmentBytes = readFileSync(new URL('./owner-parity.phase5-runner-20261123.json', import.meta.url));
 const runnerAmendment = JSON.parse(runnerAmendmentBytes.toString('utf8'));
+const phase6E2eBytes = readFileSync(new URL('./owner-parity.phase6-e2e-20261123.json', import.meta.url));
+const phase6E2e = JSON.parse(phase6E2eBytes.toString('utf8'));
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
@@ -84,8 +87,10 @@ test('all 176 original owner paths and explicit supplements remain protected by 
   assert.equal(sha256(conversionAmendmentBytes), 'ede41fb54dd09717c426ac565e365d5fb0bd536b9865293540a531e6dbb9bba0');
   assert.equal(sha256(browserAmendmentBytes), 'ed95cb37ebb2806100088931e19fa1dc665058bb6344cc37d8e1ea715af9beb8');
   assert.equal(sha256(runnerAmendmentBytes), '92abd59a08bbb8ec1462ac195fec576be77c795cfc62efbf1903f7a9c249931b');
-  const result = inspectCiRunnerAmendedRelease(
-    fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment, browserAmendment, runnerAmendment, readRepository);
+  assert.equal(sha256(phase6E2eBytes), '5953630df433030bb7898d4ac1dd690064f0a6a9a1a600c73c496259f5d77647');
+  const result = inspectPhase6E2eRelease(
+    fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment, browserAmendment,
+    runnerAmendment, phase6E2e, readRepository);
   assert.deepEqual(result.failures, [], 'Changed code requires individually verified release pins; do not bypass the guard.');
   assert.equal(result.checkedOwner, 176);
   assert.equal(result.releaseApproved, 75);
@@ -95,27 +100,99 @@ test('all 176 original owner paths and explicit supplements remain protected by 
   assert.equal(result.conversionApproved, 1);
   assert.equal(result.browserApproved, 0);
   assert.equal(result.runnerApproved, 1);
+  assert.equal(result.phase6E2eApproved, 1);
+  assert.equal(result.phase6WorkflowApproved, 1);
   // The orders-service amendment supersedes one of the 75 existing approval
   // pins; CI workflow is newly amended, so owner coverage gains only one slot.
   const superseded = phase5Amendment.changes.filter(item =>
     approvedRelease.changes.some(reviewed => reviewed.path === item.path)).length;
   assert.equal(superseded, 1);
-  assert.equal(result.exact + result.reviewed + result.supplemental + result.releaseApproved + result.phase5Approved + result.financeApproved + result.conversionApproved + result.browserApproved + result.runnerApproved - superseded, 176 + supplementCount);
+  // Phase 6 supersedes one release-approved E2E test and one runner workflow
+  // pin, with no change to the number of owner-protected sources.
+  assert.equal(result.exact + result.reviewed + result.supplemental + result.releaseApproved + result.phase5Approved + result.financeApproved + result.conversionApproved + result.browserApproved + result.runnerApproved + result.phase6E2eApproved + result.phase6WorkflowApproved - superseded - 2, 176 + supplementCount);
+});
+
+test('Phase 6 E2E amendment accepts only the audited SHA and rejects a later test edit', () => {
+  const path = 'tests/e2e/ephemeral/kitchen-tv-served.spec.ts';
+  const clean = inspectPhase6E2eRelease(
+    fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment,
+    browserAmendment, runnerAmendment, phase6E2e, readRepository);
+  assert.deepEqual(clean.failures, []);
+  assert.equal(clean.phase6E2eApproved, 1);
+  for (const content of [Buffer.from('unreviewed KDS test'), Buffer.alloc(0)]) {
+    const altered = inspectPhase6E2eRelease(
+      fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment,
+      browserAmendment, runnerAmendment, phase6E2e,
+      filename => filename === path ? content : readRepository(filename));
+    assert.ok(altered.failures.some(entry => entry.path === path && entry.code === 'HASH_MISMATCH'));
+    assert.equal(altered.phase6E2eApproved, 0);
+  }
+  const missing = inspectPhase6E2eRelease(
+    fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment,
+    browserAmendment, runnerAmendment, phase6E2e,
+    filename => { if (filename === path) throw new Error('missing KDS test'); return readRepository(filename); });
+  assert.ok(missing.failures.some(entry => entry.path === path && entry.code === 'MISSING_OR_UNREADABLE'));
+  const workflowPath = '.github/workflows/ci.yml';
+  const badWorkflow = inspectPhase6E2eRelease(
+    fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment,
+    browserAmendment, runnerAmendment, phase6E2e,
+    filename => filename === workflowPath ? Buffer.from('unreviewed rollback baseline') : readRepository(filename));
+  assert.equal(badWorkflow.phase6WorkflowApproved, 0);
+  assert.ok(badWorkflow.failures.some(item => item.path === workflowPath && item.code === 'HASH_MISMATCH'));
+
+  const unrelated = inspectPhase6E2eRelease(
+    fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment,
+    browserAmendment, runnerAmendment, phase6E2e,
+    filename => filename === 'apps/web/src/app/(app)/pos/page.tsx'
+      ? Buffer.from('unapproved commercial POS') : readRepository(filename));
+  assert.ok(unrelated.failures.some(entry => entry.code === 'HASH_MISMATCH'));
+});
+
+test('Phase 6 E2E exact approval rejects malformed, broadened and forged evidence', () => {
+  const alterations = [
+    item => { item.changes = []; },
+    item => { item.changes.push(item.changes[0]); },
+    item => { item.changes[0].path = 'tests/e2e/**'; },
+    item => { item.changes[0].classification = 'UNRESTRICTED'; },
+    item => { item.changes[0].previousSha256 = '0'.repeat(64); },
+    item => { item.changes[0].approvedSha256 = item.changes[0].previousSha256; },
+    item => { item.changes[0].reason = 'auto-approved'; },
+    item => { item.changes[0].evidence = []; },
+    item => { item.changes[0].evidence.push('DISABLE_PRIVACY_CHECKS'); },
+    item => { item.sourceCommit = '0'.repeat(40); },
+    item => { item.parentApprovalSha256 = '0'.repeat(64); },
+    item => { item.approvalId = 'blanket'; },
+    item => { item.changes[0].unreviewed = true; },
+  ];
+  const forgedDigest = structuredClone(phase6E2e);
+  forgedDigest.changes[1].approvedSha256 = '0'.repeat(64);
+  const forging = inspectPhase6E2eRelease(
+    fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment, browserAmendment,
+    runnerAmendment, forgedDigest, readRepository);
+  assert.equal(forging.phase6E2eApproved, 0);
+  assert.ok(forging.failures.some(item => item.path === 'tests/e2e/ephemeral/kitchen-tv-served.spec.ts' &&
+    item.code === 'HASH_MISMATCH'));
+  for (const change of alterations) {
+    const attempt = structuredClone(phase6E2e);
+    change(attempt);
+    assert.throws(() => validatePhase6E2eAmendment(attempt), /OWNER_PHASE6_E2E_AMENDMENT_INVALID/);
+  }
 });
 
 test('phase5 two-file amendments and latest browser pin fail closed on any unreviewed byte change', () => {
   for (const entry of phase5Amendment.changes) {
     const read = path => path === entry.path ? Buffer.from('unreviewed post-phase5 bytes') : readRepository(path);
-    const result = inspectCiRunnerAmendedRelease(
-      fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment, browserAmendment, runnerAmendment, read);
+    const result = inspectPhase6E2eRelease(
+      fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment, browserAmendment, runnerAmendment, phase6E2e, read);
     assert.ok(result.failures.some(item => item.path === entry.path && item.code === 'HASH_MISMATCH'), entry.path);
     assert.equal(result.phase5Approved, entry.path === '.github/workflows/ci.yml' ? 1 : 0);
     assert.equal(result.browserApproved, 0);
     assert.equal(result.runnerApproved, entry.path === '.github/workflows/ci.yml' ? 0 : 1);
+    assert.equal(result.phase6WorkflowApproved, entry.path === '.github/workflows/ci.yml' ? 0 : 1);
   }
   const unrelatedPath = 'apps/web/src/app/(app)/pos/page.tsx';
-  const unrelated = inspectCiRunnerAmendedRelease(
-    fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment, browserAmendment, runnerAmendment,
+  const unrelated = inspectPhase6E2eRelease(
+    fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment, browserAmendment, runnerAmendment, phase6E2e,
     path => path === unrelatedPath ? Buffer.from('unreviewed POS change') : readRepository(path));
   assert.ok(unrelated.failures.some(item => item.path === unrelatedPath && item.code === 'HASH_MISMATCH'));
   assert.equal(unrelated.browserApproved, 0);
@@ -262,8 +339,9 @@ test('owner sale-conversion fixture approval rejects fake hashes, wider scope an
 });
 
 test('quality runner compatibility amendment approves only the exact reviewed CI workflow bytes', () => {
-  const reviewed = inspectCiRunnerAmendedRelease(
-    fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment, browserAmendment, runnerAmendment, readRepository);
+  const reviewed = inspectPhase6E2eRelease(
+    fixture, approvedRelease, phase5Amendment, financialAmendment, conversionAmendment, browserAmendment,
+    runnerAmendment, phase6E2e, readRepository);
   assert.deepEqual(reviewed.failures, []);
   assert.equal(reviewed.browserApproved, 0);
   assert.equal(reviewed.runnerApproved, 1);

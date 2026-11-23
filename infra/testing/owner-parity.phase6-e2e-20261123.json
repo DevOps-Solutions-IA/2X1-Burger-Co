@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "approvalId": "preprod-unified-phase6-e2e-kds-native-audio-20261123-v1",
+  "parentApprovalSha256": "92abd59a08bbb8ec1462ac195fec576be77c795cfc62efbf1903f7a9c249931b",
+  "sourceCommit": "79d59ee358dfccd1f786d9100ea779f96a4b7155",
+  "changes": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "classification": "SCHEMA_COMPATIBLE_ROLLBACK_BASELINE",
+      "previousSha256": "89d89ca655597a55f3b61fd4483a52014728984da18538c3fe877392115ee1df",
+      "approvedSha256": "1f43ae8e669786e11c83ec6b2473c9a4d7796db744a9235b42cfa6a6cb777836",
+      "reason": "Replace the demonstrated migration-incompatible historical rollback baseline with a prior preproduction source whose schema and complete migration directory are byte-identical to the candidate. Preserve the full rollback smoke, artifact digest verification, fail-closed health checks, no database downgrade, and enforce git diff equality before every baseline build.",
+      "evidence": [
+        "ORIGINAL_CANARY_MIGRATION_HISTORY_INCOMPATIBLE",
+        "BASELINE_34BABF_MIGRATION_IDENTICAL",
+        "ROLLBACK_DB_GUARD_UNCHANGED",
+        "CANARY_TESTS_6_PASS"
+      ]
+    },
+    {
+      "path": "tests/e2e/ephemeral/kitchen-tv-served.spec.ts",
+      "classification": "KDS_E2E_CONTRACT_AND_NATIVE_AUDIO",
+      "previousSha256": "90a357639f0b3be375156194c41856798c545d6182a7fb17aecff5e0ae1cd849",
+      "approvedSha256": "f65fc271698bfb98a59222bba4c8678b0e3b5517436d1fc950f130765be250cc",
+      "reason": "Correct the reproduced server E2E contract expectations for the sanitized kitchen identity, category slug required to filter drinks, Spanish delivery status, 720p readability and native MP3 buffer playback, without removing checks for contacts, monetary information, FIFO order, viewport clipping, audio concurrency, or financial side effects.",
+      "evidence": [
+        "SERVER_E2E_33_PASS_17_FAILURES_REPRODUCED",
+        "KDS_API_PROJECTION_AND_PII_REVIEWED",
+        "NATIVE_AUDIO_BUFFER_AND_OSCILLATOR_PROBE_REVIEWED",
+        "E2E_TYPECHECK_AND_LINT_PASS"
+      ]
+    }
+  ]
+}
