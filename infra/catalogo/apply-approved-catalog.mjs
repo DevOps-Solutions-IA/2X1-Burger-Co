@@ -3,7 +3,6 @@
  * LOCAL DEVELOPMENT only. Never production. Historical product rows are archived,
  * never deleted or reassigned to a different SKU. This script is intentionally NOT a seed.
  */
-import { PrismaClient, Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { readFileSync, lstatSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -42,6 +41,10 @@ if (manifest.products.length !== 96 || source.products.length !== 96
     || p.priceCop !== source.products[i].priceCop || p.category !== source.products[i].category
     || p.status !== source.products[i].status || JSON.stringify(p.commercialStock) !== JSON.stringify(source.products[i].stock))
   || new Set(manifest.products.map(p=>p.sku)).size !== 96) throw Error('PHASE2_CATALOG_MANIFEST_INTEGRITY');
+// Check database isolation and owner authorization before loading Prisma.
+// This safety check also works on fresh CI runners with no generated Prisma client.
+const prismaModule = await import('@prisma/client');
+const { PrismaClient, Prisma } = prismaModule.default ?? prismaModule;
 const prisma = new PrismaClient();
 const codeSet = manifest.products.map(p=>p.sku);
 const stockNumber = p => p.kind === 'DIRECT_STOCK' && p.commercialStock.state === 'recorded'

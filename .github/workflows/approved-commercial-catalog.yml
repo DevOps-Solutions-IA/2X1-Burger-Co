@@ -29,6 +29,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: PRISMA_GENERATE_SKIP_AUTOINSTALL=1 pnpm exec prisma generate --schema prisma/schema.prisma
       - name: Deterministic 96-SKU mapping
         run: node infra/catalogo/generate-approved-sku-manifest.mjs --check
       - name: Owner catalog provenance, exclusiones and isolation
