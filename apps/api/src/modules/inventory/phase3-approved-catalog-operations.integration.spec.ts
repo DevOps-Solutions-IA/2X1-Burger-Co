@@ -77,7 +77,7 @@ describe('Fase 3: POS caja cocina e inventario con 96 SKU comerciales',()=>{
     expect(all.body).toHaveLength(103);
     expect(approved.some(x=>ownerExcluded.has(x.code))).toBe(false);
     expect(await db.product.count({where:{code:{notIn:manifest.products.map(x=>x.sku)},isActive:true}})).toBe(0);
-    expect(await db.ingredient.count()).toBe(6);
+    expect(await db.ingredient.count()).toBe(7);
     const activeNamesFromDb=(await db.product.findMany({where:{isActive:true},select:{name:true}})).map(p=>normalized(p.name));
     expect(new Set(activeNamesFromDb).size).toBe(68);
   },30000);
@@ -190,7 +190,7 @@ describe('Fase 3: POS caja cocina e inventario con 96 SKU comerciales',()=>{
       expect(response.status).toBe(200);
     }
     expect(await db.product.count({where:{isActive:true}})).toBe(68);
-    expect(await db.ingredient.count()).toBe(6);
+    expect(await db.ingredient.count()).toBe(7);
     const activeNamesFromDb=(await db.product.findMany({where:{isActive:true},select:{name:true}})).map(p=>normalized(p.name));
     expect(new Set(activeNamesFromDb).size).toBe(68);
     console.log('PHASE3_COMMERCIAL_OPERATIONS_REPORTING_PASS');

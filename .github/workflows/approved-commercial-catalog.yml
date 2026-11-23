@@ -11,6 +11,9 @@ on:
       - 'apps/web/src/app/(app)/products/page.tsx'
       - 'apps/web/src/lib/catalog-product-order.ts'
       - 'apps/web/tests/catalog-product-order.test.mjs'
+      - 'apps/web/tests/recipe-bundle-options.test.mjs'
+      - 'apps/web/src/lib/recipe-bundle-options.ts'
+      - 'apps/web/src/app/(app)/recipes/bundle-editor.tsx'
       - '.github/workflows/approved-commercial-catalog.yml'
   workflow_dispatch:
 
@@ -37,4 +40,4 @@ jobs:
       - name: Owner catalog provenance, exclusiones and isolation
         run: node --test infra/testing/approved-commercial-catalog.test.mjs infra/testing/approved-catalog-phase2.test.mjs infra/testing/product-dedup-guard.test.mjs
       - name: Display names preserve owner-approved catalog
-        run: pnpm --dir apps/web exec node --test tests/catalog-product-order.test.mjs
+        run: pnpm --dir apps/web exec node --test tests/catalog-product-order.test.mjs tests/recipe-bundle-options.test.mjs

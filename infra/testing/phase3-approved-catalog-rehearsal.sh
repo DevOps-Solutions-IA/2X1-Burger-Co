@@ -21,7 +21,7 @@ cleanup() {
 trap cleanup EXIT
 echo 'PHASE3_SOURCE_READ_ONLY_SNAPSHOT'
 source_state="$(docker exec "$source_container" sh -lc 'psql -U "$POSTGRES_USER" -d inventory_local_kds_clean_test -Atc "SELECT (SELECT count(*) FROM products), (SELECT count(*) FROM ingredients), (SELECT count(*) FROM products WHERE \"isActive\");"')"
-[[ "$source_state" == '103|6|68' ]] || {
+[[ "$source_state" == '103|7|68' ]] || {
   echo 'REFUSE_UNEXPECTED_APPROVED_CATALOG_BASELINE'; exit 2;
 }
 docker exec "$source_container" sh -lc \

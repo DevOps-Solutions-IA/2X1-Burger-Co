@@ -12,12 +12,13 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
 import { apiFetchNullableRecipe } from '@/lib/api-response';
+import { uniqueActiveBundleProducts } from '@/lib/recipe-bundle-options';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { isRecipeDecimal } from './recipe-form';
 
 type BundleRow = { productId: string; quantity: string };
 type CatalogProduct = {
-  id: string; code: string; name: string; kind: 'PREPARED' | 'DIRECT_STOCK';
+  id: string; code: string; name: string; kind: 'PREPARED' | 'DIRECT_STOCK'; isActive: boolean; trackStock: boolean;
   unit?: { name: string; abbreviation: string };
 };
 type BundleVersion = {
@@ -53,11 +54,11 @@ export function BundleEditor({
   }, [activeBundle.isSuccess, activeBundle.data, dirty, loaded]);
 
   const directProducts = useMemo(
-    () => (catalog.data ?? []).filter((item) => item.kind === 'DIRECT_STOCK'),
-    [catalog.data],
+    () => uniqueActiveBundleProducts(catalog.data ?? []), [catalog.data],
   );
   const valid = rows.length > 0 && rows.every((row) =>
-    row.productId && isRecipeDecimal(row.quantity, 3, 0.001)
+    row.productId && directProducts.some((p) => p.id === row.productId)
+      && isRecipeDecimal(row.quantity, 3, 0.001)
   ) && new Set(rows.map((row) => row.productId)).size === rows.length;
 
   const save = useMutation({
@@ -99,9 +100,9 @@ export function BundleEditor({
         <Badge>{activeBundle.data ? `Versión ${activeBundle.data.version}` : 'Sin versión activa'}</Badge>
       </div>
       <p className="mt-2 text-sm text-stone-600">
-        Para papas, gaseosas y otros productos físicos del combo. La cantidad se expresa en la unidad
-        de inventario de cada producto; por ejemplo, 120 gramos de papas o 1 botella de Pepsi.
-        La receta de ingredientes se descuenta además de estos componentes, sin duplicarlos.
+        Solo productos comerciales de stock directo activos, como una botella de gaseosa.
+        Las papas a la francesa son un producto preparado individual: su receta descuenta
+        120 gramos del insumo de papa, no un acompañamiento directo ni un producto duplicado.
       </p>
       {requiresBundle && !activeBundle.data ? (
         <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
@@ -126,6 +127,9 @@ export function BundleEditor({
                 setRows((prev) => prev.map((item,i) => i===index ? {...item,productId:event.target.value} : item));
               }}>
                 <option value="">Seleccionar producto de stock directo</option>
+                {row.productId && !directProducts.some((item) => item.id === row.productId) ? (
+                  <option value={row.productId} disabled>Componente antiguo o inactivo — requiere reemplazo</option>
+                ) : null}
                 {directProducts.map((item) => (
                   <option key={item.id} value={item.id}>{item.name} ({item.unit?.abbreviation ?? item.unit?.name ?? 'unidad'})</option>
                 ))}
