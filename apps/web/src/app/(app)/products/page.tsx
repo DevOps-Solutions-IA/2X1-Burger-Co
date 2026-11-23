@@ -143,7 +143,7 @@ export default function ProductsPage() {
   const searchParams = useSearchParams();
   const [search, setSearch] = useState('');
   const [kindFilter, setKindFilter] = useState<'ALL' | 'PREPARED' | 'DIRECT_STOCK'>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE' | 'HISTORICAL'>('ACTIVE');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ACTIVE');
   const [brandFilter, setBrandFilter] = useState<ProductBrand>('ALL');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
@@ -198,11 +198,10 @@ export default function ProductsPage() {
         const matchesKind = kindFilter === 'ALL' ? true : product.kind === kindFilter;
         const matchesBrand = brandFilter === 'ALL' ? true : product.brand === brandFilter;
         const commercial = isApprovedCommercialSku(product);
-        const matchesStatus =
-          statusFilter === 'HISTORICAL' ? !commercial
-            : statusFilter === 'ACTIVE' ? product.isActive && commercial
-              : statusFilter === 'INACTIVE' ? !product.isActive && commercial
-                : commercial;
+        const matchesStatus = commercial && (
+          statusFilter === 'ACTIVE' ? product.isActive
+            : statusFilter === 'INACTIVE' ? !product.isActive : true
+        );
 
         return matchesTerm && matchesKind && matchesBrand && matchesStatus;
       })),
@@ -373,8 +372,7 @@ export default function ProductsPage() {
                 <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}>
                   <option value="ALL">Todos los estados</option>
                   <option value="ACTIVE">Activos</option>
-                  <option value="INACTIVE">Inactivos del catálogo (28)</option>
-                  <option value="HISTORICAL">Históricos conservados</option>
+                  <option value="INACTIVE">Inactivos únicos del catálogo</option>
                 </Select>
               </Field>
             </div>

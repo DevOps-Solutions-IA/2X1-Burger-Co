@@ -14,6 +14,10 @@ import { DomainAvailabilityAdapter } from './product-availability.adapter';
 type Row = {sku:string;name:string;category:string;priceCop:number;status:'active'|'inactive';kind:string};
 const file=resolve(__dirname,'../../../../../docs/catalogo/catalogo-skus-aprobados.json');
 const manifest=JSON.parse(readFileSync(file,'utf8')) as {products:Row[]};
+const normalized=(v:string)=>v.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
+const activeNames=new Set(manifest.products.filter(p=>p.status==='active').map(p=>normalized(p.name)));
+const ownerRetained=manifest.products.filter(p=>p.status==='active' || !activeNames.has(normalized(p.name)));
+const ownerExcluded=new Set(manifest.products.filter(p=>p.status==='inactive' && activeNames.has(normalized(p.name))).map(p=>p.sku));
 
 describe('Fase 3: POS caja cocina e inventario con 96 SKU comerciales',()=>{
   let app:INestApplication|undefined;
@@ -50,12 +54,14 @@ describe('Fase 3: POS caja cocina e inventario con 96 SKU comerciales',()=>{
 
   afterAll(async()=>{await closeTestApp(app);},30000);
 
-  it('exposes 68 approved active products, 28 inactive and 38 preserved historical references',async()=>{
+  it('exposes 68 unique active products, 21 inactive unique products and 14 referenced historical rows',async()=>{
     expect(manifest.products).toHaveLength(96);
     const approved=await db.product.findMany({where:{code:{in:manifest.products.map(x=>x.sku)}},include:{category:true}});
-    expect(approved).toHaveLength(96);
+    expect(approved).toHaveLength(89);
+    expect(ownerRetained).toHaveLength(89);
+    expect(ownerExcluded.size).toBe(7);
     const byCode=new Map(approved.map(x=>[x.code,x]));
-    for(const row of manifest.products){
+    for(const row of ownerRetained){
       const dbProduct=byCode.get(row.sku);
       expect(dbProduct?.name).toBe(row.name);
       expect(dbProduct?.salePrice.toNumber()).toBe(row.priceCop);
@@ -68,9 +74,12 @@ describe('Fase 3: POS caja cocina e inventario con 96 SKU comerciales',()=>{
     expect(active.body.every((x:{code:string})=>byCode.has(x.code))).toBe(true);
     const all=await get('/products');
     expect(all.status).toBe(200);
-    expect(all.body).toHaveLength(134);
+    expect(all.body).toHaveLength(103);
+    expect(approved.some(x=>ownerExcluded.has(x.code))).toBe(false);
     expect(await db.product.count({where:{code:{notIn:manifest.products.map(x=>x.sku)},isActive:true}})).toBe(0);
-    expect(await db.ingredient.count()).toBe(19);
+    expect(await db.ingredient.count()).toBe(6);
+    const activeNamesFromDb=(await db.product.findMany({where:{isActive:true},select:{name:true}})).map(p=>normalized(p.name));
+    expect(new Set(activeNamesFromDb).size).toBe(68);
   },30000);
 
   it('POS debit on Coca-Cola 400 ml, receipt and exactly-once recovery preserve commercial price',async()=>{
@@ -123,7 +132,7 @@ describe('Fase 3: POS caja cocina e inventario con 96 SKU comerciales',()=>{
   it('traces synthetic stock adjustment to real 2x1 recipe, kitchen, checkout and idempotent reversal',async()=>{
     const burger=await db.product.findUniqueOrThrow({where:{code:'HMB-HAMBURGUESA-2X1-003'}});
     const recipe=await db.recipe.findUniqueOrThrow({where:{productId:burger.id},include:{items:{include:{ingredient:true}}}});
-    expect(recipe.items).toHaveLength(4);
+    expect(recipe.items).toHaveLength(5);
     const previous=new Map(recipe.items.map(x=>[x.ingredientId,x.ingredient.currentStock.toNumber()]));
     for(const item of recipe.items){
       const adjustment=await post('/inventory/adjustments',{
@@ -181,7 +190,9 @@ describe('Fase 3: POS caja cocina e inventario con 96 SKU comerciales',()=>{
       expect(response.status).toBe(200);
     }
     expect(await db.product.count({where:{isActive:true}})).toBe(68);
-    expect(await db.ingredient.count()).toBe(19);
+    expect(await db.ingredient.count()).toBe(6);
+    const activeNamesFromDb=(await db.product.findMany({where:{isActive:true},select:{name:true}})).map(p=>normalized(p.name));
+    expect(new Set(activeNamesFromDb).size).toBe(68);
     console.log('PHASE3_COMMERCIAL_OPERATIONS_REPORTING_PASS');
   },60000);
 });

@@ -7,6 +7,7 @@ on:
       - 'infra/catalogo/**'
       - 'infra/testing/approved-catalog-phase2.test.mjs'
       - 'infra/testing/approved-commercial-catalog.test.mjs'
+      - 'infra/testing/product-dedup-guard.test.mjs'
       - 'apps/web/src/app/(app)/products/page.tsx'
       - 'apps/web/src/lib/catalog-product-order.ts'
       - 'apps/web/tests/catalog-product-order.test.mjs'
@@ -34,6 +35,6 @@ jobs:
       - name: Deterministic 96-SKU mapping
         run: node infra/catalogo/generate-approved-sku-manifest.mjs --check
       - name: Owner catalog provenance, exclusiones and isolation
-        run: node --test infra/testing/approved-commercial-catalog.test.mjs infra/testing/approved-catalog-phase2.test.mjs
+        run: node --test infra/testing/approved-commercial-catalog.test.mjs infra/testing/approved-catalog-phase2.test.mjs infra/testing/product-dedup-guard.test.mjs
       - name: Display names preserve owner-approved catalog
         run: pnpm --dir apps/web exec node --test tests/catalog-product-order.test.mjs

@@ -200,6 +200,6 @@ test('actual catalog filter retains search/kind/brand/status before ordering', (
   assert.deepEqual(names(run(list, '', 'DIRECT_STOCK', 'OTHER')), ['Agua']);
   assert.deepEqual(run(list, '', 'DIRECT_STOCK', 'HOUSE'), []);
   assert.deepEqual(names(run(list, '', 'ALL', 'ALL', 'INACTIVE')), ['Combo 1']);
-  assert.deepEqual(names(run(list, '', 'ALL', 'ALL', 'HISTORICAL')), ['Histórico']);
   assert.equal(run(list, '', 'ALL', 'ALL', 'ALL').length, 5);
+  assert.equal(run(list, '', 'ALL', 'ALL', 'ALL').some(item => item.code === 'LEGACY-OLD'), false);
 });
