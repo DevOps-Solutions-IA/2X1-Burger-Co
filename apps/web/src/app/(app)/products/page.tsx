@@ -16,7 +16,7 @@ import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
-import { commercialProductName, sortCatalogProducts } from '@/lib/catalog-product-order';
+import { commercialProductName, isApprovedCommercialSku, sortCatalogProducts } from '@/lib/catalog-product-order';
 import { formatCurrency, formatNumber, matchesSearch } from '@/lib/format';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 
@@ -25,7 +25,7 @@ type Product = {
   code: string;
   name: string;
   kind: 'PREPARED' | 'DIRECT_STOCK';
-  brand: 'HOUSE' | 'COCA_COLA' | 'OTHER';
+  brand: 'HOUSE' | 'COCA_COLA' | 'POSTOBON' | 'HIT' | 'OTHER';
   currentStock: number | string;
   stockMin: number | string;
   salePrice: number | string;
@@ -44,7 +44,7 @@ type ProductForm = {
   categoryId: string;
   unitId: string;
   kind: 'PREPARED' | 'DIRECT_STOCK';
-  brand: 'HOUSE' | 'COCA_COLA' | 'OTHER';
+  brand: 'HOUSE' | 'COCA_COLA' | 'POSTOBON' | 'HIT' | 'OTHER';
   description: string;
   salePrice: string;
   costPrice: string;
@@ -54,7 +54,7 @@ type ProductForm = {
   requiresBundle: boolean;
 };
 
-type ProductBrand = 'ALL' | 'HOUSE' | 'COCA_COLA' | 'OTHER';
+type ProductBrand = 'ALL' | 'HOUSE' | 'COCA_COLA' | 'POSTOBON' | 'HIT' | 'OTHER';
 
 const initialForm: ProductForm = {
   code: '',
@@ -78,9 +78,23 @@ function getProductBrandLabel(brand: Exclude<Product['brand'], never>) {
       return 'Casa';
     case 'COCA_COLA':
       return 'Coca-Cola';
+    case 'POSTOBON':
+      return 'Postobón';
+    case 'HIT':
+      return 'Hit';
     default:
       return 'Otra';
   }
+}
+
+function approvedCatalogStock(product: Product): string | null {
+  // Prepared food has recipe-based availability, not directly tracked units.
+  // The approved catalog snapshot is separately preserved for visual reference.
+  if (!product.description?.startsWith('Catálogo comercial definitivo aprobado 2026-11-22;')) return null;
+  const match = product.description.match(/Estado inventario del catálogo: (recorded|shared|unassigned|not_recorded)(?: \((\d+)\))?/);
+  if (!match) return null;
+  if (match[1] === 'recorded' && match[2]) return `${formatNumber(Number(match[2]))} (PDF)`;
+  return { shared: 'Compartido', unassigned: 'Por asignar', not_recorded: 'Sin dato' }[match[1] as 'shared' | 'unassigned' | 'not_recorded'] ?? null;
 }
 
 function sanitizeCurrencyInput(value: string) {
@@ -120,7 +134,7 @@ export default function ProductsPage() {
   const searchParams = useSearchParams();
   const [search, setSearch] = useState('');
   const [kindFilter, setKindFilter] = useState<'ALL' | 'PREPARED' | 'DIRECT_STOCK'>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ACTIVE');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE' | 'HISTORICAL'>('ACTIVE');
   const [brandFilter, setBrandFilter] = useState<ProductBrand>('ALL');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
@@ -174,12 +188,12 @@ export default function ProductsPage() {
         );
         const matchesKind = kindFilter === 'ALL' ? true : product.kind === kindFilter;
         const matchesBrand = brandFilter === 'ALL' ? true : product.brand === brandFilter;
+        const commercial = isApprovedCommercialSku(product);
         const matchesStatus =
-          statusFilter === 'ALL'
-            ? true
-            : statusFilter === 'ACTIVE'
-              ? product.isActive
-              : !product.isActive;
+          statusFilter === 'HISTORICAL' ? !commercial
+            : statusFilter === 'ACTIVE' ? product.isActive && commercial
+              : statusFilter === 'INACTIVE' ? !product.isActive && commercial
+                : commercial;
 
         return matchesTerm && matchesKind && matchesBrand && matchesStatus;
       })),
@@ -187,7 +201,7 @@ export default function ProductsPage() {
   );
 
   const metrics = useMemo(() => {
-    const list = products.data ?? [];
+    const list = (products.data ?? []).filter(isApprovedCommercialSku);
     return {
       active: list.filter((item) => item.isActive).length,
       prepared: list.filter((item) => item.kind === 'PREPARED').length,
@@ -341,6 +355,8 @@ export default function ProductsPage() {
                   <option value="ALL">Todas las marcas</option>
                   <option value="HOUSE">Casa</option>
                   <option value="COCA_COLA">Coca-Cola</option>
+                  <option value="POSTOBON">Postobón</option>
+                  <option value="HIT">Hit</option>
                   <option value="OTHER">Otras</option>
                 </Select>
               </Field>
@@ -348,7 +364,8 @@ export default function ProductsPage() {
                 <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}>
                   <option value="ALL">Todos los estados</option>
                   <option value="ACTIVE">Activos</option>
-                  <option value="INACTIVE">Inactivos</option>
+                  <option value="INACTIVE">Inactivos del catálogo (28)</option>
+                  <option value="HISTORICAL">Históricos conservados</option>
                 </Select>
               </Field>
             </div>
@@ -398,8 +415,8 @@ export default function ProductsPage() {
                         <p className="mt-0.5 text-[12px] font-extrabold text-ink tabular-nums">{formatCurrency(product.costPrice)}</p>
                       </div>
                       <div className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-center">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">Stock</p>
-                        <p className={`mt-0.5 text-[12px] font-extrabold tabular-nums ${lowStock ? 'text-red-600' : 'text-ink'}`}>{formatNumber(product.currentStock)}</p>
+                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">{product.kind === 'PREPARED' ? 'Catálogo / receta' : 'Stock'}</p>
+                        <p className={`mt-0.5 text-[12px] font-extrabold tabular-nums ${lowStock ? 'text-red-600' : 'text-ink'}`}>{product.kind === 'PREPARED' ? approvedCatalogStock(product) ?? 'Por receta' : formatNumber(product.currentStock)}</p>
                       </div>
                     </div>
                   </button>
@@ -494,6 +511,8 @@ export default function ProductsPage() {
               <Select value={form.brand} onChange={(event) => setForm((current) => ({ ...current, brand: event.target.value as ProductForm['brand'] }))}>
                 <option value="HOUSE">Casa</option>
                 <option value="COCA_COLA">Coca-Cola</option>
+                <option value="POSTOBON">Postobón</option>
+                <option value="HIT">Hit</option>
                 <option value="OTHER">Otra</option>
               </Select>
             </Field>

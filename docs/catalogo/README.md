@@ -22,3 +22,11 @@ No ejecutar un seed automático de catálogo en producción; no importar usuario
 Para implementar el catálogo en el sistema se necesita generar una matriz de equivalencia por producto: nombre aprobado, SKU nuevo o heredado, categoría, estado, receta/insumo, modalidad de stock, cantidad autorizada, fuente del saldo y regla de conciliación histórica. Validar la matriz en una base clon aislada y mediante la interfaz autenticada. Se requieren aprobaciones antes de modificar la base real.
 
 **El JSON es una especificación comercial de solo lectura, no una instrucción de despliegue de datos.**
+
+## Actualización Fase 2 — SKU comerciales asignados y desarrollo adoptado
+
+El JSON de transcripción del PDF permanece inmutable con `sku=null` porque el documento original no contenía códigos. Los **96 SKU nuevos y únicos** asignados por autorización posterior del propietario están en `catalogo-skus-aprobados.json`; ver también el listado legible `catalogo-comercial-con-sku.md`.
+
+El catálogo se aplicó únicamente a la base de desarrollo `inventory_local_kds_clean_test`, previa copia verificada y ensayo de restauración. Quedaron 68 productos nuevos activos y 28 nuevos inactivos; se conservaron los 38 registros históricos como inactivos, sin reescribir ventas, y los 19 insumos. Todos los precios, nombres y categorías comerciales provienen del PDF aprobado.
+
+**Importante:** se preserva la cantidad documental de productos preparados en el manifiesto y la descripción, pero su stock físico se descuenta por receta, no como un segundo depósito de unidades. Quedan 22 recetas por completar con fórmulas autorizadas (`recetas-pendientes-fase2.md`); ventas sin receta activa deben permanecer bloqueadas. Este cambio **no autoriza producción**, copiar stocks productivos ni ejecutar el script fuera del entorno de desarrollo local permitido. Informe y respaldo: `../reports/2026-11-22-fase2-catalogo-skus-adopcion-desarrollo.md`.

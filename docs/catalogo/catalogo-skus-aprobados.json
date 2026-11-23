@@ -1,0 +1,1581 @@
+{
+  "version": 1,
+  "generatedFrom": "catalogo_productos_final(1).pdf",
+  "sourcePdfSha256": "5c38c214a770607785fd946c5def8ae3fe14af91474449867ad8090d48ba6de2",
+  "sourceJsonSha256": "be7f4b14956777538b23d97ead788dca4c7f704f9830aaf48e9724170aca5dc4",
+  "policy": {
+    "source": "owner_approved_commercial_catalog",
+    "newCommercialIdentifiers": true,
+    "preserveHistoricalProductRows": true,
+    "preserveIngredientsAndRecipes": true,
+    "excludedNeverSell": true,
+    "sharedStockNeverDuplicated": true,
+    "productionWritesForbidden": true,
+    "preparedSnapshotIsNotPhysicalStock": true
+  },
+  "products": [
+    {
+      "sourceRow": 1,
+      "sku": "HMB-HAMBURGUESA-SENCILLA-001",
+      "name": "Hamburguesa Sencilla",
+      "category": "Hamburguesas",
+      "priceCop": 15000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "not_recorded",
+        "quantity": null
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 2,
+      "sku": "HMB-HAMBURGUESA-DOBLE-002",
+      "name": "Hamburguesa Doble",
+      "category": "Hamburguesas",
+      "priceCop": 23000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "not_recorded",
+        "quantity": null
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 3,
+      "sku": "HMB-HAMBURGUESA-2X1-003",
+      "name": "Hamburguesa 2x1",
+      "category": "Hamburguesas",
+      "priceCop": 25000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "not_recorded",
+        "quantity": null
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": "CMB-DOS-POR-UNO"
+    },
+    {
+      "sourceRow": 4,
+      "sku": "CMB-COMBO-NO-1-004",
+      "name": "Combo No. 1",
+      "category": "Combos",
+      "priceCop": 24000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "not_recorded",
+        "quantity": null
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 5,
+      "sku": "CMB-COMBO-HAMBURGUESA-DOBLE-BEBIDA-005",
+      "name": "Combo Hamburguesa Doble + Bebida",
+      "category": "Combos",
+      "priceCop": 29000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 95
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 6,
+      "sku": "CMB-COMBO-TRIPLE-TODO-006",
+      "name": "Combo Triple Todo",
+      "category": "Combos",
+      "priceCop": 47000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 7,
+      "sku": "CMB-COMBO-MAXY-FAMILY-007",
+      "name": "Combo Maxy Family",
+      "category": "Combos",
+      "priceCop": 85000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "not_recorded",
+        "quantity": null
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 8,
+      "sku": "ADI-ADICION-DE-QUESO-008",
+      "name": "Adición de Queso",
+      "category": "Adiciones",
+      "priceCop": 2000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 489
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 9,
+      "sku": "ADI-ADICION-DE-TOCINETA-009",
+      "name": "Adición de Tocineta",
+      "category": "Adiciones",
+      "priceCop": 3000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 487
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 10,
+      "sku": "ADI-ADICION-DE-CARNE-010",
+      "name": "Adición de Carne",
+      "category": "Adiciones",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 356
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": "PRD-ADICION-CARNE-100G"
+    },
+    {
+      "sourceRow": 11,
+      "sku": "ACO-PORCION-DE-PAPAS-A-LA-FRANCESA-011",
+      "name": "Porción de Papas a la Francesa",
+      "category": "Acompañamientos",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 86
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": "PRD-PORCION-PAPAS-120G"
+    },
+    {
+      "sourceRow": 12,
+      "sku": "COC-COCA-COLA-ORIGINAL-400-ML-012",
+      "name": "Coca-Cola Original – 400 ml",
+      "category": "Coca-Cola",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "COCA_COLA",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 31
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 13,
+      "sku": "COC-COCA-COLA-ZERO-400-ML-013",
+      "name": "Coca-Cola Zero – 400 ml",
+      "category": "Coca-Cola",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "COCA_COLA",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 18
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 14,
+      "sku": "COC-COCA-COLA-ORIGINAL-1-L-014",
+      "name": "Coca-Cola Original – 1 L",
+      "category": "Coca-Cola",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "COCA_COLA",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 8
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 15,
+      "sku": "COC-COCA-COLA-ORIGINAL-1-5-L-015",
+      "name": "Coca-Cola Original – 1,5 L",
+      "category": "Coca-Cola",
+      "priceCop": 12000,
+      "status": "active",
+      "brand": "COCA_COLA",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 16,
+      "sku": "COC-COCA-COLA-ORIGINAL-3-L-016",
+      "name": "Coca-Cola Original – 3 L",
+      "category": "Coca-Cola",
+      "priceCop": 18000,
+      "status": "active",
+      "brand": "COCA_COLA",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 17,
+      "sku": "SPR-SPRITE-ORIGINAL-400-ML-017",
+      "name": "Sprite Original – 400 ml",
+      "category": "Sprite",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 15
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 18,
+      "sku": "SPR-SPRITE-ORIGINAL-1-5-L-018",
+      "name": "Sprite Original – 1,5 L",
+      "category": "Sprite",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 12
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 19,
+      "sku": "QUA-QUATRO-400-ML-019",
+      "name": "Quatro – 400 ml",
+      "category": "Quatro",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 21
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 20,
+      "sku": "QUA-QUATRO-1-5-L-020",
+      "name": "Quatro – 1,5 L",
+      "category": "Quatro",
+      "priceCop": 10000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 3
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 21,
+      "sku": "P40-COLOMBIANA-400-ML-021",
+      "name": "Colombiana – 400 ml",
+      "category": "Postobón – 400 ml",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 22,
+      "sku": "P40-MANZANA-POSTOBON-400-ML-022",
+      "name": "Manzana Postobón – 400 ml",
+      "category": "Postobón – 400 ml",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 12
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 23,
+      "sku": "P40-UVA-POSTOBON-400-ML-023",
+      "name": "Uva Postobón – 400 ml",
+      "category": "Postobón – 400 ml",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 24,
+      "sku": "P40-PREMIO-400-ML-024",
+      "name": "Premio – 400 ml",
+      "category": "Postobón – 400 ml",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 6
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 25,
+      "sku": "P15-COLOMBIANA-1-5-L-025",
+      "name": "Colombiana – 1,5 L",
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 26,
+      "sku": "P15-MANZANA-POSTOBON-1-5-L-026",
+      "name": "Manzana Postobón – 1,5 L",
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 27,
+      "sku": "P15-NARANJA-POSTOBON-1-5-L-027",
+      "name": "Naranja Postobón – 1,5 L",
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 28,
+      "sku": "P15-TAMARINDO-POSTOBON-1-5-L-028",
+      "name": "Tamarindo Postobón – 1,5 L",
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 29,
+      "sku": "P15-UVA-POSTOBON-1-5-L-029",
+      "name": "Uva Postobón – 1,5 L",
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "unassigned",
+        "quantity": null
+      },
+      "stockTreatment": "NO_VERIFIED_DIRECT_QUANTITY_BLOCK_SALES",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 30,
+      "sku": "P15-KOLA-POSTOBON-1-5-L-030",
+      "name": "Kola Postobón – 1,5 L",
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "unassigned",
+        "quantity": null
+      },
+      "stockTreatment": "NO_VERIFIED_DIRECT_QUANTITY_BLOCK_SALES",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 31,
+      "sku": "P15-PINA-POSTOBON-1-5-L-031",
+      "name": "Piña Postobón – 1,5 L",
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "unassigned",
+        "quantity": null
+      },
+      "stockTreatment": "NO_VERIFIED_DIRECT_QUANTITY_BLOCK_SALES",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 32,
+      "sku": "P15-PREMIO-1-5-L-032",
+      "name": "Premio – 1,5 L",
+      "category": "Postobón – 1,5 L",
+      "priceCop": 10000,
+      "status": "active",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 4
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 33,
+      "sku": "GAS-REFRESCO-DE-MARACUYA-400-ML-033",
+      "name": "Refresco de Maracuyá – 400 ml",
+      "category": "Otras gaseosas y refrescos",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 4
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 34,
+      "sku": "GAS-BRETANA-034",
+      "name": "Bretaña",
+      "category": "Otras gaseosas y refrescos",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 42
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 35,
+      "sku": "GAS-CANADA-DRY-035",
+      "name": "Canada Dry",
+      "category": "Otras gaseosas y refrescos",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 22
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 36,
+      "sku": "GAS-PEPSI-1-5-L-036",
+      "name": "Pepsi – 1,5 L",
+      "category": "Otras gaseosas y refrescos",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 23
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 37,
+      "sku": "AGU-AGUA-BLU-037",
+      "name": "Agua Blu",
+      "category": "Aguas y aguas saborizadas",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 7
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 38,
+      "sku": "AGU-AGUA-SABORIZADA-DE-LIMON-038",
+      "name": "Agua Saborizada de Limón",
+      "category": "Aguas y aguas saborizadas",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 7
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 39,
+      "sku": "AGU-AGUA-SABORIZADA-DE-MANZANA-039",
+      "name": "Agua Saborizada de Manzana",
+      "category": "Aguas y aguas saborizadas",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 12
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 40,
+      "sku": "SOD-SODA-SABORIZADA-DE-GRANADA-040",
+      "name": "Soda Saborizada de Granada",
+      "category": "Sodas saborizadas",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 41,
+      "sku": "SOD-SODA-SABORIZADA-DE-KIWI-041",
+      "name": "Soda Saborizada de Kiwi",
+      "category": "Sodas saborizadas",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 42,
+      "sku": "SOD-SODA-SABORIZADA-DE-MANGO-042",
+      "name": "Soda Saborizada de Mango",
+      "category": "Sodas saborizadas",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 43,
+      "sku": "SOD-SODA-SABORIZADA-DE-MANZANA-043",
+      "name": "Soda Saborizada de Manzana",
+      "category": "Sodas saborizadas",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 44,
+      "sku": "SOD-SODA-SABORIZADA-DE-MARACUYA-044",
+      "name": "Soda Saborizada de Maracuyá",
+      "category": "Sodas saborizadas",
+      "priceCop": 4000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 45,
+      "sku": "SOD-SODA-MICHELADA-045",
+      "name": "Soda Michelada",
+      "category": "Sodas saborizadas",
+      "priceCop": 10000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 192
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 46,
+      "sku": "JAG-JUGO-NATURAL-DE-MANGO-EN-AGUA-16-OZ-046",
+      "name": "Jugo Natural de Mango en Agua – 16 oz",
+      "category": "Jugos naturales en agua – 16 oz",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 47,
+      "sku": "JAG-JUGO-NATURAL-DE-MARACUMANGO-EN-AGUA-16-047",
+      "name": "Jugo Natural de Maracumango en Agua – 16 oz",
+      "category": "Jugos naturales en agua – 16 oz",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 48,
+      "sku": "JAG-JUGO-NATURAL-DE-FRUTOS-ROJOS-EN-AGUA-1-048",
+      "name": "Jugo Natural de Frutos Rojos en Agua – 16 oz",
+      "category": "Jugos naturales en agua – 16 oz",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 49,
+      "sku": "JLE-JUGO-NATURAL-DE-MANGO-EN-LECHE-16-OZ-049",
+      "name": "Jugo Natural de Mango en Leche – 16 oz",
+      "category": "Jugos naturales en leche – 16 oz",
+      "priceCop": 12000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 50,
+      "sku": "JLE-JUGO-NATURAL-DE-MARACUMANGO-EN-LECHE-1-050",
+      "name": "Jugo Natural de Maracumango en Leche – 16 oz",
+      "category": "Jugos naturales en leche – 16 oz",
+      "priceCop": 12000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 51,
+      "sku": "JLE-JUGO-NATURAL-DE-FRUTOS-ROJOS-EN-LECHE-051",
+      "name": "Jugo Natural de Frutos Rojos en Leche – 16 oz",
+      "category": "Jugos naturales en leche – 16 oz",
+      "priceCop": 12000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 52,
+      "sku": "LIM-LIMONADA-NATURAL-EN-AGUA-052",
+      "name": "Limonada Natural en Agua",
+      "category": "Limonadas naturales",
+      "priceCop": 12000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 96
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 53,
+      "sku": "LIM-LIMONADA-CEREZADA-EN-AGUA-053",
+      "name": "Limonada Cerezada en Agua",
+      "category": "Limonadas naturales",
+      "priceCop": 13000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 93
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 54,
+      "sku": "LIM-LIMONADA-DE-COCO-EN-LECHE-054",
+      "name": "Limonada de Coco en Leche",
+      "category": "Limonadas naturales",
+      "priceCop": 13000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 89
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 55,
+      "sku": "JEN-JUGO-HIT-055",
+      "name": "Jugo Hit",
+      "category": "Jugos envasados y bebidas de té",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "HIT",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 22
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 56,
+      "sku": "JEN-JUGO-DEL-VALLE-056",
+      "name": "Jugo del Valle",
+      "category": "Jugos envasados y bebidas de té",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 57,
+      "sku": "JEN-MR-TEA-057",
+      "name": "Mr. Tea",
+      "category": "Jugos envasados y bebidas de té",
+      "priceCop": 6000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 22
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 58,
+      "sku": "JEN-EGO-FRUTAS-058",
+      "name": "Ego Frutas",
+      "category": "Jugos envasados y bebidas de té",
+      "priceCop": 17000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 59,
+      "sku": "HID-GATORADE-059",
+      "name": "Gatorade",
+      "category": "Bebidas hidratantes y funcionales",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 3
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 60,
+      "sku": "HID-POWERADE-AZUL-060",
+      "name": "Powerade Azul",
+      "category": "Bebidas hidratantes y funcionales",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 61,
+      "sku": "HID-POWERADE-ROJO-061",
+      "name": "Powerade Rojo",
+      "category": "Bebidas hidratantes y funcionales",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 62,
+      "sku": "HID-OMNILIFE-FX-MANZANA-355-ML-062",
+      "name": "Omnilife FX Manzana – 355 ml",
+      "category": "Bebidas hidratantes y funcionales",
+      "priceCop": 7000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 63,
+      "sku": "HID-OMNILIFE-FX-NARANJA-355-ML-063",
+      "name": "Omnilife FX Naranja – 355 ml",
+      "category": "Bebidas hidratantes y funcionales",
+      "priceCop": 7000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 3
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 64,
+      "sku": "CER-COLA-POLA-REFAJO-064",
+      "name": "Cola & Pola – Refajo",
+      "category": "Cervezas, refajos y micheladas",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 65,
+      "sku": "CER-MICHELADA-TRADICIONAL-065",
+      "name": "Michelada Tradicional",
+      "category": "Cervezas, refajos y micheladas",
+      "priceCop": 5000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 23
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 66,
+      "sku": "CER-CERVEZA-POKER-066",
+      "name": "Cerveza Poker",
+      "category": "Cervezas, refajos y micheladas",
+      "priceCop": 7000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 3
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 67,
+      "sku": "CER-CERVEZA-BUDWEISER-067",
+      "name": "Cerveza Budweiser",
+      "category": "Cervezas, refajos y micheladas",
+      "priceCop": 8000,
+      "status": "active",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 68,
+      "sku": "CER-CERVEZA-PREPARADA-MICHELADA-068",
+      "name": "Cerveza Preparada Michelada",
+      "category": "Cervezas, refajos y micheladas",
+      "priceCop": 10000,
+      "status": "active",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 95
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 69,
+      "sku": "AGS-AGUA-PEQUENA-069",
+      "name": "Agua Pequeña",
+      "category": "Aguas y sodas",
+      "priceCop": 1500,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 70,
+      "sku": "AGS-AGUA-BLU-600-ML-070",
+      "name": "Agua Blu – 600 ml",
+      "category": "Aguas y sodas",
+      "priceCop": 3500,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 6
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 71,
+      "sku": "AGS-AGUA-INN-SABOR-LIMON-600-ML-071",
+      "name": "Agua INN Sabor Limón – 600 ml",
+      "category": "Aguas y sodas",
+      "priceCop": 3500,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 72,
+      "sku": "AGS-AGUA-DE-MARACUYA-072",
+      "name": "Agua de Maracuyá",
+      "category": "Aguas y sodas",
+      "priceCop": 3500,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 73,
+      "sku": "AGS-AGUA-SABORIZADA-DE-MARACUYA-073",
+      "name": "Agua Saborizada de Maracuyá",
+      "category": "Aguas y sodas",
+      "priceCop": 3500,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 74,
+      "sku": "AGS-AGUA-BRISA-074",
+      "name": "Agua Brisa",
+      "category": "Aguas y sodas",
+      "priceCop": 4000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 75,
+      "sku": "AGS-AGUA-GRANDE-075",
+      "name": "Agua Grande",
+      "category": "Aguas y sodas",
+      "priceCop": 5000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 76,
+      "sku": "AGS-SODA-TRADICIONAL-076",
+      "name": "Soda Tradicional",
+      "category": "Aguas y sodas",
+      "priceCop": 5000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 9
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 77,
+      "sku": "GRE-BRETANA-077",
+      "name": "Bretaña",
+      "category": "Gaseosas y refrescos",
+      "priceCop": 5000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 5
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 78,
+      "sku": "GRE-QUATRO-400-ML-078",
+      "name": "Quatro – 400 ml",
+      "category": "Gaseosas y refrescos",
+      "priceCop": 5000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 34
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 79,
+      "sku": "GRE-COCA-COLA-ORIGINAL-600-ML-079",
+      "name": "Coca-Cola Original – 600 ml",
+      "category": "Gaseosas y refrescos",
+      "priceCop": 6000,
+      "status": "inactive",
+      "brand": "COCA_COLA",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 80,
+      "sku": "GRE-NARANJA-POSTOBON-1-5-L-080",
+      "name": "Naranja Postobón – 1,5 L",
+      "category": "Gaseosas y refrescos",
+      "priceCop": 8000,
+      "status": "inactive",
+      "brand": "POSTOBON",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 4
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 81,
+      "sku": "GRE-COCA-COLA-1-5-L-081",
+      "name": "Coca-Cola – 1,5 L",
+      "category": "Gaseosas y refrescos",
+      "priceCop": 12000,
+      "status": "inactive",
+      "brand": "COCA_COLA",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 4
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 82,
+      "sku": "GRE-COCA-COLA-ORIGINAL-2-5-L-082",
+      "name": "Coca-Cola Original – 2,5 L",
+      "category": "Gaseosas y refrescos",
+      "priceCop": 15000,
+      "status": "inactive",
+      "brand": "COCA_COLA",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 83,
+      "sku": "JBE-POWERADE-ROJO-083",
+      "name": "Powerade Rojo",
+      "category": "Jugos y bebidas",
+      "priceCop": 4500,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 6
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 84,
+      "sku": "JBE-JUGO-HIT-084",
+      "name": "Jugo Hit",
+      "category": "Jugos y bebidas",
+      "priceCop": 5000,
+      "status": "inactive",
+      "brand": "HIT",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 85,
+      "sku": "JBE-BRETANA-MICHELADA-085",
+      "name": "Bretaña Michelada",
+      "category": "Jugos y bebidas",
+      "priceCop": 7000,
+      "status": "inactive",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 8
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 86,
+      "sku": "JBE-GATORADE-086",
+      "name": "Gatorade",
+      "category": "Jugos y bebidas",
+      "priceCop": 8000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 87,
+      "sku": "JBE-EGO-FRUTAS-355-ML-087",
+      "name": "Ego Frutas – 355 ml",
+      "category": "Jugos y bebidas",
+      "priceCop": 17000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 3
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 88,
+      "sku": "CRF-COLA-POLA-330-ML-088",
+      "name": "Cola & Pola – 330 ml",
+      "category": "Cervezas y refajos",
+      "priceCop": 4000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 89,
+      "sku": "CRF-CERVEZA-TRADICIONAL-MARCA-SIN-ESPECIFI-089",
+      "name": "Cerveza Tradicional (Marca sin especificar)",
+      "category": "Cervezas y refajos",
+      "priceCop": 5000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 938
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 90,
+      "sku": "CRF-CERVEZA-CLUB-COLOMBIA-269-ML-090",
+      "name": "Cerveza Club Colombia – 269 ml",
+      "category": "Cervezas y refajos",
+      "priceCop": 5000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 91,
+      "sku": "CRF-CERVEZA-KAUFMANN-VERDE-091",
+      "name": "Cerveza Kaufmann Verde",
+      "category": "Cervezas y refajos",
+      "priceCop": 5000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 10
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 92,
+      "sku": "CRF-CERVEZA-POKER-330-ML-092",
+      "name": "Cerveza Poker – 330 ml",
+      "category": "Cervezas y refajos",
+      "priceCop": 5000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 6
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 93,
+      "sku": "CRF-CERVEZA-AGUILA-LIGHT-093",
+      "name": "Cerveza Águila Light",
+      "category": "Cervezas y refajos",
+      "priceCop": 6000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 75
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 94,
+      "sku": "CRF-CERVEZA-BUDWEISER-094",
+      "name": "Cerveza Budweiser",
+      "category": "Cervezas y refajos",
+      "priceCop": 8000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 7
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 95,
+      "sku": "CRF-CERVEZA-CLUB-COLOMBIA-PRESENTACION-POR-095",
+      "name": "Cerveza Club Colombia (Presentación por confirmar)",
+      "category": "Cervezas y refajos",
+      "priceCop": 8000,
+      "status": "inactive",
+      "brand": "OTHER",
+      "kind": "DIRECT_STOCK",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 10
+      },
+      "stockTreatment": "DIRECT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    },
+    {
+      "sourceRow": 96,
+      "sku": "ALI-CHORIZO-TRADICIONAL-096",
+      "name": "Chorizo Tradicional",
+      "category": "Alimentos",
+      "priceCop": 13000,
+      "status": "inactive",
+      "brand": "HOUSE",
+      "kind": "PREPARED",
+      "commercialStock": {
+        "state": "recorded",
+        "quantity": 97
+      },
+      "stockTreatment": "RECIPE_MANAGED_SOURCE_QUANTITY_NOT_PHYSICAL_STOCK",
+      "recipeCopyFrom": null
+    }
+  ],
+  "excluded": [
+    "Hamburguesa 2x1 – SKU Alterno",
+    "MADRES",
+    "COMBO PAPI",
+    "Batido Natural de Pulpa",
+    "Limón Postobón – 1,5 L"
+  ],
+  "sharedReferences": [
+    {
+      "name": "Agua de Pulpa (jugos en agua)",
+      "sourcePriceColumnCop": 95,
+      "stockQuantity": null,
+      "note": "Referencia compartida; valor impreso en columna 'Precio (COP)' del PDF. No interpretarlo como inventario."
+    },
+    {
+      "name": "Leche de Pulpa (jugos en leche)",
+      "sourcePriceColumnCop": 99,
+      "stockQuantity": null,
+      "note": "Referencia compartida; valor impreso en columna 'Precio (COP)' del PDF. No interpretarlo como inventario."
+    },
+    {
+      "name": "Postobón – 1,5 L (sabor sin identificar)",
+      "sourcePriceColumnCop": 5,
+      "stockQuantity": null,
+      "note": "Referencia compartida; valor impreso en columna 'Precio (COP)' del PDF. No interpretarlo como inventario."
+    }
+  ]
+}

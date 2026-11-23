@@ -43,6 +43,15 @@ test('commercial combo labels are exact while codes, prices and unknown future p
   }
 });
 
+test('approved catalog codes keep exactly the owner-approved professional names', () => {
+  for (const [name, code] of [
+    ['Hamburguesa 2x1', 'HMB-HAMBURGUESA-2X1-003'],
+    ['Hamburguesa Doble', 'HMB-HAMBURGUESA-DOBLE-002'],
+    ['Combo No. 1', 'CMB-COMBO-NO-1-004'],
+    ['Combo Maxy Family', 'CMB-COMBO-MAXY-FAMILY-007'],
+  ]) assert.equal(helper.commercialProductName(product(name, code)), name);
+});
+
 test('owner order puts Doble Todo before Maxy Family, regardless of input order', () => {
   const input = ['Sencilla', 'Combo 1', 'Maxy Family', 'Doble Todo', 'Combo 2x1'].map(name => product(name));
   assert.deepEqual(names(sortCatalogProducts(input)), ['Combo 2x1', 'Doble Todo', 'Maxy Family', 'Combo 1', 'Sencilla']);
@@ -154,15 +163,23 @@ test('actual catalog filter retains search/kind/brand/status before ordering', (
   assert.ok(callback);
   const js = ts.transpileModule(`const filter = ${callback};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const run = (list, search = '', kind = 'ALL', brand = 'ALL', status = 'ACTIVE') =>
-    Function('products', 'search', 'kindFilter', 'brandFilter', 'statusFilter', 'matchesSearch', 'sortCatalogProducts', 'commercialProductName', `${js}\nreturn filter();`)(
+    Function('products', 'search', 'kindFilter', 'brandFilter', 'statusFilter', 'matchesSearch', 'sortCatalogProducts', 'commercialProductName', 'isApprovedCommercialSku', `${js}\nreturn filter();`)(
       { data: list }, search, kind, brand, status,
-      (values, term) => values.some(value => value.toLowerCase().includes(term.toLowerCase())), sortCatalogProducts, helper.commercialProductName,
+      (values, term) => values.some(value => value.toLowerCase().includes(term.toLowerCase())), sortCatalogProducts, helper.commercialProductName, helper.isApprovedCommercialSku,
     );
-  const list = [product('Maxy Family'), product('Doble Todo'), product('Combo 2x1'),
-    product('Combo 1', 'inactive', { isActive: false }), product('Agua', 'water', { kind: 'DIRECT_STOCK', brand: 'OTHER' })];
+  const list = [
+    product('Maxy Family', 'CMB-COMBO-MAXY-FAMILY-007'),
+    product('Doble Todo', 'HMB-HAMBURGUESA-DOBLE-002'),
+    product('Combo 2x1', 'HMB-HAMBURGUESA-2X1-003'),
+    product('Combo 1', 'CMB-COMBO-NO-1-004', { isActive: false }),
+    product('Agua', 'AGU-AGUA-123', { kind: 'DIRECT_STOCK', brand: 'OTHER' }),
+    product('Histórico', 'LEGACY-OLD', { isActive: false }),
+  ];
   assert.deepEqual(names(run(list)), ['Combo 2x1', 'Doble Todo', 'Maxy Family', 'Agua']);
   assert.deepEqual(names(run(list, 'doble')), ['Doble Todo']);
   assert.deepEqual(names(run(list, '', 'DIRECT_STOCK', 'OTHER')), ['Agua']);
   assert.deepEqual(run(list, '', 'DIRECT_STOCK', 'HOUSE'), []);
   assert.deepEqual(names(run(list, '', 'ALL', 'ALL', 'INACTIVE')), ['Combo 1']);
+  assert.deepEqual(names(run(list, '', 'ALL', 'ALL', 'HISTORICAL')), ['Histórico']);
+  assert.equal(run(list, '', 'ALL', 'ALL', 'ALL').length, 5);
 });

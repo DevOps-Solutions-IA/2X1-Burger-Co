@@ -28,7 +28,14 @@ function presentationRank(product: Pick<CatalogProduct, 'name' | 'code'>): numbe
   return presentationAliases.length;
 }
 
+export function isApprovedCommercialSku(product: Pick<CatalogProduct, 'code'>): boolean {
+  return /^[A-Z][A-Z0-9]{2}-[A-Z0-9-]+-\d{3}$/.test(product.code);
+}
+
 export function commercialProductName(product: Pick<CatalogProduct, 'name' | 'code'>): string {
+  // Approved commercial SKUs always display the owner's exact professional names.
+  // Historical alias labels are only for older development-era identifiers.
+  if (isApprovedCommercialSku(product)) return product.name;
   const labels = ['COMBO 2X1', 'DOBLE TODO', 'MAXY FAMILY', 'COMBO 1'];
   return labels[presentationRank(product)] ?? product.name;
 }
