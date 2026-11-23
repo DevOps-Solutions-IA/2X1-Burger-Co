@@ -38,7 +38,7 @@ export function BundleEditor({
   });
   const activeBundle = useQuery({
     queryKey: ['recipe-bundle', productId],
-    queryFn: () => apiFetch<BundleVersion | null>(`/recipes/${productId}/bundle`),
+    queryFn: () => apiFetch<BundleVersion | null>(`/recipes/${productId}/bundle`, { cache: 'no-store' }, { allowEmptyJsonAsNull: true }),
     enabled: Boolean(productId),
   });
   useEffect(() => {
@@ -86,6 +86,10 @@ export function BundleEditor({
     onError: (err) => toast.error(err instanceof Error ? err.message : 'No se pudo archivar la composición'),
   });
   const busy = save.isPending || archive.isPending;
+  // Never mutate saved components when either source failed or is still refreshing.
+  const readReady = loaded && activeBundle.isSuccess && !activeBundle.isFetching
+    && catalog.isSuccess && !catalog.isFetching;
+  const editLocked = !canEdit || busy || !readReady;
 
   return (
     <Card>
@@ -104,13 +108,19 @@ export function BundleEditor({
         </p>
       ) : null}
       {activeBundle.isError || catalog.isError ? (
-        <p role="alert" className="mt-3 text-sm text-danger">Error al cargar componentes. Edición bloqueada.</p>
+        <div role="alert" className="mt-3 space-y-2">
+          <p className="text-sm text-danger">No se pudieron cargar los componentes. No se sobrescribirá ninguna versión guardada.</p>
+          <Button type="button" variant="secondary" onClick={() => {
+            void activeBundle.refetch();
+            void catalog.refetch();
+          }}>Reintentar componentes</Button>
+        </div>
       ) : null}
       <div className="mt-4 space-y-3">
         {rows.map((row,index) => (
           <div key={index} className="grid gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3 md:grid-cols-[1fr_145px_auto]">
             <Field label="Producto físico">
-              <Select value={row.productId} disabled={!canEdit || busy || !loaded} onChange={(event) => {
+              <Select value={row.productId} disabled={editLocked} onChange={(event) => {
                 setDirty(true);
                 setRows((prev) => prev.map((item,i) => i===index ? {...item,productId:event.target.value} : item));
               }}>
@@ -122,13 +132,13 @@ export function BundleEditor({
             </Field>
             <Field label="Cantidad por combo">
               <Input type="number" min="0.001" step="0.001" value={row.quantity}
-                disabled={!canEdit || busy || !loaded}
+                disabled={editLocked}
                 onChange={(event) => {
                   setDirty(true);
                   setRows((prev) => prev.map((item,i) => i===index ? {...item,quantity:event.target.value} : item));
                 }} />
             </Field>
-            <Button type="button" size="sm" variant="ghost" disabled={!canEdit || rows.length === 1 || busy}
+            <Button type="button" size="sm" variant="ghost" disabled={editLocked || rows.length === 1}
               onClick={() => {setDirty(true);setRows((prev)=>prev.filter((_,i)=>i!==index));}}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />Quitar
             </Button>
@@ -136,16 +146,16 @@ export function BundleEditor({
         ))}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" disabled={!canEdit || busy || !loaded}
+        <Button type="button" variant="secondary" disabled={editLocked}
           onClick={() => {setDirty(true);setRows((prev)=>[...prev,{productId:'',quantity:'1'}]);}}>
           <Plus className="h-4 w-4" aria-hidden="true" />Agregar acompañamiento
         </Button>
         {canEdit && activeBundle.data ? (
-          <Button type="button" variant="ghost" disabled={busy} onClick={()=>setArchiveOpen(true)}>
+          <Button type="button" variant="ghost" disabled={editLocked} onClick={()=>setArchiveOpen(true)}>
             Archivar composición
           </Button>
         ) : null}
-        {canEdit ? <Button type="button" disabled={!valid || busy || !dirty || !loaded}
+        {canEdit ? <Button type="button" disabled={!valid || !dirty || editLocked}
           onClick={()=>save.mutate()}>
             {save.isPending?'Guardando...':'Guardar versión del combo'}
           </Button> : null}
@@ -154,7 +164,7 @@ export function BundleEditor({
       <ConfirmDialog open={archiveOpen} title="¿Archivar estos acompañamientos?"
         message="Se desactivarán para nuevas ventas, sin eliminar las versiones usadas anteriormente. Si el producto exige acompañamientos, quedará bloqueado hasta configurar otra versión."
         confirmLabel="Archivar composición" destructive onCancel={()=>setArchiveOpen(false)}
-        onConfirm={()=>{if(activeBundle.data && canEdit && !busy){archive.mutate();setArchiveOpen(false);}}} />
+        onConfirm={()=>{if(activeBundle.data && !editLocked){archive.mutate();setArchiveOpen(false);}}} />
     </Card>
   );
 }

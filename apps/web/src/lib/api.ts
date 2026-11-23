@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseOptionalJsonResponse } from './api-response';
 
 const AUTH_SESSION_EXPIRED_EVENT = 'auth:session-expired';
 export type SessionExpiredReason = 'expired' | 'cash_closed';
@@ -37,6 +38,8 @@ export interface OperationalRealtimeEvent {
 interface ApiFetchOptions {
   skipAuthRefresh?: boolean;
   hasRetriedAfterRefresh?: boolean;
+  /** Only for read endpoints that explicitly return null when a record does not exist. */
+  allowEmptyJsonAsNull?: boolean;
 }
 
 type RefreshFailureReason = 'unauthorized' | 'transient';
@@ -267,6 +270,11 @@ export async function apiFetch<T>(path: string, init?: RequestInit, options?: Ap
     throw new ApiError(error.message ?? fallbackMessage, response.status);
   }
 
+  // NestJS/Express responds with HTTP 200 and an empty body for a null result.
+  // Nullable recipe endpoints must turn that absence into null, not a JSON parse error.
+  if (options?.allowEmptyJsonAsNull && (!init?.method || init.method.toUpperCase() === 'GET')) {
+    return parseOptionalJsonResponse<T>(response) as Promise<T>;
+  }
   return response.json() as Promise<T>;
 }
 

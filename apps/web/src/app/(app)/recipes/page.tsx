@@ -100,7 +100,7 @@ export default function RecipesPage() {
   });
   const recipe = useQuery({
     queryKey: ['recipe', productId],
-    queryFn: () => apiFetch<Recipe | null>(`/recipes/${productId}`),
+    queryFn: () => apiFetch<Recipe | null>(`/recipes/${productId}`, { cache: 'no-store' }, { allowEmptyJsonAsNull: true }),
     enabled: Boolean(productId),
   });
 
