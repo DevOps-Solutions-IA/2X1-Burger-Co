@@ -12,6 +12,7 @@
 
 ## Reparación
 
+1. Nuevo lector especializado `apiFetchNullableRecipe()` + `parseOptionalJsonResponse()`; el cliente HTTP compartido permanece intacto y aprobado. El lector autentica, reintenta un 401 tras refresh y conserva 403/5xx como errores.
 1. Nuevo lector `parseOptionalJsonResponse()`: `null` únicamente para cuerpo vacío/espacios de una respuesta exitosa, JSON normal sin cambios para contenido real y rechazo de JSON inválido.
 2. Activación estricta solo en consultas GET explícitamente anulables de receta y componentes, después de la validación de `response.ok`; ninguna respuesta fallida, escritura, venta o autenticación se convierte en éxito.
 3. `cache:'no-store'` para lectura de esas dos fichas; evita restaurar una respuesta vacía/304 cacheada.
@@ -20,7 +21,7 @@
 
 ## Aceptación
 
-- `apps/web/tests/recipe-empty-body.test.mjs`: 5 pruebas de ausencia, JSON válido, JSON incorrecto, opt-in estricto y bloqueo de edición.
+- `apps/web/tests/recipe-empty-body.test.mjs`: 6 pruebas de ausencia, JSON válido, JSON incorrecto, opt-in estricto y bloqueo de edición.
 - Regresión de catálogo/POS `apps/web/tests/catalog-product-order.test.mjs`: 14 pruebas.
 - TypeScript y ESLint Web: PASS.
 - La única Web canónica debe quedar expuesta por Docker en **127.0.0.1:3301**; puerto de vista previa **3310** cerrado.

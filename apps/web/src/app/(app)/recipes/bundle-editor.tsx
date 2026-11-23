@@ -11,6 +11,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
+import { apiFetchNullableRecipe } from '@/lib/api-response';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { isRecipeDecimal } from './recipe-form';
 
@@ -38,7 +39,7 @@ export function BundleEditor({
   });
   const activeBundle = useQuery({
     queryKey: ['recipe-bundle', productId],
-    queryFn: () => apiFetch<BundleVersion | null>(`/recipes/${productId}/bundle`, { cache: 'no-store' }, { allowEmptyJsonAsNull: true }),
+    queryFn: () => apiFetchNullableRecipe<BundleVersion>(`/recipes/${productId}/bundle`),
     enabled: Boolean(productId),
   });
   useEffect(() => {

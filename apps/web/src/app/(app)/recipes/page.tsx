@@ -14,6 +14,7 @@ import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch } from '@/lib/api';
+import { apiFetchNullableRecipe } from '@/lib/api-response';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { useAuth } from '@/features/auth/auth-provider';
 import { isRecipeDecimal, recipePayload, toRecipeRows, type RecipeMetadata, type RecipeRow } from './recipe-form';
@@ -100,7 +101,7 @@ export default function RecipesPage() {
   });
   const recipe = useQuery({
     queryKey: ['recipe', productId],
-    queryFn: () => apiFetch<Recipe | null>(`/recipes/${productId}`, { cache: 'no-store' }, { allowEmptyJsonAsNull: true }),
+    queryFn: () => apiFetchNullableRecipe<Recipe>(`/recipes/${productId}`),
     enabled: Boolean(productId),
   });
 
