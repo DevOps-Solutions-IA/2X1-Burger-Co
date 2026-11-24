@@ -60,6 +60,8 @@ jobs:
         run: node --test infra/testing/owner-parity.test.mjs
       - name: Hosted CI disk preflight safety contract
         run: node --test infra/release/ci-runner-disk-preflight.test.mjs
+      - name: Version-matched immutable rollback compatibility guard
+        run: node --test infra/release/verify-rollback-frontier.test.mjs
       - name: Generate Prisma client
         run: PRISMA_GENERATE_SKIP_AUTOINSTALL=1 pnpm exec prisma generate --schema prisma/schema.prisma
       - name: Validate Prisma schema
@@ -540,6 +542,17 @@ jobs:
           EPHEMERAL_API_IMAGE="$(node -p "require(process.argv[1]).api.tag" "$ARTIFACT_RECORD")" \
           EPHEMERAL_WEB_IMAGE="$(node -p "require(process.argv[1]).web.tag" "$ARTIFACT_RECORD")" \
             pnpm test:e2e:core
+      - name: Preserve bounded isolated browser failure diagnostics
+        if: failure()
+        run: |
+          DIRECTORY=".engineering/evidence/phase-2-3/runs"
+          if [[ -d "$DIRECTORY" ]]; then
+            while IFS= read -r -d '' log; do
+              echo "::group::Isolated Playwright failure diagnostics"
+              tail -n 240 "$log"
+              echo "::endgroup::"
+            done < <(find "$DIRECTORY" -type f -name playwright.log -print0)
+          fi
       - name: Assert ephemeral-e2e evidence and record SHA256 hashes in CI logs
         if: always()
         run: |
@@ -648,12 +661,17 @@ jobs:
           trap cleanup EXIT
           RELEASE_REPRODUCIBILITY_SECRET="$(openssl rand -hex 32)"
           export RELEASE_REPRODUCIBILITY_SECRET
-          BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh 4156efdf27097463aacd6b5a73c3e103404c849c)"
+          # Use the last reviewed, immutable 42-migration baseline: a 38-migration
+          # image cannot become ready again after the candidate migrates the DB.
+          BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh 34babf150c860883a476af9e6015648ee892ff77)"
           BASELINE_RECORD="${BASELINE_OUTPUT##*$'\n'}"
           test -f "$BASELINE_RECORD"
           CANDIDATE_RECORD="$(find "${{ runner.temp }}/release-artifacts" -name artifact-record.json -type f -print -quit)"
           test -n "$CANDIDATE_RECORD"
           bash infra/release/load-artifacts.sh "$CANDIDATE_RECORD"
+          # Fail before any rollback deployment if the immutable baseline would
+          # refuse the candidate's already-applied database migration frontier.
+          node infra/release/verify-rollback-frontier.mjs "$BASELINE_RECORD" "$CANDIDATE_RECORD"
           bash infra/release/rollback-drill.sh "$BASELINE_RECORD" "$CANDIDATE_RECORD" "$STATE_DIR"
           test -f "$STATE_DIR/rollback-drill.json"
       - name: Require rollback evidence and log its SHA256 checksum
