@@ -41,7 +41,10 @@ type KitchenOrder = Pick<Order, 'id' | 'number' | 'type' | 'status' | 'revision'
   kitchenPendingSince?: string | null;
   kitchenRoundId?: string | null;
   assignedWaiter: { fullName: string } | null;
-  items: Array<Pick<Item, 'id' | 'productId' | 'quantity' | 'notes' | 'modifiersSnapshot' | 'product'>>;
+  customerName?: string | null;
+  items: Array<Pick<Item, 'id' | 'productId' | 'quantity' | 'notes' | 'modifiersSnapshot'> & {
+    product: Item['product'] & { category: { slug: string } | null };
+  }>;
 };
 type Queue = { items: KitchenOrder[]; total: number; page: number; limit: number; snapshotComplete: boolean };
 type Snapshot = {
@@ -407,21 +410,27 @@ async function expectTvOrder(page: Page, order: Order, operator: Pick<Session, '
   const projectedItem = only(projected.items);
   expect(projectedItem).toMatchObject({ productId: item.productId, notes: item.notes });
   expect(Number(projectedItem.quantity)).toBe(2);
-  for (const key of ['customerName', 'customerPhone', 'deliveryReference', 'deliveryCustomer', 'subtotal',
+  // Only the sanitized first-name display is allowed outside DINE_IN. Customer
+  // contacts, settlement and pricing must be absent from the real network payload.
+  if (order.type === 'DINE_IN') expect(projected).not.toHaveProperty('customerName');
+  else expect(projected.customerName).toBe(order.customerName);
+  for (const key of ['customerPhone', 'deliveryReference', 'deliveryCustomer', 'subtotal',
     'cashSessionId', 'sale', 'payments', 'orderCheckout', 'paymentIntents']) {
     expect(projected).not.toHaveProperty(key);
   }
   expect(projectedItem).not.toHaveProperty('unitPrice');
   expect(projectedItem).not.toHaveProperty('totalPrice');
-  expect(Object.keys(projectedItem.product).sort()).toEqual(['code', 'name']);
+  expect(Object.keys(projectedItem.product).sort()).toEqual(['category', 'code', 'name']);
+  expect(projectedItem.product.category).toEqual({ slug: expect.stringMatching(/^[a-z0-9-]+$/) });
+  const destination = order.type === 'DINE_IN' ? order.table?.label : order.customerName;
+  if (!destination) throw new Error('The kitchen destination must match the verified ticket identity.');
   const card = tvTicket(page, order);
   await expect(card, 'The scenario must enter the fixed FIFO window, not wait for obsolete board rotation.')
     .toHaveCount(1, { timeout: updateTimeout });
   const cycleTimeout = await visibleCycleTimeout(page);
   await expect(card.first()).toBeInViewport({ ratio: 1, timeout: cycleTimeout });
-  await expect(card.first().getByRole('article')).toHaveAccessibleName(`Comanda ${order.number}`);
-  const destination = order.type === 'DINE_IN' ? order.table?.label : order.type === 'DELIVERY' ? 'Domicilio' : 'Mostrador';
-  if (!destination) throw new Error('DINE_IN must retain its exact persisted POS table label.');
+  const turn = snapshot.items.findIndex(entry => entry.id === order.id) + 1;
+  await expect(card.first().getByRole('article')).toHaveAccessibleName(`Comanda ${destination}, turno ${turn}`);
   await expect(card.first().getByTestId('kitchen-ticket-title')).toHaveText(destination);
   await expect(card.first().getByTestId('kitchen-ticket-header')).toContainText(`Referencia ${order.number}`);
   if (!item.notes) throw new Error('The scenario must exercise visible item notes.');
@@ -452,7 +461,7 @@ async function expectTvOrder(page: Page, order: Order, operator: Pick<Session, '
     expect(projected.assignedWaiter).toEqual({ fullName: operator.fullName });
     await expect(card.first().getByText(`Mesero: ${operator.fullName}`, { exact: true })).toBeVisible({ timeout: cycleTimeout });
   }
-  for (const privateValue of [order.customerName, order.customerPhone, order.deliveryReference]) {
+  for (const privateValue of [order.customerPhone, order.deliveryReference]) {
     if (privateValue) await expect(page.locator('body')).not.toContainText(privateValue);
   }
   return card;
@@ -675,7 +684,7 @@ async function expectFixedBoard(page: Page, queue: KitchenOrder[], capacity?: nu
 type AudioProbe = {
   contexts: AudioContext[];
   resumes: Array<{ active: boolean }>;
-  starts: Array<{ state: AudioContextState }>;
+  starts: Array<{ state: AudioContextState; source: 'oscillator' | 'buffer' }>;
   active: number;
   peak: number;
 };
@@ -704,12 +713,29 @@ async function instrumentNativeAudio(page: Page) {
       const start = oscillator.start;
       oscillator.addEventListener('ended', () => { probe.active--; }, { once: true });
       oscillator.start = (when?: number) => {
-        probe.starts.push({ state: this.state });
+        probe.starts.push({ state: this.state, source: 'oscillator' });
         probe.active++;
         probe.peak = Math.max(probe.peak, probe.active);
-        return start.call(oscillator, when);
+        try { return start.call(oscillator, when); }
+        catch (error) { probe.active--; probe.starts.pop(); throw error; }
       };
       return oscillator;
+    };
+    // The player prefers the real MP3 bell, falling back to an oscillator.
+    // Monitoring oscillator only was a false-negative when the buffer decoded.
+    const createBufferSource = Native.prototype.createBufferSource;
+    Native.prototype.createBufferSource = function () {
+      const bufferSource = createBufferSource.call(this);
+      const start = bufferSource.start;
+      bufferSource.addEventListener('ended', () => { probe.active--; }, { once: true });
+      bufferSource.start = (when?: number, offset?: number, duration?: number) => {
+        probe.starts.push({ state: this.state, source: 'buffer' });
+        probe.active++;
+        probe.peak = Math.max(probe.peak, probe.active);
+        try { return start.call(bufferSource, when, offset, duration); }
+        catch (error) { probe.active--; probe.starts.pop(); throw error; }
+      };
+      return bufferSource;
     };
     // Observe native construction/playback without granting permission or replacing audio.
     window.AudioContext = new Proxy(Native, { construct(target, args) {
@@ -1218,7 +1244,8 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       }
       expect(pendingFood).not.toHaveProperty('unitPrice');
       expect(pendingFood).not.toHaveProperty('totalPrice');
-      expect(Object.keys(pendingFood.product).sort()).toEqual(['code', 'name']);
+      expect(Object.keys(pendingFood.product).sort()).toEqual(['category', 'code', 'name']);
+      expect(pendingFood.product.category).toEqual({ slug: food.category.slug });
       await expectFixedBoard(tv, queue, 2);
       await expect(tvTicket(tv, mixed)).toContainText(`1 x ${food.name}`);
       await expect(tvTicket(tv, mixed)).not.toContainText(`3 x ${food.name}`);
@@ -1319,7 +1346,10 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
         const queue = await tvQueue(admin);
         expect(queue.map(order => order.id)).toEqual(fixtures.map(order => order.id));
         const dense = await expectFixedBoard(tv, queue);
-        expect(dense.rows).toBeGreaterThan(1);
+        // On a 720px-high display, preserve minimum 32px headings and readable
+        // untruncated notes instead of forcing an undersized second row.
+        if (viewport.height >= 1080) expect(dense.rows).toBeGreaterThan(1);
+        else expect(dense.rows).toBe(1);
         expect(two.tickets[0]!.bounds.width * two.tickets[0]!.bounds.height)
           .toBeGreaterThan(dense.tickets[0]!.bounds.width * dense.tickets[0]!.bounds.height * 2);
         await capture('twelve-orders');
@@ -1484,8 +1514,8 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
             node.isConnected && node.getBoundingClientRect().height > 0)).toBe(true);
           const ticket = current.tickets[0]!;
           expect(ticket.id).toBe(long.id);
-          expect(ticket.title).toBe('Mostrador');
-          await expect(card.getByRole('article')).toHaveAccessibleName('Comanda ' + long.number);
+          expect(ticket.title).toBe(long.customerName);
+          await expect(card.getByRole('article')).toHaveAccessibleName(`Comanda ${long.customerName}, turno 1`);
           await expect(card.getByTestId('kitchen-ticket-header')).toContainText('Referencia ' + long.number);
           expect(ticket.context).toEqual([]);
           for (const block of ticket.blocks) {

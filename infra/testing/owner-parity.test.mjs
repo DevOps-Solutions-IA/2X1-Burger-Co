@@ -1,6 +1,7 @@
 // Run from any directory: node --test <checkout>/infra/testing/owner-parity.test.mjs
 // Node built-ins only. This checks source integrity, not runtime/DB/provider health.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
@@ -15,6 +16,7 @@ import { inspectCiBrowserAmendedRelease } from './owner-parity.phase5-browser.mj
 import { inspectCiRunnerAmendedRelease } from './owner-parity.phase5-runner.mjs';
 import { inspectCiQuotaAmendedRelease, restoreRunnerReviewedWorkflow } from './owner-parity.phase5-quota.mjs';
 import { restoreBeforeCiRemediation, validateCiRemediation } from './owner-parity.phase5-remediation.mjs';
+import { verifyPhase6E2eAmendment } from './owner-parity.phase6-e2e.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -33,6 +35,8 @@ const quotaAmendmentBytes = readFileSync(new URL('./owner-parity.phase5-quota-20
 const quotaAmendment = JSON.parse(quotaAmendmentBytes.toString('utf8'));
 const remediationBytes = readFileSync(new URL('./owner-parity.phase5-remediation-20261123.json', import.meta.url));
 const remediationApproval = JSON.parse(remediationBytes.toString('utf8'));
+const e2eAmendmentBytes = readFileSync(new URL('./owner-parity.phase6-e2e-20261123.json', import.meta.url));
+const e2eAmendment = JSON.parse(e2eAmendmentBytes.toString('utf8'));
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
@@ -48,10 +52,24 @@ function readCurrentRepository(path) {
   return readFileSync(target);
 }
 
+const phase6Paths = new Set(e2eAmendment.changes.map(change => change.path));
+function readHistoricalSource(commit, path) {
+  if (commit !== e2eAmendment.sourceCommit || !phase6Paths.has(path)) {
+    throw new Error('OWNER_PHASE6_E2E_HISTORICAL_SCOPE');
+  }
+  return execFileSync('git', ['show', `${commit}:${path}`], { cwd: root, maxBuffer: 8 * 1024 * 1024 });
+}
+
 // Earlier immutable overlays are verified against their previously approved
 // bytes, after the exact latest CI remediation and all of its source-file pins
 // are independently checked. This is never a blanket exception for new edits.
 function readRepository(path) {
+  if (phase6Paths.has(path)) {
+    // Review the new exact bytes before presenting the immutable 957e9aab
+    // source to prior approvals. A changed or missing file always fails closed.
+    verifyPhase6E2eAmendment(e2eAmendment, readCurrentRepository, readHistoricalSource);
+    return readHistoricalSource(e2eAmendment.sourceCommit, path);
+  }
   if (path === '.github/workflows/ci.yml') {
     validateCiRemediation(remediationApproval, readCurrentRepository);
     return restoreBeforeCiRemediation(readCurrentRepository(path));
@@ -81,6 +99,39 @@ function isolatedTree() {
   };
   return { snapshot, bytes, read };
 }
+
+test('phase6 exact browser amendments preserve both historical owner approvals', () => {
+  assert.equal(sha256(e2eAmendmentBytes), 'ff6f6a23e11bb0e1dc029b6af2f4b0fa628847fd3599c4a99491cef26d117aa4');
+  const approved = verifyPhase6E2eAmendment(e2eAmendment, readCurrentRepository, readHistoricalSource);
+  assert.deepEqual(approved, {
+    status: 'PASS', parentApprovalSha256: sha256(remediationBytes),
+    sourceCommit: '957e9aab3673460ab70dd42f0d0566cf29608392', reviewedPaths: 2,
+  });
+  for (const change of e2eAmendment.changes) {
+    assert.throws(() => verifyPhase6E2eAmendment(e2eAmendment,
+      path => path === change.path ? Buffer.from('unreviewed UI expectation') : readCurrentRepository(path),
+      readHistoricalSource), /OWNER_PHASE6_E2E_INVALID/);
+    assert.throws(() => verifyPhase6E2eAmendment(e2eAmendment, readCurrentRepository,
+      (commit, path) => path === change.path ? Buffer.from('forged history') : readHistoricalSource(commit, path)),
+    /OWNER_PHASE6_E2E_INVALID/);
+  }
+  for (const mutate of [
+    value => { value.parentApprovalSha256 = '0'.repeat(64); },
+    value => { value.sourceCommit = '0'.repeat(40); },
+    value => { value.approvalId = 'blanket approval'; },
+    value => { value.changes[0].path = 'tests/e2e/**'; },
+    value => { value.changes[1].approvedSha256 = '0'.repeat(64); },
+    value => { value.changes[0].evidence.push('UNVERIFIED'); },
+    value => { value.changes[1].reason = 'generic'; },
+    value => { value.changes.pop(); },
+    value => { value.changes[0].extra = true; },
+  ]) {
+    const altered = structuredClone(e2eAmendment);
+    mutate(altered);
+    assert.throws(() => verifyPhase6E2eAmendment(altered, readCurrentRepository, readHistoricalSource),
+      /OWNER_PHASE6_E2E_INVALID/);
+  }
+});
 
 test('phase5 CI remediation preserves the reviewed parent and exact source pins', () => {
   assert.equal(sha256(remediationBytes), 'd10767e0df88e853c7dd46e750a924e571458f88ec2282f59fff83972db4327a');
