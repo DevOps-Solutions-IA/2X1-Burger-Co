@@ -88,8 +88,8 @@ test('new recipe UI creates a missing composition, then blocks overwrite of exis
 
   await page.getByLabel('Producto preparado').selectOption({ label: product.name });
   await expect(page.getByRole('button', { name: 'Crear receta', exact: true })).toBeVisible();
-  await page.getByLabel('Insumo', { exact: true }).selectOption(ingredient.id);
-  await page.getByLabel('Cantidad', { exact: true }).fill('1.5');
+  await page.getByRole('combobox', { name: 'Insumo Obligatorio' }).selectOption(ingredient.id);
+  await page.getByRole('spinbutton', { name: 'Cantidad Obligatorio' }).fill('1.5');
   const postRequest = page.waitForResponse((response) =>
     response.url().includes(`/recipes/${product.id}`) && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Crear receta', exact: true }).click();
