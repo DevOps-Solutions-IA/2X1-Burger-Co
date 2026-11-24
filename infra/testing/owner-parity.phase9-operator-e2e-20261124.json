@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "approvalId": "preprod-phase9-operator-e2e-timeout-remediation-20261124-v1",
+  "sourceCommit": "812ad841159851dcf9d6970ae485d7fa23da15eb",
+  "parentApprovalSha256": "304b33b227486d088341dfa935a00f027c08ee34610fcd852e437674ebe44a08",
+  "changes": [
+    {
+      "path": "tests/e2e/ephemeral/operator-console.spec.ts",
+      "mode": "MODIFIED",
+      "previousSha256": "fe1649f24ec305cadbd6223bc84a9ad85473f335da4586e6d00b26235e22d4f6",
+      "approvedSha256": "46edcffab6cea5822073d92d236812396efabeedf16dd4c74e3b908d03abb67c",
+      "classification": "INDEPENDENT_OPERATOR_ROUTE_CRM_RESPONSIVE_SECURITY_AND_LOGOUT_E2E",
+      "evidence": [
+        "GITHUB_CI_45456029582_49_PASS_ONE_30S_TIMEOUT",
+        "OPERATOR_VIEWPORT_LINE_81_GLOBAL_TIMEOUT",
+        "EIGHTEEN_AUTHENTICATED_ROUTES_INDEPENDENT",
+        "FOUR_CRM_VIEWPORTS_INDEPENDENT",
+        "NO_RETRIES_SKIPS_TIMEOUT_INCREASE_OR_RUNTIME_BYPASS"
+      ],
+      "reason": "The operator console grouped 18 authenticated routes, accessibility scans, four CRM responsive layouts, identity privacy, details navigation, and logout under one 30-second Playwright test budget. GitHub exhausted it during the viewport resize despite 49 other passing cases. Split the complete original checks into independently timed scenarios without skipping assertions, raising timeouts, enabling retries, or changing runtime behavior."
+    }
+  ]
+}

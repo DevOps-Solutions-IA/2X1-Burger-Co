@@ -19,6 +19,7 @@ import { restoreBeforeCiRemediation, validateCiRemediation } from './owner-parit
 import { verifyPhase6E2eAmendment } from './owner-parity.phase6-e2e.mjs';
 import { verifyPhase7CiE2eApproval } from './owner-parity.phase7-ci-e2e.mjs';
 import { verifyPhase8ReleaseApproval } from './owner-parity.phase8-release-20261124.mjs';
+import { verifyPhase9OperatorE2eApproval } from './owner-parity.phase9-operator-e2e-20261124.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -43,6 +44,8 @@ const phase7ApprovalBytes = readFileSync(new URL('./owner-parity.phase7-ci-e2e-2
 const phase7Approval = JSON.parse(phase7ApprovalBytes.toString('utf8'));
 const phase8ApprovalBytes = readFileSync(new URL('./owner-parity.phase8-release-20261124.json', import.meta.url));
 const phase8Approval = JSON.parse(phase8ApprovalBytes.toString('utf8'));
+const phase9ApprovalBytes = readFileSync(new URL('./owner-parity.phase9-operator-e2e-20261124.json', import.meta.url));
+const phase9Approval = JSON.parse(phase9ApprovalBytes.toString('utf8'));
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
@@ -56,6 +59,18 @@ function readCurrentRepository(path) {
     throw new Error('OUTSIDE_CHECKOUT');
   }
   return readFileSync(target);
+}
+
+// Phase 9 touches only a previously unprotected E2E spec. All older 176-path
+// approvals remain intact, and new operator assertions are byte-exact reviewed.
+function readHistoricalPhase9(commit, path) {
+  if (commit !== phase9Approval.sourceCommit ||
+      path !== 'tests/e2e/ephemeral/operator-console.spec.ts') {
+    throw new Error('OWNER_PHASE9_OPERATOR_E2E_HISTORICAL_SCOPE');
+  }
+  return execFileSync('git', ['show', `${commit}:${path}`], {
+    cwd: root, maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+  });
 }
 
 // Phase 8 is append-only. All historical layers inspect their exact reviewed
@@ -150,6 +165,58 @@ function isolatedTree() {
   };
   return { snapshot, bytes, read };
 }
+
+test('phase9 operator E2E stays independently timed, fully covered and byte-exact approved', () => {
+  assert.equal(sha256(phase9ApprovalBytes), '6dff23f97fadc5d8db846291833182e01d5de7193f3ee8850a404c8eacb32e9b');
+  assert.equal(phase9Approval.parentApprovalSha256, sha256(phase8ApprovalBytes));
+  assert.deepEqual(verifyPhase9OperatorE2eApproval(phase9Approval, readCurrentRepository, readHistoricalPhase9), {
+    status: 'PASS', parentApprovalSha256: sha256(phase8ApprovalBytes),
+    sourceCommit: '812ad841159851dcf9d6970ae485d7fa23da15eb', reviewedPaths: 1,
+  });
+  const path = 'tests/e2e/ephemeral/operator-console.spec.ts';
+  const source = readCurrentRepository(path).toString('utf8');
+  const routeBlock = source.split('const routes = [')[1]?.split('] as const;')[0] ?? '';
+  const coveredRoutes = [...routeBlock.matchAll(/^\s*\['([^']+)', '([^']+)'\],?$/gm)].map(match => match[1]);
+  assert.deepEqual(coveredRoutes, [
+    '/dashboard', '/cash', '/pos', '/deliveries', '/inventory', '/users',
+    '/sofia', '/sofia/performance', '/sofia/validation', '/sofia/conversations',
+    '/sofia/safety', '/sofia/whatsapp-qr', '/sofia/crm', '/sofia/crm/customers',
+    '/sofia/crm/pipeline', '/sofia/crm/segments', '/sofia/crm/campaigns', '/sofia/crm/tasks',
+  ]);
+  for (const contract of [
+    'for (const [route, testId] of routes)',
+    'for (const width of [768, 1024, 1280, 390])',
+    'expectAccessiblePage(page)',
+    'captureBrowserErrors(page)',
+    'response.status() >= 500',
+    'invalid credentials',
+    '573000002399',
+    'columnLayout.clippedContent',
+    'columnLayout.overflow',
+    'CRM customer details preserve identity masking',
+    'operator logout revokes access to the dashboard',
+  ]) assert.ok(source.includes(contract), 'Missing full operator E2E coverage: ' + contract);
+  assert.doesNotMatch(source, /test\.(?:skip|fixme|only|setTimeout)|test\.describe\.configure|retries\s*:/);
+  assert.throws(() => verifyPhase9OperatorE2eApproval(phase9Approval,
+    sourcePath => sourcePath === path ? Buffer.from('unreviewed browser skip') : readCurrentRepository(sourcePath),
+    readHistoricalPhase9), /OWNER_PHASE9_OPERATOR_E2E_INVALID/);
+  assert.throws(() => verifyPhase9OperatorE2eApproval(phase9Approval, readCurrentRepository,
+    () => Buffer.from('forged historical source')), /OWNER_PHASE9_OPERATOR_E2E_INVALID/);
+  for (const mutate of [
+    approval => { approval.parentApprovalSha256 = '0'.repeat(64); },
+    approval => { approval.sourceCommit = '0'.repeat(40); },
+    approval => { approval.changes[0].path = 'tests/e2e/**'; },
+    approval => { approval.changes[0].approvedSha256 = '0'.repeat(64); },
+    approval => { approval.changes[0].evidence.push('BYPASS'); },
+    approval => { approval.changes.push(approval.changes[0]); },
+    approval => { approval.changes[0].reason = 'blanket'; },
+  ]) {
+    const forged = structuredClone(phase9Approval);
+    mutate(forged);
+    assert.throws(() => verifyPhase9OperatorE2eApproval(forged,
+      readCurrentRepository, readHistoricalPhase9), /OWNER_PHASE9_OPERATOR_E2E_INVALID/);
+  }
+});
 
 test('phase8 exact rollback release amendments preserve every older owner approval', () => {
   assert.equal(sha256(phase8ApprovalBytes), '304b33b227486d088341dfa935a00f027c08ee34610fcd852e437674ebe44a08');
