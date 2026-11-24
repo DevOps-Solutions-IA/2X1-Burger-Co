@@ -20,6 +20,7 @@ import { verifyPhase6E2eAmendment } from './owner-parity.phase6-e2e.mjs';
 import { verifyPhase7CiE2eApproval } from './owner-parity.phase7-ci-e2e.mjs';
 import { verifyPhase8ReleaseApproval } from './owner-parity.phase8-release-20261124.mjs';
 import { verifyPhase9OperatorE2eApproval } from './owner-parity.phase9-operator-e2e-20261124.mjs';
+import { verifyPhase10ButtonContrastApproval } from './owner-parity.phase10-button-contrast-20261124.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -46,6 +47,8 @@ const phase8ApprovalBytes = readFileSync(new URL('./owner-parity.phase8-release-
 const phase8Approval = JSON.parse(phase8ApprovalBytes.toString('utf8'));
 const phase9ApprovalBytes = readFileSync(new URL('./owner-parity.phase9-operator-e2e-20261124.json', import.meta.url));
 const phase9Approval = JSON.parse(phase9ApprovalBytes.toString('utf8'));
+const phase10ApprovalBytes = readFileSync(new URL('./owner-parity.phase10-button-contrast-20261124.json', import.meta.url));
+const phase10Approval = JSON.parse(phase10ApprovalBytes.toString('utf8'));
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
@@ -59,6 +62,20 @@ function readCurrentRepository(path) {
     throw new Error('OUTSIDE_CHECKOUT');
   }
   return readFileSync(target);
+}
+
+// Phase 10 reviews only the shared disabled-button design-system fix and its
+// independent Chromium regression; never weakens historical source approvals.
+const phase10Paths = new Set(phase10Approval.changes.map(change => change.path));
+function readHistoricalPhase10(commit, path) {
+  if (commit !== phase10Approval.sourceCommit || !phase10Paths.has(path)) {
+    throw new Error('OWNER_PHASE10_BUTTON_CONTRAST_HISTORICAL_SCOPE');
+  }
+  try {
+    return execFileSync('git', ['show', `${commit}:${path}`], {
+      cwd: root, maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch { return null; }
 }
 
 // Phase 9 touches only a previously unprotected E2E spec. All older 176-path
@@ -165,6 +182,58 @@ function isolatedTree() {
   };
   return { snapshot, bytes, read };
 }
+
+test('phase10 WCAG disabled-button remediation preserves immutable owner scope and real browser coverage', () => {
+  assert.equal(sha256(phase10ApprovalBytes), '9b20417370b9fe267719ab6fafe4662801f3c069d74591615909f208d4d07999');
+  assert.equal(phase10Approval.parentApprovalSha256, sha256(phase9ApprovalBytes));
+  assert.deepEqual(verifyPhase10ButtonContrastApproval(phase10Approval,
+    readCurrentRepository, readHistoricalPhase10), {
+    status: 'PASS', sourceCommit: '0a2422fc431517c8bb828c7ea756b0bc0bc0608f',
+    parentApprovalSha256: sha256(phase9ApprovalBytes), reviewedPaths: 2,
+  });
+  const button = readCurrentRepository('apps/web/src/components/ui/button.tsx').toString('utf8');
+  assert.doesNotMatch(button, /disabled:opacity-/);
+  assert.match(button, /disabled:pointer-events-none disabled:cursor-not-allowed/);
+  assert.match(button, /default: '.*disabled:bg-stone-200 disabled:text-stone-700'/);
+  assert.match(button, /secondary: '.*disabled:bg-stone-100 disabled:text-stone-700'/);
+  assert.match(button, /ghost: '.*disabled:bg-stone-50 disabled:text-stone-600'/);
+  const browser = readCurrentRepository('tests/e2e/ephemeral/disabled-button-contrast.spec.ts').toString('utf8');
+  for (const rule of [
+    "toHaveCSS('opacity', '1')",
+    "toHaveCSS('pointer-events', 'none')",
+    'luminance(rgb(colors.text))',
+    'luminance(rgb(colors.background))',
+    "toBeGreaterThanOrEqual(4.5)",
+    'expectAccessiblePage(page)',
+    "sofia-conversations-refresh",
+  ]) assert.ok(browser.includes(rule), 'Required real browser contrast guard: ' + rule);
+  assert.doesNotMatch(browser, /test\.(?:skip|fixme|only|setTimeout)|retries\s*:/);
+  for (const change of phase10Approval.changes) {
+    assert.throws(() => verifyPhase10ButtonContrastApproval(phase10Approval,
+      path => path === change.path ? Buffer.from('fake WCAG patch') : readCurrentRepository(path),
+      readHistoricalPhase10), /OWNER_PHASE10_BUTTON_CONTRAST_INVALID/);
+  }
+  for (const mutate of [
+    value => { value.parentApprovalSha256 = '0'.repeat(64); },
+    value => { value.sourceCommit = '0'.repeat(40); },
+    value => { value.changes.pop(); },
+    value => { value.changes[0].path = 'apps/web/**'; },
+    value => { value.changes[0].approvedSha256 = '0'.repeat(64); },
+    value => { value.changes[1].previousSha256 = '0'.repeat(64); },
+    value => { value.changes[1].evidence.push('NO_GATE'); },
+    value => { value.changes[0].reason = 'bypass'; },
+  ]) {
+    const forged = structuredClone(phase10Approval);
+    mutate(forged);
+    assert.throws(() => verifyPhase10ButtonContrastApproval(forged,
+      readCurrentRepository, readHistoricalPhase10), /OWNER_PHASE10_BUTTON_CONTRAST_INVALID/);
+  }
+  assert.throws(() => verifyPhase10ButtonContrastApproval(phase10Approval,
+    readCurrentRepository,
+    (commit, path) => path === 'apps/web/src/components/ui/button.tsx' ?
+      Buffer.from('fake historical button') : readHistoricalPhase10(commit, path)),
+  /OWNER_PHASE10_BUTTON_CONTRAST_INVALID/);
+});
 
 test('phase9 operator E2E stays independently timed, fully covered and byte-exact approved', () => {
   assert.equal(sha256(phase9ApprovalBytes), '6dff23f97fadc5d8db846291833182e01d5de7193f3ee8850a404c8eacb32e9b');
