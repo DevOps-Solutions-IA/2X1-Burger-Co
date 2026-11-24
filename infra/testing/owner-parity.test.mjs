@@ -14,6 +14,7 @@ import { inspectConversionFixtureAmendedRelease } from './owner-parity.phase5-ow
 import { inspectCiBrowserAmendedRelease } from './owner-parity.phase5-browser.mjs';
 import { inspectCiRunnerAmendedRelease } from './owner-parity.phase5-runner.mjs';
 import { inspectCiQuotaAmendedRelease, restoreRunnerReviewedWorkflow } from './owner-parity.phase5-quota.mjs';
+import { restoreBeforeCiRemediation, validateCiRemediation } from './owner-parity.phase5-remediation.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -30,12 +31,14 @@ const runnerAmendmentBytes = readFileSync(new URL('./owner-parity.phase5-runner-
 const runnerAmendment = JSON.parse(runnerAmendmentBytes.toString('utf8'));
 const quotaAmendmentBytes = readFileSync(new URL('./owner-parity.phase5-quota-20261123.json', import.meta.url));
 const quotaAmendment = JSON.parse(quotaAmendmentBytes.toString('utf8'));
+const remediationBytes = readFileSync(new URL('./owner-parity.phase5-remediation-20261123.json', import.meta.url));
+const remediationApproval = JSON.parse(remediationBytes.toString('utf8'));
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
 const supplementCount = Object.keys(reviewPolicy.supplements).length;
 
-function readRepository(path) {
+function readCurrentRepository(path) {
   const target = resolve(root, path);
   if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
   const inside = relative(root, realpathSync(target));
@@ -43,6 +46,17 @@ function readRepository(path) {
     throw new Error('OUTSIDE_CHECKOUT');
   }
   return readFileSync(target);
+}
+
+// Earlier immutable overlays are verified against their previously approved
+// bytes, after the exact latest CI remediation and all of its source-file pins
+// are independently checked. This is never a blanket exception for new edits.
+function readRepository(path) {
+  if (path === '.github/workflows/ci.yml') {
+    validateCiRemediation(remediationApproval, readCurrentRepository);
+    return restoreBeforeCiRemediation(readCurrentRepository(path));
+  }
+  return readCurrentRepository(path);
 }
 
 // Synthetic bytes keep fault injection independent of Git, source worktrees and application dependencies.
@@ -67,6 +81,36 @@ function isolatedTree() {
   };
   return { snapshot, bytes, read };
 }
+
+test('phase5 CI remediation preserves the reviewed parent and exact source pins', () => {
+  assert.equal(sha256(remediationBytes), 'd10767e0df88e853c7dd46e750a924e571458f88ec2282f59fff83972db4327a');
+  const result = validateCiRemediation(remediationApproval, readCurrentRepository);
+  assert.deepEqual(result, {
+    status: 'PASS',
+    parentWorkflowSha256: '27fa3644162237feda5e9eb478292d1a5d770a043627653d89e8e0fdbd333ca6',
+    remediatedWorkflowSha256: '4b3708de9cc14f09f2a324085a8baff7511a4a096c9cde0db175de9c3cc7ce4a',
+    scopedFiles: 5,
+  });
+  assert.equal(sha256(restoreBeforeCiRemediation(readCurrentRepository('.github/workflows/ci.yml'))),
+    '27fa3644162237feda5e9eb478292d1a5d770a043627653d89e8e0fdbd333ca6');
+  for (const entry of remediationApproval.changes) {
+    assert.throws(() => validateCiRemediation(remediationApproval,
+      path => path === entry.path ? Buffer.from('unreviewed remediation mutation') : readCurrentRepository(path)),
+    /OWNER_CI_REMEDIATION_/);
+  }
+  for (const edit of [
+    x => { x.changes.pop(); },
+    x => { x.evidence.push('UNREVIEWED_EVIDENCE'); },
+    x => { x.sourceCommit = '0'.repeat(40); },
+    x => { x.changes[0].path = 'apps/api/**'; },
+    x => { x.parentApprovalSha256 = '0'.repeat(64); },
+  ]) {
+    const changed = structuredClone(remediationApproval);
+    edit(changed);
+    assert.throws(() => validateCiRemediation(changed, readCurrentRepository),
+      /OWNER_CI_REMEDIATION_INVALID/);
+  }
+});
 
 test('snapshot176 inventory has its independent original path/hash fingerprint and no source metadata', () => {
   assert.equal(fixture.files.length, 176);

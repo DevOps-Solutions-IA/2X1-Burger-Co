@@ -90,6 +90,7 @@ jobs:
           pnpm --dir apps/api exec jest src/config/env.spec.ts src/config/canary-release-config.spec.ts src/release/release-manifest.spec.ts --runInBand --detectOpenHandles
           node --test \
             infra/release/canary-deploy-config.test.mjs \
+            infra/release/seed-versioned-canary.test.mjs \
             infra/release/generate-image-sbom.test.mjs \
             infra/release/migration-attestation.test.mjs \
             infra/release/normalize-next-build.test.mjs \
@@ -450,7 +451,7 @@ jobs:
     needs: quality
     outputs:
       candidate_sha256: ${{ steps.candidate_identity.outputs.candidate_sha256 }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
@@ -543,7 +544,7 @@ jobs:
 
   recovery-drill:
     needs: [quality, artifact]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
@@ -591,7 +592,7 @@ jobs:
 
   canary-rollback:
     needs: [quality, artifact]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
