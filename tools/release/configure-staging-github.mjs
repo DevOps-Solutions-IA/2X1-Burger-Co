@@ -52,6 +52,14 @@ export function missingNames(existingVariables, existingSecrets) {
     secrets: SECRETS.filter(name => !sec.has(name)),
   };
 }
+export function confirmedInSpanish(input, expected) {
+  // Case-insensitive, accent-insensitive, but NEVER broadens the answer to a
+  // generic acceptance. Explicit confirmations remain exact words only.
+  const normalized = value => typeof value === 'string'
+    ? value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleUpperCase('es') : '';
+  return normalized(input) === normalized(expected);
+}
+
 export function parseArgs(args) {
   if (args.length === 1 && args[0] === '--help') return 'help';
   if (args.length === 1 && ['--check', '--apply', '--verify'].includes(args[0])) return args[0].slice(2);
@@ -152,7 +160,7 @@ async function apply() {
     report(plan);
     if (!plan.variables.length && !plan.secrets.length) return console.log('Listo: no se modificó ningún valor.');
     console.log('No se solicitará pegar ninguna clave privada; solo rutas de archivos protegidos.');
-    if ((await io.question('Escribe SI para configurar SOLO los nombres faltantes: ')).trim() !== 'SI') {
+    if (!confirmedInSpanish(await io.question('Escribe si para configurar SOLO los nombres faltantes: '), 'si')) {
       throw new Error('Cancelado.');
     }
     for (const name of plan.variables) {
@@ -177,7 +185,7 @@ async function apply() {
           else {
             checkKnownHosts(file, bytes, host);
             const confirmation = await io.question('¿Huella SSH verificada por canal confiable? Escribe VERIFICADA: ');
-            if (confirmation.trim() !== 'VERIFICADA') throw new Error('Host no verificado, operación abortada.');
+            if (!confirmedInSpanish(confirmation, 'verificada')) throw new Error('Host no verificado, operación abortada.');
           }
           if (inventory().secrets.has(name)) throw new Error('Otra sesión ya creó ' + name + '; no sobrescribir.');
           writeEntry(name, 'secret', bytes);

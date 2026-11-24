@@ -6,7 +6,7 @@ import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
-  ENVIRONMENT, REPOSITORY, VARIABLES, SECRETS, missingNames, parseArgs,
+  ENVIRONMENT, REPOSITORY, VARIABLES, SECRETS, missingNames, parseArgs, confirmedInSpanish,
   validateVariable, validatePrivateKeyContent, validateKnownHostsContent,
   isOutsideRepo,
 } from './configure-staging-github.mjs';
@@ -64,6 +64,18 @@ test('strict validators reject injection and malformed release identity', () => 
   assert.equal(validateVariable('STAGING_BACKUP_DATABASE_IDENTITY_HASH', 'sha256:' + 'Z'.repeat(64)), false);
   assert.equal(validateVariable('STAGING_EXPECTED_SOURCE_REPOSITORY', 'https://github.com/another/repo'), false);
   assert.equal(validateVariable('UNREVIEWED_SECRET', 'anything'), false);
+});
+
+test('Kali confirmation accepts lowercase si, uppercase SI, accented sí and normal spaces', () => {
+  for (const accepted of ['si', 'SI', 'Sí', 'SÍ', ' sI ', 'sI\u0301', '   sí  ']) {
+    assert.equal(confirmedInSpanish(accepted, 'si'), true, accepted);
+  }
+  for (const rejected of ['', 'no', 'yes', 'siempre', 'sí, claro', 'si\nno', null, undefined]) {
+    assert.equal(confirmedInSpanish(rejected, 'si'), false, String(rejected));
+  }
+  assert.equal(confirmedInSpanish('verificada', 'VERIFICADA'), true);
+  assert.equal(confirmedInSpanish('VERIFICADA', 'VERIFICADA'), true);
+  assert.equal(confirmedInSpanish('no verificada', 'VERIFICADA'), false);
 });
 
 test('parses only read-only check/verify or explicitly interactive apply', () => {

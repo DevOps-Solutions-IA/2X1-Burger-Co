@@ -21,6 +21,8 @@ bash tools/release/configurar-github-kali.sh --verify
 
 El script `configurar-github-kali.sh` es una interfaz **Bash para Kali**: valida las herramientas necesarias y ejecuta el asistente Node.js de forma segura. No requiere PowerShell, WSL de Windows ni un archivo `.env` local. En el servidor que ya contiene el checkout preparado también puedes entrar a `/home/wundah/inventario-github-env-staging-20261124` para realizar las pruebas de solo lectura.
 
+La confirmación del asistente acepta `si`, `sí` o `SI` (sin importar mayúsculas ni acentos). Si se cancela, `--verify` seguirá mostrando `NO-GO` hasta configurar los valores reales. **No es un fallo del inicio de sesión de GitHub.**
+
 El modo `--check` es de **solo lectura**; `--apply` pregunta únicamente por las variables que faltan y solicita las **rutas** de dos archivos SSH, jamás el contenido. Transfiere los valores mediante la entrada estándar de `gh`; los secretos son cifrados localmente por GitHub CLI. El script no crea archivos de configuración local, no reescribe secretos existentes y solo modifica el entorno GitHub `staging`. El modo `--verify` comprueba **presencia de nombres**, no validez de contenido ni conexión al servidor. Si algún valor ya existente es incorrecto, el script no lo sobreescribe: su corrección requiere una revisión y aprobación independiente.
 
 En Kali Linux, restringir los archivos SSH de despliegue con `chmod 600 /ruta/privada/clave_ssh` y `chmod 600 /ruta/privada/known_hosts` (solo después de verificar que pertenecen al servidor correcto). La verificación de `ssh-keygen -y -P ""` evita cargar una clave privada cifrada que el workflow no podría utilizar de forma interactiva. Nunca usar `sudo` para ejecutar el asistente ni elevar permisos de `gh` innecesariamente.

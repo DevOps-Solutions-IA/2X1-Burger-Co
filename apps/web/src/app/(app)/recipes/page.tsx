@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, ChefHat, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, ApiError } from '@/lib/api';
 import { apiFetchNullableRecipe } from '@/lib/api-response';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -62,6 +63,8 @@ export default function RecipesPage() {
   const [archiveTarget, setArchiveTarget] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [pendingProductId, setPendingProductId] = useState<string | null>(null);
+  const [pendingNewRecipe, setPendingNewRecipe] = useState(false);
+  const [workflow, setWorkflow] = useState<'new' | 'manage'>('manage');
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const formErrors = useMemo(() => {
@@ -121,17 +124,27 @@ export default function RecipesPage() {
   };
 
   const saveRecipe = useMutation({
-    mutationFn: ({ targetProductId, body }: { targetProductId: string; body: ReturnType<typeof recipePayload> }) =>
+    mutationFn: ({ targetProductId, body, method }: { targetProductId: string; body: ReturnType<typeof recipePayload>; method: 'POST' | 'PUT' }) =>
       apiFetch<Recipe>(`/recipes/${targetProductId}`, {
-        method: 'PUT',
+        method,
         body: JSON.stringify(body),
       }),
     onSuccess: async (_, variables) => {
       setDirty(false);
-      toast.success('Receta guardada y activa');
+      toast.success(variables.method === 'POST' ? 'Nueva receta creada y activa' : 'Receta guardada y activa');
       await invalidate(variables.targetProductId);
+      setWorkflow('manage');
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : 'No fue posible guardar la receta'),
+    onError: async (error, variables) => {
+      toast.error(error instanceof Error ? error.message : 'No fue posible guardar la receta');
+      if (variables.method === 'POST' && error instanceof ApiError && error.status === 409) {
+        // Another operator created this recipe. Never expose an implicit edit path
+        // after a failed first-time creation; reload and display the conflict.
+        setWorkflow('new');
+        setDirty(false);
+        await invalidate(variables.targetProductId);
+      }
+    },
   });
 
   const archiveRecipe = useMutation({
@@ -161,12 +174,25 @@ export default function RecipesPage() {
   const busy = saveRecipe.isPending || archiveRecipe.isPending || deleteRecipe.isPending;
   const ready = Boolean(productId) && loadedProductId === productId && recipe.isSuccess && !recipe.isFetching;
   const locked = !canEdit || busy || !ready || catalogLoading || products.isError || ingredients.isError;
+  const createConflict = workflow === 'new' && Boolean(recipe.data);
   const selectProduct = (id: string) => {
     setProductId(id);
     setLoadedProductId('');
     setDirty(false);
     setSubmitAttempted(false);
+    setRows(toRecipeRows(null));
+    setMetadata({ name: '', yieldQuantity: '1', instructions: '' });
     setPendingProductId(null);
+  };
+
+  const beginNewRecipe = () => {
+    if (!canEdit || busy) return;
+    if (dirty) {
+      setPendingNewRecipe(true);
+      return;
+    }
+    selectProduct('');
+    setWorkflow('new');
   };
 
   return (
@@ -176,6 +202,9 @@ export default function RecipesPage() {
         title="Recetas"
         description="Fichas de preparación: cada ingrediente, en su medida."
         status={<Badge>{preparedProducts.length} productos preparados</Badge>}
+        actions={canEdit ? <Button type="button" onClick={beginNewRecipe} disabled={busy}>
+          <Plus className="h-4 w-4" aria-hidden="true" />Nueva receta
+        </Button> : null}
       />
 
       <div className="flex items-center gap-3 rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm font-semibold text-ink">
@@ -189,6 +218,13 @@ export default function RecipesPage() {
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-700">01 / Producto base</p>
             <p className="mt-2 text-[13px] leading-6 text-stone-600">Selecciona un producto preparado y define exactamente qué insumos consume por venta.</p>
           </div>
+
+          {workflow === 'new' ? <div className="mt-5 space-y-3 rounded-xl border border-brand-200 bg-white p-4" role="status" data-testid="recipe-create-guidance">
+            <p className="font-semibold text-ink">Nueva receta</p>
+            <p className="text-sm leading-6 text-stone-700">Selecciona un producto preparado que aún no tenga receta. Los productos existentes nunca se sobrescriben desde este flujo.</p>
+            <p className="text-sm text-stone-700">¿El producto aún no está en el catálogo?</p>
+            <Button variant="secondary" asChild><Link href="/products">Crear producto preparado</Link></Button>
+          </div> : null}
 
           <div className="mt-5">
             <Field label="Producto preparado" error={submitAttempted ? formErrors.productId : null} required>
@@ -204,9 +240,14 @@ export default function RecipesPage() {
           </div>
 
           {!canEdit ? <p className="mt-4 text-sm text-stone-500">Modo de consulta. La edición requiere administración o inventario.</p> : null}
+          {ready && createConflict ? <div className="mt-4 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4" role="alert" data-testid="recipe-already-exists">
+            <p className="font-semibold text-ink">Este producto ya tiene una receta registrada.</p>
+            <p className="text-sm text-stone-700">No se creó ni modificó ninguna receta. Selecciona otro producto o abre la ficha existente para editarla.</p>
+            {canEdit ? <Button type="button" variant="secondary" onClick={() => setWorkflow('manage')}>Editar receta existente</Button> : null}
+          </div> : null}
           {productId && recipe.isError ? <div className="mt-4" role="alert"><p className="text-sm text-danger">No fue posible cargar la receta. No se permite sobrescribirla.</p><Button className="mt-3" variant="secondary" onClick={() => void recipe.refetch()}>Reintentar receta</Button></div> : null}
           {productId && !ready && !recipe.isError ? <Skeleton className="mt-6 h-40 rounded-2xl" /> : null}
-          {ready ? (
+          {ready && !createConflict ? (
             <form
               className="mt-6 space-y-4"
               noValidate
@@ -214,7 +255,7 @@ export default function RecipesPage() {
                 event.preventDefault();
                 setSubmitAttempted(true);
                 if (!isFormValid || locked) return;
-                saveRecipe.mutate({ targetProductId: productId, body: recipePayload(rows, metadata) });
+                saveRecipe.mutate({ targetProductId: productId, body: recipePayload(rows, metadata), method: recipe.data ? 'PUT' : 'POST' });
               }}
             >
               {recipe.data && !recipe.data.isActive ? <p className="rounded-xl bg-brand-50 p-4 text-sm text-brand-900">Receta archivada e inactiva. El producto preparado no podrá cobrarse hasta reactivar su receta. Sus ingredientes y relaciones se conservan para el historial. Usa Guardar y reactivar para habilitarla.</p> : null}
@@ -294,7 +335,7 @@ export default function RecipesPage() {
                 {canEdit && recipe.data?.isActive ? <Button type="button" variant="ghost" disabled={locked} onClick={() => setArchiveTarget(productId)}><Archive className="h-4 w-4" aria-hidden="true" />Archivar receta</Button> : null}
                 {canEdit && recipe.data ? <Button type="button" variant="ghost" disabled={locked} onClick={() => setDeleteTarget(productId)}><Trash2 className="h-4 w-4" aria-hidden="true" />Eliminar definitivamente</Button> : null}
                 {canEdit ? <Button type="submit" className="flex-1" disabled={locked || (submitAttempted && !isFormValid)}>
-                  {saveRecipe.isPending ? 'Guardando receta...' : recipe.data && !recipe.data.isActive ? 'Guardar y reactivar' : 'Guardar receta'}
+                  {saveRecipe.isPending ? 'Guardando receta...' : !recipe.data ? 'Crear receta' : !recipe.data.isActive ? 'Guardar y reactivar' : 'Guardar receta'}
                 </Button> : null}
               </div>
               {dirty ? <p className="text-xs text-stone-500" role="status">Cambios sin guardar</p> : null}
@@ -330,9 +371,10 @@ export default function RecipesPage() {
           <div className="mt-6 rounded-2xl border border-brand-100 bg-brand-50 p-4 text-sm leading-6 text-stone-700"><p className="font-semibold text-ink">Archivo sin pérdida de relaciones</p><p className="mt-1">Archivar desactiva la receta y conserva sus ingredientes para el historial. Eliminar definitivamente solo se permite sin ventas ni comandas del producto; conserva el producto y los insumos. Sin receta activa no se podrá cobrar el producto preparado.</p></div>
         </Card>
       </div>
-      {productId ? <BundleEditor key={productId} productId={productId} canEdit={canEdit} requiresBundle={Boolean(preparedProducts.find((item)=>item.id===productId)?.requiresBundle)} /> : null}
+      {productId && !createConflict ? <BundleEditor key={productId} productId={productId} canEdit={canEdit} requiresBundle={Boolean(preparedProducts.find((item)=>item.id===productId)?.requiresBundle)} /> : null}
       <ConfirmDialog open={archiveTarget !== null} title="¿Archivar esta receta?" message={`La receta de ${preparedProducts.find((product) => product.id === archiveTarget)?.name ?? 'este producto'} se archivará y quedará inactiva. El producto preparado no podrá cobrarse hasta reactivar su receta. Se conservan los ingredientes y relaciones para el historial; no se elimina el producto. Los cambios sin guardar se descartarán.`} confirmLabel="Sí, archivar receta" destructive onCancel={() => setArchiveTarget(null)} onConfirm={() => { if (archiveTarget && canEdit && !busy) { archiveRecipe.mutate(archiveTarget); setArchiveTarget(null); } }} />
       <ConfirmDialog open={deleteTarget !== null} title="¿Eliminar definitivamente la receta?" message="Se borrará la ficha y sus líneas de receta, pero no el producto ni los insumos. Solo se permite si el producto no tiene ventas ni comandas registradas. Si tiene historial, utiliza Archivar. Esta acción no se puede deshacer." confirmLabel="Eliminar definitivamente" destructive onCancel={() => setDeleteTarget(null)} onConfirm={() => { if (deleteTarget && canEdit && !busy) { deleteRecipe.mutate(deleteTarget); setDeleteTarget(null); } }} />
+      <ConfirmDialog open={pendingNewRecipe} title="¿Descartar los cambios de la receta?" message="Tienes cambios sin guardar. Si comienzas una nueva receta, perderás esos cambios." confirmLabel="Descartar y crear nueva" onCancel={() => setPendingNewRecipe(false)} onConfirm={() => { if (!busy) { setPendingNewRecipe(false); selectProduct(''); setWorkflow('new'); } }} />
       <ConfirmDialog open={pendingProductId !== null} title="¿Descartar los cambios?" message="Tienes cambios sin guardar. Si cambias de producto, perderás esos cambios." confirmLabel="Descartar y cambiar" onCancel={() => setPendingProductId(null)} onConfirm={() => { if (pendingProductId !== null && !busy) selectProduct(pendingProductId); }} />
     </div>
   );

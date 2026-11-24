@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -50,6 +50,16 @@ export class RecipesController {
   @Roles('admin', 'inventory')
   archive(@Param('productId') productId: string, @CurrentUser('sub') actorId: string) {
     return this.recipesService.archive(productId, actorId);
+  }
+
+  @Post(':productId')
+  @Roles('admin', 'inventory')
+  create(
+    @Param('productId') productId: string,
+    @Body() dto: UpsertRecipeDto,
+    @CurrentUser('sub') actorId: string,
+  ) {
+    return this.recipesService.create(productId, dto, actorId);
   }
 
   @Put(':productId')
