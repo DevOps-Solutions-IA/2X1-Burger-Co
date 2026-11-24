@@ -143,7 +143,7 @@ function writeEntry(name, type, value) {
 }
 async function apply() {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    throw new Error('Abre una sesión interactiva de PowerShell o Terminal para --apply.');
+    throw new Error('Abre una terminal interactiva Bash en Kali Linux para --apply.');
   }
   const io = createInterface({ input: process.stdin, output: process.stdout });
   try {
@@ -193,10 +193,10 @@ async function apply() {
 async function main() {
   const mode = parseArgs(process.argv.slice(2));
   if (mode === 'help') {
-    console.log('Windows PowerShell o Linux/macOS con Node.js, gh y ssh-keygen:');
-    console.log('  node tools/release/configure-staging-github.mjs --check');
-    console.log('  node tools/release/configure-staging-github.mjs --apply');
-    console.log('  node tools/release/configure-staging-github.mjs --verify');
+    console.log('Kali Linux (Bash) con Node.js, gh y ssh-keygen:');
+    console.log('  bash tools/release/configurar-github-kali.sh --check');
+    console.log('  bash tools/release/configurar-github-kali.sh --apply');
+    console.log('  bash tools/release/configurar-github-kali.sh --verify');
     console.log('Ejecuta gh auth login. No pegues claves privadas: usa archivos fuera del repositorio.');
     return;
   }

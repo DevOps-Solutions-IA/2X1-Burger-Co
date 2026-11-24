@@ -2,25 +2,28 @@
 
 **Estado:** PR #64 fusionado mediante merge commit en `main` con SHA `82de87984fba051c3a47ed761b85e02a2375f951`. Este procedimiento **no despliega** ni migra ninguna base de datos. La publicación de imágenes y su resultado deben verificarse en GitHub, no asumirse.
 
-## 1. Requisitos locales (Windows con Codex o Linux)
+## 1. Requisitos locales (Kali Linux con Bash y Codex)
 
-- Node.js 24, [GitHub CLI](https://cli.github.com/), OpenSSH (`ssh-keygen`) y una terminal interactiva.
+- Ejecutar desde **Kali GNU/Linux**, en una terminal Bash (no Windows PowerShell). Este procedimiento fue validado en Kali Linux 2026.2.
+- Node.js 22 o posterior, [GitHub CLI](https://cli.github.com/), Bash, Git y OpenSSH (`ssh-keygen`).
 - Usuario GitHub autorizado a administrar las variables y los secretos del entorno `staging` en `DevOps-Solutions-IA/2X1-Burger-Co`.
 - Archivos de acceso SSH **fuera del repositorio**: una clave privada de despliegue **dedicada**, sin frase de paso (workflow no interactivo), de privilegios mínimos y rotación controlada; y un `known_hosts` fijado y contrastado con la huella comunicada de forma independiente por el administrador del servidor. **No aceptar automáticamente la salida de `ssh-keyscan` sin verificar la huella.**
 - **Nunca** copiar o publicar archivos `.env` de producción, contraseñas, claves de respaldo GPG, credenciales de WhatsApp ni claves SSH en el chat, repositorio, incidencias, notas de Codex o logs de ejecución.
 
-En PowerShell o Bash, dentro del repositorio que contiene este script:
+Desde la **terminal de Kali Linux**, con el checkout del [PR #66](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/66) que incluye este script, ejecutar:
 
 ```bash
 gh auth login
-node tools/release/configure-staging-github.mjs --check
-node tools/release/configure-staging-github.mjs --apply
-node tools/release/configure-staging-github.mjs --verify
+bash tools/release/configurar-github-kali.sh --check
+bash tools/release/configurar-github-kali.sh --apply
+bash tools/release/configurar-github-kali.sh --verify
 ```
+
+El script `configurar-github-kali.sh` es una interfaz **Bash para Kali**: valida las herramientas necesarias y ejecuta el asistente Node.js de forma segura. No requiere PowerShell, WSL de Windows ni un archivo `.env` local. En el servidor que ya contiene el checkout preparado también puedes entrar a `/home/wundah/inventario-github-env-staging-20261124` para realizar las pruebas de solo lectura.
 
 El modo `--check` es de **solo lectura**; `--apply` pregunta únicamente por las variables que faltan y solicita las **rutas** de dos archivos SSH, jamás el contenido. Transfiere los valores mediante la entrada estándar de `gh`; los secretos son cifrados localmente por GitHub CLI. El script no crea archivos de configuración local, no reescribe secretos existentes y solo modifica el entorno GitHub `staging`. El modo `--verify` comprueba **presencia de nombres**, no validez de contenido ni conexión al servidor. Si algún valor ya existente es incorrecto, el script no lo sobreescribe: su corrección requiere una revisión y aprobación independiente.
 
-En Linux, restringir los archivos SSH con `chmod 600`. En Windows, usar ACL privadas de usuario. La verificación de `ssh-keygen -y -P ""` evita cargar una clave privada cifrada que el workflow no podría utilizar de forma interactiva.
+En Kali Linux, restringir los archivos SSH de despliegue con `chmod 600 /ruta/privada/clave_ssh` y `chmod 600 /ruta/privada/known_hosts` (solo después de verificar que pertenecen al servidor correcto). La verificación de `ssh-keygen -y -P ""` evita cargar una clave privada cifrada que el workflow no podría utilizar de forma interactiva. Nunca usar `sudo` para ejecutar el asistente ni elevar permisos de `gh` innecesariamente.
 
 ## 2. Lo que GitHub necesita
 

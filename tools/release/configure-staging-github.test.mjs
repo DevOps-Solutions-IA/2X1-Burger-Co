@@ -97,6 +97,23 @@ test('refuses SSH key files inside the repository', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('Kali Linux Bash launcher validates syntax and delegates without exposing secrets', () => {
+  const wrapper = join(dirname(sourceFile), 'configurar-github-kali.sh');
+  const syntax = spawnSync('bash', ['-n', wrapper], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(syntax.status, 0, syntax.stderr);
+  const help = spawnSync('bash', [wrapper, '--help'], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /Kali Linux \(Bash\)/);
+  assert.match(help.stdout, /configurar-github-kali\.sh --apply/);
+  const invalid = spawnSync('bash', [wrapper, '--force'], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(invalid.status, 2);
+  const source = readFileSync(wrapper, 'utf8');
+  assert.match(source, /set -Eeuo pipefail/);
+  assert.match(source, /umask 077/);
+  assert.match(source, /exec node/);
+  assert.doesNotMatch(source, /gh secret set|gh variable set|--body|--env-file|eval /);
+});
+
 test('help is safe to run without GitHub and no secret is passed in process arguments', () => {
   const run = spawnSync(process.execPath, [sourceFile, '--help'], { encoding: 'utf8', timeout: 5000 });
   assert.equal(run.status, 0, run.stderr);
