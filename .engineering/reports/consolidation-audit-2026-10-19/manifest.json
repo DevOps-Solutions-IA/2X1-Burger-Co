@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-19T22:03:44.533781+00:00",
+  "repository": "DevOps-Solutions-IA/2X1-Burger-Co",
+  "status": "REMOTE_INVENTORY_VERIFIED_LOCAL_RECOVERY_BLOCKED",
+  "baseline": {
+    "ref": "main",
+    "commit": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+    "tree": "2423023a0d577092de5889656653f39c5446437c",
+    "ciRun": 38097296593,
+    "ciAttempt": 1,
+    "ciHead": "c06db9454a2081f7acb40526dff7b9d2f28ae0a5",
+    "ciResult": "success",
+    "ciJobsPassed": 5,
+    "ciRunDateUtc": "2026-10-11",
+    "sourceMigrationFileCount": 39
+  },
+  "remoteInventory": {
+    "total_branches": 135,
+    "distinct_head_shas": 135,
+    "identical": 1,
+    "behind": 45,
+    "ahead": 0,
+    "diverged": 89,
+    "compare_errors": 0,
+    "complete_tree_equivalences_among_diverged": 2,
+    "diverged_changed_blobs_fully_present_documentation_branches": 1,
+    "claude_named_remote_branches": 0,
+    "historical_common_merge_base_1762d982_diverged_count": 85
+  },
+  "documentTraceability": {
+    "total": 275,
+    "loaded": 275,
+    "failed": []
+  },
+  "localRecovery": {
+    "status": "NOT_EXECUTED",
+    "targetCount": 17,
+    "historicalTemporaryFamilies": 47,
+    "dossierRead": false,
+    "uncommittedChangesAudited": false,
+    "localGoalReactivated": false,
+    "dockerRuntimeInspected": false,
+    "reason": "REMOTE_ACCOUNT_QUOTA_EXHAUSTED; NEW_DEVICE_NOT_VISIBLE_TO_CURRENT_CONNECTOR_IDENTITY"
+  },
+  "candidateScope": {
+    "productCodeChanged": false,
+    "runtimeChanged": false,
+    "prismaChanged": false,
+    "workflowChangedInThisCandidate": false,
+    "historicalStatePreserved": true,
+    "ciCoverageRemediation": {
+      "status": "DRAFT_PR_STATIC_REVIEW_PASS_CI_FAILED_BEFORE_STEPS",
+      "pullRequest": 57,
+      "url": "https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/57",
+      "head": "b58ddafbb840d2f5146948765672a46a91fec539",
+      "workflowGitBlob": "d5dc99bab6b2429a96d86a201acb321a86800419",
+      "ciRun": 39331533371,
+      "ciAttempt": 1,
+      "ciConclusion": "failure",
+      "qualityJob": 118330663468,
+      "qualityStepCount": 0,
+      "dependentJobsSkipped": 4,
+      "annotationCount": 2,
+      "diagnosticStatus": "ANNOTATION_DETAIL_NOT_AVAILABLE_FROM_CONNECTOR; CAUSE_UNCONFIRMED",
+      "realJestExecution": "NOT_EXECUTED"
+    }
+  },
+  "claimBoundaries": [
+    "Inventory and selected contract review are not exhaustive security certification.",
+    "No fresh application tests were executed by the documentary audit.",
+    "Existing CI is tied to the baseline; it is not a result for a future commit.",
+    "39 migrations in source does not establish the live database frontier.",
+    "Formal receive-only canary and frontend production release remain unverified.",
+    "Historical paths and task statuses do not establish current local work."
+  ],
+  "artifacts": [
+    {
+      "path": "README.md",
+      "bytes": 16261,
+      "sha256": "6c2298e17925c84ba1d6065e1da83e39c8d6194e83b2e20e12524a044a07a171"
+    },
+    {
+      "path": "branch-equivalence-evidence.json",
+      "bytes": 6248,
+      "sha256": "171ed174dd96cd6a2c327a4a7a5d3c704dd427963cab1a26338ce4139e37b829"
+    },
+    {
+      "path": "branches.json",
+      "bytes": 143235,
+      "sha256": "1a902847117a5a4e853eeefb4367a1031e532ea2f01163ccd0e74fb962426646"
+    },
+    {
+      "path": "github-evidence.json",
+      "bytes": 31274,
+      "sha256": "53e5dac859f48c58d070929776d9551b9f17ddcb552adfd204a7eb30e7f8a6aa"
+    },
+    {
+      "path": "github-prs-audit.json",
+      "bytes": 25956,
+      "sha256": "e0ee1c05aa6e93a2e753c16a468cc49e00e69c73e5be872f5629dc4c7cdb8b21"
+    },
+    {
+      "path": "priority-branch-reconciliation.json",
+      "bytes": 27428,
+      "sha256": "0121826b16808295a72a7f383370a058457de31f94a2a3b6b4dc2d1f59b9cbf8"
+    },
+    {
+      "path": "recovery-map.json",
+      "bytes": 53010,
+      "sha256": "f3d2dd0b025d74bcb58ce7c0ab57e528476412a3841ce737f7536b657931fc7c"
+    }
+  ],
+  "stateNote": {
+    "path": "docs/sofia-current-state.md",
+    "originalGitBlob": "a42da24e456924c2714c26ed5b8c97885590c6be",
+    "candidateSha256": "76613ce29bddd76051f6a9c930a848776f07c8cdc4bb0ebc0cec158473022de8"
+  }
+}

@@ -61,7 +61,7 @@ export function ConsentsPanel({ customer }: { customer: SofiaCrmCustomerDetail }
     <div className="space-y-3" data-testid="sofia-customer360-consents-panel">
       <Card>
         <h3 className="text-[13.5px] font-extrabold text-ink">Consentimientos de contacto</h3>
-        <p className="mt-0.5 text-[12px] text-stone-600">Consentimiento por propósito y canal, con evidencia auditable.</p>
+        <p className="mt-0.5 text-[12px] text-stone-600">Permisos de contacto por canal y propósito. No habilitan el envío de campañas.</p>
 
         {customer.consents.length === 0 ? (
           <div className="mt-3">
@@ -77,9 +77,9 @@ export function ConsentsPanel({ customer }: { customer: SofiaCrmCustomerDetail }
                   </p>
                   <StatusBadge tone={consent.status === 'GRANTED' ? 'success' : 'blocked'} label={consent.status === 'GRANTED' ? 'Otorgado' : 'Revocado'} />
                 </div>
-                <p className="mt-1 text-[11px] text-stone-600">
+                <details className="mt-1 text-[11px] text-stone-600"><summary className="cursor-pointer">Comprobante del consentimiento</summary>
                   Fuente: {consent.source} &middot; v{consent.version} &middot; Evidencia: <span title={consent.evidenceHash}>{truncateEvidence(consent.evidenceHash)}</span>
-                </p>
+                </details>
                 <p className="mt-0.5 text-[11px] text-stone-600">
                   {consent.grantedAt ? `Otorgado ${formatDate(consent.grantedAt)}` : 'Sin fecha de otorgamiento'}
                   {consent.revokedAt ? ` · Revocado ${formatDate(consent.revokedAt)}` : ''}
@@ -92,7 +92,7 @@ export function ConsentsPanel({ customer }: { customer: SofiaCrmCustomerDetail }
 
       <Card data-testid="sofia-customer360-consents-form">
         <h3 className="text-[13.5px] font-extrabold text-ink">Registrar consentimiento</h3>
-        <p className="mt-0.5 text-[12px] text-stone-600">Otorga o revoca un consentimiento de contacto con evidencia auditable.</p>
+        <p className="mt-0.5 text-[12px] text-stone-600">Registra una autorización o su revocación con el soporte correspondiente.</p>
 
         <form onSubmit={handleSubmit} className="mt-3 space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -126,7 +126,10 @@ export function ConsentsPanel({ customer }: { customer: SofiaCrmCustomerDetail }
             <Input
               value={source}
               onChange={(event) => setSource(event.target.value)}
-              placeholder="Ej: llamada-servicio-cliente, formulario-web…"
+              placeholder="Ej. ADMIN_CONSOLE o FORMULARIO_WEB"
+              maxLength={64}
+              pattern="[A-Z][A-Z0-9_]+"
+              aria-label="Fuente del consentimiento en mayúsculas, sin espacios"
               data-testid="sofia-customer360-consents-source"
             />
           </div>

@@ -1,0 +1,77 @@
+name: Phase 4 WhatsApp Receive Only
+
+on:
+  pull_request:
+    paths:
+      - 'apps/api/src/modules/whatsapp/**'
+      - 'apps/api/src/modules/whatsapp-channel/**'
+      - 'apps/api/src/modules/notifications/**'
+      - 'apps/api/src/modules/orders/**'
+      - 'infra/testing/phase4-whatsapp-non-sofia-rehearsal.sh'
+      - '.github/workflows/phase4-whatsapp-receive-only-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  receive-only-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+        env:
+          POSTGRES_USER: phase4_ci
+          POSTGRES_PASSWORD: phase4-synthetic-no-production
+          POSTGRES_DB: pos_global_adjustment_phase4_whatsapp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U phase4_ci -d pos_global_adjustment_phase4_whatsapp_test"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://phase4_ci:phase4-synthetic-no-production@127.0.0.1:5432/pos_global_adjustment_phase4_whatsapp_test?schema=public
+      TEST_DATABASE_URL: postgresql://phase4_ci:phase4-synthetic-no-production@127.0.0.1:5432/pos_global_adjustment_phase4_whatsapp_test?schema=public
+      JWT_ACCESS_SECRET: phase4-ci-isolated-access-secret-only-synthetic
+      JWT_REFRESH_SECRET: phase4-ci-isolated-refresh-secret-only-synthetic
+      ADMIN_PASSWORD: phase4-ci-only
+      SOFIA_PRODUCTION_ENABLED: 'false'
+      SOFIA_AUTO_REPLY_ENABLED: 'false'
+      SOFIA_AUTO_SAFE_ENABLED: 'false'
+      SOFIA_AI_MODE: disabled
+      WHATSAPP_INTERNAL_ENABLED: 'false'
+      WHATSAPP_MODE: receive_only
+      WHATSAPP_QR_ENABLED: 'false'
+      WHATSAPP_QR_ALLOW_REAL_SEND: 'false'
+      NOTIFICATION_OUTBOX_WORKER_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.16.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: PRISMA_GENERATE_SKIP_AUTOINSTALL=1 pnpm exec prisma generate --schema prisma/schema.prisma
+      - run: pnpm exec prisma migrate deploy --schema prisma/schema.prisma
+      - name: WhatsApp policy and real-send guards, SOFIA disabled
+        run: |
+          pnpm --dir apps/api exec jest \
+            src/modules/whatsapp/whatsapp-outbound-safety.spec.ts \
+            src/modules/whatsapp/whatsapp-timeout.spec.ts \
+            src/modules/whatsapp-channel/whatsapp-closing-group.service.spec.ts \
+            src/modules/whatsapp-channel/whatsapp-closing-group.controller.spec.ts \
+            src/modules/whatsapp-channel/transactional-documents/whatsapp-operational-last-mile.spec.ts \
+            src/modules/whatsapp-channel/transactional-send/whatsapp-approved-qr-transport.spec.ts \
+            src/modules/whatsapp-channel/transactional-policy/whatsapp-transactional-policy.service.spec.ts \
+            --runInBand --detectOpenHandles
+      - name: Customer notices and delivery intents without real sending
+        run: |
+          pnpm --dir apps/api exec jest \
+            src/modules/orders/orders.customer-notifications.integration.spec.ts \
+            src/modules/notifications/phase6-notification-pipeline.integration.spec.ts \
+            --runInBand --detectOpenHandles

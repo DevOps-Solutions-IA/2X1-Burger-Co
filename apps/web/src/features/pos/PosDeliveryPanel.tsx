@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { formatCurrency } from '@/lib/format';
+import { formatMoney as formatCurrency } from '@/lib/money-format';
 import type {
   DeliveryLocationSuggestion,
   DeliveryPricingEstimate,
@@ -38,6 +38,7 @@ type PosDeliveryPanelProps = {
   selectedDeliveryLocation: DeliveryResolvedLocation | null;
   deliveryLocationSuggestions: DeliveryLocationSuggestion[];
   deliveryLocationSearchIsFetching: boolean;
+  deliveryLocationSearchUnavailable?: boolean;
   resolveDeliveryLocationPending: boolean;
   customerName: string;
   customerPhone: string;
@@ -72,6 +73,7 @@ export function PosDeliveryPanel({
   selectedDeliveryLocation,
   deliveryLocationSuggestions,
   deliveryLocationSearchIsFetching,
+  deliveryLocationSearchUnavailable = false,
   resolveDeliveryLocationPending,
   customerName,
   customerPhone,
@@ -111,7 +113,7 @@ export function PosDeliveryPanel({
                   </span>
                 ) : null}
               </div>
-              <p className="mt-2 text-[13px] font-semibold leading-5 text-stone-600 truncate" data-testid="pos-delivery-message">
+              <p className="mt-2 break-words text-[13px] font-semibold leading-5 text-stone-600" data-testid="pos-delivery-message">
                 {deliveryVisualState.message}
               </p>
               {deliveryPrimaryWarning ? (
@@ -226,14 +228,14 @@ export function PosDeliveryPanel({
                 Dirección sugerida
               </p>
               <span className="text-[10px] font-semibold text-stone-400">
-                {deliveryLocationSearchIsFetching ? 'Buscando...' : selectedDeliveryLocation ? 'Seleccionada' : 'Google'}
+                {deliveryLocationSearchIsFetching ? 'Buscando...' : selectedDeliveryLocation ? 'Seleccionada' : 'Direcciones'}
               </span>
             </div>
             {selectedDeliveryLocation?.formattedAddress ? (
               <div className="mt-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2" data-testid="pos-delivery-place-selected">
                 <p className="text-[12px] font-bold text-emerald-900">{selectedDeliveryLocation.formattedAddress}</p>
                 <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
-                  Ubicación confiable
+                  {selectedDeliveryLocation.provider === 'coordinates' ? 'Punto confirmado por el operador' : 'Ubicación verificada por el proveedor'}
                 </p>
               </div>
             ) : deliveryLocationSuggestions.length ? (
@@ -254,7 +256,9 @@ export function PosDeliveryPanel({
               </div>
             ) : deliverySearchQuery.length >= 3 && !deliveryLocationSearchIsFetching ? (
               <p className="mt-2 text-[11px] font-semibold text-stone-500" data-testid="pos-delivery-no-suggestions">
-                Sin sugerencias. Agrega ciudad, barrio o punto de referencia.
+                {deliveryLocationSearchUnavailable
+                  ? 'La búsqueda de direcciones no está disponible. Reintenta antes de cotizar.'
+                  : 'Sin una dirección precisa. Incluye vía, número y ciudad; no se cotiza con el centro de la ciudad.'}
               </p>
             ) : (
               <p className="mt-2 text-[11px] font-semibold text-stone-500">

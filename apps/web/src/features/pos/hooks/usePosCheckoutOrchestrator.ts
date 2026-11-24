@@ -3,15 +3,15 @@ import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api';
 import type { ThermalReceiptData } from '@/lib/thermal-receipt';
 import {
-  distributeTotalAcrossCart,
+  getPosPaymentTotal,
+  isPosMoneyAmount,
   parsePaymentAmount,
   parseReceivedAmount,
+  toPosMoneyCents,
 } from '../pos.helpers';
 import type {
   ActiveOrder,
-  CartItem,
   CompletedSale,
-  OrderStatus,
   OrderType,
   PaymentMethod,
   PaymentRow,
@@ -20,16 +20,8 @@ import type {
 type UsePosCheckoutOrchestratorParams = {
   activeOrderId: string | null;
   orderType: OrderType;
-  orderStatus: OrderStatus;
   deliveryCanCheckout: boolean;
-  cart: CartItem[];
-  saleTotal: number;
-  deliveryFeeValue: number;
-  baseSaleTotal: number;
-  selectedTableId: string;
-  customerName: string;
-  customerPhone: string;
-  deliveryReference: string;
+  persistOrder: () => Promise<ActiveOrder>;
   orderNotes: string;
   payments: PaymentRow[];
   paymentMethodMap: Map<string, PaymentMethod>;
@@ -43,16 +35,8 @@ type UsePosCheckoutOrchestratorParams = {
 export function usePosCheckoutOrchestrator({
   activeOrderId,
   orderType,
-  orderStatus,
   deliveryCanCheckout,
-  cart,
-  saleTotal,
-  deliveryFeeValue,
-  baseSaleTotal,
-  selectedTableId,
-  customerName,
-  customerPhone,
-  deliveryReference,
+  persistOrder,
   orderNotes,
   payments,
   paymentMethodMap,
@@ -63,6 +47,7 @@ export function usePosCheckoutOrchestrator({
   invalidateOperationalQueries,
 }: UsePosCheckoutOrchestratorParams) {
   return useMutation({
+    retry: false,
     mutationFn: async () => {
       if (!activeOrderId) {
         throw new Error('No hay una comanda activa para cobrar.');
@@ -71,32 +56,18 @@ export function usePosCheckoutOrchestrator({
         throw new Error('Calcula un domicilio válido antes de cobrar.');
       }
 
-      const orderItems = distributeTotalAcrossCart(cart, Math.max(saleTotal - deliveryFeeValue, 0));
-
-      await apiFetch(`/orders/${activeOrderId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          type: orderType,
-          status: orderStatus,
-          tableId: orderType === 'DINE_IN' ? selectedTableId : '',
-          customerName: customerName || '',
-          customerPhone: customerPhone || '',
-          deliveryReference: orderType === 'DELIVERY' ? deliveryReference || '' : '',
-          notes: orderNotes || '',
-        }),
-      });
-
-      await apiFetch(`/orders/${activeOrderId}/items`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          items: orderItems,
-        }),
-      });
+      const savedOrder = await persistOrder();
+      const paymentTotal = getPosPaymentTotal(payments);
+      if (payments.some((payment) => !isPosMoneyAmount(parsePaymentAmount(payment.amount)) || parsePaymentAmount(payment.amount) <= 0) ||
+        savedOrder.id !== activeOrderId || !Number.isSafeInteger(savedOrder.revision) || !isPosMoneyAmount(Number(savedOrder.subtotal)) ||
+        toPosMoneyCents(paymentTotal) !== toPosMoneyCents(Number(savedOrder.subtotal))) {
+        throw new Error('El total guardado cambió. Revisa el pago antes de cobrar.');
+      }
 
       return apiFetch<{ order: ActiveOrder; sale: CompletedSale }>(`/orders/${activeOrderId}/checkout`, {
         method: 'POST',
         body: JSON.stringify({
-          baseSubtotal: baseSaleTotal,
+          expectedRevision: savedOrder.revision,
           payments: payments.map((payment) => ({
             paymentMethodId: payment.paymentMethodId,
             amount: parsePaymentAmount(payment.amount),

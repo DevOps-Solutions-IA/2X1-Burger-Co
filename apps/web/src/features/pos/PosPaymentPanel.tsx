@@ -2,9 +2,9 @@
 
 import { Clock3 } from 'lucide-react';
 import { Select } from '@/components/ui/select';
-import { formatCurrency } from '@/lib/format';
-import { parsePaymentAmount, parseReceivedAmount, sanitizeCurrencyInput } from './pos.helpers';
+import { formatPosCurrency as formatCurrency, parsePaymentAmount, parseReceivedAmount, sanitizeCurrencyInput, toPosMoneyCents } from './pos.helpers';
 import type { PaymentMethod, PaymentRow } from './pos.types';
+import { presentPaymentMethods } from './payment-method-presentation';
 
 export function PosPaymentPanel({
   activeOrderId,
@@ -31,6 +31,8 @@ export function PosPaymentPanel({
     return null;
   }
 
+  const paymentOptions = presentPaymentMethods(sortedPaymentMethods);
+
   return (
     <>
       <div className="mt-6 space-y-3" data-testid="pos-payment-panel">
@@ -38,7 +40,7 @@ export function PosPaymentPanel({
           const paymentMethod = paymentMethodMap.get(payment.paymentMethodId);
           const isCashPayment = paymentMethod?.code === 'cash';
           const receivedAmount = parseReceivedAmount(payment.receivedAmount);
-          const changeAmount = Math.max(receivedAmount - parsePaymentAmount(payment.amount), 0);
+          const changeAmount = Math.max(toPosMoneyCents(receivedAmount) - toPosMoneyCents(parsePaymentAmount(payment.amount)), 0) / 100;
 
           return (
             <div key={index} className="rounded-2xl border border-stone-200 bg-white p-3.5">
@@ -53,8 +55,8 @@ export function PosPaymentPanel({
                     onChange={(event) => onPaymentMethodChange(index, event.target.value)}
                   >
                     <option value="">Selecciona método</option>
-                    {sortedPaymentMethods.map((method) => (
-                      <option key={method.id} value={method.id}>{method.name}</option>
+                    {paymentOptions.map((method) => (
+                      <option key={method.id} value={method.id}>{method.label}</option>
                     ))}
                   </Select>
                 </div>

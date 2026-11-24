@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "approvalId": "preprod-unified-phase5-20261123-two-file-amendment-v1",
+  "baselineApprovalSha256": "946f613cf7d68e8d239c186d419f675c03584552faa6423d0cc0bcd7b9d3ef98",
+  "sourceCommit": "34babf150c860883a476af9e6015648ee892ff77",
+  "changes": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "classification": "RELEASE_GUARDS",
+      "previousSha256": "daf3e2d2680835c3ef4271f1929c06fdf1493cf01f2ea01e7a8e2e70383b1b61",
+      "approvedSha256": "ea99b695f54fffd493180fa79f30d42cc667e7b2d1ab76a8dddd3dec73aee07b",
+      "reason": "Reviewed Phase 5 integration gate update: runs a real seven-second PostgreSQL advisory lock regression before the full critical suite. Exact source hash is pinned, with a clean TypeScript, lint and security scan and the two previously failing critical cases now passing.",
+      "evidence": [
+        "CRITICAL_94_PASS",
+        "ORDER_LOCK_7_SECONDS_PASS",
+        "STATIC_GATES_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.service.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "ca1a075324913c12f735b8940f185bb3665af02435f2c2e978b25fca60acfecb",
+      "approvedSha256": "85bdc14196f73603cfe9c63415ec8d91137594970ae0220aa2fde9b8f8460a09",
+      "reason": "Reviewed Phase 5 order-numbering fix: extends the bounded Prisma interactive-transaction lock wait and timeout without changing the shared advisory lock or sequence semantics. Three parallel operational channels and all 94 critical tests passed against isolated PostgreSQL.",
+      "evidence": [
+        "CRITICAL_94_PASS",
+        "ORDER_LOCK_7_SECONDS_PASS",
+        "STATIC_GATES_PASS"
+      ]
+    }
+  ]
+}

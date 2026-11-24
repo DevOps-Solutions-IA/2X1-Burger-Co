@@ -1,245 +1,127 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Inbox as InboxIcon, MessagesSquare } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { EmptyStrip, StatCard, StatusBadge } from '@/components/sofia';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { MetricCard } from '@/components/ui/metric-card';
+import { StatusBadge } from '@/components/sofia';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { SofiaConversationsInbox, SofiaInboxConversation } from '@/features/sofia/contracts';
 import { ConversationDetailPanel } from './ConversationDetailPanel';
-import {
-  CONVERSATION_SCOPE_GROUPS,
-  CONVERSATION_SIGNAL_LABEL,
-  type ConversationSignalKey,
-  activeSignals,
-  avatarClassFromId,
-  findConversationById,
-  firstConversationId,
-  initialsFromLabel,
-  toneFromSignal,
-} from './format';
+import { CONVERSATION_SCOPE_GROUPS, CONVERSATION_SIGNAL_LABEL, type ConversationSignalKey,
+  type ConversationScopeKey, activeSignals, initialsFromLabel, toneFromSignal } from './format';
 
 type FilterKey = 'all' | ConversationSignalKey;
-
-const FILTER_CHIPS: { key: FilterKey; label: string; getCount: (filters: SofiaConversationsInbox['filters'], summary: SofiaConversationsInbox['summary']) => number }[] = [
-  { key: 'all', label: 'Todas', getCount: (_filters, summary) => summary.totalConversations },
-  { key: 'humanRequired', label: CONVERSATION_SIGNAL_LABEL.humanRequired, getCount: (filters) => filters.humanRequired },
-  { key: 'paymentSensitive', label: CONVERSATION_SIGNAL_LABEL.paymentSensitive, getCount: (filters) => filters.paymentSensitive },
-  { key: 'unknownProduct', label: CONVERSATION_SIGNAL_LABEL.unknownProduct, getCount: (filters) => filters.unknownProduct },
-  { key: 'blocked', label: CONVERSATION_SIGNAL_LABEL.blocked, getCount: (filters) => filters.blocked },
-  { key: 'aiSuggestion', label: CONVERSATION_SIGNAL_LABEL.aiSuggestion, getCount: (filters) => filters.aiSuggestions },
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: 'all', label: 'Todas' },
+  { key: 'pendingReview', label: 'Por revisar' },
+  { key: 'humanRequired', label: 'Atención humana' },
+  { key: 'paymentSensitive', label: 'Pagos' },
+  { key: 'unknownProduct', label: 'Producto no reconocido' },
+  { key: 'blocked', label: 'Bloqueadas' },
+  { key: 'allowlistPending', label: 'Contacto por autorizar' },
+  { key: 'aiSuggestion', label: 'Sugerencias' },
 ];
+const PAGE_SIZE = 10;
+const matches = (conversation: SofiaInboxConversation, filter: FilterKey) => filter === 'all' || conversation.signals[filter];
 
-function matchesFilter(conversation: SofiaInboxConversation, filter: FilterKey): boolean {
-  if (filter === 'all') return true;
-  return conversation.signals[filter];
-}
-
-function ConversationListItem({
-  conversation,
-  isSelected,
-  onSelect,
-}: {
-  conversation: SofiaInboxConversation;
-  isSelected: boolean;
-  onSelect: () => void;
+function ConversationGroup({ groupKey, label, hint, group, filter, selectedId, onSelect }: {
+  groupKey: string; label: string; hint: string;
+  group: SofiaConversationsInbox['real']; filter: FilterKey;
+  selectedId: string | null; onSelect: (id: string | null) => void;
 }) {
-  const signals = activeSignals(conversation).slice(0, 2);
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onSelect}
-        aria-pressed={isSelected}
-        className={cn(
-          'flex w-full items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition-[background-color,border-color,box-shadow]',
-          isSelected ? 'border-brand-300 bg-brand-50 shadow-soft' : 'border-stone-200 bg-white hover:border-brand-200 hover:bg-stone-50 hover:shadow-sm',
-        )}
-        data-testid={`sofia-conversations-item-${conversation.id}`}
-      >
-        <span
-          className={cn(
-            'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11.5px] font-bold shadow-sm',
-            avatarClassFromId(conversation.id),
-          )}
-          aria-hidden="true"
-        >
-          {initialsFromLabel(conversation.customerLabel)}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-[13px] font-bold tracking-tight text-ink">{conversation.customerLabel}</p>
-            {conversation.unreadCount > 0 ? (
-              <span className="flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[10px] font-bold text-ink">
-                {conversation.unreadCount}
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-0.5 truncate text-[11.5px] text-stone-500">{conversation.phoneMasked ?? 'Sin identidad registrada'}</p>
-          <p className="mt-1.5 truncate text-[12px] leading-5 text-stone-700">{conversation.lastMessagePreview ?? 'Sin mensajes todavía'}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {signals.map((key) => (
-              <StatusBadge key={key} tone={toneFromSignal(key)} label={CONVERSATION_SIGNAL_LABEL[key]} withDot={false} />
-            ))}
-            {conversation.lastMessageAt ? (
-              <span className="ml-auto shrink-0 text-[10.5px] text-stone-500">{formatDateTime(conversation.lastMessageAt)}</span>
-            ) : null}
-          </div>
-        </div>
-      </button>
-    </li>
-  );
-}
-
-function ConversationGroupSection({
-  groupKey,
-  label,
-  hint,
-  total,
-  hiddenByDefault,
-  conversations,
-  selectedId,
-  onSelect,
-}: {
-  groupKey: string;
-  label: string;
-  hint: string;
-  total: number;
-  hiddenByDefault: boolean | undefined;
-  conversations: SofiaInboxConversation[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-}) {
-  const [expanded, setExpanded] = useState(!hiddenByDefault);
-
-  return (
-    <div data-testid={`sofia-conversations-group-${groupKey}`}>
-      <button
-        type="button"
-        onClick={() => setExpanded((value) => !value)}
-        className="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-1.5 text-left"
-        aria-expanded={expanded}
-        data-testid={`sofia-conversations-group-${groupKey}-toggle`}
-      >
-        <span className="flex min-w-0 items-center gap-1.5">
-          {expanded ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-stone-500" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-500" />}
-          <span className="truncate text-[11px] font-bold uppercase tracking-[0.1em] text-stone-600">{label}</span>
-          {hiddenByDefault ? <StatusBadge tone="read_only" label="Oculto por defecto" className="hidden sm:inline-flex" /> : null}
-        </span>
-        <span className="numeric-tabular shrink-0 text-[11px] font-bold text-stone-600 [font-variant-numeric:tabular-nums]">{formatNumber(total)}</span>
-      </button>
-      {expanded && <p className="px-1 pb-1.5 text-[10.5px] text-stone-500">{hint}</p>}
-
-      {expanded ? (
-        conversations.length === 0 ? (
-          <p className="px-1 py-2 text-[11.5px] text-stone-600">Sin conversaciones visibles en este grupo con el filtro actual.</p>
-        ) : (
-          <ul className="mt-1.5 space-y-2">
-            {conversations.map((conversation) => (
-              <ConversationListItem
-                key={conversation.id}
-                conversation={conversation}
-                isSelected={conversation.id === selectedId}
-                onSelect={() => onSelect(conversation.id)}
-              />
-            ))}
-          </ul>
-        )
-      ) : null}
-    </div>
-  );
+  const [expanded, setExpanded] = useState(!group.hiddenByDefault);
+  const [page, setPage] = useState(0);
+  const filtered = group.conversations.filter(conversation => matches(conversation, filter));
+  const lastPage = Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1);
+  const currentPage = Math.min(page, lastPage);
+  const rows = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  return <section className="border-t border-stone-100 pt-3 first:border-0 first:pt-0" data-testid={`sofia-conversations-group-${groupKey}`}>
+    <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-2 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100"
+      aria-expanded={expanded} data-testid={`sofia-conversations-group-${groupKey}-toggle`}
+      onClick={() => { setExpanded(!expanded); onSelect(null); }}>
+      <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+        {expanded ? <ChevronDown aria-hidden="true" className="h-4 w-4" /> : <ChevronRight aria-hidden="true" className="h-4 w-4" />}{label}
+      </span>
+      <span className="text-xs tabular-nums text-stone-500">{filtered.length} recibidas · {formatNumber(group.total)} total</span>
+    </button>
+    {expanded ? <>
+      <p className="px-2 pb-3 text-xs leading-5 text-stone-500">{hint}</p>
+      {!rows.length ? <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">Sin conversaciones recibidas para este filtro.</p> : <ul className="space-y-2">
+        {rows.map(conversation => <li key={conversation.id}>
+          <button type="button" aria-pressed={conversation.id === selectedId}
+            data-testid={`sofia-conversations-item-${conversation.id}`} onClick={() => onSelect(conversation.id)}
+            className={cn('flex w-full min-w-0 items-start gap-3 rounded-2xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100',
+              conversation.id === selectedId ? 'border-brand-400 bg-brand-50' : 'border-stone-200 bg-white hover:border-brand-300')}>
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-xs font-bold text-brand-900">{initialsFromLabel(conversation.customerLabel)}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-2">
+                <p className="break-words text-sm font-semibold text-ink">{conversation.customerLabel}</p>
+                {conversation.unreadCount > 0 ? <span className="rounded-full bg-brand-500 px-2 py-1 text-xs font-bold tabular-nums text-ink" aria-label={`${conversation.unreadCount} sin leer`}>{conversation.unreadCount}</span> : null}
+              </div>
+              <p className="mt-1 text-xs text-stone-500">{conversation.phoneMasked ?? 'Sin identidad registrada'}</p>
+              <p className="mt-2 line-clamp-2 break-words text-sm leading-5 text-stone-700">{conversation.lastMessagePreview ?? 'Sin vista previa de mensajes'}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">{activeSignals(conversation).slice(0, 2).map(signal => <StatusBadge key={signal} tone={toneFromSignal(signal)} label={CONVERSATION_SIGNAL_LABEL[signal]} withDot={false} />)}</div>
+              {conversation.lastMessageAt ? <p className="mt-2 text-xs text-stone-500">{formatDateTime(conversation.lastMessageAt)}</p> : null}
+            </div>
+          </button>
+        </li>)}
+      </ul>}
+      {lastPage > 0 ? <nav aria-label={`Páginas de ${label}`} className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <Button type="button" size="sm" variant="secondary" disabled={currentPage === 0}
+          data-testid={`sofia-conversations-group-${groupKey}-previous`} onClick={() => { setPage(currentPage - 1); onSelect(null); }}>Anterior</Button>
+        <span role="status" className="text-xs tabular-nums text-stone-500">Página {currentPage + 1} de {lastPage + 1}</span>
+        <Button type="button" size="sm" variant="secondary" disabled={currentPage === lastPage}
+          data-testid={`sofia-conversations-group-${groupKey}-next`} onClick={() => { setPage(currentPage + 1); onSelect(null); }}>Siguiente</Button>
+      </nav> : null}
+    </> : null}
+  </section>;
 }
 
 export function ConversationsInboxView({ inbox }: { inbox: SofiaConversationsInbox }) {
-  const [selectedId, setSelectedId] = useState<string | null>(() => firstConversationId(inbox));
+  const [selection, setSelection] = useState<{ id: string; group: ConversationScopeKey } | null>(null);
   const [filter, setFilter] = useState<FilterKey>('all');
+  const loaded = CONVERSATION_SCOPE_GROUPS.flatMap(group => inbox[group.key].conversations);
+  const selected = selection ? inbox[selection.group].conversations.find(conversation =>
+    conversation.id === selection.id && matches(conversation, filter)) : undefined;
+  const limited = CONVERSATION_SCOPE_GROUPS.some(group => inbox[group.key].total > inbox[group.key].conversations.length);
 
-  const selectedConversation = useMemo(() => findConversationById(inbox, selectedId), [inbox, selectedId]);
-
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" data-testid="sofia-conversations-summary">
-        <StatCard label="Total" value={formatNumber(inbox.summary.totalConversations)} icon={<InboxIcon className="h-4 w-4" />} />
-        <StatCard label="Pendientes de revisión" value={formatNumber(inbox.summary.pendingReview)} accent="warning" />
-        <StatCard label="Requieren humano" value={formatNumber(inbox.filters.humanRequired)} accent="warning" />
-        <StatCard label="Sensibles a pago" value={formatNumber(inbox.filters.paymentSensitive)} accent="danger" icon={<MessagesSquare className="h-4 w-4" />} />
-      </div>
-
-      <div
-        className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2"
-        data-testid="sofia-conversations-secondary-summary"
-      >
-        <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-stone-500">Por alcance</span>
-        {[
-          { label: 'Real', value: inbox.summary.realConversations },
-          { label: 'Validación interna', value: inbox.summary.internalValidationConversations },
-          { label: 'Sandbox', value: inbox.summary.sandboxConversations },
-          { label: 'Histórico', value: inbox.summary.historicalConversations },
-          { label: 'Enviados', value: inbox.summary.outboundSent },
-        ].map((item) => (
-          <span key={item.label} className="text-[11.5px] text-stone-600">
-            {item.label}{' '}
-            <span className="numeric-tabular font-semibold text-ink [font-variant-numeric:tabular-nums]">{formatNumber(item.value)}</span>
-          </span>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-1.5" data-testid="sofia-conversations-filters" role="group" aria-label="Filtrar por señal">
-        {FILTER_CHIPS.map((chip) => {
-          const isActive = filter === chip.key;
-          return (
-            <button
-              key={chip.key}
-              type="button"
-              onClick={() => setFilter(chip.key)}
-              aria-pressed={isActive}
-              className={cn(
-                'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11.5px] font-semibold transition-[background-color,border-color,box-shadow]',
-                isActive
-                  ? 'border-brand-500 bg-brand-500 text-ink shadow-soft'
-                  : 'border-stone-200 bg-white text-stone-600 hover:border-brand-300 hover:bg-brand-50/60',
-              )}
-              data-testid={`sofia-conversations-filter-${chip.key}`}
-            >
-              {chip.label}
-              <span className="numeric-tabular [font-variant-numeric:tabular-nums]">{formatNumber(chip.getCount(inbox.filters, inbox.summary))}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <Card className="lg:col-span-5" data-testid="sofia-conversations-list">
-          {inbox.summary.totalConversations === 0 ? (
-            <EmptyStrip title="Sin conversaciones" description="No hay conversaciones registradas todavía." />
-          ) : (
-            <div className="max-h-[38rem] space-y-4 overflow-y-auto pr-1">
-              {CONVERSATION_SCOPE_GROUPS.map((group) => {
-                const groupData = inbox[group.key];
-                const filtered = groupData.conversations.filter((conversation) => matchesFilter(conversation, filter));
-                return (
-                  <ConversationGroupSection
-                    key={group.key}
-                    groupKey={group.key}
-                    label={group.label}
-                    hint={group.hint}
-                    total={groupData.total}
-                    hiddenByDefault={groupData.hiddenByDefault}
-                    conversations={filtered}
-                    selectedId={selectedId}
-                    onSelect={setSelectedId}
-                  />
-                );
-              })}
-            </div>
-          )}
-        </Card>
-
-        <div className="lg:col-span-7">
-          <ConversationDetailPanel conversation={selectedConversation} />
-        </div>
-      </div>
+  return <div className="space-y-4">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="sofia-conversations-summary">
+      <MetricCard compact label="Registradas" value={formatNumber(inbox.summary.totalConversations)} hint="Total informado por el servidor" />
+      <MetricCard compact label="Por revisar" value={formatNumber(inbox.summary.pendingReview)} accent="warning" />
+      <MetricCard compact label="Atención humana" value={formatNumber(inbox.filters.humanRequired)} accent="warning" />
+      <MetricCard compact label="Consultas de pago" value={formatNumber(inbox.filters.paymentSensitive)} accent="danger" />
     </div>
-  );
+    <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-stone-600" data-testid="sofia-conversations-secondary-summary">
+      <span>Reales: {formatNumber(inbox.summary.realConversations)}</span>
+      <span>Validación interna: {formatNumber(inbox.summary.internalValidationConversations)}</span>
+      <span>Sandbox: {formatNumber(inbox.summary.sandboxConversations)}</span>
+      <span>Históricas: {formatNumber(inbox.summary.historicalConversations)}</span>
+      <span>Enviados reales registrados: {formatNumber(inbox.summary.outboundSent)}</span>
+    </div>
+    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+      <Card className="min-w-0 space-y-4" data-testid="sofia-conversations-list">
+        <div><h2 className="text-lg font-semibold text-ink">Bandeja de atención</h2>
+          <p className="mt-1 text-xs leading-5 text-stone-500">Filtros y páginas sobre las {loaded.length} conversaciones recibidas en esta consulta.</p></div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por señal" data-testid="sofia-conversations-filters">
+          {FILTERS.map(chip => <button key={chip.key} type="button" aria-pressed={filter === chip.key}
+            data-testid={`sofia-conversations-filter-${chip.key}`} onClick={() => { setFilter(chip.key); setSelection(null); }}
+            className={cn('min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100',
+              filter === chip.key ? 'border-brand-400 bg-brand-50 text-brand-900' : 'border-stone-200 text-stone-600 hover:border-brand-300')}>
+            {chip.label} <span className="tabular-nums">{loaded.filter(conversation => matches(conversation, chip.key)).length}</span>
+          </button>)}
+        </div>
+        {limited ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">El servidor entrega una muestra de las conversaciones registradas. Estas páginas recorren solo los resultados recibidos, no cargan registros adicionales.</p> : null}
+        {!loaded.length && inbox.summary.totalConversations === 0 ? <EmptyState title="Sin conversaciones registradas" description="Los mensajes aparecerán cuando el servidor los registre. Esta bandeja no inicia conversaciones." /> : null}
+        <div className="space-y-4">{CONVERSATION_SCOPE_GROUPS.map(group => <ConversationGroup key={`${group.key}:${filter}`}
+          groupKey={group.key} label={group.label} hint={group.hint} group={inbox[group.key]} filter={filter}
+          selectedId={selection?.id ?? null} onSelect={id => setSelection(id ? { id, group: group.key } : null)} />)}</div>
+      </Card>
+      <div className="min-w-0 xl:sticky xl:top-24"><ConversationDetailPanel conversation={selected} /></div>
+    </div>
+  </div>;
 }

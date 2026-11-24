@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { SecureCommandModule } from '../secure-command/secure-command.module';
 import { SofiaModule } from '../sofia/sofia.module';
+import { WhatsappTransactionalPolicyModule } from '../whatsapp-channel/transactional-policy/whatsapp-transactional-policy.module';
 import { NotificationOutboxService } from './notification-outbox.service';
 import {
   NotificationCommandExecutionPort,
@@ -25,7 +26,7 @@ import { NotificationIntentRepository } from './persistence/notification-intent.
 import { PrismaNotificationIntentRepository } from './persistence/prisma-notification-intent.repository';
 
 @Module({
-  imports: [SofiaModule, SecureCommandModule],
+  imports: [SofiaModule, SecureCommandModule, WhatsappTransactionalPolicyModule],
   providers: [
     NotificationOutboxService,
     NotificationIntentConsumerService,

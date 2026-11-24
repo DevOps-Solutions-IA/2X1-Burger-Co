@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "approvalId": "preprod-unified-phase5-github-runner-ubuntu2404-20261123-v1",
+  "parentApprovalSha256": "ed95cb37ebb2806100088931e19fa1dc665058bb6344cc37d8e1ea715af9beb8",
+  "sourceCommit": "fc5e958c2240973075d14f40d123a425932d69a6",
+  "changes": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "classification": "CI_RUNNER_AND_TIMEOUT_COMPATIBILITY",
+      "previousSha256": "c4ce37cba8d594647e0bd73cb46c87f5a47f83dd9c8e4a3170f1582cf4840ea3",
+      "approvedSha256": "89d89ca655597a55f3b61fd4483a52014728984da18538c3fe877392115ee1df",
+      "reason": "Scoped CI compatibility change. GitHub quality exhausted about 36 minutes of its 45-minute budget before Playwright 1.58.2 failed to install Chromium on Ubuntu 26.04. Pin only quality and ephemeral-e2e to Ubuntu 24.04, and increase quality timeout to 75 minutes for remaining existing regression suites; keep all tests and release safeguards intact.",
+      "evidence": [
+        "CI_45206432351_UBUNTU2604_UNSUPPORTED",
+        "CI_45206432351_36MIN_ELAPSED",
+        "OWNER_PARITY_PASS",
+        "WORKFLOW_YAML_PASS"
+      ]
+    }
+  ]
+}

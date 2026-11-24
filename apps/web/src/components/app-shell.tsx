@@ -21,7 +21,6 @@ import {
   PiggyBank,
   Tags,
   Users,
-  ContactRound,
   Settings,
   Armchair,
   Bot,
@@ -31,6 +30,8 @@ import {
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/auth-provider';
 import { hasPermission } from '@/features/auth/access-control';
+import { canShowSofiaNavigation } from './app-shell-navigation';
+import { jornadaProductCounters } from '@/lib/jornada-product-counters';
 
 const navSections = [
   {
@@ -41,7 +42,6 @@ const navSections = [
       { href: '/tables', label: 'Mesas', icon: Armchair, permission: 'tables.read' },
       { href: '/deliveries', label: 'Domicilios', icon: Truck, permission: 'delivery.read' },
       { href: '/sofia', label: 'Sofía', icon: Bot, permission: 'orders.read' },
-      { href: '/sofia/crm', label: 'Clientes Sofía', icon: ContactRound, permission: 'orders.read' },
       { href: '/cash', label: 'Caja', icon: Wallet, permission: 'cash.read' },
       { href: '/reports', label: 'Reportes e histórico', icon: ReceiptText, permission: 'reports.read' },
     ],
@@ -75,8 +75,9 @@ const navSections = [
 
 const saleCountersSchema = z.object({
   sales: z.object({
-    bestSellers: z.array(z.object({
+    byProduct: z.array(z.object({
       productName: z.string(),
+      productCode: z.string().nullable().optional(),
       quantity: z.union([z.number(), z.string()]),
     }).passthrough()),
     itemsSold: z.union([z.number(), z.string()]),
@@ -118,7 +119,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const visibleNavSections = navSections
     .map((section) => ({
       ...section,
-      items: section.items.filter((item) => hasPermission(user?.permissions, item.permission)),
+      items: section.items.filter((item) =>
+        hasPermission(user?.permissions, item.permission)
+        && (!(item.href === '/sofia' || item.href.startsWith('/sofia/')) || canShowSofiaNavigation(user)),
+      ),
     }))
     .filter((section) => section.items.length > 0);
   const today = new Date().toLocaleDateString('es-CO', {
@@ -182,7 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             {/* Navegación */}
-            <nav className="flex flex-1 flex-col justify-between px-1 overflow-hidden">
+            <nav className="flex flex-1 flex-col gap-4 px-1 overflow-hidden">
               {visibleNavSections.map((section) => (
                 <div key={section.title}>
                   <h2 className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-stone-400">
@@ -193,7 +197,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       const Icon = item.icon;
                       const active =
                         pathname === item.href ||
-                        (item.href !== '/sofia' && pathname?.startsWith(`${item.href}/`) === true);
+                        pathname?.startsWith(`${item.href}/`) === true;
                       return (
                         <Link
                           key={item.href}
@@ -249,14 +253,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="sticky top-0 z-30 pb-4 pt-0">
               <div className="absolute inset-x-0 inset-y-0 rounded-[2rem] bg-gradient-to-b from-surface via-surface/95 to-surface/70 backdrop-blur-sm" />
               <div className="relative rounded-[2rem] border border-white/[0.08] bg-black px-6 py-3 shadow-2xl">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
+                <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <div className="flex min-w-0 shrink-0 items-center gap-3 pl-8 lg:pl-0">
                     <p className="text-[12px] font-semibold capitalize text-white whitespace-nowrap">{today}</p>
                     <span className="hidden sm:inline-flex h-4 w-px bg-white/15" />
                     <p className="hidden sm:block text-[11px] font-medium text-stone-400 truncate">Jornada actual</p>
                   </div>
                   <div
-                    className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar"
+                    className="flex min-w-0 items-center gap-1.5 overflow-x-auto hide-scrollbar sm:flex-1"
                     role="region"
                     aria-label="Resumen de ventas de la jornada"
                     tabIndex={0}
@@ -283,28 +287,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 function SaleCounters() {
-  const { data } = useQuery({
+  const { user } = useAuth();
+  const canReadCounters = hasPermission(user?.permissions, 'reports.read');
+  const { data, isError } = useQuery({
     queryKey: ['sale-counters'],
+    enabled: canReadCounters,
     queryFn: async () => saleCountersSchema.parse(await apiFetch<unknown>('/reports/operational')),
     refetchInterval: 3000,
   });
 
-  const sellers = data?.sales.bestSellers ?? [];
+  const sellers = data?.sales.byProduct ?? [];
   const itemsSold = Number(data?.sales.itemsSold ?? 0);
 
-  const targetProducts = [
-    { key: '2x1', label: '2X1', match: '2x1' },
-    { key: 'doble', label: 'Doble Carne', match: 'doble' },
-    { key: 'sencilla', label: 'Sencilla', match: 'sencilla' },
-    { key: 'maxi', label: 'Maxy Family', match: 'maxi' },
-  ];
+  const counters = jornadaProductCounters(sellers);
 
-  const counters = targetProducts.map((tp) => {
-    const found = sellers.find((s) =>
-      (s.productName ?? '').toLowerCase().includes(tp.match),
-    );
-    return { label: tp.label, qty: found ? Number(found.quantity ?? 0) : 0 };
-  });
+  if (!canReadCounters) return null;
+  if (!data) {
+    return <span role="status" className="text-xs text-stone-300">
+      {isError ? 'Ventas no disponibles' : 'Cargando ventas…'}
+    </span>;
+  }
 
   return (
     <>

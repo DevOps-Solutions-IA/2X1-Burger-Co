@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { Permissions } from '../../common/decorators/permissions.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { LinkWhatsappGroupDto } from './dto/link-whatsapp-group.dto';
@@ -59,6 +60,7 @@ export class WhatsappController {
   }
 
   @Post('sales/:id/send-receipt')
+  @Permissions('sales.read')
   sendSaleReceipt(
     @Param('id') id: string,
     @Body() dto: SendWhatsappReceiptDto,
@@ -68,6 +70,7 @@ export class WhatsappController {
   }
 
   @Post('orders/:id/send-delivery-summary')
+  @Permissions('orders.read','orders.update')
   sendDeliveryOrderSummary(
     @Param('id') id: string,
     @CurrentUser('sub') actorId: string,

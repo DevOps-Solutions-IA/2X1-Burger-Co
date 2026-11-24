@@ -20,7 +20,7 @@ describe('SofiaWhatsappQrGatewayService send safety probe', () => {
 
     const actor: AuthUser = {
       sub: 'test-operator', email: 'operator@example.test', fullName: 'Operator', sessionVersion: 1,
-      roles: ['supervisor'], permissions: ['settings.update'],
+      roles: ['admin'], permissions: ['settings.update'],
     };
     await expect(service.testSend({ to: '573000000000', body: 'blocked' }, actor)).resolves.toMatchObject({
       provider: 'qr_gateway',

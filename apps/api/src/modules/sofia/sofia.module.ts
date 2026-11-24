@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { WhatsappChannelModule } from '../whatsapp-channel/whatsapp-channel.module';
+import { SofiaWhatsappChannelConsumer } from './sofia-whatsapp-channel.consumer';
 import { DomainContractsModule } from '../../application/domain-contracts.module';
 import {
   CUSTOMER_RESOLUTION_SERVICE,
@@ -60,8 +62,6 @@ import { SofiaWhatsappService } from './sofia-whatsapp.service';
 import { HermesWhatsappProvider } from './whatsapp/hermes-whatsapp.provider';
 import { NullWhatsappProvider } from './whatsapp/null-whatsapp.provider';
 import { SofiaWhatsappQrGatewayController } from './whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.controller';
-import { SofiaWhatsappQrGatewayProvider } from './whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.provider';
-import { SofiaWhatsappQrGatewayService } from './whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.service';
 import { WhatsappProviderFactory } from './whatsapp/whatsapp-provider.factory';
 import { PrismaWhatsappProductionRepository } from './whatsapp/production/persistence/prisma-whatsapp-production.repository';
 import { PrismaWhatsappConversationRepository } from './whatsapp/production/persistence/prisma-whatsapp-conversation.repository';
@@ -86,7 +86,7 @@ const TEST_ONLY_CONTROLLERS = process.env.NODE_ENV === 'test'
   : [];
 
 @Module({
-  imports: [SofiaAutoSafeModule, DomainContractsModule, CustomerServiceModule],
+  imports: [SofiaAutoSafeModule, DomainContractsModule, CustomerServiceModule, WhatsappChannelModule],
   controllers: [
     SofiaController,
     ...TEST_ONLY_CONTROLLERS,
@@ -100,11 +100,10 @@ const TEST_ONLY_CONTROLLERS = process.env.NODE_ENV === 'test'
     SofiaPaymentLinkService,
     SofiaAgentService,
     HermesWhatsappProvider,
-    SofiaWhatsappQrGatewayProvider,
     NullWhatsappProvider,
     WhatsappProviderFactory,
     SofiaWhatsappService,
-    SofiaWhatsappQrGatewayService,
+    SofiaWhatsappChannelConsumer,
     RulesAIProvider,
     DeepSeekAIProvider,
     NullAIProvider,
@@ -171,7 +170,7 @@ const TEST_ONLY_CONTROLLERS = process.env.NODE_ENV === 'test'
     SofiaPaymentLinkService,
     SofiaAgentService,
     SofiaWhatsappService,
-    SofiaWhatsappQrGatewayService,
+    WhatsappChannelModule,
     SofiaPromptService,
     SofiaCommercialCatalogService,
     SofiaCustomerMemoryService,

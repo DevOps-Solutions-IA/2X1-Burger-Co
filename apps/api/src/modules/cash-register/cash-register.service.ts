@@ -9,6 +9,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { toDecimal, toNumber } from '../../common/utils/decimal.util';
+import { requireOpenCashSession } from '../../common/utils/cash-session-lock.util';
 import { CloseCashSessionDto } from './dto/close-cash-session.dto';
 import { OpenCashSessionDto } from './dto/open-cash-session.dto';
 import { ReportsService } from '../reports/reports.service';
@@ -161,12 +162,14 @@ export class CashRegisterService {
       throw new BadRequestException('No hay una sesión de caja abierta.');
     }
 
-    const reconciliation = await this.cashReconciliationService.buildForSession(session.id, dto.actualAmount);
-    const expectedAmount = toDecimal(reconciliation.expectedPhysicalCash);
-    const closingAmount = toDecimal(dto.actualAmount);
-    const difference = closingAmount.sub(expectedAmount);
-
-    const closedSession = await this.prisma.$transaction(async (tx) => {
+    const { closedSession, closureSnapshot } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM cash_sessions WHERE id = ${session.id} FOR UPDATE`;
+      // Reuse the canonical reconciler, bound to this transaction rather than the root client.
+      const reconciliation = await new CashReconciliationService(tx as PrismaService)
+        .buildForSession(session.id, dto.actualAmount);
+      const expectedAmount = toDecimal(reconciliation.expectedPhysicalCash);
+      const closingAmount = toDecimal(dto.actualAmount);
+      const difference = closingAmount.sub(expectedAmount);
       const updateResult = await tx.cashSession.updateMany({
         where: { id: session.id, status: CashSessionStatus.OPEN },
         data: {
@@ -211,11 +214,10 @@ export class CashRegisterService {
         },
         metadata: { reconciliation },
       }, tx);
-      return closed;
+      const closureSnapshot = await this.reportsService.captureDailyClosure(closed.id, actorId, dto.notes, tx);
+      await this.invalidateAllWaiterSessions(actorId, closed.id, tx);
+      return { closedSession: closed, closureSnapshot };
     });
-
-    const closureSnapshot = await this.reportsService.captureDailyClosure(closedSession.id, actorId, dto.notes);
-    await this.invalidateAllWaiterSessions(actorId, closedSession.id);
 
     const whatsappDispatch = {
       success: false,
@@ -332,6 +334,7 @@ export class CashRegisterService {
     }
 
     const movement = await this.prisma.$transaction(async (tx) => {
+      await requireOpenCashSession(tx, session.id);
       const created = await tx.cashMovement.create({
         data: {
           cashSessionId: session.id,
@@ -494,7 +497,9 @@ export class CashRegisterService {
     const reconciliation = await this.cashReconciliationService.buildForSession(session.id, actualAmount ?? null);
     const expectedAmount = toDecimal(reconciliation.expectedPhysicalCash);
     const difference = reconciliation.cashDifference;
-    const adjustedSalesCount = paidSales.filter((sale) => toNumber(sale.discount) > 0).length;
+    const adjustedSalesCount = paidSales.filter(
+      (sale) => toNumber(sale.discount) > 0 || toNumber(sale.manualCharge) > 0,
+    ).length;
     const manualMovementsCount = session.movements.filter(
       (movement) =>
         movement.type === CashMovementType.OTHER_EXPENSE || movement.type === CashMovementType.OTHER_INCOME,
@@ -700,8 +705,8 @@ export class CashRegisterService {
     };
   }
 
-  private async invalidateAllWaiterSessions(actorId: string, cashSessionId: string) {
-    const waiters = await this.prisma.user.findMany({
+  private async invalidateAllWaiterSessions(actorId: string, cashSessionId: string, tx: Prisma.TransactionClient) {
+    const waiters = await tx.user.findMany({
       where: {
         isActive: true,
         roles: {
@@ -725,32 +730,30 @@ export class CashRegisterService {
 
     const revokedAt = new Date();
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.refreshToken.updateMany({
-        where: {
-          userId: {
-            in: waiters.map((waiter) => waiter.id),
-          },
-          revokedAt: null,
+    await tx.refreshToken.updateMany({
+      where: {
+        userId: {
+          in: waiters.map((waiter) => waiter.id),
         },
-        data: {
-          revokedAt,
-        },
-      });
-
-      await Promise.all(
-        waiters.map((waiter) =>
-          tx.user.update({
-            where: { id: waiter.id },
-            data: {
-              sessionVersion: {
-                increment: 1,
-              },
-            },
-          }),
-        ),
-      );
+        revokedAt: null,
+      },
+      data: {
+        revokedAt,
+      },
     });
+
+    await Promise.all(
+      waiters.map((waiter) =>
+        tx.user.update({
+          where: { id: waiter.id },
+          data: {
+            sessionVersion: {
+              increment: 1,
+            },
+          },
+        }),
+      ),
+    );
 
     await this.auditService.log({
       userId: actorId,
@@ -761,6 +764,6 @@ export class CashRegisterService {
       newValues: {
         affectedOperationalUsers: waiters.length,
       },
-    });
+    }, tx);
   }
 }

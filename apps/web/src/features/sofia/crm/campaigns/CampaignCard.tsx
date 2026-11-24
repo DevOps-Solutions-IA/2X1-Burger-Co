@@ -8,7 +8,7 @@ import { StatusBadge, type SofiaStatusTone } from '@/components/sofia';
 import { formatDateTime } from '@/lib/format';
 import { useSofiaCrmAttemptCampaignSend } from '@/features/sofia/queries';
 import type { SofiaCrmCampaign } from '@/features/sofia/contracts';
-import { ApiError } from '@/lib/api';
+import { isCampaignSendBlocked } from '../crm-operational';
 
 const CAMPAIGN_STATUS_TONE: Record<SofiaCrmCampaign['status'], SofiaStatusTone> = {
   DRAFT: 'pending',
@@ -24,7 +24,8 @@ const CAMPAIGN_STATUS_LABEL: Record<SofiaCrmCampaign['status'], string> = {
 
 export function CampaignCard({ campaign }: { campaign: SofiaCrmCampaign }) {
   const attemptSend = useSofiaCrmAttemptCampaignSend();
-  const attempted = attemptSend.isSuccess && attemptSend.variables === campaign.id;
+  const completed = attemptSend.isSuccess && attemptSend.variables === campaign.id;
+  const attempted = completed && isCampaignSendBlocked(attemptSend.data, campaign.id);
   const attemptFailed = attemptSend.isError && attemptSend.variables === campaign.id;
 
   return (
@@ -44,7 +45,7 @@ export function CampaignCard({ campaign }: { campaign: SofiaCrmCampaign }) {
                 {campaign.name}
               </h3>
               <StatusBadge tone={CAMPAIGN_STATUS_TONE[campaign.status]} label={CAMPAIGN_STATUS_LABEL[campaign.status]} />
-              <Badge tone="neutral">{campaign.channel}</Badge>
+              <Badge tone="neutral">{campaign.channel === 'WHATSAPP' ? 'WhatsApp' : 'Otro canal'}</Badge>
             </div>
 
             <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-stone-600">
@@ -59,8 +60,7 @@ export function CampaignCard({ campaign }: { campaign: SofiaCrmCampaign }) {
             <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-500">
               <span className="inline-flex items-center gap-1.5">
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                {campaign._count.deliveries} entrega{campaign._count.deliveries === 1 ? '' : 's'} registrada
-                {campaign._count.deliveries === 1 ? '' : 's'}
+                {campaign._count.deliveries} registros de destinatarios
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -79,7 +79,7 @@ export function CampaignCard({ campaign }: { campaign: SofiaCrmCampaign }) {
             onClick={() => attemptSend.mutate(campaign.id)}
             data-testid={`sofia-crm-campaigns-attempt-send-${campaign.id}`}
           >
-            {attemptSend.isPending ? 'Registrando…' : 'Intentar enviar'}
+            {attemptSend.isPending ? 'Comprobando…' : 'Comprobar bloqueo de envío'}
           </Button>
 
           <p
@@ -87,7 +87,7 @@ export function CampaignCard({ campaign }: { campaign: SofiaCrmCampaign }) {
             data-testid={`sofia-crm-campaigns-block-notice-${campaign.id}`}
           >
             <ShieldBan className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" aria-hidden="true" />
-            Este botón solo registra un intento auditable — el envío real está bloqueado por diseño.
+            El envío de campañas está bloqueado. Esta comprobación no envía mensajes.
           </p>
 
           {attempted ? (
@@ -99,14 +99,15 @@ export function CampaignCard({ campaign }: { campaign: SofiaCrmCampaign }) {
                 <StatusBadge tone="blocked" label="Intento bloqueado" />
               </div>
               <p className="mt-1.5 text-[11px] leading-5 text-red-800">
-                {campaign.blockedReason ?? 'Envío real bloqueado por diseño — no se envió ningún mensaje de WhatsApp.'}
+                El envío fue bloqueado. No se envió ningún mensaje.
               </p>
             </div>
           ) : null}
+          {completed && !attempted ? <p role="alert" className="text-xs text-danger">No se pudo confirmar el resultado. Revisa la campaña antes de reintentar.</p> : null}
 
           {attemptFailed ? (
             <p className="text-right text-[11px] leading-5 text-red-700" data-testid={`sofia-crm-campaigns-attempt-error-${campaign.id}`}>
-              {attemptSend.error instanceof ApiError ? attemptSend.error.message : 'No se pudo registrar el intento de envío.'}
+              No se pudo comprobar el bloqueo. Intenta consultar de nuevo.
             </p>
           ) : null}
         </div>

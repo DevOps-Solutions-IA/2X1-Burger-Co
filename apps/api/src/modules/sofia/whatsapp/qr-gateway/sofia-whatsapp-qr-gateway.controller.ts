@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Post, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import { Permissions } from '../../../../common/decorators/permissions.decorator';
 import { Roles } from '../../../../common/decorators/roles.decorator';
@@ -17,17 +17,21 @@ export class SofiaWhatsappQrGatewayController {
   constructor(private readonly qrGatewayService: SofiaWhatsappQrGatewayService) {}
 
   @Get('status')
+  @Header('Cache-Control', 'no-store')
   getStatus() {
     return this.qrGatewayService.getStatus();
   }
 
   @Post('connect')
+  @Roles('admin')
+  @Header('Cache-Control', 'no-store')
   @Permissions('settings.update')
   connect(@CurrentUser() actor: AuthUser) {
     return this.qrGatewayService.connect(actor);
   }
 
   @Get('code')
+  @Header('Cache-Control', 'no-store')
   getCode() {
     return this.qrGatewayService.getCode();
   }
@@ -38,18 +42,24 @@ export class SofiaWhatsappQrGatewayController {
    * escaneo de descubrimiento — el valor se borra de memoria al leerse.
    */
   @Get('discovery-result')
+  @Roles('admin')
+  @Header('Cache-Control', 'no-store')
   @Permissions('settings.update')
   getDiscoveryResult(@CurrentUser() actor: AuthUser) {
     return this.qrGatewayService.getDiscoveryResult(actor);
   }
 
   @Post('disconnect')
+  @Roles('admin')
+  @Header('Cache-Control', 'no-store')
   @Permissions('settings.update')
   disconnect(@CurrentUser() actor: AuthUser) {
     return this.qrGatewayService.disconnect(actor);
   }
 
   @Post('logout')
+  @Roles('admin')
+  @Header('Cache-Control', 'no-store')
   @Permissions('settings.update')
   logout(@CurrentUser() actor: AuthUser) {
     return this.qrGatewayService.logout(actor);

@@ -19,6 +19,7 @@ import {
 import type { SofiaCustomerServiceCaseDetail, SofiaCustomerServiceCaseSummary } from '@/features/sofia/contracts';
 import {
   CASE_ICON,
+  CASE_CATEGORY_LABEL,
   caseStatusLabel,
   formatCaseCategory,
   nextCaseStatus,
@@ -26,6 +27,7 @@ import {
   truncateReferenceId,
   TONE_AVATAR_CLASS,
 } from './labels';
+import { caseEventLabel, isCaseAuditCode, operationCodeLabel, operationErrorMessage, operationSourceLabel } from './operations';
 
 const PAGE_SIZE = 10;
 const CASE_STATUS_OPTIONS = ['OPEN', 'HUMAN_REQUIRED', 'HUMAN_TAKEN', 'RESOLVED', 'CLOSED'] as const;
@@ -38,8 +40,8 @@ function ReferenceChips({
   'data-testid'?: string;
 }) {
   const refs: Array<{ label: string; id: string }> = [];
-  if (item.orderCheckoutId) refs.push({ label: 'Checkout', id: item.orderCheckoutId });
-  if (item.orderTicketId) refs.push({ label: 'Ticket', id: item.orderTicketId });
+  if (item.orderCheckoutId) refs.push({ label: 'Cobro', id: item.orderCheckoutId });
+  if (item.orderTicketId) refs.push({ label: 'Pedido', id: item.orderTicketId });
   if (item.paymentIntentId) refs.push({ label: 'Pago', id: item.paymentIntentId });
   if (item.deliveryIssueId) refs.push({ label: 'Domicilio', id: item.deliveryIssueId });
 
@@ -70,8 +72,10 @@ export function CasesPanel() {
   });
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_25rem]" data-testid="sofia-validation-cases-panel">
-      <Card data-testid="sofia-validation-cases-list-card">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]" data-testid="sofia-validation-cases-panel">
+      <Card className="min-w-0 border-t-2 border-t-brand-500" data-testid="sofia-validation-cases-list-card">
+        <h2 className="text-sm font-bold text-ink">Atención al cliente</h2>
+        <p className="mb-4 mt-1 text-xs leading-5 text-stone-600">Gestiona la atención del caso. Sus cambios de estado no modifican pedidos, pagos ni inventario.</p>
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex items-center gap-1.5 pb-2.5 text-stone-500">
             <ListFilter className="h-4 w-4" aria-hidden="true" />
@@ -104,7 +108,7 @@ export function CasesPanel() {
             <label className="text-[11px] font-semibold uppercase tracking-[0.1em] text-stone-600" htmlFor="sofia-validation-cases-filter-category">
               Categoría
             </label>
-            <Input
+            <Select
               id="sofia-validation-cases-filter-category"
               className="mt-1"
               value={category}
@@ -113,9 +117,11 @@ export function CasesPanel() {
                 setPage(1);
                 setSelectedId(null);
               }}
-              placeholder="ej. DELIVERY_ISSUE"
               data-testid="sofia-validation-cases-filter-category"
-            />
+            >
+              <option value="">Todas</option>
+              {Object.entries(CASE_CATEGORY_LABEL).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            </Select>
           </div>
         </div>
 
@@ -172,7 +178,7 @@ export function CasesPanel() {
                                 <StatusBadge tone={tone} label={caseStatusLabel(item.status)} className="shrink-0" />
                               </div>
                               <p className="truncate text-[12px] text-stone-600">
-                                {item.customer?.displayName ?? 'Sin cliente identificado'} · Origen: {item.source}
+                                {item.customer?.displayName ?? 'Sin cliente identificado'} · {operationSourceLabel(item.source)}
                               </p>
                               {item.sanitizedSummary && <p className="truncate text-[12px] text-stone-600" title={item.sanitizedSummary}>{item.sanitizedSummary}</p>}
                               <ReferenceChips item={item} />
@@ -202,14 +208,14 @@ export function CasesPanel() {
       </Card>
 
       {selectedId ? (
-        <div className="lg:sticky lg:top-4 lg:self-start">
-          <CaseDetail caseId={selectedId} onClosed={() => setSelectedId(null)} />
+        <div className="min-w-0 xl:sticky xl:top-4 xl:self-start">
+          <CaseDetail key={selectedId} caseId={selectedId} onClosed={() => setSelectedId(null)} />
         </div>
       ) : (
-        <Card className="lg:sticky lg:top-4 lg:self-start" data-testid="sofia-validation-case-detail-placeholder">
+        <Card className="min-w-0 xl:sticky xl:top-4 xl:self-start" data-testid="sofia-validation-case-detail-placeholder">
           <EmptyStrip
             title="Ningún caso seleccionado"
-            description="Elige un caso de la lista para ver su línea de tiempo y transicionarlo al siguiente estado."
+            description="Consulta su historial y registra el siguiente paso de atención."
           />
         </Card>
       )}
@@ -225,8 +231,9 @@ function CaseDetail({ caseId, onClosed }: { caseId: string; onClosed: () => void
   const [resolutionCode, setResolutionCode] = useState('');
 
   function handleTransition(caseData: SofiaCustomerServiceCaseDetail, target: string) {
-    if (!reasonCode.trim()) return;
-    if (target === 'RESOLVED' && !resolutionCode.trim()) return;
+    if (transition.isPending || !isCaseAuditCode(reasonCode.trim())) return;
+    if (target !== nextCaseStatus(caseData.status)) return;
+    if (target === 'RESOLVED' && !isCaseAuditCode(resolutionCode.trim())) return;
 
     transition.mutate(
       {
@@ -239,12 +246,13 @@ function CaseDetail({ caseId, onClosed }: { caseId: string; onClosed: () => void
         resolutionCode: target === 'RESOLVED' ? resolutionCode.trim() : undefined,
       },
       {
-        onSuccess: () => {
-          toast.success(`Caso movido a «${caseStatusLabel(target)}»`);
+        onSuccess: (result) => {
+          if (result.state === 'DETERMINISTIC_REPLAY') toast.info(`Cambio ya registrado: ${caseStatusLabel(result.serviceCase.status)}.`);
+          else toast.success(`Estado registrado: ${caseStatusLabel(result.serviceCase.status)}.`);
           setReasonCode('');
           setResolutionCode('');
         },
-        onError: (error) => toast.error(error instanceof Error ? error.message : 'No se pudo transicionar el caso.'),
+        onError: (error) => toast.error(operationErrorMessage(error)),
       },
     );
   }
@@ -296,10 +304,9 @@ function CaseDetail({ caseId, onClosed }: { caseId: string; onClosed: () => void
 
               <dl className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-2xl border border-stone-200 bg-stone-50 p-3.5 text-[12px]">
                 <DetailField label="Cliente" value={caseData.customer?.displayName ?? 'Sin identificar'} />
-                <DetailField label="Origen" value={caseData.source} />
+                <DetailField label="Origen" value={operationSourceLabel(caseData.source)} />
                 <DetailField label="Asignado a" value={caseData.assignedActor?.fullName ?? 'Sin asignar'} />
-                <DetailField label="Versión" value={String(caseData.version)} />
-                {caseData.resolutionCode && <DetailField label="Código de resolución" value={caseData.resolutionCode} />}
+                {caseData.resolutionCode && <DetailField label="Resolución registrada" value={operationCodeLabel(caseData.resolutionCode)} />}
                 <DetailField label="Actualizado" value={formatDateTime(caseData.updatedAt)} />
               </dl>
 
@@ -315,16 +322,28 @@ function CaseDetail({ caseId, onClosed }: { caseId: string; onClosed: () => void
                       <li key={event.id} className="relative text-[12px]">
                         <span className="absolute -left-[1.32rem] top-0.5 h-4 w-4 rounded-full border-2 border-white bg-brand-500" aria-hidden="true" />
                         <p className="font-semibold text-ink">
-                          {event.action}
+                          {caseEventLabel(event.action)}
                           {event.fromStatus ? ` · ${caseStatusLabel(event.fromStatus)} → ${caseStatusLabel(event.toStatus)}` : ` · ${caseStatusLabel(event.toStatus)}`}
                         </p>
-                        {event.reasonCode && <p className="mt-0.5 text-stone-600">Motivo: {event.reasonCode}</p>}
+                        {event.reasonCode && <p className="mt-0.5 text-stone-600">Motivo: {operationCodeLabel(event.reasonCode)}</p>}
                         <p className="mt-0.5 text-stone-500">{formatDateTime(event.createdAt)}</p>
                       </li>
                     ))}
                   </ol>
                 )}
               </div>
+
+              <details className="rounded-xl border border-stone-200 p-3 text-xs text-stone-600" data-testid="sofia-validation-case-technical">
+                <summary className="cursor-pointer font-semibold">Registro técnico</summary>
+                <dl className="mt-3 grid grid-cols-2 gap-3">
+                  <DetailField label="Categoría" value={caseData.category} />
+                  <DetailField label="Origen" value={caseData.source} />
+                  <DetailField label="Estado" value={caseData.status} />
+                  <DetailField label="Versión" value={String(caseData.version)} />
+                  {caseData.resolutionCode && <DetailField label="Resolución" value={caseData.resolutionCode} />}
+                  {caseData.events.map((event) => <DetailField key={event.id} label={caseEventLabel(event.action)} value={`${event.action} / ${event.reasonCode ?? '—'}`} />)}
+                </dl>
+              </details>
 
               {next ? (
                 <form
@@ -341,15 +360,20 @@ function CaseDetail({ caseId, onClosed }: { caseId: string; onClosed: () => void
                   </p>
                   <Input
                     value={reasonCode}
+                    aria-label="Código del motivo de atención"
+                    maxLength={200}
                     onChange={(event) => setReasonCode(event.target.value)}
-                    placeholder="reasonCode, ej. OPERATOR_TOOK_CASE"
+                    placeholder="Motivo: ej. REVISION_OPERADOR"
                     data-testid="sofia-validation-case-transition-reason"
                   />
+                  <p className="text-xs leading-5 text-stone-600">Usa el código de atención acordado, sin espacios ni datos personales. Resolver el caso no registra devoluciones ni pagos.</p>
                   {next === 'RESOLVED' && (
                     <Input
                       value={resolutionCode}
+                      aria-label="Código de la resolución registrada"
+                      maxLength={200}
                       onChange={(event) => setResolutionCode(event.target.value)}
-                      placeholder="resolutionCode, ej. RESOLVED_REFUND_ISSUED"
+                      placeholder="Código de resolución verificada"
                       data-testid="sofia-validation-case-transition-resolution"
                     />
                   )}
@@ -357,7 +381,7 @@ function CaseDetail({ caseId, onClosed }: { caseId: string; onClosed: () => void
                     type="submit"
                     size="sm"
                     className="w-full"
-                    disabled={transition.isPending || !reasonCode.trim() || (next === 'RESOLVED' && !resolutionCode.trim())}
+                    disabled={transition.isPending || !isCaseAuditCode(reasonCode.trim()) || (next === 'RESOLVED' && !isCaseAuditCode(resolutionCode.trim()))}
                     data-testid="sofia-validation-case-transition-submit"
                   >
                     {transition.isPending ? 'Moviendo…' : `Mover a ${caseStatusLabel(next)}`}
@@ -365,7 +389,7 @@ function CaseDetail({ caseId, onClosed }: { caseId: string; onClosed: () => void
                 </form>
               ) : (
                 <p className="rounded-2xl border border-stone-200 bg-stone-50 px-3.5 py-3 text-[12px] text-stone-600" data-testid="sofia-validation-case-not-actionable">
-                  Este caso está cerrado y no admite más transiciones.
+                  {caseData.status === 'CLOSED' ? 'Este caso está cerrado y no admite más cambios.' : 'No se reconoce un siguiente paso permitido para este caso.'}
                 </p>
               )}
             </div>

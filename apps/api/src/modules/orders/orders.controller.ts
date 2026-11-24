@@ -27,6 +27,12 @@ import { OrdersService } from './orders.service';
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
+  @Get('pos-pending-service')
+  @Roles('admin', 'cashier', 'supervisor')
+  findPosPendingService() {
+    return this.ordersService.findPosPendingService();
+  }
+
   @Get('waiter-active')
   @Roles('admin', 'cashier', 'supervisor', 'waiter')
   findWaiterActive(@CurrentUser() actor: AuthUser) {
@@ -37,6 +43,13 @@ export class OrdersController {
   @Roles('admin', 'cashier', 'supervisor', 'delivery')
   findDeliveryActive(@CurrentUser() actor: AuthUser) {
     return this.ordersService.findDeliveryActive(actor);
+  }
+
+  @Get('delivery-riders')
+  @Roles('admin', 'cashier', 'supervisor')
+  @Permissions('delivery.assign')
+  findDeliveryRiders() {
+    return this.ordersService.findDeliveryRiders();
   }
 
   @Get('delivery-location-inbox')
@@ -110,7 +123,7 @@ export class OrdersController {
   }
 
   @Post(':id/kitchen-transition')
-  @Roles('admin', 'cashier', 'supervisor')
+  @Roles('admin', 'cashier', 'supervisor', 'waiter')
   @Permissions('orders.update')
   transitionKitchen(
     @Param('id') id: string,

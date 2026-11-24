@@ -1,9 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { Layers, TrendingUp, Trophy, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/ui/empty-state';
-import { QueryStateBoundary, StatCard, StatusBadge } from '@/components/sofia';
+import { Pager, QueryStateBoundary, StatCard, StatusBadge } from '@/components/sofia';
 import { useSofiaCrmLeads } from '@/features/sofia/queries';
 import type { SofiaCrmPipeline } from '@/features/sofia/contracts';
 import { CRM_STAGE_OUTCOME_LABEL, stageOutcomeTone } from './lead-display';
@@ -13,7 +14,8 @@ const LEADS_PAGE_LIMIT = 100;
 
 /** Tablero kanban simplificado: leads del pipeline seleccionado agrupados por etapa actual. */
 export function PipelineBoard({ pipeline }: { pipeline: SofiaCrmPipeline }) {
-  const leads = useSofiaCrmLeads({ page: 1, limit: LEADS_PAGE_LIMIT, pipelineId: pipeline.id });
+  const [page, setPage] = useState(1);
+  const leads = useSofiaCrmLeads({ page, limit: LEADS_PAGE_LIMIT, pipelineId: pipeline.id });
 
   const stages = [...pipeline.stages].sort((a, b) => a.position - b.position);
 
@@ -36,9 +38,9 @@ export function PipelineBoard({ pipeline }: { pipeline: SofiaCrmPipeline }) {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="sofia-crm-pipeline-stats">
               <StatCard label="Leads en el pipeline" value={String(result.pagination.total)} icon={<Layers className="h-5 w-5" />} accent="brand" />
-              <StatCard label="En curso" value={String(activeCount)} icon={<TrendingUp className="h-5 w-5" />} accent="ink" />
-              <StatCard label="Ganados" value={String(wonCount)} icon={<Trophy className="h-5 w-5" />} accent="success" />
-              <StatCard label="Perdidos" value={String(lostCount)} icon={<XCircle className="h-5 w-5" />} accent="danger" />
+              <StatCard label="En curso · esta página" value={String(activeCount)} icon={<TrendingUp className="h-5 w-5" />} accent="ink" />
+              <StatCard label="Ganados · esta página" value={String(wonCount)} icon={<Trophy className="h-5 w-5" />} accent="success" />
+              <StatCard label="Perdidos · esta página" value={String(lostCount)} icon={<XCircle className="h-5 w-5" />} accent="danger" />
             </div>
 
             {stages.length === 0 ? (
@@ -83,9 +85,14 @@ export function PipelineBoard({ pipeline }: { pipeline: SofiaCrmPipeline }) {
 
             {result.pagination.total > LEADS_PAGE_LIMIT && (
               <Badge tone="warning">
-                Mostrando los primeros {LEADS_PAGE_LIMIT} de {result.pagination.total} leads del pipeline.
+                Etapas y conteos corresponden a esta página del pipeline.
               </Badge>
             )}
+            <Pager page={result.pagination.page} limit={result.pagination.limit} total={result.pagination.total}
+              pages={result.pagination.pages} itemsLabel="oportunidades"
+              onPrev={() => setPage((current) => Math.max(1, current - 1))}
+              onNext={() => setPage((current) => Math.min(result.pagination.pages, current + 1))}
+              data-testid="sofia-crm-pipeline-pagination" />
           </div>
         );
       }}

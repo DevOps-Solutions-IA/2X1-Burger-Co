@@ -7,6 +7,11 @@ import { fetchJsonWithTimeout } from './providers/provider-http';
 import { GoogleGeocodingProvider } from './providers/google-geocoding.provider';
 import type { DeliveryLocationResolveResult, DeliveryLocationSuggestion } from './providers/provider-types';
 import { matchLocalZone } from './providers/local-zone-match';
+import { DeliveryOriginSettingsService } from './providers/delivery-origin-settings.service';
+import { OpenRouteServiceGeocodingProvider } from './providers/openrouteservice-geocoding.provider';
+import { readLocationCandidate, storeLocationCandidate } from './providers/delivery-location-candidate';
+import { GoogleRequestBudgetService } from './providers/google-request-budget.service';
+import type { GoogleBudgetAdmission } from './providers/google-request-policy';
 
 const PLACE_SEARCH_TTL_SECONDS = 7 * 24 * 60 * 60;
 const PLACE_DETAILS_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -29,7 +34,14 @@ export class DeliveryLocationService {
   constructor(
     @Optional() private readonly cache?: PrismaExternalCache,
     @Optional() private readonly providerUsage?: DeliveryProviderUsageService,
+    @Optional() private readonly originSettings?: DeliveryOriginSettingsService,
+    @Optional() private readonly googleBudget?: GoogleRequestBudgetService,
   ) {}
+
+  private readonly reserveGoogleRequest: GoogleBudgetAdmission = async sku => {
+    if (!this.googleBudget) throw new DeliveryProviderError('Google budget unavailable', 'PROVIDER_USAGE_UNAVAILABLE', 'google');
+    await this.googleBudget.reserve(sku);
+  };
 
   async search(input: {
     query: string;
@@ -48,9 +60,20 @@ export class DeliveryLocationService {
       return { suggestions: [], warnings: local.ambiguous ? ['LOCAL_ZONE_AMBIGUOUS'] : [] };
     }
 
+    // Places and routing/geocoding have independent provider selectors.
+    // An enabled ORS geocoder must not override an explicitly selected Google search.
+    if (process.env.DELIVERY_PLACES_PROVIDER !== 'google' && this.orsEnabled()) return this.searchOrs(input);
+
     if (!this.googlePlacesEnabled()) {
+      if (process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
+        process.env.DELIVERY_PLACES_PROVIDER === 'google' &&
+        process.env.DELIVERY_GOOGLE_PLACES_ENABLED === 'true' && !process.env.GOOGLE_MAPS_API_KEY) {
+        return { suggestions: [], warnings: ['PROVIDER_API_KEY_MISSING'] };
+      }
       return { suggestions: [], warnings: ['EXTERNAL_PROVIDERS_DISABLED'] };
     }
+
+    const origin = await this.originSettings?.resolve();
 
     const cacheEntry: ExternalCacheLookup = {
       provider: 'google',
@@ -61,6 +84,7 @@ export class DeliveryLocationService {
         normalizeCachePart(input.city || 'Jamundí'),
         normalizeCachePart(input.state || 'Valle del Cauca'),
         normalizeCachePart(input.country || 'Colombia'),
+        origin?.configured ? `origin:${origin.latitude!.toFixed(5)}:${origin.longitude!.toFixed(5)}` : 'origin:missing',
       ].join(':'),
     };
     const cached = await this.readCache<DeliveryLocationSuggestion[]>(cacheEntry, warnings);
@@ -92,17 +116,17 @@ export class DeliveryLocationService {
             languageCode: 'es-CO',
             regionCode: 'CO',
             pageSize: 5,
-            locationBias: {
-              circle: {
-                center: {
-                  latitude: Number(process.env.DELIVERY_ORIGIN_LAT ?? 3.2606),
-                  longitude: Number(process.env.DELIVERY_ORIGIN_LNG ?? -76.5397),
+            ...(origin?.configured ? {
+              locationBias: {
+                circle: {
+                  center: { latitude: origin.latitude!, longitude: origin.longitude! },
+                  radius: 12000,
                 },
-                radius: 12000,
               },
-            },
+            } : {}),
           }),
         },
+        this.reserveGoogleRequest,
       );
 
       const suggestions = (response.places ?? [])
@@ -125,6 +149,22 @@ export class DeliveryLocationService {
     fallbackText?: string;
   }): Promise<DeliveryLocationResolveResult & { warnings: string[]; humanMessage?: string }> {
     const warnings = new Set<string>();
+    if (input.provider === 'openrouteservice') {
+      if (!this.orsEnabled()) return blockedResolve(['EXTERNAL_PROVIDERS_DISABLED']);
+      try {
+        const origin = await this.originSettings?.resolve();
+        const candidate = await readLocationCandidate(this.cache, input.placeId, {
+          latitude: origin?.latitude ?? null, longitude: origin?.longitude ?? null,
+        });
+        return candidate ? {
+          provider: candidate.provider, placeId: candidate.placeId,
+          formattedAddress: candidate.formattedAddress, latitude: candidate.latitude,
+          longitude: candidate.longitude, confidence: candidate.confidence, warnings: [],
+        } : blockedResolve(['DELIVERY_LOCATION_EXPIRED']);
+      } catch {
+        return blockedResolve(['CACHE_UNAVAILABLE']);
+      }
+    }
     if (!this.googleResolveEnabled()) {
       return blockedResolve(['EXTERNAL_PROVIDERS_DISABLED']);
     }
@@ -157,6 +197,7 @@ export class DeliveryLocationService {
               'X-Goog-FieldMask': 'id,name,formattedAddress,displayName,location',
             },
           },
+          this.reserveGoogleRequest,
         );
         const resolved = toResolvedLocation(place);
         await this.providerUsage?.recordSuccess('google', 'place-details').catch(() => undefined);
@@ -170,23 +211,71 @@ export class DeliveryLocationService {
     }
 
     if (input.fallbackText?.trim()) {
-      return this.resolveByFallbackText(input.fallbackText.trim(), warnings);
+      const origin = await this.originSettings?.resolve();
+      return this.resolveByFallbackText(input.fallbackText.trim(), warnings, origin?.configured
+        ? { latitude: origin.latitude!, longitude: origin.longitude! }
+        : null);
     }
 
     return blockedResolve(['DESTINATION_MISSING']);
   }
 
-  private async resolveByFallbackText(fallbackText: string, warnings: Set<string>) {
+  private orsEnabled() {
+    return process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
+      process.env.DELIVERY_GEOCODING_PROVIDER === 'openrouteservice' && Boolean(process.env.OPENROUTESERVICE_API_KEY);
+  }
+
+  private async searchOrs(input: { query: string; city?: string; state?: string; country?: string }) {
+    const warnings = new Set<string>();
+    if (!this.cache) return { suggestions: [], warnings: ['CACHE_UNAVAILABLE'] };
+    try {
+      const origin = await this.originSettings?.resolve();
+      const quota = this.providerUsage ? await this.providerUsage.beforeCall(
+        'openrouteservice', 'geocoding', optionalPositiveNumber(process.env.DELIVERY_ORS_DAILY_LIMIT),
+      ) : { allowed: true, warnings: [] as string[] };
+      quota.warnings.forEach((warning) => warnings.add(warning));
+      if (!quota.allowed) return { suggestions: [], warnings: [...warnings] };
+      const provider = new OpenRouteServiceGeocodingProvider(
+        this.timeoutMs(), process.env.OPENROUTESERVICE_API_KEY,
+      );
+      const candidates = await provider.searchCandidates({
+        addressText: input.query.trim(), city: input.city || 'Jamundí',
+        state: input.state || 'Valle del Cauca', country: input.country || 'Colombia',
+        focus: origin?.configured ? { latitude: origin.latitude!, longitude: origin.longitude! } : null,
+      });
+      await this.providerUsage?.recordSuccess('openrouteservice', 'geocoding').catch(() => undefined);
+      const suggestions: DeliveryLocationSuggestion[] = [];
+      for (const result of candidates) {
+        const stored = await storeLocationCandidate(this.cache, result, {
+          latitude: origin?.latitude ?? null, longitude: origin?.longitude ?? null,
+        });
+        suggestions.push({ provider: stored.provider, placeId: stored.placeId!, label: stored.formattedAddress!,
+          mainText: stored.formattedAddress!, secondaryText: '', confidence: stored.confidence });
+      }
+      return { suggestions, warnings: [...warnings] };
+    } catch (error) {
+      const warning = warningFromError(error, 'GEOCODING_UNAVAILABLE');
+      await this.providerUsage?.recordError('openrouteservice', 'geocoding', warning).catch(() => undefined);
+      return { suggestions: [], warnings: [...warnings, warning] };
+    }
+  }
+
+  private async resolveByFallbackText(
+    fallbackText: string,
+    warnings: Set<string>,
+    focus: { latitude: number; longitude: number } | null,
+  ) {
     try {
       const quota = await this.beforeGoogleCall('geocoding');
       quota.warnings.forEach((warning) => warnings.add(warning));
       if (!quota.allowed) return blockedResolve([...warnings]);
-      const geocoder = new GoogleGeocodingProvider(this.timeoutMs(), this.apiKeyOrThrow());
+      const geocoder = new GoogleGeocodingProvider(this.timeoutMs(), this.apiKeyOrThrow(), undefined, this.reserveGoogleRequest);
       const result = await geocoder.geocodeAddress({
         addressText: fallbackText,
         city: 'Jamundí',
         state: 'Valle del Cauca',
         country: 'Colombia',
+        focus,
       });
       if (result.latitude == null || result.longitude == null || result.confidence === 'LOW') {
         return blockedResolve(['GEOCODING_NOT_FOUND']);
@@ -209,11 +298,14 @@ export class DeliveryLocationService {
   }
 
   private googlePlacesEnabled() {
-    return process.env.DELIVERY_PLACES_PROVIDER === 'google' && process.env.DELIVERY_GOOGLE_PLACES_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY);
+    return process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
+      process.env.DELIVERY_PLACES_PROVIDER === 'google' &&
+      process.env.DELIVERY_GOOGLE_PLACES_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY);
   }
 
   private googleResolveEnabled() {
-    return process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY);
+    return process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
+      process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY);
   }
 
   private apiKeyOrThrow() {

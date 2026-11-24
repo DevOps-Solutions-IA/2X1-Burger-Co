@@ -6,6 +6,7 @@ import type {
   ReverseGeocodeResult,
 } from './provider-types';
 import { fetchJsonWithTimeout } from './provider-http';
+import { geocodingFocusBounds } from './geocoding-focus';
 
 type NominatimSearchResult = {
   lat: string;
@@ -45,6 +46,11 @@ export class NominatimGeocodingProvider implements GeocodingProvider {
     url.searchParams.set('format', 'jsonv2');
     url.searchParams.set('limit', '3');
     url.searchParams.set('q', normalized);
+    const bounds = geocodingFocusBounds(request.focus);
+    if (bounds) {
+      url.searchParams.set('viewbox', `${bounds.west},${bounds.south},${bounds.east},${bounds.north}`);
+      url.searchParams.set('bounded', '0');
+    }
 
     const results = await fetchJsonWithTimeout<NominatimSearchResult[]>(
       this.providerName,

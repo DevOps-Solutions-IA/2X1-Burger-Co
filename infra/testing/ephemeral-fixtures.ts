@@ -177,7 +177,7 @@ async function main() {
       customerId: crmCustomer.id,
       type: CustomerIdentityType.PHONE,
       valueHash: 'a'.repeat(64),
-      valueMasked: '+57 *** *** 2399',
+      valueMasked: '*** *** 2399',
       isPrimary: true,
       verifiedAt: FIXED_TIME,
     },

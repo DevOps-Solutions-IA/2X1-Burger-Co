@@ -16,6 +16,7 @@ import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
+import { commercialProductName, isApprovedCommercialSku, sortCatalogProducts } from '@/lib/catalog-product-order';
 import { formatCurrency, formatNumber, matchesSearch } from '@/lib/format';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 
@@ -24,12 +25,13 @@ type Product = {
   code: string;
   name: string;
   kind: 'PREPARED' | 'DIRECT_STOCK';
-  brand: 'HOUSE' | 'COCA_COLA' | 'OTHER';
+  brand: 'HOUSE' | 'COCA_COLA' | 'POSTOBON' | 'HIT' | 'OTHER';
   currentStock: number | string;
   stockMin: number | string;
   salePrice: number | string;
   costPrice: number | string;
   isActive: boolean;
+  requiresBundle: boolean;
   description?: string | null;
   categoryId: string;
   unitId: string;
@@ -42,16 +44,17 @@ type ProductForm = {
   categoryId: string;
   unitId: string;
   kind: 'PREPARED' | 'DIRECT_STOCK';
-  brand: 'HOUSE' | 'COCA_COLA' | 'OTHER';
+  brand: 'HOUSE' | 'COCA_COLA' | 'POSTOBON' | 'HIT' | 'OTHER';
   description: string;
   salePrice: string;
   costPrice: string;
   currentStock: string;
   stockMin: string;
   isActive: boolean;
+  requiresBundle: boolean;
 };
 
-type ProductBrand = 'ALL' | 'HOUSE' | 'COCA_COLA' | 'OTHER';
+type ProductBrand = 'ALL' | 'HOUSE' | 'COCA_COLA' | 'POSTOBON' | 'HIT' | 'OTHER';
 
 const initialForm: ProductForm = {
   code: '',
@@ -66,6 +69,7 @@ const initialForm: ProductForm = {
   currentStock: '0',
   stockMin: '0',
   isActive: true,
+  requiresBundle: false,
 };
 
 function getProductBrandLabel(brand: Exclude<Product['brand'], never>) {
@@ -74,9 +78,32 @@ function getProductBrandLabel(brand: Exclude<Product['brand'], never>) {
       return 'Casa';
     case 'COCA_COLA':
       return 'Coca-Cola';
+    case 'POSTOBON':
+      return 'Postobón';
+    case 'HIT':
+      return 'Hit';
     default:
       return 'Otra';
   }
+}
+
+function approvedCatalogStock(product: Product): string | null {
+  // Prepared food has recipe-based availability, not directly tracked units.
+  // The approved catalog snapshot is separately preserved for visual reference.
+  if (!product.description?.startsWith('Catálogo comercial definitivo aprobado 2026-11-22;')) return null;
+  const match = product.description.match(/Estado inventario del catálogo: (recorded|shared|unassigned|not_recorded)(?: \((\d+)\))?/);
+  if (!match) return null;
+  if (match[1] === 'recorded' && match[2]) return `${formatNumber(Number(match[2]))} (PDF)`;
+  return { shared: 'Compartido', unassigned: 'Por asignar', not_recorded: 'Sin dato' }[match[1] as 'shared' | 'unassigned' | 'not_recorded'] ?? null;
+}
+
+function approvedStockDisplay(product: Product): string {
+  const reference = approvedCatalogStock(product);
+  if (product.kind === 'PREPARED') return reference ?? 'Por receta';
+  // An unknown/unassigned starting balance is not a verified zero; display its
+  // source state until an audited stock movement provides a real numeric count.
+  if (Number(product.currentStock) === 0 && reference && !reference.endsWith('(PDF)')) return reference;
+  return formatNumber(product.currentStock);
 }
 
 function sanitizeCurrencyInput(value: string) {
@@ -107,6 +134,7 @@ function mapProductToForm(product: Product): ProductForm {
     currentStock: String(Number(product.currentStock)),
     stockMin: String(Number(product.stockMin)),
     isActive: product.isActive,
+    requiresBundle: product.requiresBundle ?? false,
   };
 }
 
@@ -162,27 +190,26 @@ export default function ProductsPage() {
 
   const filteredProducts = useMemo(
     () =>
-      (products.data ?? []).filter((product) => {
+      sortCatalogProducts((products.data ?? []).filter((product) => {
         const matchesTerm = matchesSearch(
-          [product.name, product.code, product.category.name, product.kind],
+          [product.name, commercialProductName(product), product.code, product.category.name, product.kind],
           search,
         );
         const matchesKind = kindFilter === 'ALL' ? true : product.kind === kindFilter;
         const matchesBrand = brandFilter === 'ALL' ? true : product.brand === brandFilter;
-        const matchesStatus =
-          statusFilter === 'ALL'
-            ? true
-            : statusFilter === 'ACTIVE'
-              ? product.isActive
-              : !product.isActive;
+        const commercial = isApprovedCommercialSku(product);
+        const matchesStatus = commercial && (
+          statusFilter === 'ACTIVE' ? product.isActive
+            : statusFilter === 'INACTIVE' ? !product.isActive : true
+        );
 
         return matchesTerm && matchesKind && matchesBrand && matchesStatus;
-      }),
+      })),
     [products.data, search, kindFilter, brandFilter, statusFilter],
   );
 
   const metrics = useMemo(() => {
-    const list = products.data ?? [];
+    const list = (products.data ?? []).filter(isApprovedCommercialSku);
     return {
       active: list.filter((item) => item.isActive).length,
       prepared: list.filter((item) => item.kind === 'PREPARED').length,
@@ -336,6 +363,8 @@ export default function ProductsPage() {
                   <option value="ALL">Todas las marcas</option>
                   <option value="HOUSE">Casa</option>
                   <option value="COCA_COLA">Coca-Cola</option>
+                  <option value="POSTOBON">Postobón</option>
+                  <option value="HIT">Hit</option>
                   <option value="OTHER">Otras</option>
                 </Select>
               </Field>
@@ -343,7 +372,7 @@ export default function ProductsPage() {
                 <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}>
                   <option value="ALL">Todos los estados</option>
                   <option value="ACTIVE">Activos</option>
-                  <option value="INACTIVE">Inactivos</option>
+                  <option value="INACTIVE">Inactivos únicos del catálogo</option>
                 </Select>
               </Field>
             </div>
@@ -370,7 +399,7 @@ export default function ProductsPage() {
                     data-testid="product-card"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[14px] font-extrabold text-ink truncate">{product.name}</p>
+                      <p className="text-[14px] font-extrabold text-ink truncate">{commercialProductName(product)}</p>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span className="text-[10px] font-semibold text-stone-400">{getProductBrandLabel(productBrand)}</span>
                         <span className={`text-[10px] font-bold uppercase tracking-[0.05em] ${product.kind === 'DIRECT_STOCK' ? 'text-sky-600' : 'text-stone-500'}`}>
@@ -393,8 +422,8 @@ export default function ProductsPage() {
                         <p className="mt-0.5 text-[12px] font-extrabold text-ink tabular-nums">{formatCurrency(product.costPrice)}</p>
                       </div>
                       <div className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-center">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">Stock</p>
-                        <p className={`mt-0.5 text-[12px] font-extrabold tabular-nums ${lowStock ? 'text-red-600' : 'text-ink'}`}>{formatNumber(product.currentStock)}</p>
+                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">{product.kind === 'PREPARED' ? 'Catálogo / receta' : 'Stock'}</p>
+                        <p className={`mt-0.5 text-[12px] font-extrabold tabular-nums ${lowStock ? 'text-red-600' : 'text-ink'}`}>{approvedStockDisplay(product)}</p>
                       </div>
                     </div>
                   </button>
@@ -489,6 +518,8 @@ export default function ProductsPage() {
               <Select value={form.brand} onChange={(event) => setForm((current) => ({ ...current, brand: event.target.value as ProductForm['brand'] }))}>
                 <option value="HOUSE">Casa</option>
                 <option value="COCA_COLA">Coca-Cola</option>
+                <option value="POSTOBON">Postobón</option>
+                <option value="HIT">Hit</option>
                 <option value="OTHER">Otra</option>
               </Select>
             </Field>
@@ -521,7 +552,7 @@ export default function ProductsPage() {
             <Field
               label="Stock actual"
               error={submitAttempted ? formErrors.currentStock : null}
-              hint={form.kind === 'PREPARED' ? 'Los preparados descuentan por receta, no por stock propio.' : undefined}
+              hint={form.kind === 'PREPARED' ? 'Los preparados descuentan por receta, no por stock propio.' : 'Los cambios en el stock se registran como ajustes auditados en el Kardex.'}
             >
               <Input
                 type="number"
@@ -530,6 +561,18 @@ export default function ProductsPage() {
                 onChange={(event) => setForm((current) => ({ ...current, currentStock: event.target.value }))}
               />
             </Field>
+            {form.kind === 'PREPARED' ? <label className="flex items-center justify-between rounded-[1.5rem] border border-amber-200 bg-amber-50 px-3.5 py-3.5 md:col-span-2">
+              <div>
+                <p className="text-[15px] font-medium text-ink">Requiere acompañamientos de combo</p>
+                <p className="text-[13px] leading-6 text-stone-600">Impide vender el producto sin papas, bebida u otros productos directos configurados en Recetas.</p>
+              </div>
+              <input
+                type="checkbox"
+                checked={form.requiresBundle}
+                onChange={(event) => setForm((current) => ({ ...current, requiresBundle: event.target.checked }))}
+                className="h-5 w-5 rounded border-stone-300 text-brand-600 focus:ring-brand-500"
+              />
+            </label> : null}
             <label className="flex items-center justify-between rounded-[1.5rem] border border-stone-200 bg-stone-50 px-3.5 py-3.5 md:col-span-2">
               <div>
                 <p className="text-[15px] font-medium text-ink">Producto activo</p>

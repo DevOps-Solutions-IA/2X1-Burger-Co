@@ -665,6 +665,7 @@ model Product {
   salePrice     Decimal             @db.Decimal(10, 2)
   costPrice     Decimal?            @db.Decimal(10, 2)
   trackStock    Boolean             @default(true)
+  requiresBundle Boolean            @default(false)
   currentStock  Decimal             @default(0) @db.Decimal(10, 3)
   stockMin      Decimal?            @db.Decimal(10, 3)
   isActive      Boolean             @default(true)
@@ -678,6 +679,9 @@ model Product {
   orderItems    OrderTicketItem[]
   movements     InventoryMovement[]
   stockCounts   StockCountItem[]
+  bundleVersions ProductBundleVersion[] @relation("BundleParent")
+  bundleChildComponents ProductBundleComponent[] @relation("BundleChild")
+  saleInventoryDebits SaleInventoryDebit[]
 
   @@index([currentStock])
   @@index([categoryId])
@@ -705,6 +709,8 @@ model Ingredient {
   recipeItems   RecipeItem[]
   movements     InventoryMovement[]
   stockCounts   StockCountItem[]
+  saleInventoryDebits SaleInventoryDebit[]
+  packageConversions IngredientPackageConversion[]
 
   @@index([isActive])
   @@map("ingredients")
@@ -783,6 +789,8 @@ model PurchaseItem {
   totalCost    Decimal     @db.Decimal(12, 2)
   expirationAt DateTime?
   lotNumber    String?
+  presentationCode String?
+  stockQuantity Decimal? @db.Decimal(10,3)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   purchase     Purchase    @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
@@ -815,6 +823,8 @@ model InventoryMovement {
   @@index([ingredientId])
   @@index([productId])
   @@index([occurredAt])
+  inventoryDebit SaleInventoryDebit?
+  inventoryReversal SaleInventoryReversal?
   @@map("inventory_movements")
 }
 
@@ -836,6 +846,7 @@ model Sale {
   deliveryCalculationVersion String?         @map("delivery_calculation_version")
   customerName               String?
   subtotal                   Decimal         @default(0) @db.Decimal(12, 2)
+  manualCharge               Decimal         @default(0) @map("manual_charge") @db.Decimal(12, 2)
   tax                        Decimal         @default(0) @db.Decimal(12, 2)
   discount                   Decimal         @default(0) @db.Decimal(12, 2)
   total                      Decimal         @default(0) @db.Decimal(12, 2)
@@ -852,6 +863,7 @@ model Sale {
   items                      SaleItem[]
   payments                   SalePayment[]
   conversion                 SaleConversion?
+  inventoryDebits            SaleInventoryDebit[]
 
   @@index([soldAt])
   @@index([channel])
@@ -890,8 +902,12 @@ model SaleItem {
   createdAt     DateTime @default(now())
   sale          Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
   product       Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  bundleVersionId String?
+  bundleVersion ProductBundleVersion? @relation(fields: [bundleVersionId], references: [id], onDelete: Restrict)
+  inventoryDebits SaleInventoryDebit[]
 
   @@index([productId])
+  @@index([bundleVersionId])
   @@map("sale_items")
 }
 
@@ -1194,8 +1210,12 @@ model OrderTicket {
   deliveryIssueAt              DateTime?                @map("delivery_issue_at")
   notes                        String?
   subtotal                     Decimal                  @default(0) @db.Decimal(12, 2)
+  manualCharge                 Decimal                  @default(0) @map("manual_charge") @db.Decimal(12, 2)
+  discount                     Decimal                  @default(0) @db.Decimal(12, 2)
   openedAt                     DateTime                 @default(now())
   servedAt                     DateTime?
+  kitchenServedSnapshot        Json?                    @map("kitchen_served_snapshot")
+  kitchenPendingSince          DateTime?                @map("kitchen_pending_since")
   paidAt                       DateTime?
   cancelledAt                  DateTime?
   createdAt                    DateTime                 @default(now())
@@ -1874,26 +1894,26 @@ model SofiaCommercialRuleEvent {
 }
 
 model SofiaAutoSafeDecisionEvent {
-  id                     String               @id @default(cuid())
-  conversationId         String?              @map("conversation_id")
-  customerMemoryId       String?              @map("customer_memory_id")
-  promptVersionId        String?              @map("prompt_version_id")
+  id                     String                    @id @default(cuid())
+  conversationId         String?                   @map("conversation_id")
+  customerMemoryId       String?                   @map("customer_memory_id")
+  promptVersionId        String?                   @map("prompt_version_id")
   status                 String
-  riskLevel              String               @map("risk_level")
-  approved               Boolean              @default(false)
-  shouldSend             Boolean              @default(false) @map("should_send")
-  reasonCodesJson        Json                 @map("reason_codes_json")
-  blockingReasonsJson    Json?                @map("blocking_reasons_json")
-  warningsJson           Json?                @map("warnings_json")
-  inputSummaryJson       Json?                @map("input_summary_json")
-  outputSummaryJson      Json?                @map("output_summary_json")
-  safetyGuardSummaryJson Json?                @map("safety_guard_summary_json")
-  finalReplyPreview      String?              @map("final_reply_preview")
-  channelMode            String?              @map("channel_mode")
-  isSandbox              Boolean              @default(true) @map("is_sandbox")
-  createdAt              DateTime             @default(now()) @map("created_at")
-  customerMemory         SofiaCustomerMemory? @relation(fields: [customerMemoryId], references: [id], onDelete: SetNull)
-  promptVersion          SofiaPromptVersion?  @relation(fields: [promptVersionId], references: [id], onDelete: SetNull)
+  riskLevel              String                    @map("risk_level")
+  approved               Boolean                   @default(false)
+  shouldSend             Boolean                   @default(false) @map("should_send")
+  reasonCodesJson        Json                      @map("reason_codes_json")
+  blockingReasonsJson    Json?                     @map("blocking_reasons_json")
+  warningsJson           Json?                     @map("warnings_json")
+  inputSummaryJson       Json?                     @map("input_summary_json")
+  outputSummaryJson      Json?                     @map("output_summary_json")
+  safetyGuardSummaryJson Json?                     @map("safety_guard_summary_json")
+  finalReplyPreview      String?                   @map("final_reply_preview")
+  channelMode            String?                   @map("channel_mode")
+  isSandbox              Boolean                   @default(true) @map("is_sandbox")
+  createdAt              DateTime                  @default(now()) @map("created_at")
+  customerMemory         SofiaCustomerMemory?      @relation(fields: [customerMemoryId], references: [id], onDelete: SetNull)
+  promptVersion          SofiaPromptVersion?       @relation(fields: [promptVersionId], references: [id], onDelete: SetNull)
   outboundMessages       WhatsappOutboundMessage[]
 
   @@index([conversationId, createdAt])
@@ -2025,38 +2045,38 @@ model WhatsappInboundEvent {
 }
 
 model WhatsappOutboundMessage {
-  id                    String                       @id @default(cuid())
-  conversationId        String                       @map("conversation_id")
-  inboundMessageId      String?                      @map("inbound_message_id")
-  provider              String
-  providerMessageId     String?                      @map("provider_message_id")
-  localMessageId        String                       @unique @map("local_message_id")
-  body                  String
-  mediaUrl              String?                      @map("media_url")
-  status                String                       @default("QUEUED")
-  attempts              Int                          @default(0)
-  nextRetryAt           DateTime?                    @map("next_retry_at")
-  lastError             String?                      @map("last_error")
-  idempotencyKey        String                       @unique @map("idempotency_key")
-  createdAt             DateTime                     @default(now()) @map("created_at")
-  sentAt                DateTime?                    @map("sent_at")
-  approvedById          String?                      @map("approved_by_id")
-  approvedAt            DateTime?                    @map("approved_at")
-  rawPayload            Json?                        @map("raw_payload")
-  accountId             String?                      @map("account_id")
-  secureCommandId       String?                      @unique @map("secure_command_id")
-  recipientIdentityHash String?                      @map("recipient_identity_hash")
-  purpose               String?                      @map("purpose")
-  unknownResult         Boolean                      @default(false) @map("unknown_result")
-  autoSafeDecisionEventId String?                    @map("auto_safe_decision_event_id")
-  conversation          WhatsappConversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  inboundMessage        WhatsappMessage?             @relation(fields: [inboundMessageId], references: [id], onDelete: SetNull)
-  approvedBy            User?                        @relation("WhatsappOutboundApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
-  account               WhatsappProviderAccount?     @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  secureCommand         SofiaCommand?                @relation(fields: [secureCommandId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  autoSafeDecisionEvent SofiaAutoSafeDecisionEvent?  @relation(fields: [autoSafeDecisionEventId], references: [id], onDelete: SetNull)
-  statusEvents          WhatsappMessageStatusEvent[]
-  notificationIntent    NotificationIntent?
+  id                      String                       @id @default(cuid())
+  conversationId          String                       @map("conversation_id")
+  inboundMessageId        String?                      @map("inbound_message_id")
+  provider                String
+  providerMessageId       String?                      @map("provider_message_id")
+  localMessageId          String                       @unique @map("local_message_id")
+  body                    String
+  mediaUrl                String?                      @map("media_url")
+  status                  String                       @default("QUEUED")
+  attempts                Int                          @default(0)
+  nextRetryAt             DateTime?                    @map("next_retry_at")
+  lastError               String?                      @map("last_error")
+  idempotencyKey          String                       @unique @map("idempotency_key")
+  createdAt               DateTime                     @default(now()) @map("created_at")
+  sentAt                  DateTime?                    @map("sent_at")
+  approvedById            String?                      @map("approved_by_id")
+  approvedAt              DateTime?                    @map("approved_at")
+  rawPayload              Json?                        @map("raw_payload")
+  accountId               String?                      @map("account_id")
+  secureCommandId         String?                      @unique @map("secure_command_id")
+  recipientIdentityHash   String?                      @map("recipient_identity_hash")
+  purpose                 String?                      @map("purpose")
+  unknownResult           Boolean                      @default(false) @map("unknown_result")
+  autoSafeDecisionEventId String?                      @map("auto_safe_decision_event_id")
+  conversation            WhatsappConversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  inboundMessage          WhatsappMessage?             @relation(fields: [inboundMessageId], references: [id], onDelete: SetNull)
+  approvedBy              User?                        @relation("WhatsappOutboundApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  account                 WhatsappProviderAccount?     @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  secureCommand           SofiaCommand?                @relation(fields: [secureCommandId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  autoSafeDecisionEvent   SofiaAutoSafeDecisionEvent?  @relation(fields: [autoSafeDecisionEventId], references: [id], onDelete: SetNull)
+  statusEvents            WhatsappMessageStatusEvent[]
+  notificationIntent      NotificationIntent?
 
   @@index([conversationId, createdAt])
   @@index([inboundMessageId])
@@ -2760,4 +2780,85 @@ model Setting {
   updatedAt   DateTime @updatedAt
 
   @@map("settings")
+}
+
+// === PHASE 2: Additive, immutable bundle versions and sale-level stock evidence ===
+
+model ProductBundleVersion {
+  id String @id @default(cuid())
+  productId String
+  version Int
+  isActive Boolean @default(true)
+  contentHash String
+  createdById String?
+  createdAt DateTime @default(now())
+  product Product @relation("BundleParent",fields:[productId],references:[id],onDelete:Restrict)
+  components ProductBundleComponent[]
+  saleItems SaleItem[]
+
+  @@unique([productId,version])
+  @@index([productId,isActive])
+  @@map("product_bundle_versions")
+}
+
+model ProductBundleComponent {
+  id String @id @default(cuid())
+  bundleVersionId String
+  productId String
+  quantity Decimal @db.Decimal(10,3)
+  version ProductBundleVersion @relation(fields:[bundleVersionId],references:[id],onDelete:Restrict)
+  product Product @relation("BundleChild",fields:[productId],references:[id],onDelete:Restrict)
+
+  @@unique([bundleVersionId,productId])
+  @@index([productId])
+  @@map("product_bundle_components")
+}
+
+model SaleInventoryDebit {
+  id String @id @default(cuid())
+  saleId String
+  saleItemId String
+  inventoryMovementId String @unique
+  ingredientId String?
+  productId String?
+  quantity Decimal @db.Decimal(10,3)
+  occurredAt DateTime @default(now())
+  sale Sale @relation(fields:[saleId],references:[id],onDelete:Restrict)
+  saleItem SaleItem @relation(fields:[saleItemId],references:[id],onDelete:Restrict)
+  movement InventoryMovement @relation(fields:[inventoryMovementId],references:[id],onDelete:Restrict)
+  ingredient Ingredient? @relation(fields:[ingredientId],references:[id],onDelete:Restrict)
+  product Product? @relation(fields:[productId],references:[id],onDelete:Restrict)
+  reversal SaleInventoryReversal?
+
+  @@index([saleId])
+  @@index([saleItemId])
+  @@index([ingredientId])
+  @@index([productId])
+  @@map("sale_inventory_debits")
+}
+
+model SaleInventoryReversal {
+  id String @id @default(cuid())
+  debitId String @unique
+  inventoryMovementId String @unique
+  reason String
+  actorId String?
+  createdAt DateTime @default(now())
+  debit SaleInventoryDebit @relation(fields:[debitId],references:[id],onDelete:Restrict)
+  movement InventoryMovement @relation(fields:[inventoryMovementId],references:[id],onDelete:Restrict)
+
+  @@map("sale_inventory_reversals")
+}
+
+model IngredientPackageConversion {
+  id String @id @default(cuid())
+  ingredientId String
+  presentationCode String
+  unitsPerPackage Decimal @db.Decimal(10,3)
+  isVerified Boolean @default(false)
+  createdAt DateTime @default(now())
+  ingredient Ingredient @relation(fields:[ingredientId],references:[id],onDelete:Restrict)
+
+  @@unique([ingredientId,presentationCode])
+  @@map("ingredient_package_conversions")
 }

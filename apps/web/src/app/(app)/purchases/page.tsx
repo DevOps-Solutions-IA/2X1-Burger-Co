@@ -16,18 +16,16 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
+import { PurchasePresentationPicker } from './purchase-presentation-picker';
+import { createEmptyLine, getPurchaseLineErrors, isPurchaseSupplierReady, type PurchaseItemState } from './purchase-form-rules';
 import { formatCurrency, formatDate, matchesSearch } from '@/lib/format';
-
-type PurchaseItemState = {
-  targetType: 'ingredient' | 'product';
-  targetId: string;
-  quantity: string;
-  unitCost: string;
-};
 
 type PurchaseCatalogItem = {
   id: string;
   name: string;
+  isActive: boolean;
+  kind?: 'DIRECT_STOCK' | 'PREPARED';
+  trackStock?: boolean;
 };
 
 type Supplier = PurchaseCatalogItem & {
@@ -42,6 +40,8 @@ type PurchaseLine = {
   unitCost: number | string;
   totalCost: number | string;
   lotNumber: string | null;
+  presentationCode?: string | null;
+  stockQuantity?: string | number | null;
   ingredient: PurchaseCatalogItem | null;
   product: PurchaseCatalogItem | null;
 };
@@ -58,26 +58,6 @@ type Purchase = {
   items: PurchaseLine[];
 };
 
-function createEmptyLine(): PurchaseItemState {
-  return { targetType: 'ingredient', targetId: '', quantity: '1', unitCost: '0' };
-}
-
-function getPurchaseLineError(item: PurchaseItemState) {
-  if (!item.targetId) {
-    return 'Selecciona el ítem de la línea.';
-  }
-
-  if (Number(item.quantity) <= 0) {
-    return 'La cantidad debe ser mayor a cero.';
-  }
-
-  if (Number(item.unitCost) <= 0) {
-    return 'El costo unitario debe ser mayor a cero.';
-  }
-
-  return null;
-}
-
 export default function PurchasesPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -90,7 +70,6 @@ export default function PurchasesPage() {
   const [notes, setNotes] = useState('');
   const [items, setItems] = useState<PurchaseItemState[]>([createEmptyLine()]);
   const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [focusedNumFields, setFocusedNumFields] = useState<Set<string>>(new Set());
 
   const purchases = useQuery({
     queryKey: ['purchases'],
@@ -117,6 +96,16 @@ export default function PurchasesPage() {
     queryKey: ['products'],
     queryFn: () => apiFetch<PurchaseCatalogItem[]>('/products'),
   });
+  // Buying a PREPARED combo as a finished product would credit the wrong
+  // stock row: its actual stock comes from ingredients and bundled beverages.
+  const purchasableIngredients = useMemo(
+    () => (ingredients.data ?? []).filter((item) => item.isActive),
+    [ingredients.data],
+  );
+  const purchasableProducts = useMemo(
+    () => (products.data ?? []).filter((item) => item.isActive && item.kind === 'DIRECT_STOCK' && item.trackStock),
+    [products.data],
+  );
   const paymentMethods = useQuery({
     queryKey: ['payment-methods'],
     queryFn: () => apiFetch<PaymentMethod[]>('/payment-methods'),
@@ -137,28 +126,22 @@ export default function PurchasesPage() {
     [purchases.data, search],
   );
 
-  const computedTotal = items.reduce(
-    (acc, item) => acc + Number(item.quantity || 0) * Number(item.unitCost || 0),
-    0,
-  );
+  const computedTotal = items.reduce((acc, item) => {
+    const subtotal = Number(item.quantity || 0) * Number(item.unitCost || 0);
+    return acc + (Number.isFinite(subtotal) ? subtotal : 0);
+  }, 0);
 
   const lineErrors = useMemo(
-    () =>
-      items.map((item) => {
-        if (!submitAttempted) {
-          return null;
-        }
-
-        return getPurchaseLineError(item);
-      }),
+    () => items.map((item) => submitAttempted ? getPurchaseLineErrors(item) : {}),
     [items, submitAttempted],
   );
 
-  const providerMissing = submitAttempted && !supplierId && !(useTempProvider && tempProviderName.trim());
+  const hasProvider = isPurchaseSupplierReady(useTempProvider, supplierId, tempProviderName);
+  const providerMissing = submitAttempted && !hasProvider;
   const formErrors = {
     supplierId: providerMissing ? 'Selecciona o ingresa un proveedor.' : null,
     lines:
-      submitAttempted && lineErrors.some(Boolean)
+      submitAttempted && lineErrors.some((entry) => Object.keys(entry).length > 0)
         ? 'Corrige las líneas marcadas antes de confirmar.'
         : null,
   };
@@ -176,6 +159,9 @@ export default function PurchasesPage() {
           items: items.map((item) => ({
             quantity: Number(item.quantity),
             unitCost: Number(item.unitCost),
+            ...(item.targetType === 'ingredient' && item.presentationCode
+              ? { presentationCode: item.presentationCode }
+              : {}),
             ...(item.targetType === 'ingredient'
               ? { ingredientId: item.targetId }
               : { productId: item.targetId }),
@@ -211,9 +197,10 @@ export default function PurchasesPage() {
 
   const submitPurchase = () => {
     setSubmitAttempted(true);
-    const hasLineErrors = items.some((item) => Boolean(getPurchaseLineError(item)));
-
-    if (providerMissing || hasLineErrors) {
+    const hasLineErrors = items.length === 0
+      || items.some((item) => Object.keys(getPurchaseLineErrors(item)).length > 0);
+    // State updates are asynchronous: check the current supplier directly.
+    if (!hasProvider || hasLineErrors) {
       toast.error('Completa proveedor, cantidades, costos y líneas antes de confirmar.');
       return;
     }
@@ -299,17 +286,20 @@ export default function PurchasesPage() {
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-stone-400 mb-2">{items.length} linea{items.length !== 1 ? 's' : ''}</p>
                 <div className="space-y-2">
                   {items.map((item, index) => {
-                    const lineSubtotal = Number(item.quantity || 0) * Number(item.unitCost || 0);
+                    const rawSubtotal = Number(item.quantity || 0) * Number(item.unitCost || 0);
+                    const lineSubtotal = Number.isFinite(rawSubtotal) ? rawSubtotal : 0;
+                    const issue = lineErrors[index] ?? {};
+                    const hasLineIssue = Object.keys(issue).length > 0;
                     return (
-                    <div key={`${index}-${item.targetType}`} className={`rounded-xl border ${lineErrors[index] ? 'border-red-300 bg-red-50/70' : 'border-stone-200 bg-white'}`} data-testid="purchase-line-card">
+                    <div key={`${index}-${item.targetType}`} className={`rounded-xl border ${hasLineIssue ? 'border-red-300 bg-red-50/70' : 'border-stone-200 bg-white'}`} data-testid="purchase-line-card">
                       {/* Header bar */}
-                      <div className={`flex items-center justify-between gap-3 px-3.5 py-2 ${lineErrors[index] ? 'border-b border-red-200' : 'border-b border-stone-100'}`}>
+                      <div className={`flex items-center justify-between gap-3 px-3.5 py-2 ${hasLineIssue ? 'border-b border-red-200' : 'border-b border-stone-100'}`}>
                         <div className="flex items-center gap-2">
                           <span className="text-[11px] font-extrabold text-stone-500 uppercase tracking-[0.08em]">Linea {index + 1}</span>
                           <span className="text-[10px] font-semibold text-stone-400">{item.targetType === 'ingredient' ? 'Insumo' : 'Producto'}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          {lineErrors[index] ? <span className="text-[10px] font-bold text-red-600">Incompleta</span> : null}
+                          {hasLineIssue ? <span className="text-[10px] font-bold text-red-600">Incompleta</span> : null}
                           {items.length > 1 ? (
                             <button type="button" className="text-stone-400 hover:text-red-600 transition" onClick={() => setItems((c) => c.filter((_, i) => i !== index))}>
                               <Trash2 className="h-3.5 w-3.5" />
@@ -320,30 +310,49 @@ export default function PurchasesPage() {
 
                       {/* Fields — single 4-col grid, full width */}
                       <div className="p-3.5">
-                        <div className="grid gap-3 lg:grid-cols-[minmax(104px,0.8fr)_minmax(220px,2.2fr)_minmax(96px,0.7fr)_minmax(140px,1fr)]">
+                        <div className="grid min-w-0 gap-3 sm:grid-cols-2 2xl:grid-cols-[minmax(90px,0.8fr)_minmax(180px,1.7fr)_minmax(90px,0.7fr)_minmax(120px,1fr)]">
                           <Field label="Tipo">
-                            <Select value={item.targetType} onChange={(event) => setItems((c) => c.map((e, i) => i === index ? { ...e, targetType: event.target.value as PurchaseItemState['targetType'], targetId: '' } : e))}>
+                            <Select value={item.targetType} onChange={(event) => setItems((c) => c.map((e, i) => i === index ? { ...e, targetType: event.target.value as PurchaseItemState['targetType'], targetId: '', presentationCode: '' } : e))}>
                               <option value="ingredient">Insumo</option>
                               <option value="product">Producto</option>
                             </Select>
                           </Field>
-                          <Field label="Item" error={lineErrors[index]} required>
-                            <Select value={item.targetId} onChange={(event) => setItems((c) => c.map((e, i) => i === index ? { ...e, targetId: event.target.value } : e))}>
+                          <Field label="Item" error={issue.targetId} required>
+                            <Select value={item.targetId} onChange={(event) => setItems((c) => c.map((e, i) => i === index ? { ...e, targetId: event.target.value, presentationCode: '' } : e))}>
                               <option value="">Selecciona</option>
-                              {(item.targetType === 'ingredient' ? ingredients.data : products.data)?.map((target) => (<option key={target.id} value={target.id}>{target.name}</option>))}
+                              {(item.targetType === 'ingredient' ? purchasableIngredients : purchasableProducts).map((target) => (<option key={target.id} value={target.id}>{target.name}</option>))}
                             </Select>
                           </Field>
-                          <Field label="Cant.">
-                            <Input type="number" data-nolz="true" value={focusedNumFields.has(`qty-${index}`) ? '' : (Number(item.quantity) || 0).toString()} onFocus={() => { setFocusedNumFields((s) => { const n = new Set(s); n.add(`qty-${index}`); return n; }); }} onBlur={(event) => { setFocusedNumFields((s) => { const n = new Set(s); n.delete(`qty-${index}`); return n; }); setItems((c) => c.map((e, i) => i === index ? { ...e, quantity: event.target.value || '0' } : e)); }} onChange={(event) => { const v = event.target.value.replace(/^0+(?=\d)/, ''); setItems((c) => c.map((e, i) => i === index ? { ...e, quantity: v } : e)); }} data-testid="purchase-line-quantity-input" />
+                          <Field label="Cant." error={issue.quantity}>
+                            <Input type="number" data-nolz="true" min="0.001" max="9999999.999" step="0.001"
+                              inputMode="decimal" value={item.quantity}
+                              onFocus={(event) => event.currentTarget.select()}
+                              onChange={(event) => setItems((current) => current.map((entry, i) =>
+                                i === index ? { ...entry, quantity: event.target.value } : entry))}
+                              data-testid="purchase-line-quantity-input" />
                           </Field>
-                          <Field label="Costo unit.">
-                            <Input type="number" data-nolz="true" value={focusedNumFields.has(`cost-${index}`) ? '' : (Number(item.unitCost) || 0).toString()} onFocus={() => { setFocusedNumFields((s) => { const n = new Set(s); n.add(`cost-${index}`); return n; }); }} onBlur={(event) => { setFocusedNumFields((s) => { const n = new Set(s); n.delete(`cost-${index}`); return n; }); setItems((c) => c.map((e, i) => i === index ? { ...e, unitCost: event.target.value || '0' } : e)); }} onChange={(event) => { const v = event.target.value.replace(/^0+(?=\d)/, ''); setItems((c) => c.map((e, i) => i === index ? { ...e, unitCost: v } : e)); }} data-testid="purchase-line-unit-cost-input" />
+                          <Field label="Costo unit." error={issue.unitCost}>
+                            <Input type="number" data-nolz="true" min="0.01" max="99999999.99" step="0.01"
+                              inputMode="decimal" value={item.unitCost} placeholder="0.00"
+                              onFocus={(event) => event.currentTarget.select()}
+                              onChange={(event) => setItems((current) => current.map((entry, i) =>
+                                i === index ? { ...entry, unitCost: event.target.value } : entry))}
+                              data-testid="purchase-line-unit-cost-input" />
                           </Field>
                         </div>
+                        {item.targetType === 'ingredient' && item.targetId ? (
+                          <PurchasePresentationPicker
+                            ingredientId={item.targetId}
+                            value={item.presentationCode}
+                            quantity={Number(item.quantity)||0}
+                            onChange={(nextCode)=>setItems((current)=>current.map((entry,i)=>
+                              i===index?{...entry,presentationCode:nextCode}:entry))}
+                          />
+                        ) : null}
                       </div>
 
                       {/* Summary bar */}
-                      <div className={`flex items-center justify-between gap-3 rounded-b-xl px-3.5 py-2 ${lineErrors[index] ? 'bg-red-100/40' : 'bg-stone-100/60'}`}>
+                      <div className={`flex items-center justify-between gap-3 rounded-b-xl px-3.5 py-2 ${hasLineIssue ? 'bg-red-100/40' : 'bg-stone-100/60'}`}>
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-stone-400">Subtotal</span>
                           <span className="text-[13px] font-extrabold text-ink tabular-nums">{formatCurrency(lineSubtotal)}</span>
@@ -478,6 +487,9 @@ export default function PurchasesPage() {
                       <p className="text-stone-500">
                         {item.quantity} x {formatCurrency(item.unitCost)}
                       </p>
+                      {item.presentationCode && item.stockQuantity != null ? <p className="text-xs text-brand-700">
+                        {item.presentationCode}: ingresaron {Number(item.stockQuantity).toLocaleString('es-CO')} unidades base
+                      </p> : null}
                     </div>
                   </div>
                 </div>

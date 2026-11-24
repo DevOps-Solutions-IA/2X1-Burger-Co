@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import type { ReactNode } from 'react';
 import { CancelOrderButton, CheckoutOrderButton } from './PosOrderActions';
 
 type PosOrderCommitActionsProps = {
@@ -16,6 +17,7 @@ type PosOrderCommitActionsProps = {
   onSaveOrder: () => void;
   onCancelOrder: () => void;
   onCheckoutOrder: () => void;
+  serveAction?: ReactNode;
 };
 
 export function PosOrderCommitActions({
@@ -31,10 +33,11 @@ export function PosOrderCommitActions({
   onSaveOrder,
   onCancelOrder,
   onCheckoutOrder,
+  serveAction,
 }: PosOrderCommitActionsProps) {
   return (
     <div className="mt-6 space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className={`grid gap-3 ${serveAction ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         <Button type="button" variant="ghost" className="w-full font-bold" onClick={onResetWorkspace}>
           Limpiar
         </Button>
@@ -47,6 +50,7 @@ export function PosOrderCommitActions({
         >
           {savePending ? 'Guardando...' : hasActiveOrder ? 'Guardar' : 'Abrir pedido'}
         </Button>
+        {serveAction}
       </div>
       <CancelOrderButton
         disabled={!hasActiveOrder || cancelPending}

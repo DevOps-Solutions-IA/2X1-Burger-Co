@@ -206,9 +206,8 @@ async function main() {
   const paymentMethods = [
     ['cash', 'Efectivo'],
     ['nequi', 'Nequi'],
-    ['daviplata', 'Daviplata'],
+    ['bold', 'Bold'],
     ['transfer', 'Transferencia'],
-    ['card', 'Tarjeta'],
   ] as const;
 
   for (const [code, name] of paymentMethods) {
@@ -297,6 +296,15 @@ async function main() {
         timezone: 'America/Bogota',
       },
     },
+    // Local canary only: production keeps the fail-closed default (missing policy = disabled).
+    ...(process.env.WHATSAPP_LOCAL_CANARY_SEED === 'true'
+      ? [{
+          key: 'whatsapp.channel.v1',
+          category: 'whatsapp',
+          description: 'WhatsApp channel policy (local canary seed)',
+          value: { schemaVersion: 1, revision: 1, enabled: true, paused: false },
+        }]
+      : []),
   ];
 
   for (const setting of settings) {
@@ -365,7 +373,7 @@ async function main() {
   const burgerProduct = await prisma.product.upsert({
     where: { code: 'HAMB-2X1' },
     update: {
-      name: 'Hamburguesa 2x1',
+      name: 'COMBO 2X1',
       category: connectCategory('hamburguesas', 'Hamburguesas'),
       unit: connectPieceUnit,
       kind: ProductKind.PREPARED,
@@ -378,7 +386,7 @@ async function main() {
     },
     create: {
       code: 'HAMB-2X1',
-      name: 'Hamburguesa 2x1',
+      name: 'COMBO 2X1',
       category: connectCategory('hamburguesas', 'Hamburguesas'),
       unit: connectPieceUnit,
       kind: ProductKind.PREPARED,

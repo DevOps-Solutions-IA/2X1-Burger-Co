@@ -38,6 +38,10 @@ export class SyncWaiterOrderDto {
 
   @IsOptional()
   @IsString()
+  expectedCashSessionId?: string;
+
+  @IsOptional()
+  @IsString()
   orderId?: string;
 
   @IsOptional()

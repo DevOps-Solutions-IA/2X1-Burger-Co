@@ -10,6 +10,7 @@ import type { DiningTable, OrderStatus, OrderType } from './pos.types';
 type PosOrderMetadataPanelProps = {
   orderType: OrderType;
   orderStatus: OrderStatus;
+  isServed?: boolean;
   selectedTableId: string;
   availableTables: DiningTable[];
   orderNotes: string;
@@ -23,12 +24,12 @@ type PosOrderMetadataPanelProps = {
 export function PosOrderMetadataPanel({
   orderType,
   orderStatus,
+  isServed = orderStatus === 'SERVED',
   selectedTableId,
   availableTables,
   orderNotes,
   deliverySlot,
   onOrderTypeChange,
-  onOrderStatusChange,
   onSelectedTableChange,
   onOrderNotesChange,
 }: PosOrderMetadataPanelProps) {
@@ -57,17 +58,20 @@ export function PosOrderMetadataPanel({
           </Field>
         </div>
         <div className="min-w-0 rounded-[1.25rem] border border-stone-200 bg-white p-4">
-          <Field label="Estado de la comanda" required>
-            <Select
-              className="h-11 rounded-2xl border-stone-300 bg-stone-50 px-4"
-              value={orderStatus}
-              onChange={(event) => onOrderStatusChange(event.target.value as OrderStatus)}
+          <Field label="Estado operativo">
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="pos-operational-status"
+              className={`flex h-11 items-center justify-center gap-2 rounded-2xl border px-4 text-sm font-bold ${
+                isServed
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                  : 'border-red-300 bg-red-50 text-red-800'
+              }`}
             >
-              <option value="OPEN">Abierta</option>
-              <option value="IN_PREPARATION">En preparación</option>
-              <option value="SERVED">Servida</option>
-              <option value="PAYMENT_PENDING">Pago pendiente</option>
-            </Select>
+              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${isServed ? 'bg-emerald-600' : 'bg-red-600'}`} />
+              {isServed ? 'Servida' : 'Abierta'}
+            </div>
           </Field>
         </div>
       </div>

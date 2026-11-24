@@ -42,6 +42,7 @@ export type DeliveryTransitionDecision =
 export interface DeliveryTransitionContext {
   fulfillment: OrderTicketType;
   orderStatus: OrderTicketStatus;
+  servedAt?: Date | null;
   hasAssignedRider: boolean;
 }
 
@@ -54,14 +55,18 @@ export type DeliveryEtaWriteSource =
   | 'LIVE_LOCATION';
 
 /**
- * SERVED is the persisted readiness state. READY is only a fulfillment-aware
- * projection for orders that still require pickup or dispatch.
+ * SERVED, or its preserved servedAt evidence in a financial status, records readiness.
+ * Payment alone must never authorize dispatch.
  */
 export function mapFulfillmentReadiness(
   fulfillment: OrderTicketType,
   status: OrderTicketStatus,
+  servedAt?: Date | null,
 ): FulfillmentReadiness {
-  if (status !== OrderTicketStatus.SERVED) {
+  const financialStatusAndServed = (status === OrderTicketStatus.PAID || status === OrderTicketStatus.PAYMENT_PENDING)
+    && servedAt instanceof Date
+    && Number.isFinite(servedAt.getTime());
+  if (status !== OrderTicketStatus.SERVED && !financialStatusAndServed) {
     return 'NOT_READY';
   }
 
@@ -86,11 +91,11 @@ export class DeliveryWorkflowPolicy {
       return { allowed: false, reason: 'NOT_DELIVERY_FULFILLMENT' };
     }
 
-    if (current === next) {
-      return { allowed: true, noOp: true };
+    if (context.orderStatus === OrderTicketStatus.CANCELLED) {
+      return { allowed: false, reason: 'ORDER_NOT_READY' };
     }
 
-    if (!LEGAL_TRANSITIONS[current].includes(next)) {
+    if (current !== next && !LEGAL_TRANSITIONS[current].includes(next)) {
       return { allowed: false, reason: 'ILLEGAL_TRANSITION' };
     }
 
@@ -107,9 +112,13 @@ export class DeliveryWorkflowPolicy {
       return { allowed: false, reason: 'RIDER_REQUIRED' };
     }
 
+    if (current === next) {
+      return { allowed: true, noOp: true };
+    }
+
     if (
       next === DeliveryWorkflowStatus.IN_TRANSIT &&
-      mapFulfillmentReadiness(context.fulfillment, context.orderStatus) !== 'READY'
+      mapFulfillmentReadiness(context.fulfillment, context.orderStatus, context.servedAt) !== 'READY'
     ) {
       return { allowed: false, reason: 'ORDER_NOT_READY' };
     }

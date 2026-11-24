@@ -8,7 +8,7 @@ export default function SofiaCrmCampaignsPage() {
         <PageHeader
           eyebrow="CRM"
           title="Campañas"
-          description="Campañas de WhatsApp por segmento, con conteo de entregas y registro auditable de cada intento de envío. El envío real permanece siempre bloqueado por diseño."
+          description="Prepara borradores por segmento. El envío de mensajes permanece bloqueado."
           data-testid="sofia-crm-campaigns-header"
         />
         <CampaignsView />

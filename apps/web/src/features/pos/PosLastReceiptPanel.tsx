@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { formatCurrency } from '@/lib/format';
+import { formatMoney as formatCurrency } from '@/lib/money-format';
 import { formatReceiptNumber } from '@/lib/receipt-number';
 import type { ThermalReceiptData } from '@/lib/thermal-receipt';
 
@@ -9,12 +9,18 @@ type PosLastReceiptPanelProps = {
   receipt: ThermalReceiptData | null;
   onPrint: (receipt: ThermalReceiptData) => void | Promise<void>;
   onClose: () => void;
+  printingEnabled?: boolean;
+  printingIssue?: string;
+  onRetryPrinting?: () => void;
 };
 
 export function PosLastReceiptPanel({
   receipt,
   onPrint,
   onClose,
+  printingEnabled = true,
+  printingIssue,
+  onRetryPrinting,
 }: PosLastReceiptPanelProps) {
   if (!receipt) {
     return null;
@@ -36,6 +42,7 @@ export function PosLastReceiptPanel({
           size="sm"
           variant="secondary"
           className="min-w-0"
+          disabled={!printingEnabled}
           onClick={() => onPrint(receipt)}
         >
           Imprimir
@@ -44,6 +51,8 @@ export function PosLastReceiptPanel({
           Cerrar
         </Button>
       </div>
+      {!printingEnabled ? <p className="mt-2 text-xs text-stone-500">{printingIssue || 'La impresion termica esta desactivada. Revisala en Configuracion.'}</p> : null}
+      {printingIssue && onRetryPrinting ? <Button type="button" size="sm" variant="secondary" className="mt-2" onClick={onRetryPrinting}>Reintentar</Button> : null}
     </div>
   );
 }

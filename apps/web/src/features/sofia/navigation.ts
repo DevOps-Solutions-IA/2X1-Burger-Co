@@ -1,7 +1,7 @@
 /**
  * Arquitectura de información de la Torre de Control SOFIA + CRM.
  *
- * Dos secciones de nivel superior, conceptualmente distintas:
+ * Una entrada SOFIA con dos áreas funcionales:
  * - Torre de Control (`/sofia`): mando, control, validación y verificación
  *   del comportamiento/tasa de éxito del agente SOFIA. Nunca aloja
  *   registros de negocio (pedidos/pagos/domicilios) — esos viven en POS,
@@ -22,52 +22,52 @@ export const SOFIA_CONTROL_TOWER_SECTIONS: SofiaNavSection[] = [
     key: 'overview',
     label: 'Resumen',
     href: '/sofia',
-    description: 'KPIs del día: tasa de aprobación, conversaciones activas, aprobaciones pendientes, salud del sistema.',
-  },
-  {
-    key: 'performance',
-    label: 'Rendimiento',
-    href: '/sofia/performance',
-    description: 'Comportamiento y tasa de éxito real de SOFIA: embudo de conversaciones, aprobación/escalado/bloqueo, precisión de catálogo.',
-  },
-  {
-    key: 'validation',
-    label: 'Validación',
-    href: '/sofia/validation',
-    description: 'Comandos gobernados (SecureCommand) y casos de servicio al cliente que SOFIA escaló a un humano.',
+    description: 'Estado del canal, atención pendiente y actividad del día.',
   },
   {
     key: 'conversations',
     label: 'Conversaciones',
     href: '/sofia/conversations',
-    description: 'Bandeja de conversaciones reales, de validación interna, sandbox e históricas.',
+    description: 'Bandeja de conversaciones y atención del equipo.',
   },
   {
-    key: 'safety',
-    label: 'Seguridad',
-    href: '/sofia/safety',
-    description: 'Runtime safety, gobernanza (pausar/kill-switch), readiness de producción y auditoría.',
+    key: 'crm',
+    label: 'Clientes',
+    href: '/sofia/crm',
+    description: 'Clientes, oportunidades y seguimientos del equipo.',
   },
   {
     key: 'whatsapp-qr',
-    label: 'Canal WhatsApp',
+    label: 'WhatsApp',
     href: '/sofia/whatsapp-qr',
-    description: 'Estado de vinculación del canal QR, receive-only.',
+    description: 'Vinculación y estado de la cuenta de WhatsApp.',
+  },
+  {
+    key: 'safety',
+    label: 'Controles',
+    href: '/sofia/safety',
+    description: 'Permisos operativos, pausas y registro de cambios.',
   },
 ];
 
 export const SOFIA_CRM_SECTIONS: SofiaNavSection[] = [
   {
-    key: 'customers',
-    label: 'Clientes',
+    key: 'overview',
+    label: 'Resumen',
     href: '/sofia/crm',
-    description: 'Directorio de clientes con identidad enmascarada, tags y segmentos.',
+    description: 'Clientes, oportunidades y seguimientos pendientes.',
+  },
+  {
+    key: 'customers',
+    label: 'Directorio',
+    href: '/sofia/crm/customers',
+    description: 'Directorio de clientes y sus relaciones comerciales.',
   },
   {
     key: 'pipeline',
-    label: 'Pipeline',
+    label: 'Oportunidades',
     href: '/sofia/crm/pipeline',
-    description: 'Leads agrupados por etapa, con historial de transición auditado.',
+    description: 'Oportunidades comerciales organizadas por etapa.',
   },
   {
     key: 'segments',
@@ -79,7 +79,7 @@ export const SOFIA_CRM_SECTIONS: SofiaNavSection[] = [
     key: 'campaigns',
     label: 'Campañas',
     href: '/sofia/crm/campaigns',
-    description: 'Campañas de WhatsApp por segmento. Envío real siempre bloqueado por diseño.',
+    description: 'Planificación de comunicaciones por segmento.',
   },
   {
     key: 'tasks',
@@ -107,19 +107,20 @@ export type SofiaCustomer360Section = {
 };
 
 export const SOFIA_CUSTOMER_360_SECTIONS: SofiaCustomer360Section[] = [
-  { key: 'identity', label: 'Identidad', description: 'Identidades enmascaradas, estado del cliente y fechas de registro.' },
-  { key: 'tags', label: 'Tags', description: 'Etiquetas asignadas al cliente.' },
+  { key: 'identity', label: 'Datos del cliente', description: 'Información de contacto protegida y fechas de registro.' },
+  { key: 'tags', label: 'Etiquetas', description: 'Etiquetas asignadas al cliente.' },
   { key: 'segments', label: 'Segmentos', description: 'Segmentos a los que pertenece el cliente.' },
   { key: 'consents', label: 'Consentimientos', description: 'Consentimientos de contacto por canal y propósito, con evidencia.' },
-  { key: 'activity', label: 'Actividad', description: 'Línea de tiempo de interacciones registradas por el backend.' },
-  { key: 'lead', label: 'Pipeline', description: 'Leads del cliente en el pipeline de ventas.' },
+  { key: 'activity', label: 'Actividad', description: 'Historial de interacciones del cliente.' },
+  { key: 'lead', label: 'Oportunidades', description: 'Oportunidades comerciales del cliente.' },
   { key: 'tasks', label: 'Tareas', description: 'Tareas de seguimiento vinculadas a este cliente.' },
   { key: 'notes', label: 'Notas', description: 'Notas internas del equipo sobre este cliente.' },
-  { key: 'cases', label: 'Casos', description: 'Casos de servicio al cliente vinculados (filtrado por customerId).' },
+  { key: 'cases', label: 'Casos', description: 'Casos de atención del cliente.' },
 ];
 
 export function findActiveSection(sections: SofiaNavSection[], pathname: string) {
-  return sections.find(
-    (section) => pathname === section.href || (section.href !== '/sofia' && section.href !== '/sofia/crm' && pathname.startsWith(`${section.href}/`)),
-  );
+  // Prefer the most specific route without mutating the shared navigation list.
+  return sections.filter(
+    (section) => pathname === section.href || (section.href !== '/sofia' && pathname.startsWith(`${section.href}/`)),
+  ).sort((a, b) => b.href.length - a.href.length)[0];
 }

@@ -15,6 +15,7 @@ import { WhatsappOutboundCommandHandler } from '../sofia/whatsapp/production/wha
 // { strict: false })`, a global, import-graph-independent lookup that requires zero new
 // `@Module` imports anywhere in the app.
 import { SofiaCreateOrderCommandHandler } from '../order-checkout/sofia-create-order-command.handler';
+import { WhatsappTransactionalCommandHandler } from '../whatsapp-channel/transactional-send/whatsapp-transactional-command.handler';
 
 const INTERNAL_POLICY: CommandPolicyDefinition = {
   commandType: 'SOFIA_INTERNAL_VALIDATE',
@@ -62,6 +63,10 @@ export class CommandHandlerRegistry {
   definition(commandType: string): CommandPolicyDefinition {
     if (commandType === INTERNAL_POLICY.commandType) return INTERNAL_POLICY;
     if (commandType === ORDER_CREATION_POLICY.commandType) return ORDER_CREATION_POLICY;
+    if (commandType === 'WHATSAPP_SEND_TRANSACTIONAL') {
+      return { commandType, enabled: true, operational: true, approvalRequired: true,
+        allowedSources: ['notification_outbox'], allowedRoles: ['system'], requiredPermission: 'settings.update' };
+    }
     if (commandType === 'SOFIA_SEND_WHATSAPP') {
       return {
         commandType,
@@ -89,6 +94,13 @@ export class CommandHandlerRegistry {
   }
 
   async execute(command: CommandRecord): Promise<CommandHandlerResult> {
+    if (command.commandType === 'WHATSAPP_SEND_TRANSACTIONAL') {
+      if (!this.moduleRef) throw new SecureCommandError('SOFIA_COMMAND_DEPENDENCY_UNAVAILABLE');
+      let handler: WhatsappTransactionalCommandHandler;
+      try { handler = this.moduleRef.get(WhatsappTransactionalCommandHandler, { strict: false }); }
+      catch { throw new SecureCommandError('SOFIA_COMMAND_DEPENDENCY_UNAVAILABLE'); }
+      return handler.execute(command);
+    }
     if (command.commandType === 'SOFIA_SEND_WHATSAPP') {
       if (!this.whatsappOutbound) throw new SecureCommandError('SOFIA_COMMAND_POLICY_BLOCKED');
       return this.whatsappOutbound.execute(command);

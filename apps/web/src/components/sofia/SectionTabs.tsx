@@ -15,17 +15,19 @@ import { findActiveSection, type SofiaNavSection } from '@/features/sofia/naviga
 export function SectionTabs({
   sections,
   className,
+  label = 'Navegación de Sofía',
   'data-testid': testId,
 }: {
   sections: SofiaNavSection[];
   className?: string;
+  label?: string;
   'data-testid'?: string;
 }) {
   const pathname = usePathname() ?? '';
   const active = findActiveSection(sections, pathname);
 
   return (
-    <nav className={cn('flex gap-1.5 overflow-x-auto pb-1', className)} aria-label="Navegación" data-testid={testId}>
+    <nav className={cn('flex flex-wrap gap-1.5 border-b border-stone-200 pb-3', className)} aria-label={label} data-testid={testId}>
       {sections.map((section) => {
         const isActive = section.key === active?.key;
         return (
@@ -34,7 +36,7 @@ export function SectionTabs({
             href={section.href}
             aria-current={isActive ? 'page' : undefined}
             className={cn(
-              'flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[12px] font-semibold transition-[background-color,border-color,box-shadow]',
+              'flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-[12px] font-semibold transition-[background-color,border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2',
               isActive
                 ? 'border-brand-500 bg-brand-500 text-ink shadow-soft'
                 : 'border-stone-200 bg-white text-stone-600 hover:border-brand-300 hover:bg-brand-50/60',

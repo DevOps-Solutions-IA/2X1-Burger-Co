@@ -5,6 +5,12 @@ import { ProductsService } from './products.service';
 
 type SellableProduct = Awaited<ReturnType<ProductsService['findSellable']>>[number];
 
+// Rename compatibility only: identity and pricing still come from the active catalog.
+const COMPATIBILITY_NAME_CODES = new Map([
+  ['hamburguesa 2x1', 'hamb-2x1'],
+  ['combo 2x1', 'hamb-2x1'],
+]);
+
 @Injectable()
 export class ProductsCatalogReadAdapter implements CatalogReadService {
   constructor(
@@ -33,7 +39,13 @@ export class ProductsCatalogReadAdapter implements CatalogReadService {
     const code = input.code?.trim().toLocaleLowerCase('es-CO');
     const name = input.name?.trim().toLocaleLowerCase('es-CO');
     const products = await this.listActive();
-    return products.find((product) => (code && product.code.toLocaleLowerCase('es-CO') === code) || (name && product.name.toLocaleLowerCase('es-CO') === name)) ?? null;
+    const match = products.find((product) => (code && product.code.toLocaleLowerCase('es-CO') === code) || (name && product.name.toLocaleLowerCase('es-CO') === name));
+    if (match) return match;
+
+    const compatibilityCode = name ? COMPATIBILITY_NAME_CODES.get(name) : undefined;
+    return compatibilityCode
+      ? products.find((product) => product.active && product.code.toLocaleLowerCase('es-CO') === compatibilityCode) ?? null
+      : null;
   }
 
   private serialize(product: SellableProduct): CatalogProductDto {

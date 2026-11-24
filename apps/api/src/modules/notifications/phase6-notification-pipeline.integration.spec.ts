@@ -180,7 +180,7 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
       attempts: 0,
       providerMessageId: null,
       sentAt: null,
-      secureCommandId: null,
+      secureCommandId: command.id,
       unknownResult: false,
     });
     expect(command).toMatchObject({
@@ -376,7 +376,7 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
     })).resolves.toMatchObject({ result: 'BLOCKED', reasonCode: 'CONSENT_REVOKED' });
   });
 
-  it('materializes a real delivery domain event through policy into a disabled command', async () => {
+  it('stages a real in-transit delivery event but suppresses dispatch without transactional authorization', async () => {
     const seed = await seedTestData(prisma);
     const account = await prisma.whatsappProviderAccount.create({
       data: {
@@ -397,6 +397,24 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
         status: 'ACTIVE',
       },
     });
+    const inboundProviderMessageId = 'domain-delivery-inbound-001';
+    await prisma.whatsappMessage.create({ data: {
+      conversationId: conversation.id,
+      direction: 'INBOUND',
+      provider: 'qr_gateway',
+      providerMessageId: inboundProviderMessageId,
+      body: 'Confirmación de domicilio de prueba',
+      status: 'PROCESSED',
+    } });
+    await prisma.whatsappInboundEvent.create({ data: {
+      provider: 'qr_gateway',
+      providerMessageId: inboundProviderMessageId,
+      phone: conversation.phone,
+      eventHash: createHash('sha256').update('domain-delivery-inbound-001').digest('hex'),
+      processedAt: new Date(),
+      processingStatus: 'PROCESSED',
+      accountId: account.id,
+    } });
     const cashSession = await prisma.cashSession.create({
       data: { openedById: seed.adminUser.id, openingAmount: 0 },
     });
@@ -405,10 +423,12 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
         number: 'DOMAIN-DELIVERY-001',
         type: OrderTicketType.DELIVERY,
         status: OrderTicketStatus.SERVED,
+        servedAt: new Date(),
         cashSessionId: cashSession.id,
         createdById: seed.adminUser.id,
         deliveryWorkflowStatus: DeliveryWorkflowStatus.PENDING_ASSIGNMENT,
         subtotal: 30_000,
+        customerPhone: '3000000002',
       },
     });
     await prisma.whatsappDeliveryOrder.create({
@@ -421,7 +441,7 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
         total: 30_000,
       },
     });
-    const event = await deliveryWorkflow.transition({
+    const assignment = await deliveryWorkflow.transition({
       orderTicketId: order.id,
       expectedVersion: 0,
       toStatus: DeliveryWorkflowStatus.ASSIGNED,
@@ -431,7 +451,32 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
       idempotencyKey: `delivery:notification:${order.id}:1`,
     });
 
-    await deliveryConsequences.runOnce();
+    const previousEnabled = process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
+    const previousStart = process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
+    const previousRecipient = process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
+    let event: Awaited<ReturnType<typeof deliveryWorkflow.transition>>;
+    try {
+      process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = 'true';
+      process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = new Date(Date.now() - 1_000).toISOString();
+      process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256 =
+        createHash('sha256').update('573000000002').digest('hex');
+      event = await deliveryWorkflow.transition({
+        orderTicketId: order.id,
+        expectedVersion: assignment.version,
+        toStatus: DeliveryWorkflowStatus.IN_TRANSIT,
+        actorId: seed.adminUser.id,
+        reasonCode: 'DOMAIN_EVENT_NOTIFICATION_TEST',
+        idempotencyKey: `delivery:notification:${order.id}:2`,
+      });
+      await deliveryConsequences.runOnce();
+    } finally {
+      if (previousEnabled === undefined) delete process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
+      else process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = previousEnabled;
+      if (previousStart === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
+      else process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = previousStart;
+      if (previousRecipient === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
+      else process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256 = previousRecipient;
+    }
     const intent = await prisma.notificationIntent.findFirstOrThrow({
       where: {
         aggregateType: 'DELIVERY_WORKFLOW_EVENT',
@@ -440,16 +485,26 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
       },
     });
     expect(intent).toMatchObject({
-      eventType: 'DELIVERY_ASSIGNED',
+      eventType: 'IN_TRANSIT',
       status: NotificationIntentStatus.PENDING,
       conversationId: conversation.id,
       policyOutcome: 'ALLOWED',
     });
 
+    // A rollout flag authorizes intent staging, not transactional provider dispatch.
+    // With no channel activation or owner authorization, the policy must fail closed.
+    const decision = await dispatchPolicy.evaluate(intent);
+    expect(decision.allowed).toBe(false);
+    expect(decision.reasonCode).toMatch(/^[A-Z][A-Z0-9_]+$/);
     await expect(consumer().consume(intent.id, 'worker-domain-event', new Date())).resolves.toMatchObject({
-      state: 'COMMAND_PENDING',
+      state: 'SUPPRESSED',
+      reasonCode: decision.reasonCode,
     });
-    await expectSingleDisabledPipeline(intent.id);
+    await expect(prisma.notificationIntent.findUniqueOrThrow({ where: { id: intent.id } }))
+      .resolves.toMatchObject({ status: NotificationIntentStatus.SUPPRESSED });
+    expect(await prisma.whatsappOutboundMessage.count()).toBe(0);
+    expect(await prisma.sofiaCommand.count()).toBe(0);
+    expect(gateway.send).not.toHaveBeenCalled();
     expect(account.status).toBe('VERIFIED_RECEIVE_ONLY');
   });
 

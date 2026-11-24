@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "approvalId": "preprod-unified-phase5-quality-chromium-20261123-v1",
+  "parentApprovalSha256": "ede41fb54dd09717c426ac565e365d5fb0bd536b9865293540a531e6dbb9bba0",
+  "sourceCommit": "8be38dad7741379bca3acd40658aed299047c9ff",
+  "changes": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "classification": "CI_BROWSER_PROVISIONING",
+      "previousSha256": "ea99b695f54fffd493180fa79f30d42cc667e7b2d1ab76a8dddd3dec73aee07b",
+      "approvedSha256": "c4ce37cba8d594647e0bd73cb46c87f5a47f83dd9c8e4a3170f1582cf4840ea3",
+      "reason": "Reviewed exact CI-only correction after GitHub quality failed fourteen real-browser Web tests because its isolated runner lacked Chromium. Adds the same browser installation used by the separate ephemeral E2E runner, and runs the previously optional visual kitchen geometry check. No functional, monetary, operational, or real-message code changes.",
+      "evidence": ["BROWSER_FULL_679_PASS", "THERMAL_21_PASS", "WORKFLOW_YAML_PASS"]
+    }
+  ]
+}

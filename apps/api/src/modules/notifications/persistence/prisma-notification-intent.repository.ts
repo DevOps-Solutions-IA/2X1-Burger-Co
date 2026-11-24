@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { NotificationIntentStatus, Prisma } from '@prisma/client';
+import { NotificationIntentStatus, Prisma, SofiaCommandStatus } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
   type ClaimNotificationIntentInput,
   type CreateNotificationIntentInput,
+  type NotificationIntentCreateClient,
   type DeferNotificationReconciliationInput,
   type MarkNotificationCommandPendingInput,
   type MarkNotificationDispatchedInput,
@@ -23,6 +24,32 @@ import {
 
 const IDEMPOTENCY_CONFLICT = 'NOTIFICATION_INTENT_IDEMPOTENCY_CONFLICT';
 const STALE_TRANSITION = 'STALE_NOTIFICATION_INTENT_VERSION';
+const TRANSACTIONAL_COMMAND = 'WHATSAPP_SEND_TRANSACTIONAL';
+const RUNNING = 'SOFIA_COMMAND_ALREADY_RUNNING';
+const APPROVAL_STATUSES: SofiaCommandStatus[] = [SofiaCommandStatus.APPROVAL_REQUIRED, SofiaCommandStatus.APPROVED];
+const evidenceInclude = {
+  secureCommand: { select: { id: true, commandType: true, status: true, expiresAt: true,
+    failureClass: true, version: true, claimedAt: true } },
+  outboundMessage: { select: { id: true, secureCommandId: true, status: true,
+    unknownResult: true, providerMessageId: true, sentAt: true } },
+} as const;
+type IntentEvidence = Prisma.NotificationIntentGetPayload<{ include: typeof evidenceInclude }>;
+
+function liveApproval(now: Date): Prisma.NotificationIntentWhereInput {
+  return {
+    status: NotificationIntentStatus.COMMAND_PENDING,
+    secureCommand: { is: { commandType: TRANSACTIONAL_COMMAND,
+      status: { in: APPROVAL_STATUSES }, expiresAt: { gt: now },
+      claimedAt: null,
+      OR: [{ failureClass: null }, { failureClass: { not: 'UNKNOWN_RESULT' } }] } },
+    outboundMessage: { is: { status: { in: ['APPROVAL_PENDING', 'QUEUED'] }, unknownResult: false,
+      providerMessageId: null, sentAt: null } },
+    AND: [
+      { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      { OR: [{ lastErrorCode: null }, { lastErrorCode: { not: RUNNING } }] },
+    ],
+  };
+}
 
 @Injectable()
 export class PrismaNotificationIntentRepository extends NotificationIntentRepository {
@@ -30,7 +57,8 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
     super();
   }
 
-  async create(input: CreateNotificationIntentInput) {
+  async create(input: CreateNotificationIntentInput, client?: NotificationIntentCreateClient) {
+    const database = client ?? this.prisma;
     const identity = {
       aggregateType: input.aggregateType,
       sourceEventId: input.sourceEventId,
@@ -43,7 +71,7 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
 
     let intent;
     try {
-      intent = await this.prisma.notificationIntent.upsert({
+      intent = await database.notificationIntent.upsert({
         where: { aggregateType_sourceEventId_channel_purpose: identity },
         create: {
           eventType: input.eventType,
@@ -69,7 +97,7 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
       });
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') throw error;
-      intent = await this.prisma.notificationIntent.findUnique({
+      intent = await database.notificationIntent.findUnique({
         where: { aggregateType_sourceEventId_channel_purpose: identity },
       });
       if (!intent) throw error;
@@ -132,6 +160,8 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
             attempts: { lt: maxAttempts },
             OR: [{ nextRetryAt: null }, { nextRetryAt: { lte: now } }],
           },
+          { ...liveApproval(now), attempts: { gte: maxAttempts },
+            OR: [{ nextRetryAt: null }, { nextRetryAt: { lte: now } }] },
           ...(includeUnknownResult ? [{ status: NotificationIntentStatus.UNKNOWN_RESULT }] : []),
         ],
       },
@@ -169,7 +199,17 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
           {
             status: { in: [NotificationIntentStatus.COMMAND_PENDING, NotificationIntentStatus.DISPATCHED] },
             attempts: { gte: maxAttempts },
+            NOT: liveApproval(now),
             OR: [{ nextRetryAt: null }, { nextRetryAt: { lte: now } }],
+          },
+          {
+            status: NotificationIntentStatus.COMMAND_PENDING,
+            secureCommand: { is: { commandType: TRANSACTIONAL_COMMAND, expiresAt: { lte: now } } },
+          },
+          {
+            status: NotificationIntentStatus.COMMAND_PENDING,
+            secureCommand: { is: { commandType: TRANSACTIONAL_COMMAND } },
+            expiresAt: { lte: now },
           },
         ],
       },
@@ -282,23 +322,36 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
   }
 
   async markCommandPending(input: MarkNotificationCommandPendingInput) {
-    return this.transition(
-      {
-        id: input.notificationIntentId,
-        version: input.expectedVersion,
-        status: NotificationIntentStatus.CLAIMED,
-        claimOwnerHash: input.claimOwnerHash,
-        leaseExpiresAt: { gt: input.now },
-      },
-      {
-        status: NotificationIntentStatus.COMMAND_PENDING,
-        secureCommandId: input.secureCommandId,
-        outboundMessageId: input.outboundMessageId,
-        claimOwnerHash: null,
-        leaseExpiresAt: null,
-        version: { increment: 1 },
-      },
-    );
+    return this.prisma.$transaction(async tx => {
+      const intent = await this.transition(
+        {
+          id: input.notificationIntentId,
+          version: input.expectedVersion,
+          status: NotificationIntentStatus.CLAIMED,
+          claimOwnerHash: input.claimOwnerHash,
+          leaseExpiresAt: { gt: input.now },
+        },
+        {
+          status: NotificationIntentStatus.COMMAND_PENDING,
+          secureCommandId: input.secureCommandId,
+          outboundMessageId: input.outboundMessageId,
+          claimOwnerHash: null,
+          leaseExpiresAt: null,
+          version: { increment: 1 },
+        },
+        tx,
+      );
+      // The transactional handler resolves the outbound through SofiaCommand.whatsappOutboundMessage,
+      // which is the back-relation of WhatsappOutboundMessage.secureCommandId. Bind it atomically with
+      // the intent transition; a conflicting prior binding fails closed instead of sending unbound.
+      const bound = await tx.whatsappOutboundMessage.updateMany({
+        where: { id: input.outboundMessageId,
+          OR: [{ secureCommandId: null }, { secureCommandId: input.secureCommandId }] },
+        data: { secureCommandId: input.secureCommandId },
+      });
+      if (bound.count !== 1) throw new Error(STALE_TRANSITION);
+      return intent;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async markSuppressed(input: MarkNotificationSuppressedInput) {
@@ -431,44 +484,121 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
   }
 
   deferReconciliation(input: DeferNotificationReconciliationInput) {
-    return this.transition(
-      {
-        id: input.notificationIntentId,
-        version: input.expectedVersion,
-        status: input.expectedStatus,
-        secureCommandId: input.secureCommandId,
-        ...(input.expectedStatus === NotificationIntentStatus.COMMAND_PENDING
-          ? {}
-          : { outboundMessageId: input.outboundMessageId }),
-      },
-      {
-        nextRetryAt: input.nextRetryAt,
-        attempts: { increment: 1 },
-        version: { increment: 1 },
-      },
-    );
+    const where: Prisma.NotificationIntentWhereInput = {
+      id: input.notificationIntentId,
+      version: input.expectedVersion,
+      status: input.expectedStatus,
+      secureCommandId: input.secureCommandId,
+      ...(input.expectedStatus === NotificationIntentStatus.COMMAND_PENDING
+        ? {}
+        : { outboundMessageId: input.outboundMessageId }),
+    };
+    const data: Prisma.NotificationIntentUncheckedUpdateManyInput = {
+      nextRetryAt: input.nextRetryAt,
+      attempts: { increment: 1 },
+      version: { increment: 1 },
+    };
+    if (input.expectedStatus !== NotificationIntentStatus.COMMAND_PENDING) return this.transition(where, data);
+    return this.prisma.$transaction(async (tx) => {
+      const intent = await this.pendingEvidence(tx, input);
+      const expired = await this.settleTransactionalExpiry(tx, intent, where, input.now);
+      if (expired) return expired;
+      if (this.isLiveApproval(intent, input.now) && input.errorCode !== RUNNING) {
+        delete data.attempts;
+      }
+      if (intent.secureCommand?.commandType === TRANSACTIONAL_COMMAND) data.lastErrorCode = input.errorCode ?? null;
+      return this.transition(where, data, tx);
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch(async (error: unknown) => {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2034') throw error;
+      const current = await this.findById(input.notificationIntentId);
+      if (!current || current.version !== input.expectedVersion || current.status !== input.expectedStatus
+        || current.secureCommandId !== input.secureCommandId
+        || (input.outboundMessageId !== null && current.outboundMessageId !== input.outboundMessageId)) {
+        throw new Error(STALE_TRANSITION);
+      }
+      throw error;
+    });
   }
 
   settleMaintenance(input: SettleNotificationMaintenanceInput) {
-    return this.transition(
-      {
-        id: input.notificationIntentId,
-        version: input.expectedVersion,
-        status: input.expectedStatus,
-        ...(input.expectedStatus === NotificationIntentStatus.CLAIMED
-          ? { leaseExpiresAt: { lte: input.now } }
-          : {}),
-      },
-      {
-        status: input.targetStatus,
-        completedAt: input.now,
-        claimOwnerHash: null,
-        leaseExpiresAt: null,
-        nextRetryAt: null,
-        lastErrorCode: input.errorCode,
-        version: { increment: 1 },
-      },
-    );
+    const where: Prisma.NotificationIntentWhereInput = {
+      id: input.notificationIntentId,
+      version: input.expectedVersion,
+      status: input.expectedStatus,
+      ...(input.expectedStatus === NotificationIntentStatus.CLAIMED
+        ? { leaseExpiresAt: { lte: input.now } }
+        : {}),
+    };
+    const data: Prisma.NotificationIntentUncheckedUpdateManyInput = {
+      status: input.targetStatus,
+      completedAt: input.now,
+      claimOwnerHash: null,
+      leaseExpiresAt: null,
+      nextRetryAt: null,
+      lastErrorCode: input.errorCode,
+      version: { increment: 1 },
+    };
+    if (input.expectedStatus !== NotificationIntentStatus.COMMAND_PENDING) return this.transition(where, data);
+    return this.prisma.$transaction(async (tx) => {
+      const intent = await tx.notificationIntent.findUnique({ where: { id: input.notificationIntentId }, include: evidenceInclude });
+      if (!intent || intent.version !== input.expectedVersion || intent.status !== input.expectedStatus) throw new Error(STALE_TRANSITION);
+      const boundWhere = { ...where, secureCommandId: intent.secureCommandId, outboundMessageId: intent.outboundMessageId };
+      const expired = await this.settleTransactionalExpiry(tx, intent, boundWhere, input.now);
+      if (expired) return expired;
+      if (this.isLiveApproval(intent, input.now) && intent.lastErrorCode !== RUNNING) throw new Error(STALE_TRANSITION);
+      return this.transition(boundWhere, data, tx);
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  private async pendingEvidence(tx: Prisma.TransactionClient, input: DeferNotificationReconciliationInput) {
+    const intent = await tx.notificationIntent.findUnique({ where: { id: input.notificationIntentId }, include: evidenceInclude });
+    if (!intent || intent.version !== input.expectedVersion || intent.status !== input.expectedStatus
+      || intent.secureCommandId !== input.secureCommandId
+      || (input.outboundMessageId !== null && intent.outboundMessageId !== input.outboundMessageId)) {
+      throw new Error(STALE_TRANSITION);
+    }
+    return intent;
+  }
+
+  private isLiveApproval(intent: IntentEvidence, now: Date) {
+    const command = intent.secureCommand;
+    return command?.commandType === TRANSACTIONAL_COMMAND && APPROVAL_STATUSES.includes(command.status)
+      && command.expiresAt > now && (intent.expiresAt === null || intent.expiresAt > now)
+      && this.hasPreIoEvidence(intent);
+  }
+
+  private hasPreIoEvidence(intent: IntentEvidence) {
+    const command = intent.secureCommand;
+    const outbound = intent.outboundMessage;
+    return command !== null && command.failureClass !== 'UNKNOWN_RESULT' && command.claimedAt == null
+      && outbound?.secureCommandId === command.id
+      && !outbound.unknownResult && !outbound.providerMessageId && !outbound.sentAt
+      && ['APPROVAL_PENDING', 'QUEUED'].includes(outbound.status);
+  }
+
+  private async settleTransactionalExpiry(
+    tx: Prisma.TransactionClient, intent: IntentEvidence, where: Prisma.NotificationIntentWhereInput, now: Date,
+  ) {
+    const command = intent.secureCommand;
+    if (command?.commandType !== TRANSACTIONAL_COMMAND
+      || (command.expiresAt > now && (intent.expiresAt === null || intent.expiresAt > now))) return null;
+    const notSent = [SofiaCommandStatus.RECEIVED, SofiaCommandStatus.VALIDATED,
+      ...APPROVAL_STATUSES, SofiaCommandStatus.REJECTED, SofiaCommandStatus.EXPIRED].includes(command.status)
+      && this.hasPreIoEvidence(intent);
+    if (notSent && command.status !== SofiaCommandStatus.EXPIRED && command.status !== SofiaCommandStatus.REJECTED) {
+      // Fence execution before recording a known non-send; a racing claim must abort this transaction.
+      const expired = await tx.sofiaCommand.updateMany({
+        where: { id: command.id, version: command.version, status: command.status },
+        data: { status: SofiaCommandStatus.EXPIRED, completedAt: now, retryable: false,
+          failureCode: 'NOTIFICATION_NOT_SENT_EXPIRED', version: { increment: 1 } },
+      });
+      if (expired.count !== 1) throw new Error(STALE_TRANSITION);
+    }
+    return this.transition(where, {
+      status: notSent ? NotificationIntentStatus.FAILED : NotificationIntentStatus.UNKNOWN_RESULT,
+      lastErrorCode: notSent ? 'NOTIFICATION_NOT_SENT_EXPIRED' : 'NOTIFICATION_RESULT_UNKNOWN',
+      completedAt: now, nextRetryAt: null, claimOwnerHash: null, leaseExpiresAt: null, version: { increment: 1 },
+    }, tx);
   }
 
   private async markPostDispatchTerminal(input: MarkNotificationFailureInput, status: NotificationIntentStatus) {
@@ -490,12 +620,15 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
     );
   }
 
-  private async transition(where: Prisma.NotificationIntentWhereInput, data: Prisma.NotificationIntentUncheckedUpdateManyInput) {
+  private async transition(where: Prisma.NotificationIntentWhereInput, data: Prisma.NotificationIntentUncheckedUpdateManyInput,
+    client: Pick<Prisma.TransactionClient, 'notificationIntent'> = this.prisma) {
     const id = typeof where.id === 'string' ? where.id : null;
     if (!id) throw new Error(STALE_TRANSITION);
-    const updated = await this.prisma.notificationIntent.updateMany({ where, data });
+    const updated = await client.notificationIntent.updateMany({ where, data });
     if (updated.count !== 1) throw new Error(STALE_TRANSITION);
-    return this.required(id);
+    const intent = await client.notificationIntent.findUnique({ where: { id } });
+    if (!intent) throw new Error('NOTIFICATION_INTENT_NOT_FOUND');
+    return intent;
   }
 
   private async required(notificationIntentId: string) {

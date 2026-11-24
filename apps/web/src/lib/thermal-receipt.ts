@@ -1,4 +1,4 @@
-import { formatCurrency } from './format';
+import { formatMoney as formatCurrency } from './money-format';
 import { formatReceiptNumber } from './receipt-number';
 
 export type ThermalReceiptItem = {
@@ -25,15 +25,28 @@ export type ThermalReceiptData = {
   saleNumber: string;
   issuedAt: string;
   channelLabel: string;
+  saleStatus?: 'PAID' | 'PENDING' | 'CANCELLED' | 'REFUNDED';
+  operator?: { label: 'Cajero' | 'Mesero'; name: string } | null;
   referenceLabel: string | null;
   customerLabel: string | null;
   notes: string | null;
   items: ThermalReceiptItem[];
   payments: ThermalReceiptPayment[];
   subtotal: number;
+  manualCharge?: number;
+  deliveryFee?: number;
   discount: number;
   total: number;
 };
+
+export function buildReceiptIdentity(
+  sale: { status: NonNullable<ThermalReceiptData['saleStatus']>; createdById: string },
+  viewer: { id: string; fullName: string } | null,
+): Pick<ThermalReceiptData, 'saleStatus' | 'operator'> {
+  // Checkout returns createdById, not a staff relation. Never attribute another actor's sale to the viewer.
+  const cashier = sale.createdById && viewer?.id === sale.createdById ? viewer.fullName.trim() : '';
+  return { saleStatus: sale.status, operator: cashier ? { label: 'Cajero', name: cashier } : null };
+}
 
 function escapeHtml(value: string) {
   return value
@@ -51,11 +64,31 @@ function formatReceiptDate(value: string) {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'America/Bogota',
   });
+}
+
+function receiptMetadata(data: ThermalReceiptData): Array<[string, string]> {
+  const rows: Array<[string, string]> = [['Comprobante', formatReceiptNumber(data.saleNumber)]];
+  const status = data.saleStatus && {
+    PAID: 'Venta registrada', PENDING: 'PENDIENTE', CANCELLED: 'ANULADO', REFUNDED: 'REEMBOLSADO',
+  }[data.saleStatus];
+  if (status) rows.push(['Estado', status]);
+  rows.push(['Canal', data.channelLabel], ['Fecha', formatReceiptDate(data.issuedAt)]);
+  if (data.operator?.name.trim()) rows.push([data.operator.label, data.operator.name.trim()]);
+  if (data.referenceLabel) rows.push(['Referencia', data.referenceLabel]);
+  if (data.customerLabel) rows.push(['Cliente', data.customerLabel]);
+  // Free-form operational notes remain on the source record, never on customer documents.
+  return rows;
 }
 
 function buildReceiptHtml(data: ThermalReceiptData, qrCodeDataUrl: string | null) {
   const receiptNumber = formatReceiptNumber(data.saleNumber);
+  const manualCharge = data.manualCharge ?? 0;
+  const deliveryFee = data.deliveryFee ?? 0;
+  const hasFinancialBreakdown = manualCharge > 0 || deliveryFee > 0;
+  // Item snapshots describe products; saved subtotal/total retain legacy financial semantics.
+  const itemsSubtotal = data.items.reduce((sum, item) => sum + item.total, 0);
   const itemRows = data.items
     .map(
       (item) => `
@@ -117,7 +150,7 @@ function buildReceiptHtml(data: ThermalReceiptData, qrCodeDataUrl: string | null
           padding: 0;
           width: 58mm;
           background: #fff;
-          color: #111827;
+          color: #000;
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
         }
         body {
@@ -167,6 +200,16 @@ function buildReceiptHtml(data: ThermalReceiptData, qrCodeDataUrl: string | null
         .summary-row strong, .line-item__total {
           white-space: nowrap;
         }
+        .meta-row strong {
+          min-width: 0;
+          max-width: 65%;
+          text-align: right;
+          overflow-wrap: anywhere;
+        }
+        .meta-row--identity {
+          font-size: 12px;
+          padding-bottom: 1mm;
+        }
         .line-item {
           display: grid;
           grid-template-columns: 1fr auto;
@@ -204,7 +247,7 @@ function buildReceiptHtml(data: ThermalReceiptData, qrCodeDataUrl: string | null
           margin-top: 1.5mm;
           padding: 1mm 2mm;
           border-radius: 999px;
-          border: 1px solid #f59e0b;
+          border: 1px solid #f97316;
           background: #fff7ed;
           color: #9a3412;
           font-size: 9px;
@@ -228,6 +271,16 @@ function buildReceiptHtml(data: ThermalReceiptData, qrCodeDataUrl: string | null
           line-height: 1.45;
           color: #4b5563;
         }
+        @media print {
+          .badge {
+            color: #000;
+            background: #fff;
+            border-color: #000;
+          }
+          .muted, .footer {
+            color: #000;
+          }
+        }
       </style>
     </head>
     <body>
@@ -241,11 +294,7 @@ function buildReceiptHtml(data: ThermalReceiptData, qrCodeDataUrl: string | null
 
         <section class="block">
           <div class="section-title">Comprobante operativo POS</div>
-          <div class="meta-row"><span>Comprobante</span><strong>${escapeHtml(receiptNumber)}</strong></div>
-          <div class="meta-row"><span>Fecha</span><strong>${escapeHtml(formatReceiptDate(data.issuedAt))}</strong></div>
-          ${data.referenceLabel ? `<div class="meta-row"><span>Referencia</span><strong>${escapeHtml(data.referenceLabel)}</strong></div>` : ''}
-          ${data.customerLabel ? `<div class="meta-row"><span>Cliente</span><strong>${escapeHtml(data.customerLabel)}</strong></div>` : ''}
-          ${data.notes ? `<div class="meta-row"><span>Notas</span><strong>${escapeHtml(data.notes)}</strong></div>` : ''}
+          ${receiptMetadata(data).map(([label, value], index) => `<div class="meta-row${index === 0 ? ' meta-row--identity' : ''}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('')}
         </section>
 
         <section class="block">
@@ -259,7 +308,10 @@ function buildReceiptHtml(data: ThermalReceiptData, qrCodeDataUrl: string | null
         </section>
 
         <section class="totals">
-          <div class="summary-row"><span>${data.discount > 0 ? 'Subtotal base' : 'Subtotal'}</span><strong>${formatCurrency(data.subtotal)}</strong></div>
+          <div class="summary-row"><span>${hasFinancialBreakdown ? 'Subtotal productos' : data.discount > 0 ? 'Subtotal base' : 'Subtotal'}</span><strong>${formatCurrency(hasFinancialBreakdown ? itemsSubtotal : data.subtotal)}</strong></div>
+          ${deliveryFee > 0 ? `<div class="summary-row"><span>Tarifa de domicilio</span><strong>${formatCurrency(deliveryFee)}</strong></div>` : ''}
+          ${manualCharge > 0 ? `<div class="summary-row"><span>Recargo manual</span><strong>${formatCurrency(manualCharge)}</strong></div>` : ''}
+          ${hasFinancialBreakdown && data.discount > 0 ? `<div class="summary-row"><span>Subtotal base</span><strong>${formatCurrency(data.subtotal)}</strong></div>` : ''}
           ${
             data.discount > 0
               ? `<div class="summary-row"><span>Ajuste aplicado</span><strong>${formatCurrency(data.discount)}</strong></div>`
@@ -336,20 +388,12 @@ export async function printThermalReceipt(data: ThermalReceiptData) {
 }
 
 export function buildReceiptWhatsAppMessage(data: ThermalReceiptData) {
+  const manualCharge = data.manualCharge ?? 0;
+  const deliveryFee = data.deliveryFee ?? 0;
   const lines = [
     `${data.businessName}`,
-    `Comprobante ${formatReceiptNumber(data.saleNumber)}`,
-    `Fecha: ${formatReceiptDate(data.issuedAt)}`,
-    `Canal: ${data.channelLabel}`,
+    ...receiptMetadata(data).map(([label, value], index) => `${label}${index === 0 ? ' ' : ': '}${value}`),
   ];
-
-  if (data.referenceLabel) {
-    lines.push(`Referencia: ${data.referenceLabel}`);
-  }
-
-  if (data.customerLabel) {
-    lines.push(`Cliente: ${data.customerLabel}`);
-  }
 
   lines.push('', 'Detalle:');
 
@@ -357,11 +401,16 @@ export function buildReceiptWhatsAppMessage(data: ThermalReceiptData) {
     lines.push(`- ${item.name} x${item.quantity} · ${formatCurrency(item.total)}`);
   });
 
-  lines.push('', `Total: ${formatCurrency(data.total)}`);
-
-  if (data.notes) {
-    lines.push(`Notas: ${data.notes}`);
+  if (manualCharge > 0 || deliveryFee > 0) {
+    lines.push('', `Subtotal productos: ${formatCurrency(data.items.reduce((sum, item) => sum + item.total, 0))}`);
+    if (deliveryFee > 0) lines.push(`Tarifa de domicilio: ${formatCurrency(deliveryFee)}`);
+    if (manualCharge > 0) lines.push(`Recargo manual: ${formatCurrency(manualCharge)}`);
   }
+  if (data.discount > 0) {
+    lines.push(`Subtotal base: ${formatCurrency(data.subtotal)}`, `Ajuste aplicado: ${formatCurrency(data.discount)}`);
+  }
+
+  lines.push('', `Total: ${formatCurrency(data.total)}`);
 
   if (data.receiptFooter) {
     lines.push('', data.receiptFooter);

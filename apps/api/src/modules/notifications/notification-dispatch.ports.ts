@@ -1,9 +1,11 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { HttpException, Injectable, Optional } from '@nestjs/common';
 import type { CustomerConsentPurpose, NotificationIntent } from '@prisma/client';
 import { SecureCommandError, UnknownCommandResultError } from '../secure-command/secure-command.errors';
 import { SecureCommandService } from '../secure-command/secure-command.service';
 import { WhatsappMessagePolicyService } from '../sofia/whatsapp/production/whatsapp-message-policy.service';
 import type { NotificationReconciliationObservation } from './domain/notification.types';
+import { WhatsappTransactionalPolicyService } from '../whatsapp-channel/transactional-policy';
+import type { TransactionalUsage } from '../whatsapp-channel/transactional-authorization';
 
 export type NotificationDispatchPolicyDecision = Readonly<{
   allowed: boolean;
@@ -20,6 +22,8 @@ export type NotificationCommandBinding = Readonly<{
   bodyHash: string;
   accountId: string;
   expectedConversationVersion: number;
+  transactionalUsage?: TransactionalUsage;
+  notificationFactHash?: string;
 }>;
 
 export type ReceiveNotificationCommandInput = Readonly<{
@@ -41,7 +45,7 @@ export abstract class NotificationSecureCommandPort {
 
 @Injectable()
 export class WhatsappNotificationDispatchPolicyAdapter extends NotificationDispatchPolicyPort {
-  constructor(private readonly policy: WhatsappMessagePolicyService) {
+  constructor(private readonly policy: WhatsappMessagePolicyService, @Optional() private readonly transactional?: WhatsappTransactionalPolicyService) {
     super();
   }
 
@@ -51,6 +55,23 @@ export class WhatsappNotificationDispatchPolicyAdapter extends NotificationDispa
     }
     if (!intent.conversationId) {
       return this.blocked('NOTIFICATION_CONVERSATION_REQUIRED');
+    }
+
+    const facts = intent.factEnvelope && typeof intent.factEnvelope === 'object' && !Array.isArray(intent.factEnvelope)
+      ? intent.factEnvelope : {};
+    if ('usage' in facts) {
+      const usage = facts.usage;
+      const eventUsages: Record<string, string> = {SALE_RECEIPT:'invoice',INVOICE:'invoice',PAYMENT_RECEIPT:'paymentReceipt',
+        READY_FOR_PICKUP:'orderReady',IN_TRANSIT:'deliveryDispatch',CASH_CLOSE:'cashClose'};
+      if (intent.purpose !== 'SERVICE' || typeof usage !== 'string' || eventUsages[intent.eventType] !== usage) {
+        return this.blocked('TRANSACTIONAL_EVENT_USAGE_MISMATCH');
+      }
+      if (!this.transactional) return this.blocked('TRANSACTIONAL_POLICY_UNAVAILABLE');
+      try {
+        return await this.transactional.evaluate({
+          conversationId:intent.conversationId,customerId:intent.customerId,usage:usage as TransactionalUsage,
+        });
+      } catch { return this.blocked('TRANSACTIONAL_POLICY_UNAVAILABLE'); }
     }
 
     try {
@@ -87,8 +108,9 @@ export class SecureCommandNotificationAdapter extends NotificationSecureCommandP
   }
 
   async receive(input: ReceiveNotificationCommandInput) {
+    const usage = input.binding.transactionalUsage;
     const view = await this.commands.receive({
-      commandType: 'SOFIA_SEND_WHATSAPP',
+      commandType: usage ? 'WHATSAPP_SEND_TRANSACTIONAL' : 'SOFIA_SEND_WHATSAPP',
       idempotencyKey: `notification:${input.notificationIntentId}`,
       target: {
         type: 'WhatsappOutboundMessage',
@@ -102,6 +124,7 @@ export class SecureCommandNotificationAdapter extends NotificationSecureCommandP
         purpose: input.binding.purpose,
         bodyHash: input.binding.bodyHash,
         accountId: input.binding.accountId,
+        ...(usage ? {usage,notificationIntentId:input.notificationIntentId,notificationFactHash:input.binding.notificationFactHash} : {}),
       },
       expiresAt: input.expiresAt,
       actor: {
@@ -110,7 +133,7 @@ export class SecureCommandNotificationAdapter extends NotificationSecureCommandP
         roles: ['system'],
       },
       source: 'notification_outbox',
-      scope: 'whatsapp_notification',
+      scope: usage ? `whatsapp_transactional:${usage}` : 'whatsapp_notification',
     });
     return Object.freeze({ commandId: view.command.id, replayed: view.replayed });
   }

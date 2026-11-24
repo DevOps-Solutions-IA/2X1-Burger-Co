@@ -1,13 +1,13 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import PDFDocument from 'pdfkit';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { WhatsappPaidSaleNotifications } from '../whatsapp-channel/transactional-documents/whatsapp-paid-sale-notifications';
 import QRCode from 'qrcode';
+import { randomUUID } from 'node:crypto';
 import {
   CashMovementType,
   CashSessionStatus,
   DiningTableStatus,
-  InventoryMovementType,
   OrderTicketType,
-  ProductKind,
   Prisma,
   SaleChannel,
   SaleStatus,
@@ -15,10 +15,20 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { toDecimal, toNumber } from '../../common/utils/decimal.util';
+import { requireOpenCashSession } from '../../common/utils/cash-session-lock.util';
 import { formatReceiptNumber } from '../../common/utils/receipt-number.util';
 import { ConvertSaleToOrderDto } from './dto/convert-sale-to-order.dto';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { ReopenConvertedSaleDto } from './dto/reopen-converted-sale.dto';
+import { assertMoney, calculateOrderTotal } from '../orders/order-total-adjustment';
+import { renderSaleReceiptPdf } from '../orders/delivery-receipt.renderer';
+import { resolveReceiptBusinessProfile } from '../orders/receipt-business-profile';
+import { getSaleReceiptFinancials } from './sale-receipt.financials';
+import { prelockSaleCartResources, consumeSaleItemStock, restoreSaleStockFromEvidence, type SaleStockDebit } from './sale-stock-evidence';
+import { resolveReceiptOperator } from '../orders/receipt-operator';
+import { assertRecoveryFinancialEvidence, assertRecoverySaleCycle, recoveryFinancialEvidenceSelect, requireRecoveryReason } from '../orders/order-recovery.policy';
+import { captureKitchenServedSnapshot, pendingKitchenPreparation } from '../orders/kitchen-preparation-progress';
+import { resolveThermalPrinterSettings } from '../settings/thermal-printer-settings';
 
 // A69: same privilege tier that products.service.ts's COST_VISIBILITY_PERMISSION (A65) and
 // reports.service.ts's identically-named gate (A67) already use — cost/margin data is the same
@@ -37,6 +47,7 @@ export class SalesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    @Optional() private readonly modules?: ModuleRef,
   ) {}
 
   // A69/A70 (CRITICAL, blind red-team finding): `createdBy: true` used to fetch and serialize the
@@ -150,10 +161,11 @@ export class SalesService {
   }
 
   async convertToOrder(id: string, dto: ConvertSaleToOrderDto, actorId: string, viewerPermissions?: string[]) {
-    const reason = dto.reason.trim();
+    const reason = requireRecoveryReason(dto.reason);
     const type = dto.type as OrderTicketType;
 
     const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM sales WHERE id = ${id} FOR UPDATE`;
       const sale = await tx.sale.findUnique({
         where: { id },
         include: {
@@ -199,6 +211,7 @@ export class SalesService {
       if (!sale.cashSession || sale.cashSession.status !== CashSessionStatus.OPEN) {
         throw new BadRequestException('Solo puedes convertir ventas de una caja que sigue abierta.');
       }
+      await requireOpenCashSession(tx, sale.cashSessionId!);
 
       const table = await this.resolveTableForConvertedOrder(tx, dto.tableId, type);
       const orderItems = sale.items.map((item) => ({
@@ -243,6 +256,7 @@ export class SalesService {
 
       const order = await tx.orderTicket.create({
         data: {
+          kitchenServedSnapshot: captureKitchenServedSnapshot([]),
           number: await this.generateOrderNumber(tx, type),
           type,
           status: 'OPEN',
@@ -252,6 +266,8 @@ export class SalesService {
           deliveryReference: dto.deliveryReference?.trim() || sale.deliveryReference || null,
           notes: [dto.notes?.trim(), `Origen: ${formatReceiptNumber(sale.number)}`].filter(Boolean).join('\n') || sale.notes,
           subtotal: sale.total,
+          ...this.adjustmentForReopenedSale(sale),
+          deliveryFee: sale.deliveryFee,
           cashSessionId: sale.cashSessionId!,
           createdById: actorId,
           items: {
@@ -359,8 +375,11 @@ export class SalesService {
         orderTicket: {
           include: {
             table: true,
+            assignedWaiter: { select: { fullName: true } },
+            createdBy: { select: { fullName: true } },
           },
         },
+        createdBy: { select: { fullName: true } },
         items: {
           include: {
             product: true,
@@ -381,7 +400,7 @@ export class SalesService {
     const settings = await this.prisma.setting.findMany({
       where: {
         key: {
-          in: ['business.profile', 'pos.defaults'],
+          in: ['business.profile', 'pos.defaults', 'printing.thermal'],
         },
       },
     });
@@ -390,258 +409,36 @@ export class SalesService {
     const businessProfile = settingsMap.get('business.profile') ?? {};
     const posDefaults = settingsMap.get('pos.defaults') ?? {};
 
-    const businessName =
-      typeof businessProfile.name === 'string' && businessProfile.name.trim()
-        ? businessProfile.name.trim()
-        : '2x1 Burger Co';
-    const address = typeof businessProfile.address === 'string' ? businessProfile.address.trim() : '';
-    const phone = typeof businessProfile.phone === 'string' ? businessProfile.phone.trim() : '';
-    const receiptFooter =
-      typeof posDefaults.receiptFooter === 'string' && posDefaults.receiptFooter.trim()
-        ? posDefaults.receiptFooter.trim()
-        : 'Gracias por tu compra';
-    const whatsappUrl = this.buildWhatsAppUrl(phone);
-    const qrBuffer = whatsappUrl
-      ? await QRCode.toBuffer(whatsappUrl, {
-          margin: 1,
-          width: 180,
-          color: {
-            dark: '#111827',
-            light: '#ffffff',
-          },
-        })
-      : null;
-
-    const pageWidth = 58 * 2.83465;
-    const paymentLineCount = sale.payments.reduce((acc, payment) => {
-      const receivedLine = payment.receivedAmount != null && Number(payment.receivedAmount) !== Number(payment.amount) ? 1 : 0;
-      const changeLine = payment.changeAmount != null && Number(payment.changeAmount) > 0 ? 1 : 0;
-      return acc + 1 + receivedLine + changeLine;
-    }, 0);
-    const pageHeight = Math.max(420, 250 + sale.items.length * 26 + paymentLineCount * 18 + (qrBuffer ? 92 : 0));
-    const margin = 12;
-    const contentWidth = pageWidth - margin * 2;
-
-    const document = new PDFDocument({
-      size: [pageWidth, pageHeight],
-      margin,
-      bufferPages: true,
-    });
-
-    const chunks: Buffer[] = [];
-    document.on('data', (chunk) => chunks.push(chunk));
-
-    const channelLabel = this.getSaleChannelLabel(sale.channel);
-    const referenceLabel = sale.tableLabel ?? sale.deliveryReference ?? null;
-    const receiptNumber = formatReceiptNumber(sale.number);
-
-    document.fillColor('#111827').font('Helvetica-Bold').fontSize(11).text(businessName, margin, document.y, {
-      width: contentWidth,
-      align: 'center',
-    });
-
-    document.moveDown(0.2);
-    document.fillColor('#4B5563').font('Helvetica').fontSize(7.2);
-
-    if (address) {
-      document.text(address, margin, document.y, {
-        width: contentWidth,
-        align: 'center',
-      });
-    }
-
-    if (phone) {
-      document.text(phone, margin, document.y + 1, {
-        width: contentWidth,
-        align: 'center',
-      });
-    }
-
-    document.moveDown(0.35);
-    document.roundedRect(margin + 18, document.y, contentWidth - 36, 15, 7).fillAndStroke('#FFF7ED', '#F59E0B');
-    document.fillColor('#9A3412').font('Helvetica-Bold').fontSize(6.8).text(channelLabel.toUpperCase(), margin + 18, document.y + 5, {
-      width: contentWidth - 36,
-      align: 'center',
-      lineBreak: false,
-    });
-
-    document.moveDown(1.5);
-    document.fillColor('#8A5A16').font('Helvetica-Bold').fontSize(7).text('COMPROBANTE OPERATIVO POS', margin, document.y, {
-      width: contentWidth,
-    });
-    document.moveDown(0.2);
-    this.renderReceiptMetaRow(document, 'Comprobante', receiptNumber, contentWidth, margin);
-    this.renderReceiptMetaRow(document, 'Fecha', this.formatReceiptDate(sale.soldAt), contentWidth, margin);
-
-    if (referenceLabel && sale.channel !== SaleChannel.DOMICILIO) {
-      this.renderReceiptMetaRow(document, 'Referencia', referenceLabel, contentWidth, margin);
-    }
-
-    if (sale.customerName) {
-      this.renderReceiptMetaRow(document, 'Cliente', sale.customerName, contentWidth, margin);
-    }
-
-    if (sale.customerPhone) {
-      this.renderReceiptMetaRow(document, 'Teléfono', sale.customerPhone, contentWidth, margin);
-    }
-
-    if (sale.channel === SaleChannel.DOMICILIO && (sale.deliveryReference || sale.deliveryZoneLabel)) {
-      document.moveDown(0.3);
-      document.fillColor('#8A5A16').font('Helvetica-Bold').fontSize(7).text('ENTREGA', margin, document.y, {
-        width: contentWidth,
-      });
-      document.moveDown(0.2);
-      if (sale.deliveryReference) {
-        this.renderReceiptMetaRow(document, 'Dirección', sale.deliveryReference, contentWidth, margin);
-      }
-      if (sale.deliveryZoneLabel) {
-        this.renderReceiptMetaRow(document, 'Zona', sale.deliveryZoneLabel, contentWidth, margin);
-      }
-    }
-
-    if (sale.notes) {
-      this.renderReceiptMetaRow(document, 'Notas', sale.notes, contentWidth, margin);
-    }
-
-    document.moveDown(0.45);
-    this.renderReceiptDivider(document, margin, contentWidth);
-
-    document.moveDown(0.45);
-    document.fillColor('#8A5A16').font('Helvetica-Bold').fontSize(7).text('DETALLE', margin, document.y, {
-      width: contentWidth,
-    });
-
-    sale.items.forEach((item) => {
-      document.moveDown(0.3);
-      document.fillColor('#111827').font('Helvetica-Bold').fontSize(7.2).text(item.product.name, margin, document.y, {
-        width: contentWidth,
-      });
-      document.fillColor('#4B5563').font('Helvetica').fontSize(6.8).text(
-        `${Number(item.quantity)} x ${this.formatCurrency(Number(item.unitPrice))}`,
-        margin,
-        document.y + 1,
-        { width: contentWidth * 0.58 },
-      );
-      document.fillColor('#111827').font('Helvetica-Bold').fontSize(6.8).text(
-        this.formatCurrency(Number(item.totalPrice)),
-        margin + contentWidth * 0.58,
-        document.y - 8,
-        { width: contentWidth * 0.42, align: 'right' },
-      );
-      document.moveDown(0.2);
-    });
-
-    document.moveDown(0.35);
-    this.renderReceiptDivider(document, margin, contentWidth);
-
-    document.moveDown(0.45);
-    document.fillColor('#8A5A16').font('Helvetica-Bold').fontSize(7).text('PAGOS', margin, document.y, {
-      width: contentWidth,
-    });
-
-    sale.payments.forEach((payment) => {
-      this.renderReceiptMetaRow(
-        document,
-        payment.paymentMethod.name,
-        this.formatCurrency(Number(payment.amount)),
-        contentWidth,
-        margin,
-      );
-
-      if (payment.receivedAmount != null && Number(payment.receivedAmount) !== Number(payment.amount)) {
-        this.renderReceiptMetaRow(
-          document,
-          'Recibido',
-          this.formatCurrency(Number(payment.receivedAmount)),
-          contentWidth,
-          margin,
-        );
-      }
-
-      if (payment.changeAmount != null && Number(payment.changeAmount) > 0) {
-        this.renderReceiptMetaRow(
-          document,
-          'Cambio',
-          this.formatCurrency(Number(payment.changeAmount)),
-          contentWidth,
-          margin,
-        );
-      }
-    });
-
-    document.moveDown(0.35);
-    this.renderReceiptDivider(document, margin, contentWidth, '#111827');
-
-    document.moveDown(0.4);
-    document.fillColor('#8A5A16').font('Helvetica-Bold').fontSize(7).text('RESUMEN DE COBRO', margin, document.y, {
-      width: contentWidth,
-    });
-    document.moveDown(0.2);
-    this.renderReceiptMetaRow(
-      document,
-      Number(sale.discount) > 0 ? 'Subtotal base' : 'Subtotal',
-      this.formatCurrency(Number(sale.subtotal)),
-      contentWidth,
-      margin,
-      true,
-    );
-    if (Number(sale.discount) > 0) {
-      this.renderReceiptMetaRow(
-        document,
-        'Ajuste aplicado',
-        this.formatCurrency(Number(sale.discount)),
-        contentWidth,
-        margin,
-        true,
-      );
-    }
-    if (Number(sale.deliveryFee) > 0) {
-      this.renderReceiptMetaRow(
-        document,
-        `Domicilio${sale.deliveryZoneLabel ? ` · ${sale.deliveryZoneLabel}` : ''}`,
-        this.formatCurrency(Number(sale.deliveryFee)),
-        contentWidth,
-        margin,
-        true,
-      );
-    }
-    this.renderReceiptMetaRow(
-      document,
-      'Total',
-      this.formatCurrency(Number(sale.total)),
-      contentWidth,
-      margin,
-      true,
-      8.6,
-    );
-
-    if (qrBuffer) {
-      document.moveDown(0.65);
-      document.fillColor('#4B5563').font('Helvetica').fontSize(6.7).text('Escanea para escribir al WhatsApp del negocio', margin, document.y, {
-        width: contentWidth,
-        align: 'center',
-      });
-      document.moveDown(0.2);
-      const qrSize = 72;
-      const qrX = margin + (contentWidth - qrSize) / 2;
-      document.image(qrBuffer, qrX, document.y, {
-        fit: [qrSize, qrSize],
-        align: 'center',
-      });
-      document.y += qrSize + 6;
-    } else {
-      document.moveDown(0.7);
-    }
-
-    document.fillColor('#4B5563').font('Helvetica').fontSize(6.7).text(receiptFooter, margin, document.y, {
-      width: contentWidth,
-      align: 'center',
-    });
-
-    document.end();
-
-    return await new Promise<Buffer>((resolve) => {
-      document.on('end', () => resolve(Buffer.concat(chunks)));
+    const profile = resolveReceiptBusinessProfile(businessProfile);
+    const footer = typeof posDefaults.receiptFooter === 'string' ? posDefaults.receiptFooter.trim() : '';
+    const whatsappUrl = this.buildWhatsAppUrl(profile.phone);
+    const qrBuffer = whatsappUrl ? await QRCode.toBuffer(whatsappUrl, {
+      margin: 1, width: 180, color: { dark: '#000000', light: '#ffffff' },
+    }) : null;
+    const financials = getSaleReceiptFinancials(sale);
+    return renderSaleReceiptPdf({
+      paperWidthMm: resolveThermalPrinterSettings(settingsMap.get('printing.thermal')).paperWidthMm,
+      businessName: profile.name, businessAddress: profile.address, businessPhone: profile.phone,
+      businessTaxId: profile.taxId, businessEmail: profile.email,
+      receiptFooter: footer || 'Gracias por tu compra', qrBuffer,
+      documentNumber: formatReceiptNumber(sale.number), generatedAt: sale.soldAt,
+      operator: resolveReceiptOperator(sale.orderTicket, sale.createdBy),
+      channelLabel: this.getSaleChannelLabel(sale.channel), saleStatus: sale.status,
+      referenceLabel: sale.tableLabel ?? (sale.channel === SaleChannel.DOMICILIO ? null : sale.deliveryReference),
+      customerName: sale.customerName, customerPhone: sale.customerPhone,
+      deliveryReference: sale.channel === SaleChannel.DOMICILIO ? sale.deliveryReference : null,
+      notes: sale.notes,
+      items: sale.items.map(item => ({
+        name: item.product.name, quantity: Number(item.quantity), unitPrice: Number(item.unitPrice),
+        totalPrice: Number(item.totalPrice), notes: item.notes,
+      })),
+      ...financials,
+      itemsSubtotal: financials.productsSubtotal,
+      payments: sale.payments.map(payment => ({
+        name: payment.paymentMethod.name, amount: Number(payment.amount),
+        receivedAmount: payment.receivedAmount == null ? null : Number(payment.receivedAmount),
+        changeAmount: payment.changeAmount == null ? null : Number(payment.changeAmount),
+      })),
     });
   }
 
@@ -650,8 +447,18 @@ export class SalesService {
     dto: CreateSaleDto,
     actorId: string,
     cashSessionId: string,
-    options?: { orderTicketId?: string; paymentIntentId?: string; actorRole?: string },
+    options?: {
+      orderTicketId?: string;
+      paymentIntentId?: string;
+      actorRole?: string;
+      orderAdjustment?: { manualCharge: Prisma.Decimal; discount: Prisma.Decimal };
+      orderItemTotals?: Prisma.Decimal[];
+    },
   ) {
+    await requireOpenCashSession(tx, cashSessionId);
+    if (options?.orderItemTotals && (!options.orderTicketId || options.orderItemTotals.length !== dto.items.length)) {
+      throw new ConflictException('El snapshot de productos no coincide con la comanda.');
+    }
     const paymentMethodIds = [...new Set(dto.payments.map((payment) => payment.paymentMethodId))];
     const paymentMethods = await tx.paymentMethod.findMany({
       where: {
@@ -677,6 +484,10 @@ export class SalesService {
         payment.receivedAmount != null ? toDecimal(payment.receivedAmount) : null;
       const rawChangeAmount =
         payment.changeAmount != null ? toDecimal(payment.changeAmount) : null;
+      assertMoney(appliedAmount);
+      if (!appliedAmount.greaterThan(0)) throw new BadRequestException('El pago debe ser mayor a cero.');
+      if (rawReceivedAmount != null) assertMoney(rawReceivedAmount);
+      if (rawChangeAmount != null) assertMoney(rawChangeAmount);
 
       if (paymentMethod.code !== 'cash') {
         if (rawReceivedAmount != null || rawChangeAmount != null) {
@@ -711,9 +522,23 @@ export class SalesService {
       };
     });
 
-    const paymentTotal = normalizedPayments.reduce((acc, payment) => acc + Number(payment.amount), 0);
-    const saleNumber = `SAL-${Date.now()}`;
+    const paymentTotal = normalizedPayments.reduce((acc, payment) => acc.add(payment.amount), new Prisma.Decimal(0));
+    const saleChannel = (dto.channel as SaleChannel | undefined) ?? SaleChannel.MOSTRADOR;
+    if (saleChannel === SaleChannel.DOMICILIO && !options?.orderTicketId) {
+      throw new BadRequestException(
+        'Las ventas de domicilio deben cerrarse desde una comanda con tarifa automática válida.',
+      );
+    }
+    await prelockSaleCartResources(tx, dto.items, saleChannel);
+    const saleNumber = `SAL-${Date.now()}-${randomUUID().slice(0, 8)}`;
+    // Generate immutable sale/item IDs before consuming stock. Persist debit evidence
+    // atomically only after the sale is created in this same Prisma transaction.
+    const saleId = randomUUID();
+    const pendingDebits: SaleStockDebit[] = [];
+
     const itemsData: Array<{
+      id: string;
+      bundleVersionId?: string;
       productId: string;
       quantity: Prisma.Decimal;
       unitPrice: Prisma.Decimal;
@@ -730,7 +555,7 @@ export class SalesService {
       overriddenUnitPrice: number;
     }> = [];
 
-    for (const item of dto.items) {
+    for (const [itemIndex, item] of dto.items.entries()) {
       // BLOQUEO CONCURRENCIA: Bloquear fila del producto antes de leer
       await tx.$queryRawUnsafe(`SELECT id FROM products WHERE id = $1 FOR UPDATE`, item.productId);
 
@@ -756,7 +581,13 @@ export class SalesService {
       const quantity = toDecimal(item.quantity);
       const catalogUnitPrice = toDecimal(product.salePrice);
       const unitPrice = item.unitPrice != null ? toDecimal(item.unitPrice) : catalogUnitPrice;
-      const totalPrice = quantity.mul(unitPrice);
+      assertMoney(unitPrice);
+      if (!quantity.isFinite() || !quantity.greaterThan(0) || quantity.decimalPlaces() > 3) {
+        throw new BadRequestException('La cantidad debe ser positiva y tener como máximo tres decimales.');
+      }
+      // Checkout carries the locked bill's persisted line snapshots, never reconstructed prices.
+      const totalPrice = options?.orderItemTotals?.[itemIndex]
+        ?? quantity.mul(unitPrice).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
       let estimatedCost = new Prisma.Decimal(0);
 
       // SOFIA Round 5 / A58 CLOSURE (MEDIUM, A56 blind red-team finding) — mirrors the
@@ -775,92 +606,15 @@ export class SalesService {
         });
       }
 
-      if (product.kind === ProductKind.DIRECT_STOCK) {
-        if (!product.trackStock) {
-          throw new BadRequestException(`El producto ${product.name} está mal configurado: el stock directo está deshabilitado.`);
-        }
-
-        // BLOQUEO CONCURRENCIA: Re-bloquear fila del producto antes de validar stock actualizado
-        await tx.$queryRawUnsafe(`SELECT id FROM products WHERE id = $1 FOR UPDATE`, product.id);
-        const refreshedProduct = await tx.product.findUnique({ where: { id: product.id } });
-        if (!refreshedProduct) {
-          throw new BadRequestException(`El producto ${product.name} ya no está disponible.`);
-        }
-
-        if (refreshedProduct.currentStock.lessThan(quantity)) {
-          throw new BadRequestException(`Stock insuficiente para ${product.name}.`);
-        }
-
-        const nextStock = refreshedProduct.currentStock.sub(quantity);
-        await tx.product.update({
-          where: { id: product.id },
-          data: { currentStock: nextStock },
-        });
-
-        await tx.inventoryMovement.create({
-          data: {
-            productId: product.id,
-            type: InventoryMovementType.SALE,
-            quantity: quantity.neg(),
-            unitCost: refreshedProduct.costPrice ?? undefined,
-            balanceAfter: nextStock,
-            performedById: actorId,
-            referenceType: 'sale',
-          },
-        });
-
-        estimatedCost = (refreshedProduct.costPrice ?? new Prisma.Decimal(0)).mul(quantity);
-      } else {
-        const recipe = product.recipes[0];
-        if (!recipe || recipe.items.length === 0) {
-          throw new BadRequestException(`El producto preparado ${product.name} no tiene una receta activa.`);
-        }
-
-        for (const recipeItem of recipe.items) {
-          const requiredQuantity = quantity
-            .mul(recipeItem.quantity)
-            .div(recipe.yieldQuantity)
-            .mul(new Prisma.Decimal(1).add(recipeItem.wastePercent.div(100)));
-
-          // BLOQUEO CONCURRENCIA: Bloquear insumo antes de leer/actualizar stock
-          await tx.$queryRawUnsafe(`SELECT id FROM ingredients WHERE id = $1 FOR UPDATE`, recipeItem.ingredientId);
-          const refreshedIngredient = await tx.ingredient.findUnique({ where: { id: recipeItem.ingredientId } });
-          if (!refreshedIngredient) {
-            throw new BadRequestException(`El insumo ${recipeItem.ingredient.name} ya no está disponible.`);
-          }
-
-          if (refreshedIngredient.currentStock.lessThan(requiredQuantity)) {
-            throw new BadRequestException(
-              `Stock insuficiente del insumo ${refreshedIngredient.name}.`,
-            );
-          }
-
-          const nextStock = refreshedIngredient.currentStock.sub(requiredQuantity);
-          await tx.ingredient.update({
-            where: { id: recipeItem.ingredientId },
-            data: { currentStock: nextStock },
-          });
-
-          await tx.inventoryMovement.create({
-            data: {
-              ingredientId: recipeItem.ingredientId,
-              type: InventoryMovementType.SALE,
-              quantity: requiredQuantity.neg(),
-              unitCost: refreshedIngredient.costPrice ?? undefined,
-              balanceAfter: nextStock,
-              performedById: actorId,
-              referenceType: 'sale',
-            },
-          });
-
-          estimatedCost = estimatedCost.add(
-            (refreshedIngredient.costPrice ?? new Prisma.Decimal(0)).mul(requiredQuantity),
-          );
-        }
-      }
+      const saleItemId = randomUUID();
+      const consumption = await consumeSaleItemStock(tx, product, quantity, actorId, saleId, saleItemId, saleChannel);
+      estimatedCost = consumption.estimatedCost;
+      pendingDebits.push(...consumption.debits);
 
       itemsSubtotal = itemsSubtotal.add(totalPrice);
       itemsData.push({
+        id: saleItemId,
+        ...(consumption.bundleVersionId ? { bundleVersionId: consumption.bundleVersionId } : {}),
         productId: item.productId,
         quantity,
         unitPrice,
@@ -870,17 +624,19 @@ export class SalesService {
       });
     }
 
-    const saleChannel = (dto.channel as SaleChannel | undefined) ?? SaleChannel.MOSTRADOR;
-
-    if (saleChannel === SaleChannel.DOMICILIO && !options?.orderTicketId) {
-      throw new BadRequestException(
-        'Las ventas de domicilio deben cerrarse desde una comanda con tarifa automática válida.',
-      );
-    }
-
     const deliveryFee = dto.deliveryFee != null ? toDecimal(dto.deliveryFee) : new Prisma.Decimal(0);
-    const adjustedSubtotal = itemsSubtotal.add(deliveryFee);
-    const baseSubtotal = dto.baseSubtotal != null ? toDecimal(dto.baseSubtotal) : adjustedSubtotal;
+    assertMoney(deliveryFee);
+    const manualCharge = options?.orderAdjustment?.manualCharge ?? new Prisma.Decimal(0);
+    const explicitDiscount = options?.orderAdjustment?.discount ?? new Prisma.Decimal(0);
+    const hasOrderAdjustment = manualCharge.greaterThan(0) || explicitDiscount.greaterThan(0);
+    const adjustedSubtotal = hasOrderAdjustment
+      ? calculateOrderTotal(itemsSubtotal, deliveryFee, { manualCharge, discount: explicitDiscount })
+      : itemsSubtotal.add(deliveryFee);
+    // Direct/legacy sales retain their pre-existing baseSubtotal discount contract.
+    const baseSubtotal = hasOrderAdjustment
+      ? itemsSubtotal.add(deliveryFee).add(manualCharge)
+      : dto.baseSubtotal != null ? toDecimal(dto.baseSubtotal) : adjustedSubtotal;
+    assertMoney(baseSubtotal);
 
     if (baseSubtotal.lessThan(adjustedSubtotal)) {
       throw new BadRequestException('El subtotal base no puede ser menor al total final de la venta.');
@@ -913,6 +669,7 @@ export class SalesService {
 
     const createdSale = await tx.sale.create({
       data: {
+        id: saleId,
         number: saleNumber,
         status: SaleStatus.PAID,
         channel: saleChannel,
@@ -929,6 +686,7 @@ export class SalesService {
         deliveryPricingBreakdown: dto.deliveryPricingBreakdown as Prisma.InputJsonValue,
         deliveryCalculationVersion: dto.deliveryCalculationVersion,
         subtotal: baseSubtotal,
+        manualCharge,
         discount,
         total: adjustedSubtotal,
         notes: dto.notes,
@@ -963,7 +721,38 @@ export class SalesService {
       },
     });
 
+    if (pendingDebits.length) {
+      await tx.saleInventoryDebit.createMany({
+        data: pendingDebits.map((debit) => ({
+          saleId: createdSale.id,
+          saleItemId: debit.saleItemId,
+          inventoryMovementId: debit.inventoryMovementId,
+          ingredientId: debit.ingredientId,
+          productId: debit.productId,
+          quantity: debit.quantity,
+        })),
+      });
+    }
+
     await this.auditSaleItemPriceOverrides(tx, actorId, options?.actorRole, createdSale.id, priceOverrides);
+    if (hasOrderAdjustment) {
+      await this.auditService.log({
+        userId: actorId,
+        actorRole: options?.actorRole,
+        action: 'SALE_GLOBAL_ADJUSTMENT_APPLIED',
+        module: 'sales',
+        entity: 'sale',
+        entityId: createdSale.id,
+        newValues: {
+          orderTicketId: options?.orderTicketId,
+          productsSubtotal: toNumber(itemsSubtotal),
+          deliveryFee: toNumber(deliveryFee),
+          manualCharge: toNumber(manualCharge),
+          discount: toNumber(discount),
+          total: toNumber(adjustedSubtotal),
+        },
+      }, tx);
+    }
     await this.auditSaleDiscountIfDiverged(
       tx,
       actorId,
@@ -1009,6 +798,9 @@ export class SalesService {
       tx,
     );
 
+    if (this.modules && !options?.orderTicketId) {
+      await this.modules.get(WhatsappPaidSaleNotifications,{strict:false}).enqueue(createdSale.id,actorId,tx);
+    }
     return createdSale;
   }
 
@@ -1095,16 +887,13 @@ export class SalesService {
   }
 
   async reopenConvertedOrder(id: string, dto: ReopenConvertedSaleDto, actorId: string, viewerPermissions?: string[]) {
-    const reason = dto.reason.trim();
+    const reason = requireRecoveryReason(dto.reason);
 
     const result = await this.prisma.$transaction(async (tx) => {
-      // Serialize the state transition before reading the linked order and final sale.
-      await tx.$queryRaw`
-        SELECT id
-        FROM sales
-        WHERE id = ${id}
-        FOR UPDATE
-      `;
+      const conversion = await tx.saleConversion.findUnique({ where: { saleId: id }, select: { orderTicketId: true } });
+      if (!conversion) throw new BadRequestException('Esta venta no fue pasada a una comanda.');
+      // Both reopen endpoints and checkout serialize on the same order, before reading evidence.
+      await tx.$queryRawUnsafe('SELECT id FROM order_tickets WHERE id = $1 FOR UPDATE', conversion.orderTicketId);
 
       const sourceSale = await tx.sale.findUnique({
         where: { id },
@@ -1173,8 +962,16 @@ export class SalesService {
       if (!sourceSale.cashSession || sourceSale.cashSession.status !== CashSessionStatus.OPEN) {
         throw new BadRequestException('Solo puedes reabrir la comanda si la caja original sigue abierta.');
       }
+      await requireOpenCashSession(tx, sourceSale.cashSessionId!);
 
       const order = sourceSale.conversion.orderTicket;
+      if (order.cashSessionId !== sourceSale.cashSessionId) {
+        await requireOpenCashSession(tx, order.cashSessionId!);
+      }
+      const evidence = await tx.orderTicket.findUniqueOrThrow({
+        where: { id: order.id }, select: recoveryFinancialEvidenceSelect,
+      });
+      assertRecoveryFinancialEvidence(evidence);
       if (order.status !== 'PAID') {
         throw new BadRequestException('La comanda vinculada aún no está cerrada para reabrirse desde esta venta.');
       }
@@ -1182,9 +979,15 @@ export class SalesService {
       if (!order.sale || order.sale.status !== SaleStatus.PAID) {
         throw new BadRequestException('La comanda no tiene una venta final activa para revertir.');
       }
+      await assertRecoverySaleCycle(tx, order.id, order.sale.id, dto.expectedSaleId);
 
       if (order.type === OrderTicketType.DINE_IN && order.tableId) {
         await this.resolveTableForConvertedOrder(tx, order.tableId, order.type);
+      }
+
+      // Reopening a financial snapshot must never invalidate quantities already served.
+      if (order.kitchenServedSnapshot != null) {
+        pendingKitchenPreparation(sourceSale.items, order.kitchenServedSnapshot);
       }
 
       await this.restoreSaleStockForConversion(tx, order.sale.items, actorId, order.sale.id);
@@ -1247,6 +1050,8 @@ export class SalesService {
             .filter(Boolean)
             .join('\n'),
           subtotal: sourceSale.total,
+          ...this.adjustmentForReopenedSale(sourceSale),
+          deliveryFee: sourceSale.deliveryFee,
           revision: {
             increment: 1,
           },
@@ -1319,80 +1124,6 @@ export class SalesService {
     }
 
     return session;
-  }
-
-  private renderReceiptMetaRow(
-    document: PDFKit.PDFDocument,
-    label: string,
-    value: string,
-    width: number,
-    x: number,
-    boldValue = false,
-    valueSize = 7.1,
-  ) {
-    const y = document.y;
-    const labelWidth = width * 0.38;
-    const valueWidth = width * 0.62;
-    const gutter = 6;
-    const normalizedLabel = label.trim();
-    const normalizedValue = value.trim();
-    const labelHeight = document.heightOfString(normalizedLabel, {
-      width: labelWidth,
-      align: 'left',
-    });
-    const valueHeight = document.heightOfString(normalizedValue, {
-      width: valueWidth - gutter,
-      align: 'right',
-    });
-
-    document.fillColor('#4B5563').font('Helvetica').fontSize(6.8).text(normalizedLabel, x, y, {
-      width: labelWidth,
-      align: 'left',
-    });
-    document
-      .fillColor('#111827')
-      .font(boldValue ? 'Helvetica-Bold' : 'Helvetica')
-      .fontSize(valueSize)
-      .text(normalizedValue, x + labelWidth + gutter, y, {
-        width: valueWidth - gutter,
-        align: 'right',
-      });
-    document.y = Math.max(document.y, y + Math.max(labelHeight, valueHeight) + 4);
-  }
-
-  private renderReceiptDivider(
-    document: PDFKit.PDFDocument,
-    x: number,
-    width: number,
-    color = '#D6D3D1',
-  ) {
-    const y = document.y;
-    document
-      .strokeColor(color)
-      .lineWidth(0.7)
-      .moveTo(x, y)
-      .lineTo(x + width, y)
-      .stroke();
-    document.y = y;
-  }
-
-  private formatReceiptDate(value: Date | string) {
-    return new Date(value).toLocaleString('es-CO', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'America/Bogota',
-    });
-  }
-
-  private formatCurrency(value: number) {
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0,
-    }).format(value);
   }
 
   private buildWhatsAppUrl(phone: string | null) {
@@ -1497,98 +1228,43 @@ export class SalesService {
     actorId: string,
     saleId: string,
   ) {
-    for (const item of items) {
-      const product = item.product;
+    void items;
+    await restoreSaleStockFromEvidence(tx, saleId, actorId, 'sale_conversion');
+    await this.auditService.log({
+      userId: actorId,
+      action: 'INVENTORY_RETURN_FOR_SALE_CONVERSION',
+      module: 'inventory',
+      entity: 'sale',
+      entityId: saleId,
+      before: { stockImpact: 'consumed' },
+      after: { stockImpact: 'restored', basis: 'original_debit_evidence' },
+      metadata: { transactional: true, source: 'sale_conversion' },
+    }, tx);
+  }
 
-      if (!product.isActive) {
-        throw new BadRequestException(`El producto ${product.name} ya no está activo y no se puede pasar a comanda.`);
+  private adjustmentForReopenedSale(sale: {
+    subtotal: Prisma.Decimal;
+    total: Prisma.Decimal;
+    deliveryFee: Prisma.Decimal;
+    manualCharge: Prisma.Decimal;
+    discount: Prisma.Decimal;
+    items: Array<{ totalPrice: Prisma.Decimal }>;
+  }) {
+    const products = sale.items.reduce((sum, item) => sum.add(item.totalPrice), new Prisma.Decimal(0));
+    const manualCharge = sale.manualCharge ?? new Prisma.Decimal(0);
+    const base = products.add(sale.deliveryFee).add(manualCharge);
+    // Legacy discounts describe a higher reference base, not a second deduction from items.
+    if (!sale.subtotal.equals(base)) {
+      if (manualCharge.greaterThan(0)) {
+        throw new ConflictException('El desglose financiero de la venta requiere revisión.');
       }
-
-      if (product.kind === ProductKind.DIRECT_STOCK) {
-        // BLOQUEO CONCURRENCIA: Bloquear producto antes de restaurar stock
-        await tx.$queryRawUnsafe(`SELECT id FROM products WHERE id = $1 FOR UPDATE`, product.id);
-        const refreshedProduct = await tx.product.findUnique({ where: { id: product.id } });
-        if (!refreshedProduct) {
-          throw new BadRequestException(`El producto ${product.name} ya no está disponible.`);
-        }
-
-        const nextStock = refreshedProduct.currentStock.add(item.quantity);
-        await tx.product.update({
-          where: { id: product.id },
-          data: { currentStock: nextStock },
-        });
-        await tx.inventoryMovement.create({
-          data: {
-            productId: product.id,
-            type: InventoryMovementType.RETURN,
-            quantity: item.quantity,
-            unitCost: refreshedProduct.costPrice ?? undefined,
-            balanceAfter: nextStock,
-            performedById: actorId,
-            referenceType: 'sale_conversion',
-            referenceId: saleId,
-            notes: 'Reversa de stock por venta directa pasada a comanda.',
-          },
-        });
-        continue;
-      }
-
-      const recipe = product.recipes[0];
-      if (!recipe || !recipe.items.length) {
-        throw new BadRequestException(`El producto preparado ${product.name} no tiene receta activa para revertir stock.`);
-      }
-
-      for (const recipeItem of recipe.items) {
-        // BLOQUEO CONCURRENCIA: Bloquear insumo antes de restaurar stock
-        await tx.$queryRawUnsafe(`SELECT id FROM ingredients WHERE id = $1 FOR UPDATE`, recipeItem.ingredientId);
-        const refreshedIngredient = await tx.ingredient.findUnique({ where: { id: recipeItem.ingredientId } });
-        if (!refreshedIngredient) {
-          throw new BadRequestException(`El insumo ${recipeItem.ingredient.name} ya no está disponible.`);
-        }
-
-        const restoredQuantity = item.quantity
-          .mul(recipeItem.quantity)
-          .div(recipe.yieldQuantity)
-          .mul(new Prisma.Decimal(1).add(recipeItem.wastePercent.div(100)));
-        const nextStock = refreshedIngredient.currentStock.add(restoredQuantity);
-
-        await tx.ingredient.update({
-          where: { id: recipeItem.ingredientId },
-          data: { currentStock: nextStock },
-        });
-        await tx.inventoryMovement.create({
-          data: {
-            ingredientId: recipeItem.ingredientId,
-            type: InventoryMovementType.RETURN,
-            quantity: restoredQuantity,
-            unitCost: refreshedIngredient.costPrice ?? undefined,
-            balanceAfter: nextStock,
-            performedById: actorId,
-            referenceType: 'sale_conversion',
-            referenceId: saleId,
-            notes: `Reversa de receta por ${product.name} pasado a comanda.`,
-          },
-        });
-      }
+      return { manualCharge, discount: new Prisma.Decimal(0) };
     }
-
-    await this.auditService.log(
-      {
-        userId: actorId,
-        action: 'INVENTORY_RETURN_FOR_SALE_CONVERSION',
-        module: 'inventory',
-        entity: 'sale',
-        entityId: saleId,
-        before: { stockImpact: 'consumed' },
-        after: {
-          stockImpact: 'restored',
-          itemCount: items.length,
-          totalProductQuantity: items.reduce((sum, item) => sum.add(item.quantity), new Prisma.Decimal(0)),
-        },
-        metadata: { transactional: true, source: 'sale_conversion' },
-      },
-      tx,
-    );
+    const adjustment = { manualCharge, discount: sale.discount };
+    if (!calculateOrderTotal(products, sale.deliveryFee, adjustment).equals(sale.total)) {
+      throw new ConflictException('El total de la venta no coincide con su desglose.');
+    }
+    return adjustment;
   }
 
   private async generateOrderNumber(

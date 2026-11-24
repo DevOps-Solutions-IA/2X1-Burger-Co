@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import test from 'node:test';
 
 test('canary deployment renders a complete fail-closed environment before Docker startup', () => {
@@ -62,20 +62,24 @@ test('canary deployment waits for bounded service health before smoke', () => {
   }
   assert.match(deploy, /INITIALIZED_FILE="\$STATE_DIR\/database-initialized"/);
   assert.match(deploy, /if \[\[ ! -f "\$INITIALIZED_FILE" \]\]; then/);
-  assert.match(deploy, /PRISMA_GENERATE_SKIP_AUTOINSTALL=1 pnpm exec prisma generate/);
-  assert.match(deploy, /pnpm --dir "\$ROOT_DIR\/apps\/api" exec tsx "\$ROOT_DIR\/prisma\/seed\.ts"/);
+  assert.match(deploy, /seed-versioned-canary\.sh/);
+  assert.doesNotMatch(deploy, /pnpm --dir "\$ROOT_DIR\/apps\/api" exec tsx "\$ROOT_DIR\/prisma\/seed\.ts"/);
   assert.doesNotMatch(deploy, /canary-migrate[^\n]*tsx/);
 });
 
-test('rollback canary rebuilds the exact forward-compatible bridge source', () => {
+test('rollback canary rebuilds the exact 42-migration predecessor and rejects old 38-migration source', () => {
   const status = JSON.parse(readFileSync('.engineering/sofia-production/master-status.json', 'utf8'));
   const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
-  const forwardCompatibleBridge = '4156efdf27097463aacd6b5a73c3e103404c849c';
-
+  const compatibleBaseline = '34babf150c860883a476af9e6015648ee892ff77';
+  const retiredBaseline = '4156efdf27097463aacd6b5a73c3e103404c849c';
+  const history = sha => execFileSync('git', ['ls-tree', '-d', '--name-only', `${sha}:prisma/migrations`],
+    { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
   assert.match(status.productionSha, /^[a-f0-9]{40}$/);
-  assert.ok(
-    workflow.includes(`build-artifacts.sh ${forwardCompatibleBridge}`),
-    'rollback baseline must match the reviewed forward-compatible bridge SHA',
-  );
-  assert.notEqual(forwardCompatibleBridge, status.productionSha);
+  assert.ok(workflow.includes(`build-artifacts.sh ${compatibleBaseline}`));
+  assert.ok(workflow.includes('verify-rollback-frontier.mjs'));
+  assert.ok(workflow.indexOf('verify-rollback-frontier.mjs') < workflow.lastIndexOf('rollback-drill.sh'));
+  assert.equal(history(compatibleBaseline).length, 42);
+  assert.equal(history(retiredBaseline).length, 38);
+  assert.equal(history(compatibleBaseline).at(-1), '20261122030000_product_bundle_inventory_evidence');
+  assert.notEqual(compatibleBaseline, status.productionSha);
 });

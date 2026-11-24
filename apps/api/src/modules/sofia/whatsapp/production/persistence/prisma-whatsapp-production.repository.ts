@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { CustomerConsentStatus, Prisma, SofiaMemoryConsentState, type WhatsappDeliveryStatus } from '@prisma/client';
+import { Prisma, type WhatsappDeliveryStatus } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { PrismaService } from '../../../../../prisma/prisma.service';
 import { AuditService } from '../../../../audit/audit.service';
 import { normalizeWhatsappInboundClaimInput } from '../whatsapp-inbound-contracts';
 import type { ConsentDecision, DeliveryStatusUpdate, ProviderAccountObservation } from '../whatsapp-production.types';
 import type { ClaimedInbound, WhatsappProductionRepository } from '../whatsapp-production.repository';
+import { readWhatsappConsentDecision } from '../whatsapp-consent-decision';
 
 const INBOUND_LEASE_MS = 2 * 60 * 1_000;
 const INBOUND_MAX_ATTEMPTS = 3;
@@ -477,27 +478,7 @@ export class PrismaWhatsappProductionRepository implements WhatsappProductionRep
   }
 
   async consentDecision(customerId: string | null, purpose: 'SERVICE' | 'MARKETING'): Promise<ConsentDecision> {
-    const evaluatedAt = new Date();
-    if (!customerId) {
-      return { allowed: purpose === 'SERVICE', purpose, version: null, reasonCode: purpose === 'SERVICE' ? 'SERVICE_CONTEXT_ALLOWED' : 'MARKETING_CONSENT_REQUIRED', evaluatedAt };
-    }
-    const [latest, memory] = await Promise.all([
-      this.prisma.customerConsent.findFirst({
-        where: { customerId, purpose, channel: 'WHATSAPP' },
-        orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
-      }),
-      this.prisma.sofiaCustomerMemory.findUnique({ where: { customerId }, select: { consentState: true } }),
-    ]);
-    if (memory?.consentState === SofiaMemoryConsentState.OPTED_OUT) {
-      return { allowed: false, purpose, version: latest?.version ?? null, reasonCode: 'CUSTOMER_OPTED_OUT', evaluatedAt };
-    }
-    if (latest?.status === CustomerConsentStatus.REVOKED) {
-      return { allowed: false, purpose, version: latest.version, reasonCode: 'CONSENT_REVOKED', evaluatedAt };
-    }
-    if (latest?.status === CustomerConsentStatus.GRANTED) {
-      return { allowed: true, purpose, version: latest.version, reasonCode: 'CONSENT_GRANTED', evaluatedAt };
-    }
-    return { allowed: purpose === 'SERVICE', purpose, version: null, reasonCode: purpose === 'SERVICE' ? 'SERVICE_CONTEXT_ALLOWED' : 'MARKETING_CONSENT_REQUIRED', evaluatedAt };
+    return readWhatsappConsentDecision(this.prisma, customerId, purpose);
   }
 
   async transitionHandoff(input: Parameters<WhatsappProductionRepository['transitionHandoff']>[0]) {

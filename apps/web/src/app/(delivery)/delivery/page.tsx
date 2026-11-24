@@ -1,634 +1,141 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge } from '@/components/ui/badge';
+import { useState } from 'react';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { Bike, LogOut, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { EmptyState } from '@/components/ui/empty-state';
-import { MetricCard } from '@/components/ui/metric-card';
-import { SectionTitle } from '@/components/ui/section-title';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { useAuth } from '@/features/auth/auth-provider';
-import { apiFetch, subscribeOperationalStream } from '@/lib/api';
-import { formatCurrency, formatDateTime } from '@/lib/format';
-import { CacheStorage, TTL } from '@/lib/cache-storage';
-import { buildWhatsAppUrl } from '@/lib/thermal-receipt';
-import { Bike, CheckCircle2, Clock3, MapPinned, MessageCircle, Navigation, PackageCheck, TriangleAlert, UserRound } from 'lucide-react';
-import { toast } from 'sonner';
-
-type DeliveryWorkflowStatus = 'PENDING_ASSIGNMENT' | 'ASSIGNED' | 'IN_TRANSIT' | 'DELIVERED' | 'ISSUE';
-type OrderStatus = 'OPEN' | 'IN_PREPARATION' | 'SERVED' | 'PAYMENT_PENDING' | 'PAID' | 'CANCELLED';
-type DeliveryIssueType =
-  | 'CUSTOMER_UNREACHABLE'
-  | 'INCOMPLETE_ADDRESS'
-  | 'LOCATION_MISMATCH'
-  | 'PAYMENT_PENDING'
-  | 'DELIVERY_REJECTED'
-  | 'ROUTE_INCIDENT'
-  | 'OTHER';
-
-type DeliveryOrder = {
-  id: string;
-  number: string;
-  status: OrderStatus;
-  deliveryWorkflowStatus: DeliveryWorkflowStatus | null;
-  customerName: string | null;
-  customerPhone: string | null;
-  deliveryReference: string | null;
-  deliveryLatitude: number | string | null;
-  deliveryLongitude: number | string | null;
-  deliveryDistanceKm: number | string | null;
-  deliveryZoneLabel: string | null;
-  deliveryFee: number | string;
-  deliveryLocationSource: string | null;
-  deliveryLocationReceivedAt: string | null;
-  assignedRiderId: string | null;
-  assignedRiderAt: string | null;
-  assignedRider: { id: string; fullName: string } | null;
-  createdBy: { id: string; fullName: string } | null;
-  subtotal: number | string;
-  notes: string | null;
-  deliveryIssues: Array<{
-    id: string;
-    issueType: DeliveryIssueType;
-    summary: string;
-    details: string | null;
-    createdAt: string;
-  }>;
-};
-
-type OperationalAlert = {
-  id: string;
-  type: string;
-  severity: 'INFO' | 'WARNING' | 'CRITICAL';
-  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
-  title: string;
-  message: string;
-  entityId: string | null;
-  createdAt: string;
-};
-
-const workflowLabels: Record<DeliveryWorkflowStatus, string> = {
-  PENDING_ASSIGNMENT: 'Pendiente',
-  ASSIGNED: 'Asignado',
-  IN_TRANSIT: 'En camino',
-  DELIVERED: 'Entregado',
-  ISSUE: 'Novedad',
-};
-
-const DELIVERY_RIDER_CACHE_KEY = 'inventory_fastfood_delivery_rider_orders';
-const DELIVERY_RIDER_ALERTS_CACHE_KEY = 'inventory_fastfood_delivery_rider_alerts';
-
-function formatSyncLabel(timestamp?: number) {
-  if (!timestamp) {
-    return 'Sin sincronización reciente';
-  }
-
-  const seconds = Math.max(0, Math.round((Date.now() - timestamp) / 1000));
-  if (seconds < 5) {
-    return 'Actualizado hace instantes';
-  }
-  if (seconds < 60) {
-    return `Actualizado hace ${seconds}s`;
-  }
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) {
-    return `Actualizado hace ${minutes} min`;
-  }
-  return `Actualizado ${formatDateTime(new Date(timestamp).toISOString())}`;
-}
-
-function getAlertTone(severity: OperationalAlert['severity']) {
-  return severity === 'CRITICAL' ? 'danger' : severity === 'WARNING' ? 'warning' : 'info';
-}
-
-function getAlertSeverityLabel(severity: OperationalAlert['severity']) {
-  return severity === 'CRITICAL' ? 'Crítica' : severity === 'WARNING' ? 'Advertencia' : 'Informativa';
-}
-
-function patchDeliveryOrdersSnapshot(orders: DeliveryOrder[] | undefined, event: Parameters<Parameters<typeof subscribeOperationalStream>[0]>[0]) {
-  if (!orders?.length) {
-    return orders;
-  }
-
-  if (event.type === 'delivery.workflow.updated') {
-    return orders.map((order) =>
-      order.id === event.entityId
-        ? {
-            ...order,
-            deliveryWorkflowStatus: event.workflowStatus ?? order.deliveryWorkflowStatus,
-          }
-        : order,
-    );
-  }
-
-  if (event.type === 'delivery.location.received') {
-    return orders.map((order) =>
-      order.id === event.entityId
-        ? {
-            ...order,
-            deliveryLocationReceivedAt: order.deliveryLocationReceivedAt ?? event.at,
-          }
-        : order,
-    );
-  }
-
-  if (event.type === 'order.updated') {
-    if (event.status === 'PAID' || event.status === 'CANCELLED') {
-      return orders.filter((order) => order.id !== event.entityId);
-    }
-
-    return orders;
-  }
-
-  return orders;
-}
-
-function patchOperationalAlertsSnapshot(
-  alerts: OperationalAlert[] | undefined,
-  event: Parameters<Parameters<typeof subscribeOperationalStream>[0]>[0],
-) {
-  if (event.type !== 'operational.alert.updated' || !alerts?.length) {
-    return alerts;
-  }
-
-  return alerts.map((alert) =>
-    alert.id === event.alertId
-      ? {
-          ...alert,
-          severity: event.severity ?? alert.severity,
-          status:
-            event.status === 'OPEN' || event.status === 'ACKNOWLEDGED' || event.status === 'RESOLVED'
-              ? event.status
-              : alert.status,
-        }
-      : alert,
-  );
-}
+import { DeliveryOrderCard } from '@/features/delivery/DeliveryOrderCard';
+import { DeliveryHistoryPanel } from '@/features/delivery/DeliveryHistoryPanel';
+import { useDeliveryHistory } from '@/features/delivery/useDeliveryHistory';
+import { canViewAllDeliveryOrders, deliveryErrorMessage } from '@/features/delivery/delivery-workspace';
+import { useDeliveryWorkspace } from '@/features/delivery/useDeliveryWorkspace';
+import { matchesDeliverySearch } from '../../(app)/deliveries/operations-presentation';
 
 export default function DeliveryPanelPage() {
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
-  const previousOrdersRef = useRef<Map<string, DeliveryOrder>>(new Map());
-  const hasSeenLiveDataRef = useRef(false);
-  const [streamStatus, setStreamStatus] = useState<'connecting' | 'open' | 'closed'>('connecting');
+  const router = useRouter();
+  const { logout } = useAuth();
+  const history = useDeliveryHistory();
+  const workspace = useDeliveryWorkspace(history.refresh);
+  const { user, query, orders, ready, online, notice, pendingOrderId, lockedOrderId } = workspace;
+  const [view, setView] = useState<'all' | 'mine' | 'available' | 'history'>('all');
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [search, setSearch] = useState('');
+  const mine = orders.filter(order => order.assignedRiderId === user?.sub);
+  const available = orders.filter(order => !order.assignedRiderId);
+  const canViewAll = canViewAllDeliveryOrders(user);
+  const canViewHistory = user?.roles.some(role => ['delivery', 'admin', 'supervisor'].includes(role));
+  const visibleView = (view === 'all' && !canViewAll) || (view === 'history' && !canViewHistory) ? 'mine' : view;
+  const scopedOrders = visibleView === 'all' ? orders : visibleView === 'mine' ? mine : available;
+  const visible = scopedOrders.filter(order => matchesDeliverySearch(order, search));
+  const readOnly = !user?.permissions.includes('delivery.update') || workspace.mutationDenied;
+  const statusQuery = visibleView === 'history' ? history.query : query;
+  const updatedLabel = statusQuery.dataUpdatedAt ? new Date(statusQuery.dataUpdatedAt).toLocaleTimeString('es-CO', {
+    hour: '2-digit', minute: '2-digit',
+  }) : null;
 
-  const initialDeliveries = useMemo(() => {
-    if (typeof window === 'undefined' || !user?.sub) {
-      return undefined;
-    }
-
-    return CacheStorage.read<DeliveryOrder[]>(`${DELIVERY_RIDER_CACHE_KEY}:${user.sub}`) ?? undefined;
-  }, [user?.sub]);
-
-  const deliveries = useQuery({
-    queryKey: ['delivery-orders', user?.sub ?? 'anonymous'],
-    queryFn: () => apiFetch<DeliveryOrder[]>('/orders/delivery-active'),
-    initialData: initialDeliveries,
-    refetchInterval: 10_000,
-    refetchIntervalInBackground: true,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-    staleTime: 3_000,
-  });
-  const initialAlerts = useMemo(() => {
-    if (typeof window === 'undefined' || !user?.sub) {
-      return undefined;
-    }
-
-    return CacheStorage.read<OperationalAlert[]>(`${DELIVERY_RIDER_ALERTS_CACHE_KEY}:${user.sub}`) ?? undefined;
-  }, [user?.sub]);
-  const operationalAlerts = useQuery({
-    queryKey: ['operational-alerts', 'deliveries', user?.sub ?? 'anonymous'],
-    queryFn: () => apiFetch<OperationalAlert[]>('/orders/operational-alerts?module=deliveries'),
-    initialData: initialAlerts,
-    refetchInterval: 10_000,
-    refetchIntervalInBackground: true,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-    staleTime: 3_000,
-  });
-
-  const updateWorkflow = useMutation({
-    mutationFn: ({
-      orderId,
-      workflowStatus,
-      notes,
-      issueType,
-    }: {
-      orderId: string;
-      workflowStatus: DeliveryWorkflowStatus;
-      notes?: string;
-      issueType?: DeliveryIssueType;
-    }) =>
-      apiFetch(`/orders/${orderId}/delivery-workflow`, {
-        method: 'POST',
-        body: JSON.stringify({ workflowStatus, notes, issueType }),
-      }),
-    onSuccess: async (_, variables) => {
-      toast.success(
-        variables.workflowStatus === 'ASSIGNED'
-          ? 'Pedido tomado'
-          : variables.workflowStatus === 'IN_TRANSIT'
-            ? 'Pedido marcado en camino'
-            : variables.workflowStatus === 'DELIVERED'
-              ? 'Pedido marcado como entregado'
-              : 'Novedad registrada',
-      );
-      await Promise.all([
-        queryClient.refetchQueries({ queryKey: ['delivery-orders', user?.sub ?? 'anonymous'], type: 'active' }),
-        queryClient.refetchQueries({ queryKey: ['operational-alerts', 'deliveries', user?.sub ?? 'anonymous'], type: 'active' }),
-      ]);
-    },
-    onError: (error) => toast.error(error instanceof Error ? error.message : 'No fue posible actualizar el pedido'),
-  });
-
-  const summary = useMemo(() => {
-    const items = deliveries.data ?? [];
-    return {
-      total: items.length,
-      mine: items.filter((item) => item.assignedRiderId === user?.sub).length,
-      inTransit: items.filter((item) => item.deliveryWorkflowStatus === 'IN_TRANSIT').length,
-      pending: items.filter((item) => item.deliveryWorkflowStatus === 'PENDING_ASSIGNMENT').length,
-    };
-  }, [deliveries.data, user?.sub]);
-  const lastSyncLabel = useMemo(
-    () => formatSyncLabel(Math.max(deliveries.dataUpdatedAt || 0, operationalAlerts.dataUpdatedAt || 0)),
-    [deliveries.dataUpdatedAt, operationalAlerts.dataUpdatedAt],
-  );
-  const criticalAlertCount = (operationalAlerts.data ?? []).filter((alert) => alert.severity === 'CRITICAL').length;
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !user?.sub || !deliveries.data) {
-      return;
-    }
-
-    CacheStorage.write(`${DELIVERY_RIDER_CACHE_KEY}:${user.sub}`, deliveries.data, TTL.DELIVERY_DATA);
-  }, [deliveries.data, user?.sub]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !user?.sub || !operationalAlerts.data) {
-      return;
-    }
-
-    CacheStorage.write(`${DELIVERY_RIDER_ALERTS_CACHE_KEY}:${user.sub}`, operationalAlerts.data, TTL.DELIVERY_DATA);
-  }, [operationalAlerts.data, user?.sub]);
-
-  useEffect(() => {
-    const currentOrders = deliveries.data ?? [];
-    const nextMap = new Map(currentOrders.map((order) => [order.id, order]));
-
-    if (!hasSeenLiveDataRef.current) {
-      previousOrdersRef.current = nextMap;
-      if (currentOrders.length > 0) {
-        hasSeenLiveDataRef.current = true;
-      }
-      return;
-    }
-
-    for (const order of currentOrders) {
-      const previous = previousOrdersRef.current.get(order.id);
-      if (!previous) {
-        continue;
-      }
-
-      if (!previous.deliveryLocationReceivedAt && order.deliveryLocationReceivedAt) {
-        toast.success(`${order.number} ya tiene ubicación en vivo.`);
-      }
-
-      if (previous.deliveryWorkflowStatus !== order.deliveryWorkflowStatus && order.assignedRiderId === user?.sub) {
-        if (order.deliveryWorkflowStatus === 'ASSIGNED') {
-          toast.info(`${order.number} quedó a tu cargo.`);
-        } else if (order.deliveryWorkflowStatus === 'IN_TRANSIT') {
-          toast.info(`${order.number} ya figura en camino.`);
-        } else if (order.deliveryWorkflowStatus === 'DELIVERED') {
-          toast.success(`${order.number} quedó entregado.`);
-        } else if (order.deliveryWorkflowStatus === 'ISSUE') {
-          toast.warning(`${order.number} quedó con novedad.`);
-        }
-      }
-    }
-
-    for (const [orderId, previous] of previousOrdersRef.current.entries()) {
-      if (nextMap.has(orderId)) {
-        continue;
-      }
-
-      if (previous.assignedRiderId === user?.sub) {
-        toast.success(`${previous.number} salió de tus activos. Revisa si ya quedó entregado.`);
-      }
-    }
-
-    previousOrdersRef.current = nextMap;
-  }, [deliveries.data, user?.sub]);
-
-  useEffect(
-    () =>
-      subscribeOperationalStream(
-        (event) => {
-          const isRelevantEvent =
-            event.type === 'operational.refresh'
-              ? event.scope === 'all' || event.scope === 'orders'
-              : event.type === 'delivery.location.received' ||
-                event.type === 'delivery.location.pending' ||
-                event.type === 'delivery.workflow.updated' ||
-                event.type === 'operational.alert.updated' ||
-                (event.type === 'order.updated' && event.orderType === 'DELIVERY');
-          if (!isRelevantEvent) {
-            return;
-          }
-
-          queryClient.setQueryData<DeliveryOrder[] | undefined>(['delivery-orders', user?.sub ?? 'anonymous'], (current) =>
-            patchDeliveryOrdersSnapshot(current, event),
-          );
-          queryClient.setQueryData<OperationalAlert[] | undefined>(
-            ['operational-alerts', 'deliveries', user?.sub ?? 'anonymous'],
-            (current) => patchOperationalAlertsSnapshot(current, event),
-          );
-
-          void Promise.all([
-            queryClient.refetchQueries({ queryKey: ['delivery-orders', user?.sub ?? 'anonymous'], type: 'active' }),
-            queryClient.refetchQueries({ queryKey: ['operational-alerts', 'deliveries', user?.sub ?? 'anonymous'], type: 'active' }),
-          ]);
-        },
-        setStreamStatus,
-      ),
-    [queryClient, user?.sub],
-  );
-
-  useEffect(() => {
-    const refetch = async () => {
-      await Promise.all([
-        queryClient.refetchQueries({ queryKey: ['delivery-orders', user?.sub ?? 'anonymous'], type: 'active' }),
-        queryClient.refetchQueries({ queryKey: ['operational-alerts', 'deliveries', user?.sub ?? 'anonymous'], type: 'active' }),
-      ]);
-    };
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        void refetch();
-      }
-    };
-
-    const handleOnline = () => {
-      void refetch();
-    };
-
-    window.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('online', handleOnline);
-
-    return () => {
-      window.removeEventListener('visibilitychange', handleVisibility);
-      window.removeEventListener('online', handleOnline);
-    };
-  }, [queryClient, user?.sub]);
+  if (!workspace.canRead) return null;
 
   return (
-    <div className="space-y-6 p-4 sm:p-5">
-      <SectionTitle
-        eyebrow="Reparto"
-        title="Domicilios — Tus entregas"
-        description="Toma pedidos, confirma avances y sigue cada entrega."
-        status={<Badge tone="info">{summary.total} activos</Badge>}
-      />
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard compact label="A mi cargo" value={String(summary.mine)} hint="Pedidos asignados a esta sesión" icon={<UserRound className="h-5 w-5" />} />
-        <MetricCard compact label="Pendientes" value={String(summary.pending)} hint="Sin domiciliario confirmado" icon={<Clock3 className="h-5 w-5" />} accent="warning" />
-        <MetricCard compact label="En camino" value={String(summary.inTransit)} hint="Pedidos despachados ahora" icon={<Navigation className="h-5 w-5" />} accent="success" />
-        <MetricCard compact label="Activos" value={String(summary.total)} hint="Abiertos en reparto" icon={<Bike className="h-5 w-5" />} />
-      </div>
-
-      <StatusBanner
-        tone={streamStatus === 'open' ? 'info' : streamStatus === 'connecting' ? 'warning' : 'warning'}
-        title={
-          streamStatus === 'open'
-            ? 'Panel en vivo'
-            : streamStatus === 'connecting'
-              ? 'Reconectando panel'
-              : 'Panel sin conexión en vivo'
-        }
-        description={
-          streamStatus === 'open'
-            ? 'Los cambios del panel administrativo llegan aquí sin recargar.'
-            : streamStatus === 'connecting'
-              ? 'Conservamos el último estado útil mientras vuelve la conexión.'
-              : 'Se conserva el último estado guardado. Revisa red o sesión si esto persiste.'
-        }
-        action={<p className="text-[12px] font-medium opacity-80">{lastSyncLabel}</p>}
-      />
-
-      {(operationalAlerts.data ?? []).length ? (
-        <Card>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-amber-700">Alertas del turno</p>
-              <h2 className="mt-1 text-lg font-semibold text-ink">Seguimiento persistente</h2>
-              <p className="mt-1 text-sm text-stone-500">Siguen visibles aunque refresques o se reconecte el panel.</p>
+    <div className="min-w-0 space-y-4 p-3.5 sm:p-5 lg:p-6" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+      <header className="-mx-3.5 -mt-3.5 rounded-b-2xl border-b-4 border-brand-500 bg-black px-4 py-4 sm:-mx-5 sm:-mt-5 sm:px-5 lg:-mx-6 lg:-mt-6 lg:px-6">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Image src="/brand/sidebar-logo.png" alt="2X1" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain opacity-90" />
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-extrabold leading-tight text-white">{user?.fullName || 'Domiciliario'}</h1>
+              <p className="mt-1 text-xs text-stone-300">Reparto · Tus entregas</p>
             </div>
-            <Badge tone={criticalAlertCount > 0 ? 'danger' : 'warning'}>
-              {operationalAlerts.data?.length ?? 0}
-            </Badge>
           </div>
-          <div className="mt-4 grid gap-3">
-            {(operationalAlerts.data ?? [])
-              .filter((alert) => !alert.entityId || (deliveries.data ?? []).some((order) => order.id === alert.entityId))
-              .slice(0, 6)
-              .map((alert) => (
-                <div key={alert.id} className="rounded-[1.2rem] border border-stone-200 bg-stone-50 px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold text-ink">{alert.title}</p>
-                    <Badge tone={getAlertTone(alert.severity)}>
-                      {getAlertSeverityLabel(alert.severity)}
-                    </Badge>
-                    <Badge tone="neutral">{alert.status === 'ACKNOWLEDGED' ? 'Reconocida' : alert.status === 'RESOLVED' ? 'Resuelta' : 'Abierta'}</Badge>
-                  </div>
-                  <p className="mt-1 text-sm text-stone-700">{alert.message}</p>
-                  <p className="mt-2 text-xs text-stone-500">Registrada {formatDateTime(alert.createdAt)}</p>
-                </div>
-              ))}
-          </div>
-        </Card>
-      ) : null}
+          <Button type="button" variant="ghost" className="h-11 min-w-11 px-3 text-stone-300 hover:bg-white/10 hover:text-white"
+            aria-label="Cerrar sesión de domiciliario" disabled={loggingOut || Boolean(pendingOrderId)} onClick={async () => {
+              setLoggingOut(true);
+              try { await logout(); router.replace('/delivery/login'); }
+              finally { setLoggingOut(false); }
+            }}>
+            <LogOut aria-hidden="true" className="h-4 w-4" /><span className="hidden sm:inline">Salir</span>
+          </Button>
+        </div>
+      </header>
 
-      <div className="grid gap-4">
-        {deliveries.isLoading
-          ? Array.from({ length: 3 }).map((_, index) => <Skeleton key={index} className="h-48 rounded-[1.7rem]" />)
-          : null}
+      <section aria-label="Estado y actualización" className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-extrabold text-ink">{visibleView === 'history' ? 'Historial de entregas' : visibleView === 'all' ? 'Entregas del turno' : 'Tus entregas activas'}</h2>
+          <p role="status" className="mt-1 text-xs text-stone-600">
+            {!online ? 'Sin conexión' : statusQuery.isFetching ? 'Actualizando…' : updatedLabel ? 'Última consulta ' + updatedLabel : 'Esperando la primera consulta'}
+            {online && workspace.streamStatus !== 'open' ? ' · Consulta automática cada 10 s' : ''}
+          </p>
+        </div>
+        <Button type="button" variant="secondary" className="min-w-0 px-3" disabled={statusQuery.isFetching || !online || Boolean(pendingOrderId)}
+          onClick={() => { void workspace.refresh(); void history.refresh(); }}>
+          <RefreshCw aria-hidden="true" className={'h-4 w-4 ' + (statusQuery.isFetching ? 'motion-safe:animate-spin' : '')} />Actualizar
+        </Button>
+      </section>
 
-        {!deliveries.isLoading && !(deliveries.data?.length ?? 0) ? (
-          <Card>
-            <EmptyState
-              title="No hay domicilios activos ahora"
-              description="Cuando te asignen uno, lo vas a ver acá."
-            />
-          </Card>
-        ) : null}
+      {visibleView !== 'history' && query.isError ? <StatusBanner tone="danger" title="No pudimos actualizar tus entregas"
+        description={deliveryErrorMessage(query.error)} action={<Button type="button" variant="secondary" disabled={query.isFetching || !online}
+          onClick={() => { void workspace.refresh(); }}>Reintentar consulta</Button>} /> : null}
+      {!online ? <StatusBanner tone="warning" title="Sin conexión"
+        description="Puedes consultar el último estado recibido en esta sesión. Las actualizaciones de entrega están bloqueadas hasta recuperar la conexión." /> : null}
+      {visibleView !== 'history' && online && !query.isError && !query.isLoading && !ready ? <StatusBanner tone="warning" title="Confirma el estado antes de continuar"
+        description="La lista necesita una consulta reciente. Actualiza para habilitar las acciones." /> : null}
+      {visibleView !== 'history' && readOnly ? <StatusBanner tone="info" title="Acceso de consulta"
+        description="Puedes revisar las entregas. Para tomar o actualizar una necesitas el permiso delivery.update." /> : null}
+      {notice ? <StatusBanner tone={notice.tone} title={notice.tone === 'success' ? 'Estado confirmado' : 'Revisa el estado de la entrega'}
+        description={notice.text} /> : null}
 
-        {(deliveries.data ?? []).map((order) => {
-          const isMine = order.assignedRiderId === user?.sub;
-          const canTake = !order.assignedRiderId && order.deliveryWorkflowStatus === 'PENDING_ASSIGNMENT';
-          const customerWhatsapp = order.customerPhone ? buildWhatsAppUrl(order.customerPhone) : null;
-          const hasCoordinates = order.deliveryLatitude != null && order.deliveryLongitude != null;
-          const mapUrl = hasCoordinates
-            ? `https://www.google.com/maps/search/?api=1&query=${order.deliveryLatitude},${order.deliveryLongitude}`
-            : null;
+      {visibleView !== 'history' ? <section aria-label="Resumen del reparto" className="grid grid-cols-3 gap-2">
+        {[['A tu cargo', mine.length], ['Por tomar', available.length], ['En camino', mine.filter(order => order.deliveryWorkflowStatus === 'IN_TRANSIT').length]].map(([label, count]) => <div key={label} className="rounded-2xl border border-stone-200 bg-stone-50 p-3 sm:p-4">
+          <p className="text-xs font-semibold text-stone-600">{label}</p>
+          <p className="mt-1 text-2xl font-extrabold tabular-nums text-ink">{count}</p>
+        </div>)}
+      </section> : null}
 
-          return (
-            <Card key={order.id} className="overflow-hidden p-0">
-              <div className="grid gap-4 border-b border-stone-100 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-lg font-semibold text-ink">{order.number}</p>
-                    <Badge tone={isMine ? 'success' : order.assignedRiderId ? 'neutral' : 'warning'}>
-                      {order.deliveryWorkflowStatus ? workflowLabels[order.deliveryWorkflowStatus] : 'Pendiente'}
-                    </Badge>
-                    <Badge tone="neutral">{formatCurrency(order.subtotal)}</Badge>
-                  </div>
-                  <p className="mt-2 text-[13px] leading-6 text-stone-600">
-                    {order.customerName || 'Cliente sin nombre'} · {order.customerPhone || 'Sin teléfono'}
-                  </p>
-                  <p className="mt-1 text-[13px] leading-6 text-stone-600">
-                    {order.deliveryReference || 'Sin dirección registrada'}
-                  </p>
-                </div>
-                <div className="rounded-[1rem] border border-stone-200 bg-stone-50 px-3 py-2 text-right text-[12px] text-stone-500">
-                  <p className="font-medium text-ink">
-                    Rider: {order.assignedRider?.fullName ? order.assignedRider.fullName : 'Sin asignar'}
-                  </p>
-                  <p className="mt-1">{order.assignedRiderAt ? `Desde ${formatDateTime(order.assignedRiderAt)}` : 'Disponible para tomar'}</p>
-                </div>
-              </div>
-
-              <div className="border-b border-stone-100 bg-stone-50/40 px-5 py-4">
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                  <InfoPill icon={<MapPinned className="h-4 w-4" />} label="Zona" value={order.deliveryZoneLabel || 'Jamundí urbano'} />
-                  <InfoPill
-                    icon={<Navigation className="h-4 w-4" />}
-                    label="Distancia"
-                    value={order.deliveryDistanceKm != null ? `${Number(order.deliveryDistanceKm).toFixed(1)} km` : 'Pendiente'}
-                  />
-                  <InfoPill icon={<PackageCheck className="h-4 w-4" />} label="Domicilio" value={formatCurrency(order.deliveryFee)} />
-                  <InfoPill
-                    icon={<Clock3 className="h-4 w-4" />}
-                    label="Ubicación"
-                    value={order.deliveryLocationReceivedAt ? `Confirmada ${formatDateTime(order.deliveryLocationReceivedAt)}` : 'Pendiente por cliente'}
-                  />
-                </div>
-              </div>
-
-              {order.deliveryIssues[0] ? (
-                <div className="border-t border-rose-100 bg-rose-50/70 px-5 py-3 text-[13px] leading-6 text-rose-900">
-                  <span className="font-semibold">Novedad activa:</span> {order.deliveryIssues[0].summary}
-                </div>
-              ) : null}
-
-              {order.notes ? (
-                <div className="border-t border-stone-100 px-5 py-3 text-[13px] leading-6 text-stone-600">
-                  <span className="font-medium text-ink">Notas:</span> {order.notes}
-                </div>
-              ) : null}
-
-              <div className="grid gap-2 border-t border-stone-100 px-5 py-4 sm:grid-cols-2 xl:grid-cols-4">
-                {customerWhatsapp ? (
-                  <Button asChild size="sm" variant="secondary" className="w-full justify-center">
-                    <a href={customerWhatsapp} target="_blank" rel="noreferrer">
-                      <MessageCircle className="mr-2 h-4 w-4" />
-                      Contactar cliente
-                    </a>
-                  </Button>
-                ) : null}
-
-                {mapUrl ? (
-                  <Button asChild size="sm" variant="secondary" className="w-full justify-center">
-                    <a href={mapUrl} target="_blank" rel="noreferrer">
-                      <MapPinned className="mr-2 h-4 w-4" />
-                      Abrir mapa
-                    </a>
-                  </Button>
-                ) : null}
-
-                {canTake ? (
-                  <Button
-                    size="sm"
-                    className="w-full justify-center"
-                    onClick={() => updateWorkflow.mutate({ orderId: order.id, workflowStatus: 'ASSIGNED' })}
-                    disabled={updateWorkflow.isPending}
-                  >
-                    <Bike className="mr-2 h-4 w-4" />
-                    Tomar pedido
-                  </Button>
-                ) : null}
-
-                {isMine && order.deliveryWorkflowStatus === 'ASSIGNED' ? (
-                  <Button
-                    size="sm"
-                    className="w-full justify-center"
-                    onClick={() => updateWorkflow.mutate({ orderId: order.id, workflowStatus: 'IN_TRANSIT' })}
-                    disabled={updateWorkflow.isPending}
-                  >
-                    <Navigation className="mr-2 h-4 w-4" />
-                    Marcar en camino
-                  </Button>
-                ) : null}
-
-                {isMine && order.deliveryWorkflowStatus === 'IN_TRANSIT' ? (
-                  <>
-                    <Button
-                      size="sm"
-                      className="w-full justify-center"
-                      onClick={() => updateWorkflow.mutate({ orderId: order.id, workflowStatus: 'DELIVERED' })}
-                      disabled={updateWorkflow.isPending}
-                    >
-                      <CheckCircle2 className="mr-2 h-4 w-4" />
-                      Marcar entregado
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="w-full justify-center"
-                      onClick={() =>
-                        updateWorkflow.mutate({
-                          orderId: order.id,
-                          workflowStatus: 'ISSUE',
-                          issueType: 'ROUTE_INCIDENT',
-                          notes: 'Novedad registrada desde panel de domiciliario.',
-                        })
-                      }
-                      disabled={updateWorkflow.isPending}
-                    >
-                      <TriangleAlert className="mr-2 h-4 w-4" />
-                      Reportar novedad
-                    </Button>
-                  </>
-                ) : null}
-              </div>
-            </Card>
-          );
-        })}
+      <div role="group" aria-label="Filtrar entregas" className="grid grid-cols-2 gap-2 rounded-2xl bg-stone-100 p-1.5 sm:flex sm:flex-wrap [&>button]:sm:flex-1">
+        {canViewAll ? <button type="button" aria-pressed={visibleView === 'all'} onClick={() => setView('all')}
+          className={'min-h-11 rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 ' + (visibleView === 'all' ? 'bg-brand-500 text-ink shadow-sm' : 'text-stone-600 hover:bg-white')}>
+          Todos <span className="ml-1 tabular-nums">{orders.length}</span>
+        </button> : null}
+        <button type="button" aria-pressed={visibleView === 'mine'} onClick={() => setView('mine')}
+          className={'min-h-11 rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 ' + (visibleView === 'mine' ? 'bg-brand-500 text-ink shadow-sm' : 'text-stone-600 hover:bg-white')}>
+          Mis activas <span className="ml-1 tabular-nums">{mine.length}</span>
+        </button>
+        <button type="button" aria-pressed={visibleView === 'available'} onClick={() => setView('available')}
+          className={'min-h-11 rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 ' + (visibleView === 'available' ? 'bg-brand-500 text-ink shadow-sm' : 'text-stone-600 hover:bg-white')}>
+          Por tomar <span className="ml-1 tabular-nums">{available.length}</span>
+        </button>
+        {canViewHistory ? <button type="button" aria-pressed={visibleView === 'history'} onClick={() => setView('history')}
+          className={'min-h-11 rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 ' + (visibleView === 'history' ? 'bg-brand-500 text-ink shadow-sm' : 'text-stone-600 hover:bg-white')}>
+          Realizadas
+        </button> : null}
       </div>
-    </div>
-  );
-}
 
-function InfoPill({
-  icon,
-  label,
-  value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-[1.15rem] border border-stone-200 bg-white px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]">
-      <div className="flex items-center gap-2 text-stone-500">
-        {icon}
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em]">{label}</p>
-      </div>
-      <p className="mt-2 text-[14px] font-semibold leading-5 text-ink">{value}</p>
+      {visibleView !== 'history' ? <div className="rounded-2xl border border-stone-200 bg-white p-3 sm:p-4">
+        <label htmlFor="rider-search" className="mb-2 block text-sm font-bold text-ink">Buscar pedido, cliente, teléfono o dirección</label>
+        <Input id="rider-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Busca entre las entregas de esta vista" />
+        {search ? <p role="status" className="mt-2 text-xs text-stone-600">{visible.length} coincidencia(s) en esta vista</p> : null}
+      </div> : null}
+
+      {visibleView === 'history' ? <DeliveryHistoryPanel history={history} /> : <section aria-label={visibleView === 'all' ? 'Todas las entregas' : visibleView === 'mine' ? 'Mis entregas' : 'Entregas por tomar'} aria-busy={query.isLoading} className="grid items-start gap-3 md:grid-cols-2">
+        {query.isLoading ? Array.from({ length: 2 }, (_, index) => <div key={index} role="status" aria-label="Cargando entrega">
+          <Skeleton className="h-72 rounded-2xl" />
+        </div>) : null}
+        {query.isSuccess && !query.isError && !visible.length ? <div className="rounded-2xl border border-dashed border-stone-200 p-6 text-center md:col-span-2">
+          <Bike aria-hidden="true" className="mx-auto h-7 w-7 text-stone-400" />
+          <h3 className="mt-3 text-base font-extrabold text-ink">{search ? 'Sin coincidencias en esta vista' : visibleView === 'all' ? 'No hay entregas activas' : visibleView === 'mine' ? 'No tienes entregas a cargo' : 'No hay entregas por tomar'}</h3>
+          <p className="mt-2 text-sm leading-6 text-stone-600">{visibleView === 'mine' && available.length
+            ? 'Revisa «Por tomar» para consultar los pedidos disponibles.'
+            : 'Los pedidos aparecerán aquí cuando el servidor los deje disponibles para reparto.'}</p>
+          {search ? <Button variant="secondary" className="mt-3" onClick={() => setSearch('')}>Limpiar búsqueda</Button> : null}
+        </div> : null}
+        {visible.map(order => <DeliveryOrderCard key={order.id} order={order} actor={user}
+          disabled={!ready || workspace.mutationDenied || Boolean(pendingOrderId) || lockedOrderId === order.id} pending={pendingOrderId === order.id}
+          onWorkflow={(orderId, status) => { void workspace.transition(orderId, status); }} />)}
+      </section>}
     </div>
   );
 }

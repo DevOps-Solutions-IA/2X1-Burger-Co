@@ -188,9 +188,12 @@ async function refreshSessionSingleFlight(): Promise<RefreshSessionResult> {
 
 async function executeRefreshSession(): Promise<RefreshSessionResult> {
   const apiUrl = resolveApiUrl();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
 
   try {
     const response = await fetch(`${apiUrl}/auth/refresh`, {
+      signal: controller.signal,
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -213,6 +216,8 @@ async function executeRefreshSession(): Promise<RefreshSessionResult> {
     return { refreshed: true };
   } catch {
     return { refreshed: false, failureReason: 'transient', status: 0 };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -445,7 +450,18 @@ export function subscribeOperationalStream(
     }
 
     onStatusChange?.('connecting');
-    abortController = new AbortController();
+    const controller = new AbortController();
+    abortController = controller;
+    let watchdog: number | null = null;
+    const armWatchdog = () => {
+      if (watchdog !== null) window.clearTimeout(watchdog);
+      // The server emits a heartbeat every 15 s; a silent stream is not a healthy connection.
+      watchdog = window.setTimeout(() => {
+        onStatusChange?.('connecting');
+        controller.abort();
+      }, 45000);
+    };
+    armWatchdog();
 
     try {
       const response = await fetch(`${resolveApiUrl()}/realtime/operational`, {
@@ -455,19 +471,24 @@ export function subscribeOperationalStream(
           Authorization: `Bearer ${token}`,
         },
         credentials: 'include',
-        signal: abortController.signal,
+        signal: controller.signal,
         cache: 'no-store',
       });
 
       if (response.status === 401) {
         const refreshResult = await handleUnauthorizedResponse();
         if (refreshResult.refreshed && !aborted) {
+          if (watchdog !== null) window.clearTimeout(watchdog);
+          watchdog = null;
           await connect();
           return;
         }
 
-        onStatusChange?.('closed');
-        return;
+        if (refreshResult.failureReason === 'unauthorized') {
+          onStatusChange?.('closed');
+          return;
+        }
+        throw new Error('La validacion de sesion fallo temporalmente.');
       }
 
       if (!response.ok || !response.body) {
@@ -485,6 +506,8 @@ export function subscribeOperationalStream(
         if (done) {
           break;
         }
+
+        armWatchdog();
 
         buffer += decoder.decode(value, { stream: true });
         const chunks = buffer.split('\n\n');
@@ -508,10 +531,12 @@ export function subscribeOperationalStream(
           }
         }
       }
-    } catch (error) {
-      if (aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+    } catch {
+      if (aborted) {
         return;
       }
+    } finally {
+      if (watchdog !== null) window.clearTimeout(watchdog);
     }
 
     if (!aborted) {

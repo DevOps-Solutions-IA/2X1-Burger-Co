@@ -21,9 +21,9 @@ import type { SecureCommandStatus, SecureCommandType } from '@/features/sofia/co
 export const SECURE_COMMAND_STATUS_LABEL: Record<SecureCommandStatus, string> = {
   RECEIVED: 'Recibido',
   VALIDATED: 'Validado',
-  APPROVAL_REQUIRED: 'Requiere aprobación',
+  APPROVAL_REQUIRED: 'Pendiente de aprobación',
   APPROVED: 'Aprobado',
-  CLAIMED: 'Reclamado',
+  CLAIMED: 'En proceso',
   EXECUTING: 'Ejecutando',
   SUCCEEDED: 'Completado',
   FAILED: 'Falló',
@@ -65,11 +65,11 @@ export function isSecureCommandActionable(status: SecureCommandStatus): boolean 
 }
 
 export function secureCommandTypeLabel(commandType: string): string {
-  return SECURE_COMMAND_TYPE_LABEL[commandType as SecureCommandType] ?? commandType;
+  return Object.hasOwn(SECURE_COMMAND_TYPE_LABEL, commandType) ? SECURE_COMMAND_TYPE_LABEL[commandType as SecureCommandType] : 'Acción por revisar';
 }
 
 export function secureCommandStatusLabel(status: string): string {
-  return SECURE_COMMAND_STATUS_LABEL[status as SecureCommandStatus] ?? status;
+  return Object.hasOwn(SECURE_COMMAND_STATUS_LABEL, status) ? SECURE_COMMAND_STATUS_LABEL[status as SecureCommandStatus] : 'Estado no reconocido';
 }
 
 /* ------------------------------------------------------------------ */
@@ -80,8 +80,8 @@ export type SofiaCustomerServiceCaseStatus = 'OPEN' | 'HUMAN_REQUIRED' | 'HUMAN_
 
 export const CASE_STATUS_LABEL: Record<SofiaCustomerServiceCaseStatus, string> = {
   OPEN: 'Abierto',
-  HUMAN_REQUIRED: 'Requiere humano',
-  HUMAN_TAKEN: 'Tomado por humano',
+  HUMAN_REQUIRED: 'Pendiente de atención',
+  HUMAN_TAKEN: 'En atención',
   RESOLVED: 'Resuelto',
   CLOSED: 'Cerrado',
 };
@@ -99,7 +99,7 @@ const CASE_STATUS_ORDER: SofiaCustomerServiceCaseStatus[] = [
 ];
 
 export function caseStatusLabel(status: string): string {
-  return CASE_STATUS_LABEL[status as SofiaCustomerServiceCaseStatus] ?? status;
+  return Object.hasOwn(CASE_STATUS_LABEL, status) ? CASE_STATUS_LABEL[status as SofiaCustomerServiceCaseStatus] : 'Estado no reconocido';
 }
 
 export function toneFromCaseStatus(status: string): SofiaStatusTone {
@@ -128,13 +128,14 @@ export function nextCaseStatus(status: string): SofiaCustomerServiceCaseStatus |
   return CASE_STATUS_ORDER[index + 1] ?? null;
 }
 
+export const CASE_CATEGORY_LABEL: Record<string, string> = {
+  LATE_ORDER: 'Pedido demorado', WRONG_ITEM: 'Producto incorrecto', MISSING_ITEM: 'Producto faltante',
+  COLD_FOOD: 'Comida fría', QUALITY: 'Calidad del producto', PAYMENT_PROBLEM: 'Consulta sobre el pago',
+  DELIVERY_PROBLEM: 'Problema con el domicilio', OTHER: 'Otra consulta',
+};
+
 export function formatCaseCategory(category: string): string {
-  return category
-    .toLowerCase()
-    .split('_')
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
+  return (Object.hasOwn(CASE_CATEGORY_LABEL, category) ? CASE_CATEGORY_LABEL[category] : undefined) ?? 'Otra consulta';
 }
 
 /** Trunca un id de registro de negocio (POS/Domicilios/Caja) solo para referencia visual — nunca se embebe el objeto completo. */

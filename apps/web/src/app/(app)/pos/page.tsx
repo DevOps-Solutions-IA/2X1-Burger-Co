@@ -5,19 +5,27 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { apiFetch } from '@/lib/api';
-import { formatCurrency, matchesSearch } from '@/lib/format';
+import { matchesSearch } from '@/lib/format';
 import {
   buildWhatsAppUrl,
-  printThermalReceipt,
+  buildReceiptIdentity,
   type ThermalReceiptData,
 } from '@/lib/thermal-receipt';
+import { openSaleReceiptPdf } from '@/lib/sale-receipt-preview';
+import { useAuth } from '@/features/auth/auth-provider';
+import { ServeOrderButton } from '@/features/kitchen/ServeOrderButton';
+import { useKitchenTvQueue } from '@/features/kitchen/useKitchenTvQueue';
 import { PosActiveOrdersPanel } from '@/features/pos/PosActiveOrdersPanel';
+import { PosPaidOrderDetails } from '@/features/pos/PosPaidOrderDetails';
 import { PosCartPanel } from '@/features/pos/PosCartPanel';
 import { PosDeliveryPanel } from '@/features/pos/PosDeliveryPanel';
+import { getDeliveryAvailability } from '@/features/pos/delivery-availability';
 import { PosLastReceiptPanel } from '@/features/pos/PosLastReceiptPanel';
+import { PosWhatsappReceiptModal } from '@/features/pos/PosWhatsappReceiptModal';
 import { PosOrderCommitActions } from '@/features/pos/PosOrderCommitActions';
 import { PosOperationalMetrics } from '@/features/pos/PosOperationalMetrics';
 import { PosOrderMetadataPanel } from '@/features/pos/PosOrderMetadataPanel';
@@ -25,18 +33,32 @@ import { PosOrderReadinessBanner } from '@/features/pos/PosOrderReadinessBanner'
 import { PosPageHeader } from '@/features/pos/PosPageHeader';
 import { PosPaymentPanel } from '@/features/pos/PosPaymentPanel';
 import { PosProductBrowser } from '@/features/pos/PosProductBrowser';
+import { firstStockBlocker, stockAvailabilityMessage, toAvailabilityLines, type PosAvailability } from '@/features/pos/pos-availability-rules';
 import { usePosCheckoutOrchestrator } from '@/features/pos/hooks/usePosCheckoutOrchestrator';
 import {
   buildPriceInput,
+  buildCartFromOrder,
   createPaymentRow,
-  distributeTotalAcrossCart,
+  formatPosCurrency as formatCurrency,
+  getPersistedDesiredTotal,
+  getPosFinancialSummary,
+  getPosOrderFinancialIssue,
+  getPosPaymentTotal,
+  getPosProductSubtotal,
+  isPosMoneyAmount,
+  isPosCartSnapshotUnchanged,
   parseCurrencyInput,
+  parseDesiredTotalInput,
   parsePaymentAmount,
   parseReceivedAmount,
   pinnedProductCodes,
+  persistPosOrderDraft,
+  rebasePosCartSnapshots,
   saleChannelLabels,
   sanitizeCurrencyInput,
 } from '@/features/pos/pos.helpers';
+import { deliveryQuoteNeedsRefresh, deliveryQuoteSubtotal, savedDeliveryQuote } from '@/features/pos/delivery-quote-input';
+import { parsePosPendingServiceOrders } from '@/features/pos/pos-pending-service';
 import type {
   ActiveOrder,
   CartItem,
@@ -50,6 +72,7 @@ import type {
   OrderType,
   PaymentMethod,
   PaymentRow,
+  PosOrderSaveState,
   Product,
   SettingRecord,
 } from '@/features/pos/pos.types';
@@ -79,6 +102,7 @@ type OperationalReport = {
 };
 
 export default function PosPage() {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
@@ -87,7 +111,11 @@ export default function PosPage() {
   const tableIdFromUrl = searchParams?.get('tableId') ?? null;
   const orderIdFromUrl = searchParams?.get('orderId') ?? null;
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
+  const [selectedPaidOrderId, setSelectedPaidOrderId] = useState<string | null>(null);
+  const serviceQueue = useKitchenTvQueue();
+  const orderSaveState = useRef<PosOrderSaveState>({ order: null, pendingItems: null, busy: false });
   const [search, setSearch] = useState('');
+  const [orderSearch, setOrderSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([createPaymentRow()]);
@@ -127,7 +155,11 @@ export default function PosPage() {
   const customerLookup = { data: (customerSearch.data ?? [])[0] ?? null, isFetched: customerSearch.isFetched };
   const [orderNotes, setOrderNotes] = useState('');
   const [lastReceipt, setLastReceipt] = useState<ThermalReceiptData | null>(null);
+  const [receiptWhatsappSaleId, setReceiptWhatsappSaleId] = useState<string | null>(null);
+  const [receiptWhatsappPhone, setReceiptWhatsappPhone] = useState('');
   const [manualSaleTotal, setManualSaleTotal] = useState('');
+  const [manualTotalEdited, setManualTotalEdited] = useState(false);
+  const [reloadPending, setReloadPending] = useState(false);
   const [deliveryFee, setDeliveryFee] = useState(0);
   const [deliveryPricingEstimate, setDeliveryPricingEstimate] = useState<DeliveryPricingEstimate | null>(null);
   const deliveryPricingEstimateRef = useRef<DeliveryPricingEstimate | null>(null);
@@ -138,12 +170,49 @@ export default function PosPage() {
   const [deliverySearchQuery, setDeliverySearchQuery] = useState('');
   const [selectedDeliveryLocation, setSelectedDeliveryLocation] = useState<DeliveryResolvedLocation | null>(null);
   const latestDeliveryEstimateKey = useRef('');
+  const latestDeliveryResolveId = useRef(0);
   const lastSubmittedDeliveryEstimateKey = useRef('');
 
   const products = useQuery({
     queryKey: ['products'],
     queryFn: () => apiFetch<Product[]>('/products'),
   });
+  const availabilitySaleChannel = orderType === 'DELIVERY'
+    ? 'DOMICILIO' : orderType === 'TAKEAWAY'
+      ? 'PARA_LLEVAR' : orderType === 'DINE_IN' ? 'MESA' : 'MOSTRADOR';
+  const preparedProductIds = useMemo(
+    () => (products.data ?? []).filter(product => product.isActive && product.kind === 'PREPARED')
+      .map(product => product.id).sort(),
+    [products.data],
+  );
+  const preparedAvailability = useQuery({
+    queryKey: ['pos-prepared-availability', availabilitySaleChannel, preparedProductIds.join('|')],
+    enabled: preparedProductIds.length > 0,
+    queryFn: () => apiFetch<PosAvailability[]>('/catalog/availability/individual', {
+      method: 'POST',
+      body: JSON.stringify({ productIds: preparedProductIds, channel: availabilitySaleChannel }),
+    }),
+    staleTime: 5000,
+    refetchInterval: 10000,
+    retry: false,
+  });
+  const preparedStockByProductId = useMemo(
+    () => Object.fromEntries((preparedAvailability.data ?? []).map(result => [result.productId, result.available])),
+    [preparedAvailability.data],
+  );
+  const currentCartAvailability = useQuery({
+    queryKey: ['pos-cart-availability', availabilitySaleChannel, cart.map(item => [item.productId, item.quantity])],
+    enabled: cart.length > 0,
+    queryFn: () => apiFetch<PosAvailability[]>('/catalog/availability', {
+      method: 'POST',
+      body: JSON.stringify({ items: toAvailabilityLines(cart), channel: availabilitySaleChannel }),
+    }),
+    staleTime: 2500,
+    refetchInterval: 10000,
+    retry: false,
+  });
+  const cartStockBlocker = firstStockBlocker(currentCartAvailability.data ?? []);
+
   const paymentMethods = useQuery({
     queryKey: ['payment-methods'],
     queryFn: () => apiFetch<PaymentMethod[]>('/payment-methods'),
@@ -162,6 +231,15 @@ export default function PosPage() {
     queryFn: () => apiFetch<ActiveOrder[]>('/orders?activeOnly=true'),
     refetchInterval: 4000,
   });
+  const canReadPendingService = Boolean(user?.sub && user.permissions?.includes('orders.read') &&
+    user.roles?.some(role => ['admin', 'cashier', 'supervisor'].includes(role)));
+  const paidOrderContext = useQuery({
+    queryKey: ['orders-active', 'pos-pending-service', user?.sub],
+    enabled: canReadPendingService,
+    queryFn: async ({ signal }) => parsePosPendingServiceOrders(await apiFetch<unknown>('/orders/pos-pending-service', { signal, cache: 'no-store' })),
+    refetchInterval: 4000,
+    retry: false,
+  });
   const orderFromUrl = useQuery({
     queryKey: ['orders', orderIdFromUrl],
     queryFn: () => apiFetch<ActiveOrder>(`/orders/${orderIdFromUrl}`),
@@ -174,6 +252,11 @@ export default function PosPage() {
   const settings = useQuery({
     queryKey: ['settings'],
     queryFn: () => apiFetch<SettingRecord[]>('/settings'),
+  });
+  const thermalPrinter = useQuery({
+    queryKey: ['thermal-printer'],
+    queryFn: () => apiFetch<{ enabled: boolean; paperWidthMm: 58 | 80 }>('/settings/thermal-printer'),
+    staleTime: 15000,
   });
   const deliveryLocationSearch = useQuery({
     queryKey: ['delivery-location-search', deliverySearchQuery],
@@ -200,10 +283,22 @@ export default function PosPage() {
           fallbackText: suggestion.label,
         }),
       }),
-    onSuccess: (location) => {
+    onMutate: () => {
+      latestDeliveryEstimateKey.current = '';
+      lastSubmittedDeliveryEstimateKey.current = '';
+      setDeliveryPricingEstimate(null);
+      setDeliveryCalculationStatus('PENDING');
+      setDeliveryFee(0);
+      return { reference: deliveryReference, requestId: ++latestDeliveryResolveId.current };
+    },
+    onSuccess: (location, _suggestion, context) => {
+      if (context?.reference !== deliveryReference || context.requestId !== latestDeliveryResolveId.current) return;
+      latestDeliveryEstimateKey.current = '';
+      lastSubmittedDeliveryEstimateKey.current = '';
       if (location.latitude == null || location.longitude == null || location.confidence === 'LOW') {
         toast.warning(location.humanMessage ?? 'Selecciona una dirección sugerida o agrega más detalle.');
         setSelectedDeliveryLocation(null);
+        void deliveryLocationSearch.refetch();
         return;
       }
 
@@ -216,7 +311,8 @@ export default function PosPage() {
       setDeliveryDistanceKm(null);
       toast.success('Dirección seleccionada');
     },
-    onError: () => {
+    onError: (_error, _suggestion, context) => {
+      if (context?.reference !== deliveryReference || context.requestId !== latestDeliveryResolveId.current) return;
       setSelectedDeliveryLocation(null);
       toast.warning('No se pudo resolver la dirección. Agrega más detalle.');
     },
@@ -326,7 +422,7 @@ export default function PosPage() {
     [products.data, categoryFilter, search, bestSellerScores],
   );
 
-  const productSaleSubtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const productSaleSubtotal = getPosProductSubtotal(cart);
   const deliveryFeeValue =
     orderType === 'DELIVERY'
       ? Number(deliveryFee || 0) > 0
@@ -335,7 +431,8 @@ export default function PosPage() {
       : 0;
   const deliveryZoneValue = orderType === 'DELIVERY' ? deliveryZoneLabel || 'Pendiente de cálculo' : '';
   const deliveryStatus = deliveryPricingEstimate?.pricingStatus ?? 'PENDING';
-  const deliveryCanCheckout = orderType !== 'DELIVERY' || deliveryPricingEstimate?.canCheckout === true;
+  const deliveryAvailability = getDeliveryAvailability(deliveryPricingEstimate);
+  const deliveryCanCheckout = orderType !== 'DELIVERY' || deliveryAvailability.quoteAvailable;
   const deliveryIsCalculating = deliveryCalculationStatus === 'CALCULATING';
   const deliveryWarnings = deliveryPricingEstimate?.warnings ?? [];
   const CODE_PATTERN =
@@ -377,6 +474,7 @@ export default function PosPage() {
     return cleanMessage || fallback;
   };
   const deliveryPrimaryWarning = (() => {
+    if (deliveryAvailability.kind === 'SETUP_REQUIRED') return deliveryAvailability.actionLabel;
     if (
       deliveryStatus === 'AUTO_PRICED' &&
       deliveryCanCheckout &&
@@ -397,6 +495,7 @@ export default function PosPage() {
     if (deliveryIsCalculating) {
       return {
         label: 'Calculando',
+        message: 'Calculando domicilio desde el sistema.',
         title: 'Calculando domicilio desde backend.',
         description: 'Estamos validando dirección, zona, ruta y reglas del negocio.',
         toneClass: 'border-sky-300 bg-sky-50/80',
@@ -415,7 +514,7 @@ export default function PosPage() {
       };
     }
 
-    if (deliveryStatus === 'LOCAL_FREE') {
+    if (deliveryStatus === 'LOCAL_FREE' && deliveryAvailability.quoteAvailable) {
       return {
         label: 'Gratis',
         message: 'Zona local sin costo.',
@@ -425,7 +524,7 @@ export default function PosPage() {
       };
     }
 
-    if (deliveryStatus === 'AUTO_PRICED' && deliveryPricingEstimate.canCheckout !== false) {
+    if (deliveryStatus === 'AUTO_PRICED' && deliveryAvailability.quoteAvailable) {
       return {
         label: 'Calculada',
         message: 'Tarifa calculada.',
@@ -455,13 +554,13 @@ export default function PosPage() {
       };
     }
 
-    if (deliveryStatus === 'PROVIDER_UNAVAILABLE' || deliveryWarnings.some((warning) => warning.includes('PROVIDER') || warning.includes('UNAVAILABLE'))) {
+    if (deliveryAvailability.kind === 'SETUP_REQUIRED' || deliveryStatus === 'PROVIDER_UNAVAILABLE' || deliveryWarnings.some((warning) => warning.includes('PROVIDER') || warning.includes('UNAVAILABLE'))) {
       return {
-        label: 'No disponible',
-        message: 'No se pudo estimar ahora. Reintenta.',
+        label: deliveryAvailability.label,
+        message: deliveryAvailability.humanMessage,
         toneClass: 'border-red-200 bg-red-50/80',
         badgeClass: 'bg-red-500 text-white',
-        statusLabel: 'NO DISPONIBLE',
+        statusLabel: deliveryAvailability.kind === 'SETUP_REQUIRED' ? 'CONFIGURACION PENDIENTE' : 'NO DISPONIBLE',
       };
     }
 
@@ -474,24 +573,36 @@ export default function PosPage() {
     };
   })();
   const deliveryShouldShowFee =
-    orderType === 'DELIVERY' &&
-    (deliveryStatus === 'LOCAL_FREE' || (deliveryStatus === 'AUTO_PRICED' && deliveryPricingEstimate?.canCheckout !== false));
+    orderType === 'DELIVERY' && deliveryAvailability.quoteAvailable;
   const deliveryFinalFeeLabel = deliveryShouldShowFee
     ? formatCurrency(deliveryStatus === 'LOCAL_FREE' ? 0 : deliveryFeeValue)
     : '—';
-  const deliveryMetricsAllowed = deliveryStatus === 'LOCAL_FREE' || (deliveryStatus === 'AUTO_PRICED' && deliveryCanCheckout);
+  const deliveryMetricsAllowed = deliveryAvailability.quoteAvailable;
   const deliveryDistanceLabel = deliveryMetricsAllowed && deliveryDistanceKm != null ? deliveryDistanceKm.toFixed(1) : '—';
   const deliveryEtaLabel =
     deliveryMetricsAllowed && deliveryPricingEstimate?.durationMinutes != null
       ? String(Math.round(deliveryPricingEstimate.durationMinutes))
       : '—';
   const deliveryZoneDisplay = deliveryMetricsAllowed ? deliveryZoneValue || '—' : 'Revisar';
-  const baseSaleTotal = productSaleSubtotal + deliveryFeeValue;
-  const manualSaleTotalValue = parseCurrencyInput(manualSaleTotal);
-  const hasManualSaleTotal = cart.length > 0 && manualSaleTotalValue > 0;
-  const saleTotal = hasManualSaleTotal ? manualSaleTotalValue : baseSaleTotal;
-  const paymentTotal = payments.reduce((acc, payment) => acc + parsePaymentAmount(payment.amount), 0);
-  const difference = paymentTotal - saleTotal;
+  let desiredTotal: number | null = null;
+  let manualTotalIssue: string | null = null;
+  try {
+    desiredTotal = parseDesiredTotalInput(manualSaleTotal);
+  } catch (error) {
+    manualTotalIssue = error instanceof Error ? error.message : 'Revisa el ajuste global.';
+  }
+  const savedOrderSnapshot = orderSaveState.current.order;
+  const persistedFinancialIssue = savedOrderSnapshot ? getPosOrderFinancialIssue(savedOrderSnapshot) : null;
+  const financialIssue = manualTotalEdited ? null : persistedFinancialIssue;
+  const preserveExplicitAdjustment = savedOrderSnapshot && !manualTotalEdited &&
+    (persistedFinancialIssue || isPosCartSnapshotUnchanged(cart, savedOrderSnapshot));
+  const financialSummary = getPosFinancialSummary(
+    productSaleSubtotal, deliveryFeeValue, desiredTotal,
+    preserveExplicitAdjustment ? savedOrderSnapshot : undefined,
+  );
+  const saleTotal = financialSummary.total;
+  const paymentTotal = getPosPaymentTotal(payments);
+  const difference = Math.round((paymentTotal - saleTotal) * 100) / 100;
   const cashPaymentMethodId = useMemo(() => {
     const methods = paymentMethods.data ?? [];
     return methods.find((method) => method.code === 'cash')?.id ?? methods[0]?.id ?? '';
@@ -539,8 +650,6 @@ export default function PosPage() {
           code: latestProduct.code,
           categoryName: latestProduct.category.name,
           kind: latestProduct.kind,
-          price: item.usesCustomPrice ? item.price : Number(latestProduct.salePrice),
-          priceInput: item.usesCustomPrice ? item.priceInput : buildPriceInput(latestProduct.salePrice),
           stock: Number(latestProduct.currentStock),
         };
       }),
@@ -585,14 +694,14 @@ export default function PosPage() {
 
   const availableTables = useMemo(() => {
     const isCurrentTable = (tableId: string) =>
-      tableId === selectedTableId ||
-      activeOrders.data?.some((order) => order.id === activeOrderId && order.tableId === tableId);
+      activeOrderId && activeOrders.data?.some((order) => order.id === activeOrderId && order.tableId === tableId
+        && order.status !== 'PAID' && order.status !== 'CANCELLED');
 
     return (tables.data ?? [])
       .filter((table) => {
         if (!table.isActive || table.status === 'OUT_OF_SERVICE') return false;
         // Solo mostrar mesas libres o la mesa actual que se está editando
-        return table.status === 'FREE' || table.status === 'RESERVED' || isCurrentTable(table.id);
+        return table.status === 'FREE' || isCurrentTable(table.id);
       })
       .sort((a, b) => {
         // Ordenar numéricamente por label: Mesa 1, Mesa 2, ..., Mesa 10
@@ -600,12 +709,17 @@ export default function PosPage() {
         const nb = parseInt(b.label.replace(/\D/g, ''), 10) || 0;
         return na - nb;
       });
-  }, [tables.data, selectedTableId, activeOrderId, activeOrders.data]);
+  }, [tables.data, activeOrderId, activeOrders.data]);
 
   const orderIssues = [
+    manualTotalIssue,
+    financialIssue,
+    orderSaveState.current.reloadRequired ? 'La comanda cambió. Recárgala antes de guardar o cobrar.' : null,
     !currentCash.data ? 'Abre una sesión de caja antes de trabajar con comandas.' : null,
     !cart.length ? 'Agrega al menos un producto a la comanda.' : null,
     orderType === 'DINE_IN' && !selectedTableId ? 'Selecciona una mesa para la comanda.' : null,
+    orderType === 'DINE_IN' && selectedTableId && !availableTables.some(table => table.id === selectedTableId)
+      ? 'La mesa no esta disponible para esta comanda. Verifica su reserva o asignacion.' : null,
     orderType === 'DELIVERY' && !deliveryReference.trim() ? 'Agrega una referencia para el domicilio.' : null,
     orderType === 'DELIVERY' && !customerPhone.trim() ? 'Agrega el teléfono del cliente para el domicilio.' : null,
     orderType === 'DELIVERY' && deliveryIsCalculating ? 'Espera a que termine el cálculo automático del domicilio.' : null,
@@ -615,7 +729,8 @@ export default function PosPage() {
   ].filter(Boolean) as string[];
 
   const paymentIssues = payments.some((payment) => {
-    if (!payment.paymentMethodId || parsePaymentAmount(payment.amount) <= 0) {
+    const amount = parsePaymentAmount(payment.amount);
+    if (!payment.paymentMethodId || !isPosMoneyAmount(amount) || amount <= 0) {
       return true;
     }
 
@@ -625,7 +740,7 @@ export default function PosPage() {
     }
 
     const receivedAmount = parseReceivedAmount(payment.receivedAmount);
-    return receivedAmount > 0 && receivedAmount < parsePaymentAmount(payment.amount);
+    return !isPosMoneyAmount(receivedAmount) || (receivedAmount > 0 && receivedAmount < amount);
   });
 
   const checkoutIssues = [
@@ -641,85 +756,38 @@ export default function PosPage() {
   }, [router, safePathname]);
 
   const hydrateWorkspaceFromOrder = useCallback((order: ActiveOrder) => {
-    const orderItemsSubtotal = order.items.reduce(
-      (acc, item) => acc + Number(item.unitPrice) * Number(item.quantity),
-      0,
-    );
-    const expectedOrderSubtotal =
-      orderItemsSubtotal + (order.type === 'DELIVERY' ? Number(order.deliveryFee ?? 0) : 0);
-    const storedOrderSubtotal = Number(order.subtotal);
-    const hasPersistedManualTotal = Math.abs(storedOrderSubtotal - expectedOrderSubtotal) >= 1;
-
+    if (orderSaveState.current.busy || orderSaveState.current.pendingItems) return;
+    if (order.status === 'PAID') {
+      setSelectedPaidOrderId(order.id);
+      return;
+    }
+    if (order.status === 'CANCELLED') {
+      toast.warning('La comanda fue cancelada y no se puede editar.');
+      return;
+    }
+    setSelectedPaidOrderId(null);
+    orderSaveState.current = { order, pendingItems: null, busy: false };
+    latestDeliveryResolveId.current += 1;
+    const persistedDesiredTotal = getPersistedDesiredTotal(order);
     setActiveOrderId(order.id);
     setOrderType(order.type);
-    setOrderStatus(
-      order.status === 'PAID' || order.status === 'CANCELLED' ? 'PAYMENT_PENDING' : order.status,
-    );
+    setOrderStatus(order.status);
     setSelectedTableId(order.tableId ?? '');
     setCustomerName(order.customerName ?? '');
     setCustomerPhone(order.customerPhone ?? '');
     setDeliveryReference(order.deliveryReference ?? '');
+    setSelectedDeliveryLocation(null);
     setDeliveryNeighborhood(order.deliveryZoneLabel ?? '');
     setDeliveryFee(Number(order.deliveryFee ?? 0));
-    setDeliveryPricingEstimate(
-      order.deliveryPricingStatus
-        ? {
-            pricingStatus: order.deliveryPricingStatus,
-            suggestedFee: order.deliveryFeeSuggested != null ? Number(order.deliveryFeeSuggested) : null,
-            finalFee: Number(order.deliveryFee ?? 0),
-            canCheckout: order.deliveryPricingStatus === 'LOCAL_FREE' || order.deliveryPricingStatus === 'AUTO_PRICED',
-            requiresAddressCorrection: order.deliveryPricingStatus === 'NEEDS_ADDRESS_CORRECTION',
-            reasonCode: order.deliveryPricingStatus,
-            humanMessage:
-              order.deliveryPricingStatus === 'LOCAL_FREE'
-                ? 'Domicilio gratis - Condados / Alborada.'
-                : order.deliveryPricingStatus === 'AUTO_PRICED'
-                  ? 'Tarifa de domicilio calculada automáticamente.'
-                  : 'Corrige la dirección para calcular el domicilio.',
-            requiresManualQuote: Boolean(order.deliveryRequiresManualQuote),
-            confidence: (order.deliveryPricingConfidence as DeliveryPricingEstimate['confidence']) ?? 'LOW',
-            zoneType: '',
-            zoneLabel: order.deliveryZoneLabel,
-            distanceKm: order.deliveryDistanceKm != null ? Number(order.deliveryDistanceKm) : null,
-            durationMinutes: null,
-            weather: { rainIntensity: 'UNKNOWN', surcharge: 0, unavailable: false },
-            schedule: { mode: 'NORMAL', surcharge: 0 },
-            subtotalBenefit: 0,
-            manualEdited: Boolean(order.deliveryFeeEdited),
-            manualEditReason: order.deliveryFeeEditReason ?? null,
-            breakdown: order.deliveryPricingBreakdown ?? [],
-            warnings: [],
-            calculationVersion: order.deliveryCalculationVersion ?? '',
-          }
-        : null,
-    );
+    setDeliveryPricingEstimate(savedDeliveryQuote(order));
     setDeliveryCalculationStatus(order.deliveryPricingStatus ? 'READY' : 'PENDING');
     setDeliveryZoneLabel(order.deliveryZoneLabel ?? '');
     setDeliveryDistanceKm(order.deliveryDistanceKm != null ? Number(order.deliveryDistanceKm) : null);
     setOrderNotes(order.notes ?? '');
-    setManualSaleTotal('');
-    setCart(
-      order.items.map((item) => {
-        const currentProduct = (products.data ?? []).find((product) => product.id === item.productId);
-
-        return {
-          productId: item.productId,
-          name: item.product.name,
-          code: item.product.code,
-          categoryName: item.product.category.name,
-          kind: item.product.kind,
-          price: Number(item.unitPrice),
-          priceInput: buildPriceInput(item.unitPrice),
-          stock: Number(item.product.currentStock),
-          quantity: Number(item.quantity),
-          usesCustomPrice: currentProduct
-            ? Number(item.unitPrice) !== Number(currentProduct.salePrice)
-            : false,
-        };
-      }),
-    );
+    setManualTotalEdited(false);
+    setCart(buildCartFromOrder(order, products.data ?? []));
     setPayments([createPaymentRow(order.type === 'DELIVERY' ? nequiPaymentMethodId || cashPaymentMethodId : cashPaymentMethodId, buildPriceInput(order.subtotal))]);
-    setManualSaleTotal(hasPersistedManualTotal ? buildPriceInput(order.subtotal) : '');
+    setManualSaleTotal(persistedDesiredTotal === null ? '' : buildPriceInput(persistedDesiredTotal));
   }, [cashPaymentMethodId, nequiPaymentMethodId, products.data]);
 
   useEffect(() => {
@@ -729,12 +797,14 @@ export default function PosPage() {
 
     const existingOrder = activeOrders.data.find((order) => order.tableId === tableIdFromUrl);
     if (existingOrder) {
-      hydrateWorkspaceFromOrder(existingOrder);
+      if (orderSaveState.current.order?.id !== existingOrder.id) hydrateWorkspaceFromOrder(existingOrder);
       return;
     }
 
     const selectedTable = tables.data.find((table) => table.id === tableIdFromUrl);
     if (selectedTable) {
+      if (orderSaveState.current.busy || orderSaveState.current.pendingItems) return;
+      orderSaveState.current = { order: null, pendingItems: null, busy: false };
       setActiveOrderId(null);
       setOrderType('DINE_IN');
       setOrderStatus('OPEN');
@@ -750,6 +820,7 @@ export default function PosPage() {
       setDeliveryDistanceKm(null);
       setOrderNotes('');
       setManualSaleTotal('');
+      setManualTotalEdited(false);
       setCart([]);
       setPayments([createPaymentRow(preferredPaymentMethodId, buildPriceInput(0))]);
     }
@@ -869,6 +940,8 @@ export default function PosPage() {
   };
 
   const resetWorkspace = () => {
+    latestDeliveryResolveId.current += 1;
+    orderSaveState.current = { order: null, pendingItems: null, busy: false };
     setActiveOrderId(null);
     setCart([]);
     setPayments([createPaymentRow(cashPaymentMethodId, buildPriceInput(0))]);
@@ -886,11 +959,14 @@ export default function PosPage() {
     setOrderStatus('OPEN');
     setOrderNotes('');
     setManualSaleTotal('');
+    setManualTotalEdited(false);
   };
 
   const invalidateOperationalQueries = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['products'] }),
+      queryClient.invalidateQueries({ queryKey: ['pos-prepared-availability'] }),
+      queryClient.invalidateQueries({ queryKey: ['pos-cart-availability'] }),
       queryClient.invalidateQueries({ queryKey: ['tables'] }),
       queryClient.invalidateQueries({ queryKey: ['orders-active'] }),
       queryClient.invalidateQueries({ queryKey: ['cash-current'] }),
@@ -907,6 +983,7 @@ export default function PosPage() {
   };
 
   const createReceiptData = (sale: CompletedSale): ThermalReceiptData => ({
+    ...buildReceiptIdentity(sale, user ? { id: user.sub, fullName: user.fullName } : null),
     saleId: sale.id,
     businessName: receiptSettings.businessName,
     address: receiptSettings.address,
@@ -932,7 +1009,9 @@ export default function PosPage() {
       changeAmount: payment.changeAmount != null ? Number(payment.changeAmount) : null,
     })),
     subtotal: Number(sale.subtotal),
+    manualCharge: Number(sale.manualCharge ?? 0),
     discount: Number(sale.discount ?? 0),
+    deliveryFee: Number(sale.deliveryFee ?? 0),
     total: Number(sale.total),
   });
 
@@ -981,24 +1060,31 @@ export default function PosPage() {
       setDeliveryDistanceKm(result.distanceKm);
       setDeliveryCalculationStatus('READY');
 
+      const availability = getDeliveryAvailability(result);
+      if (!availability.quoteAvailable || typeof result.finalFee !== 'number' || !Number.isFinite(result.finalFee) || result.finalFee < 0) {
+        setDeliveryFee(0);
+        toast.warning(availability.humanMessage);
+        return;
+      }
+
       if (result.pricingStatus === 'LOCAL_FREE') {
         setDeliveryFee(0);
         toast.success('Domicilio gratis');
         return;
       }
 
-      if (result.canCheckout === false) {
-        setDeliveryFee(0);
-        const shortMsg = cleanDeliveryMessage(result.humanMessage ?? result.reasonCode, 'No se pudo ubicar la dirección. Agrega más detalle.', 80);
-        toast.warning(shortMsg);
-        return;
-      }
-
-      setDeliveryFee(result.finalFee ?? result.suggestedFee ?? 0);
+      setDeliveryFee(result.finalFee);
       toast.success('Domicilio estimado');
     },
-    onError: () => {
+    onError: (_error, payload) => {
+      if (payload.requestKey !== latestDeliveryEstimateKey.current) return;
       setDeliveryCalculationStatus('ERROR');
+      setDeliveryPricingEstimate(null);
+      setDeliveryFee(0);
+      if (selectedDeliveryLocation?.provider === 'openrouteservice') {
+        setSelectedDeliveryLocation(null);
+        void deliveryLocationSearch.refetch();
+      }
       toast.error('No se pudo estimar. Reintenta.');
     },
   });
@@ -1006,8 +1092,9 @@ export default function PosPage() {
   const buildDeliveryEstimatePayload = useCallback(() => {
     const addressText = deliveryReference.trim();
     const neighborhood = deliveryNeighborhood.trim();
+    const quoteSubtotal = deliveryQuoteSubtotal(productSaleSubtotal, orderSaveState.current.order);
     const requestKey = JSON.stringify({
-      orderSubtotal: productSaleSubtotal,
+      orderSubtotal: quoteSubtotal,
       addressText,
       neighborhood,
       reference: addressText,
@@ -1019,7 +1106,7 @@ export default function PosPage() {
 
     return {
       requestKey,
-      orderSubtotal: productSaleSubtotal,
+      orderSubtotal: quoteSubtotal,
       addressText,
       neighborhood,
       reference: addressText,
@@ -1036,6 +1123,20 @@ export default function PosPage() {
       return;
     }
 
+    const savedOrder = orderSaveState.current.order;
+    if (savedOrder?.type === 'DELIVERY' && savedOrder.deliveryReference === deliveryReference && !selectedDeliveryLocation &&
+      ['LOCAL_FREE', 'AUTO_PRICED'].includes(savedOrder.deliveryPricingStatus ?? '')) {
+      latestDeliveryEstimateKey.current = '';
+      lastSubmittedDeliveryEstimateKey.current = '';
+      setDeliveryPricingEstimate(savedDeliveryQuote(savedOrder));
+      setDeliveryFee(Number(savedOrder.deliveryFee ?? 0));
+      setDeliveryZoneLabel(savedOrder.deliveryZoneLabel ?? '');
+      setDeliveryDistanceKm(savedOrder.deliveryDistanceKm != null ? Number(savedOrder.deliveryDistanceKm) : null);
+      setDeliveryCalculationStatus('READY');
+      if (force) toast.info('Esta comanda conserva la tarifa de domicilio guardada.');
+      return;
+    }
+
     const payload = buildDeliveryEstimatePayload();
     latestDeliveryEstimateKey.current = payload.requestKey;
     if (!force && lastSubmittedDeliveryEstimateKey.current === payload.requestKey) {
@@ -1045,10 +1146,11 @@ export default function PosPage() {
 
     lastSubmittedDeliveryEstimateKey.current = payload.requestKey;
     estimateDeliveryPricingMutate(payload);
-  }, [buildDeliveryEstimatePayload, deliveryReference, estimateDeliveryPricingMutate, orderType]);
+  }, [buildDeliveryEstimatePayload, deliveryReference, estimateDeliveryPricingMutate, orderType, selectedDeliveryLocation]);
 
   useEffect(() => {
     if (orderType !== 'DELIVERY') {
+      latestDeliveryResolveId.current += 1;
       latestDeliveryEstimateKey.current = '';
       lastSubmittedDeliveryEstimateKey.current = '';
       setDeliveryPricingEstimate(null);
@@ -1072,32 +1174,57 @@ export default function PosPage() {
       return;
     }
 
+    const savedOrder = orderSaveState.current.order;
+    if (savedOrder?.type === 'DELIVERY' && savedOrder.deliveryReference === deliveryReference && !selectedDeliveryLocation) {
+      if (['LOCAL_FREE', 'AUTO_PRICED'].includes(savedOrder.deliveryPricingStatus ?? '')) requestDeliveryEstimate(false);
+      return;
+    }
+
     setDeliveryCalculationStatus('CALCULATING');
     const timeout = window.setTimeout(() => requestDeliveryEstimate(false), 950);
     return () => window.clearTimeout(timeout);
-  }, [deliveryReference, orderType, requestDeliveryEstimate]);
+  }, [deliveryReference, orderType, requestDeliveryEstimate, selectedDeliveryLocation]);
 
-  const saveOrder = useMutation({
-    mutationFn: async () => {
-      if (orderType === 'DELIVERY' && !deliveryCanCheckout) {
-        throw new Error('Calcula un domicilio válido antes de guardar.');
-      }
-
-      const orderPayload = {
+  const persistOrder = async () => {
+    if (manualTotalIssue) throw new Error(manualTotalIssue);
+    if (financialIssue) throw new Error(financialIssue);
+    if (orderType === 'DELIVERY' && !deliveryCanCheckout) {
+      throw new Error('Calcula un domicilio válido antes de guardar.');
+    }
+    return persistPosOrderDraft({
+      state: orderSaveState.current,
+      cart,
+      desiredTotal: desiredTotal !== null || manualTotalEdited ? desiredTotal : undefined,
+      metadata: {
         type: orderType,
-        tableId: orderType === 'DINE_IN' ? selectedTableId : undefined,
-        customerName: customerName || undefined,
-        customerPhone: customerPhone || undefined,
-        deliveryReference: orderType === 'DELIVERY' ? deliveryReference || undefined : undefined,
+        status: orderStatus,
+        tableId: orderType === 'DINE_IN' ? selectedTableId : '',
+        customerName: customerName || '',
+        customerPhone: customerPhone || '',
+        deliveryReference: orderType === 'DELIVERY' ? deliveryReference || '' : '',
         deliveryLatitude: orderType === 'DELIVERY' ? selectedDeliveryLocation?.latitude ?? undefined : undefined,
         deliveryLongitude: orderType === 'DELIVERY' ? selectedDeliveryLocation?.longitude ?? undefined : undefined,
         deliveryLocationProvider: orderType === 'DELIVERY' ? selectedDeliveryLocation?.provider ?? undefined : undefined,
         deliveryLocationPlaceId: orderType === 'DELIVERY' ? selectedDeliveryLocation?.placeId ?? undefined : undefined,
         deliveryLocationFormattedAddress: orderType === 'DELIVERY' ? selectedDeliveryLocation?.formattedAddress ?? undefined : undefined,
         deliveryLocationConfidence: orderType === 'DELIVERY' ? selectedDeliveryLocation?.confidence ?? undefined : undefined,
-        notes: orderNotes || undefined,
-        items: distributeTotalAcrossCart(cart, Math.max(saleTotal - deliveryFeeValue, 0)),
-      };
+        expectedDeliveryFee: orderType === 'DELIVERY' ? deliveryFee : undefined,
+        notes: orderNotes || '',
+      },
+      request: apiFetch,
+      onPersisted: (order) => {
+        setActiveOrderId(order.id);
+        setCart((current) => rebasePosCartSnapshots(current, order));
+      },
+    });
+  };
+
+  const saveOrder = useMutation({
+    retry: false,
+    mutationFn: async () => {
+      if (orderType === 'DELIVERY' && !deliveryCanCheckout) {
+        throw new Error('Calcula un domicilio válido antes de guardar.');
+      }
 
       // Guardar cliente con find-or-create (anti-duplicados)
       if (orderType === 'DELIVERY' && customerPhone && customerPhone.length >= 10) {
@@ -1111,40 +1238,7 @@ export default function PosPage() {
         }).catch(() => { /* no bloquear si falla */ });
       }
 
-      if (activeOrderId) {
-        await apiFetch(`/orders/${activeOrderId}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            type: orderType,
-            status: orderStatus,
-            tableId: orderType === 'DINE_IN' ? selectedTableId : '',
-            customerName: customerName || '',
-            customerPhone: customerPhone || '',
-            deliveryReference: orderType === 'DELIVERY' ? deliveryReference || '' : '',
-            deliveryLatitude: orderType === 'DELIVERY' ? selectedDeliveryLocation?.latitude ?? undefined : undefined,
-            deliveryLongitude: orderType === 'DELIVERY' ? selectedDeliveryLocation?.longitude ?? undefined : undefined,
-            deliveryLocationProvider: orderType === 'DELIVERY' ? selectedDeliveryLocation?.provider ?? undefined : undefined,
-            deliveryLocationPlaceId: orderType === 'DELIVERY' ? selectedDeliveryLocation?.placeId ?? undefined : undefined,
-            deliveryLocationFormattedAddress: orderType === 'DELIVERY' ? selectedDeliveryLocation?.formattedAddress ?? undefined : undefined,
-            deliveryLocationConfidence: orderType === 'DELIVERY' ? selectedDeliveryLocation?.confidence ?? undefined : undefined,
-            notes: orderNotes || '',
-          }),
-        });
-
-        const order = await apiFetch<ActiveOrder>(`/orders/${activeOrderId}/items`, {
-          method: 'PUT',
-          body: JSON.stringify({
-            items: orderPayload.items,
-          }),
-        });
-        return order;
-      }
-
-      const order = await apiFetch<ActiveOrder>('/orders', {
-        method: 'POST',
-        body: JSON.stringify(orderPayload),
-      });
-      return order;
+      return persistOrder();
     },
     onSuccess: async () => {
       toast.success(activeOrderId ? 'Pedido guardado' : 'Pedido abierto — listo para el siguiente');
@@ -1153,8 +1247,17 @@ export default function PosPage() {
       clearWorkspaceContext();
       await invalidateOperationalQueries();
     },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'No pudimos guardar la comanda. Intenta de nuevo.'),
+    onError: (error) => {
+      if (orderType === 'DELIVERY' && deliveryQuoteNeedsRefresh(error)) {
+        setDeliveryPricingEstimate(null);
+        setDeliveryCalculationStatus('PENDING');
+        if (selectedDeliveryLocation?.provider === 'openrouteservice') {
+          setSelectedDeliveryLocation(null);
+          void deliveryLocationSearch.refetch();
+        }
+      }
+      toast.error(error instanceof Error ? error.message : 'No pudimos guardar la comanda. Intenta de nuevo.');
+    },
   });
 
   const cancelOrder = useMutation({
@@ -1178,16 +1281,8 @@ export default function PosPage() {
   const checkoutOrder = usePosCheckoutOrchestrator({
     activeOrderId,
     orderType,
-    orderStatus,
     deliveryCanCheckout,
-    cart,
-    saleTotal,
-    deliveryFeeValue,
-    baseSaleTotal,
-    selectedTableId,
-    customerName,
-    customerPhone,
-    deliveryReference,
+    persistOrder,
     orderNotes,
     payments,
     paymentMethodMap,
@@ -1198,12 +1293,35 @@ export default function PosPage() {
     invalidateOperationalQueries,
   });
 
+  const workspacePending = saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending || reloadPending;
+  // Only the matching checkout sale owns this recipient, never the editable draft or business profile.
+  const canonicalReceiptPhone = lastReceipt && checkoutOrder.data?.sale?.id === lastReceipt.saleId &&
+    typeof checkoutOrder.data.sale.customerPhone === 'string'
+    ? checkoutOrder.data.sale.customerPhone.trim() || null : null;
+
+  const storedServiceOrder = orderSaveState.current.order;
+  const serviceDraftDirty = Boolean(storedServiceOrder && (
+    !isPosCartSnapshotUnchanged(cart, storedServiceOrder) ||
+    orderType !== storedServiceOrder.type ||
+    (selectedTableId || '') !== (storedServiceOrder.tableId || '') ||
+    orderNotes !== (storedServiceOrder.notes || '') ||
+    customerName !== (storedServiceOrder.customerName || '') ||
+    customerPhone !== (storedServiceOrder.customerPhone || '') ||
+    deliveryReference !== (storedServiceOrder.deliveryReference || '') ||
+    saleTotal !== Number(storedServiceOrder.subtotal) || Boolean(manualTotalIssue) ||
+    Boolean(selectedDeliveryLocation)
+  ));
+  const canServeStoredOrder = storedServiceOrder && !storedServiceOrder.servedAt &&
+    storedServiceOrder.status !== 'SERVED' && storedServiceOrder.status !== 'CANCELLED';
+
   return (
-    <div className="space-y-6 p-6 lg:p-8" data-testid="pos-page">
+    <fieldset disabled={workspacePending} aria-busy={workspacePending} className="min-w-0 space-y-6 border-0 p-6 lg:p-8" data-testid="pos-page">
       <PosPageHeader
         hasActiveOrder={Boolean(activeOrderId)}
         hasDraft={Boolean(cart.length)}
         onNewOrder={() => {
+          if (saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending) return;
+          setSelectedPaidOrderId(null);
           resetWorkspace();
           clearWorkspaceContext();
         }}
@@ -1227,6 +1345,7 @@ export default function PosPage() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.08fr)_minmax(380px,0.92fr)]">
         <div className="space-y-6">
+          <fieldset disabled={Boolean(selectedPaidOrderId)} className="min-w-0 border-0 p-0">
           <PosProductBrowser
             search={search}
             categoryFilter={categoryFilter}
@@ -1236,17 +1355,53 @@ export default function PosPage() {
             onSearchChange={setSearch}
             onCategoryFilterChange={setCategoryFilter}
             onAddToCart={addToCart}
+            availabilityByProductId={preparedStockByProductId}
           />
+          </fieldset>
 
           <PosActiveOrdersPanel
+            search={orderSearch}
+            onSearchChange={setOrderSearch}
             orders={activeOrders.data}
             isLoading={activeOrders.isLoading}
-            activeOrderId={activeOrderId}
-            onSelectOrder={hydrateWorkspaceFromOrder}
+            activeOrderId={selectedPaidOrderId ?? activeOrderId}
+            pendingServiceOrders={serviceQueue.data}
+            pendingOrderDetails={canReadPendingService && !paidOrderContext.isError ? paidOrderContext.data : undefined}
+            serviceQueueUnavailable={serviceQueue.isError || serviceQueue.isStaleData || paidOrderContext.isError}
+            onSelectPaidOrder={(orderId) => {
+              if (workspacePending) return;
+              setSelectedPaidOrderId(orderId);
+            }}
+            onSelectOrder={async (order) => {
+              if (saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending) return;
+              // Viewing a paid ticket never owns or replaces the editable draft.
+              if (selectedPaidOrderId && !orderSaveState.current.reloadRequired) {
+                if (orderSaveState.current.order?.id === order.id) {
+                  setSelectedPaidOrderId(null);
+                  return;
+                }
+                if ((serviceDraftDirty || (!activeOrderId && cart.length > 0)) &&
+                  !window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos para abrir otra comanda?')) return;
+              }
+              if (orderSaveState.current.reloadRequired) {
+                setReloadPending(true);
+                try {
+                  const refreshed = await apiFetch<ActiveOrder>(`/orders/${order.id}`);
+                  hydrateWorkspaceFromOrder(refreshed);
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : 'No pudimos recargar la comanda.');
+                } finally {
+                  setReloadPending(false);
+                }
+                return;
+              }
+              hydrateWorkspaceFromOrder(order);
+            }}
           />
         </div>
 
-          <Card className="flex min-w-0 flex-col xl:sticky xl:top-24 xl:self-start">
+          {selectedPaidOrderId ? <PosPaidOrderDetails key={selectedPaidOrderId} orderId={selectedPaidOrderId}
+            onClose={() => setSelectedPaidOrderId(null)} /> : <Card className="flex min-w-0 flex-col xl:sticky xl:top-24 xl:self-start">
           <div className="flex items-center justify-between gap-4">
             <div>
                 <h2 className="text-lg font-semibold lg:text-[1.12rem]">
@@ -1256,17 +1411,37 @@ export default function PosPage() {
             <Badge tone={activeOrderId ? 'info' : 'success'}>{activeOrderId ? 'Pedido en curso' : 'Borrador'}</Badge>
           </div>
 
+          {cartStockBlocker ? (
+            <StatusBanner
+              tone="warning"
+              title="El carrito supera el inventario disponible"
+              description={stockAvailabilityMessage(cartStockBlocker)}
+            />
+          ) : null}
+          {currentCartAvailability.isError && cart.length > 0 ? (
+            <StatusBanner
+              tone="warning"
+              title="No se pudo verificar el inventario"
+              description="El sistema comprobará nuevamente las existencias antes de cobrar."
+            />
+          ) : null}
           <PosCartPanel
             cart={cart}
-            baseSaleTotal={baseSaleTotal}
+            financialSummary={financialSummary}
             paymentTotal={paymentTotal}
             difference={difference}
             orderType={orderType}
             deliveryFeeValue={deliveryFeeValue}
             deliveryZoneValue={deliveryZoneValue}
             manualSaleTotal={manualSaleTotal}
-            onManualSaleTotalChange={setManualSaleTotal}
-            onResetManualSaleTotal={() => setManualSaleTotal('')}
+            onManualSaleTotalChange={(value) => {
+              setManualSaleTotal(value);
+              setManualTotalEdited(true);
+            }}
+            onResetManualSaleTotal={() => {
+              setManualSaleTotal('');
+              setManualTotalEdited(true);
+            }}
             onUpdateQuantity={updateQuantity}
             onUpdateItemPrice={updateItemPrice}
             onNormalizeItemPriceInput={normalizeItemPriceInput}
@@ -1274,19 +1449,34 @@ export default function PosPage() {
 
           <PosLastReceiptPanel
             receipt={lastReceipt}
+            printingEnabled={thermalPrinter.data?.enabled === true && !thermalPrinter.isError}
+            printingIssue={thermalPrinter.isError ? 'No pudimos consultar la configuracion de impresion.'
+              : thermalPrinter.isLoading ? 'Consultando configuracion de impresion...' : undefined}
+            onRetryPrinting={thermalPrinter.isError ? () => { void thermalPrinter.refetch(); } : undefined}
             onPrint={async (receipt) => {
               try {
-                await printThermalReceipt(receipt);
+                await openSaleReceiptPdf(receipt.saleId);
               } catch (error) {
                 toast.error(error instanceof Error ? error.message : 'No fue posible abrir la impresión del ticket.');
               }
             }}
             onClose={() => setLastReceipt(null)}
           />
+          {lastReceipt ? <div className="mt-2">
+            <Button type="button" size="sm" variant="secondary" data-testid="pos-whatsapp-receipt-open"
+              disabled={!canonicalReceiptPhone}
+              onClick={() => {
+                if (!lastReceipt || !canonicalReceiptPhone) return;
+                setReceiptWhatsappPhone(canonicalReceiptPhone);
+                setReceiptWhatsappSaleId(lastReceipt.saleId);
+              }}>Solicitar comprobante por WhatsApp</Button>
+            {!canonicalReceiptPhone ? <p role="status" className="mt-2 text-xs text-stone-600">No hay teléfono canónico en la venta actual. La solicitud de WhatsApp está bloqueada; no se usará el teléfono del borrador ni del negocio.</p> : null}
+          </div> : null}
 
           <PosOrderMetadataPanel
             orderType={orderType}
             orderStatus={orderStatus}
+            isServed={Boolean(storedServiceOrder?.servedAt) || storedServiceOrder?.status === 'SERVED'}
             selectedTableId={selectedTableId}
             availableTables={availableTables}
             orderNotes={orderNotes}
@@ -1315,6 +1505,9 @@ export default function PosPage() {
                 selectedDeliveryLocation={selectedDeliveryLocation}
                 deliveryLocationSuggestions={deliveryLocationSearch.data?.suggestions ?? []}
                 deliveryLocationSearchIsFetching={deliveryLocationSearch.isFetching}
+                deliveryLocationSearchUnavailable={deliveryLocationSearch.isError || Boolean(deliveryLocationSearch.data?.warnings?.some((warning) =>
+                  ['EXTERNAL_PROVIDERS_DISABLED', 'GEOCODING_UNAVAILABLE', 'CACHE_UNAVAILABLE', 'PROVIDER_API_KEY_MISSING', 'PROVIDER_RATE_LIMITED'].includes(warning)
+                ))}
                 resolveDeliveryLocationPending={resolveDeliveryLocation.isPending}
                 customerName={customerName}
                 customerPhone={customerPhone}
@@ -1330,6 +1523,9 @@ export default function PosPage() {
                   if (customerPhone.length >= 10) setCustomerLookupEnabled(true);
                 }}
                 onDeliveryReferenceChange={(value) => {
+                  latestDeliveryResolveId.current += 1;
+                  latestDeliveryEstimateKey.current = '';
+                  lastSubmittedDeliveryEstimateKey.current = '';
                   setDeliveryReference(value);
                   setSelectedDeliveryLocation(null);
                   setDeliveryPricingEstimate(null);
@@ -1339,6 +1535,9 @@ export default function PosPage() {
                   setDeliveryDistanceKm(null);
                 }}
                 onDeliveryNeighborhoodChange={(value) => {
+                  latestDeliveryResolveId.current += 1;
+                  latestDeliveryEstimateKey.current = '';
+                  lastSubmittedDeliveryEstimateKey.current = '';
                   setDeliveryNeighborhood(value);
                   setSelectedDeliveryLocation(null);
                   setDeliveryPricingEstimate(null);
@@ -1390,22 +1589,48 @@ export default function PosPage() {
           />
 
           <PosOrderCommitActions
+            serveAction={canServeStoredOrder && storedServiceOrder ? (
+              <ServeOrderButton key={storedServiceOrder.id} orderId={storedServiceOrder.id}
+                expectedRevision={storedServiceOrder.revision}
+                disabled={serviceDraftDirty || saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending ||
+                  Boolean(orderSaveState.current.reloadRequired) || orderSaveState.current.busy}
+                className="w-full font-bold"
+                onServed={async () => {
+                  const refreshed = await apiFetch<ActiveOrder>(`/orders/${storedServiceOrder.id}`);
+                  hydrateWorkspaceFromOrder(refreshed);
+                  await invalidateOperationalQueries();
+                }} />
+            ) : undefined}
             hasCartItems={Boolean(cart.length)}
             hasActiveOrder={Boolean(activeOrderId)}
             orderIssues={orderIssues}
             checkoutIssues={checkoutIssues}
-            savePending={saveOrder.isPending}
-            cancelPending={cancelOrder.isPending}
-            checkoutPending={checkoutOrder.isPending}
-            orderTotal={baseSaleTotal}
-            onResetWorkspace={() => resetWorkspace()}
+            savePending={saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending}
+            cancelPending={cancelOrder.isPending || saveOrder.isPending || checkoutOrder.isPending}
+            checkoutPending={checkoutOrder.isPending || saveOrder.isPending || cancelOrder.isPending}
+            orderTotal={saleTotal}
+            onResetWorkspace={() => {
+              if (saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending) return;
+              resetWorkspace();
+            }}
             onSaveOrder={() => saveOrder.mutate()}
             onCancelOrder={() => cancelOrder.mutate()}
             onCheckoutOrder={() => checkoutOrder.mutate()}
           />
-        </Card>
+          {canServeStoredOrder && serviceDraftDirty ? (
+            <p role="status" className="mt-2 text-sm text-stone-600">Guarda los cambios antes de marcar SERVIDA.</p>
+          ) : null}
+        </Card>}
       </div>
 
-    </div>
+      {lastReceipt && receiptWhatsappSaleId === lastReceipt.saleId ? <PosWhatsappReceiptModal
+        key={lastReceipt.saleId}
+        lastReceipt={lastReceipt}
+        receiptWhatsappPhone={receiptWhatsappPhone}
+        canonicalCustomerPhone={canonicalReceiptPhone}
+        onReceiptWhatsappPhoneChange={setReceiptWhatsappPhone}
+        onClose={() => { setReceiptWhatsappSaleId(null); setReceiptWhatsappPhone(''); }}
+      /> : null}
+    </fieldset>
   );
 }

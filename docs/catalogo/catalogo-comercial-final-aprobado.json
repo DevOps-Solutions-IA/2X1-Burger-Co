@@ -1,0 +1,1225 @@
+{
+  "version": 1,
+  "currency": "COP",
+  "authority": {
+    "filename": "catalogo_productos_final(1).pdf",
+    "sha256": "5c38c214a770607785fd946c5def8ae3fe14af91474449867ad8090d48ba6de2",
+    "pages": 7,
+    "note": "Documento comercial definitivo aprobado por el propietario, no derivado de datos ficticios de desarrollo."
+  },
+  "policy": {
+    "neverSeedProductionAutomatically": true,
+    "skuMappingRequired": true,
+    "preserveExistingIngredients": true,
+    "sharedStocksAreNotNewUnits": true,
+    "unassignedIsNotZero": true,
+    "neverImportDevelopmentSalesOrStock": true,
+    "excludedAreNotSellable": true
+  },
+  "products": [
+    {
+      "status": "active",
+      "category": "Hamburguesas",
+      "name": "Hamburguesa Sencilla",
+      "priceCop": 15000,
+      "stock": {
+        "state": "not_recorded",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Hamburguesas",
+      "name": "Hamburguesa Doble",
+      "priceCop": 23000,
+      "stock": {
+        "state": "not_recorded",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Hamburguesas",
+      "name": "Hamburguesa 2x1",
+      "priceCop": 25000,
+      "stock": {
+        "state": "not_recorded",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Combos",
+      "name": "Combo No. 1",
+      "priceCop": 24000,
+      "stock": {
+        "state": "not_recorded",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Combos",
+      "name": "Combo Hamburguesa Doble + Bebida",
+      "priceCop": 29000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 95
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Combos",
+      "name": "Combo Triple Todo",
+      "priceCop": 47000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Combos",
+      "name": "Combo Maxy Family",
+      "priceCop": 85000,
+      "stock": {
+        "state": "not_recorded",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Adiciones",
+      "name": "Adición de Queso",
+      "priceCop": 2000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 489
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Adiciones",
+      "name": "Adición de Tocineta",
+      "priceCop": 3000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 487
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Adiciones",
+      "name": "Adición de Carne",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 356
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Acompañamientos",
+      "name": "Porción de Papas a la Francesa",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 86
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Coca-Cola",
+      "name": "Coca-Cola Original – 400 ml",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 31
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Coca-Cola",
+      "name": "Coca-Cola Zero – 400 ml",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 18
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Coca-Cola",
+      "name": "Coca-Cola Original – 1 L",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 8
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Coca-Cola",
+      "name": "Coca-Cola Original – 1,5 L",
+      "priceCop": 12000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Coca-Cola",
+      "name": "Coca-Cola Original – 3 L",
+      "priceCop": 18000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Sprite",
+      "name": "Sprite Original – 400 ml",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 15
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Sprite",
+      "name": "Sprite Original – 1,5 L",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 12
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Quatro",
+      "name": "Quatro – 400 ml",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 21
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Quatro",
+      "name": "Quatro – 1,5 L",
+      "priceCop": 10000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 3
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 400 ml",
+      "name": "Colombiana – 400 ml",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 400 ml",
+      "name": "Manzana Postobón – 400 ml",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 12
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 400 ml",
+      "name": "Uva Postobón – 400 ml",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 400 ml",
+      "name": "Premio – 400 ml",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 6
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 1,5 L",
+      "name": "Colombiana – 1,5 L",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 1,5 L",
+      "name": "Manzana Postobón – 1,5 L",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 1,5 L",
+      "name": "Naranja Postobón – 1,5 L",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 1,5 L",
+      "name": "Tamarindo Postobón – 1,5 L",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 1,5 L",
+      "name": "Uva Postobón – 1,5 L",
+      "priceCop": 8000,
+      "stock": {
+        "state": "unassigned",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 1,5 L",
+      "name": "Kola Postobón – 1,5 L",
+      "priceCop": 8000,
+      "stock": {
+        "state": "unassigned",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 1,5 L",
+      "name": "Piña Postobón – 1,5 L",
+      "priceCop": 8000,
+      "stock": {
+        "state": "unassigned",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Postobón – 1,5 L",
+      "name": "Premio – 1,5 L",
+      "priceCop": 10000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 4
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Otras gaseosas y refrescos",
+      "name": "Refresco de Maracuyá – 400 ml",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 4
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Otras gaseosas y refrescos",
+      "name": "Bretaña",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 42
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Otras gaseosas y refrescos",
+      "name": "Canada Dry",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 22
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Otras gaseosas y refrescos",
+      "name": "Pepsi – 1,5 L",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 23
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Aguas y aguas saborizadas",
+      "name": "Agua Blu",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 7
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Aguas y aguas saborizadas",
+      "name": "Agua Saborizada de Limón",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 7
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Aguas y aguas saborizadas",
+      "name": "Agua Saborizada de Manzana",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 12
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Sodas saborizadas",
+      "name": "Soda Saborizada de Granada",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Sodas saborizadas",
+      "name": "Soda Saborizada de Kiwi",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Sodas saborizadas",
+      "name": "Soda Saborizada de Mango",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Sodas saborizadas",
+      "name": "Soda Saborizada de Manzana",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Sodas saborizadas",
+      "name": "Soda Saborizada de Maracuyá",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Sodas saborizadas",
+      "name": "Soda Michelada",
+      "priceCop": 10000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 192
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Jugos naturales en agua – 16 oz",
+      "name": "Jugo Natural de Mango en Agua – 16 oz",
+      "priceCop": 8000,
+      "stock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Jugos naturales en agua – 16 oz",
+      "name": "Jugo Natural de Maracumango en Agua – 16 oz",
+      "priceCop": 8000,
+      "stock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Jugos naturales en agua – 16 oz",
+      "name": "Jugo Natural de Frutos Rojos en Agua – 16 oz",
+      "priceCop": 8000,
+      "stock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Jugos naturales en leche – 16 oz",
+      "name": "Jugo Natural de Mango en Leche – 16 oz",
+      "priceCop": 12000,
+      "stock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Jugos naturales en leche – 16 oz",
+      "name": "Jugo Natural de Maracumango en Leche – 16 oz",
+      "priceCop": 12000,
+      "stock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Jugos naturales en leche – 16 oz",
+      "name": "Jugo Natural de Frutos Rojos en Leche – 16 oz",
+      "priceCop": 12000,
+      "stock": {
+        "state": "shared",
+        "quantity": null
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Limonadas naturales",
+      "name": "Limonada Natural en Agua",
+      "priceCop": 12000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 96
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Limonadas naturales",
+      "name": "Limonada Cerezada en Agua",
+      "priceCop": 13000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 93
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Limonadas naturales",
+      "name": "Limonada de Coco en Leche",
+      "priceCop": 13000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 89
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Jugos envasados y bebidas de té",
+      "name": "Jugo Hit",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 22
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Jugos envasados y bebidas de té",
+      "name": "Jugo del Valle",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Jugos envasados y bebidas de té",
+      "name": "Mr. Tea",
+      "priceCop": 6000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 22
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Jugos envasados y bebidas de té",
+      "name": "Ego Frutas",
+      "priceCop": 17000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Bebidas hidratantes y funcionales",
+      "name": "Gatorade",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 3
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Bebidas hidratantes y funcionales",
+      "name": "Powerade Azul",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Bebidas hidratantes y funcionales",
+      "name": "Powerade Rojo",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Bebidas hidratantes y funcionales",
+      "name": "Omnilife FX Manzana – 355 ml",
+      "priceCop": 7000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Bebidas hidratantes y funcionales",
+      "name": "Omnilife FX Naranja – 355 ml",
+      "priceCop": 7000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 3
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Cervezas, refajos y micheladas",
+      "name": "Cola & Pola – Refajo",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Cervezas, refajos y micheladas",
+      "name": "Michelada Tradicional",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 23
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Cervezas, refajos y micheladas",
+      "name": "Cerveza Poker",
+      "priceCop": 7000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 3
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Cervezas, refajos y micheladas",
+      "name": "Cerveza Budweiser",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "active",
+      "category": "Cervezas, refajos y micheladas",
+      "name": "Cerveza Preparada Michelada",
+      "priceCop": 10000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 95
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Aguas y sodas",
+      "name": "Agua Pequeña",
+      "priceCop": 1500,
+      "stock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Aguas y sodas",
+      "name": "Agua Blu – 600 ml",
+      "priceCop": 3500,
+      "stock": {
+        "state": "recorded",
+        "quantity": 6
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Aguas y sodas",
+      "name": "Agua INN Sabor Limón – 600 ml",
+      "priceCop": 3500,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Aguas y sodas",
+      "name": "Agua de Maracuyá",
+      "priceCop": 3500,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Aguas y sodas",
+      "name": "Agua Saborizada de Maracuyá",
+      "priceCop": 3500,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Aguas y sodas",
+      "name": "Agua Brisa",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Aguas y sodas",
+      "name": "Agua Grande",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Aguas y sodas",
+      "name": "Soda Tradicional",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 9
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Gaseosas y refrescos",
+      "name": "Bretaña",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 5
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Gaseosas y refrescos",
+      "name": "Quatro – 400 ml",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 34
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Gaseosas y refrescos",
+      "name": "Coca-Cola Original – 600 ml",
+      "priceCop": 6000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 2
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Gaseosas y refrescos",
+      "name": "Naranja Postobón – 1,5 L",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 4
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Gaseosas y refrescos",
+      "name": "Coca-Cola – 1,5 L",
+      "priceCop": 12000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 4
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Gaseosas y refrescos",
+      "name": "Coca-Cola Original – 2,5 L",
+      "priceCop": 15000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 1
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Jugos y bebidas",
+      "name": "Powerade Rojo",
+      "priceCop": 4500,
+      "stock": {
+        "state": "recorded",
+        "quantity": 6
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Jugos y bebidas",
+      "name": "Jugo Hit",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Jugos y bebidas",
+      "name": "Bretaña Michelada",
+      "priceCop": 7000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 8
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Jugos y bebidas",
+      "name": "Gatorade",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Jugos y bebidas",
+      "name": "Ego Frutas – 355 ml",
+      "priceCop": 17000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 3
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Cervezas y refajos",
+      "name": "Cola & Pola – 330 ml",
+      "priceCop": 4000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Cervezas y refajos",
+      "name": "Cerveza Tradicional (Marca sin especificar)",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 938
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Cervezas y refajos",
+      "name": "Cerveza Club Colombia – 269 ml",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 0
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Cervezas y refajos",
+      "name": "Cerveza Kaufmann Verde",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 10
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Cervezas y refajos",
+      "name": "Cerveza Poker – 330 ml",
+      "priceCop": 5000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 6
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Cervezas y refajos",
+      "name": "Cerveza Águila Light",
+      "priceCop": 6000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 75
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Cervezas y refajos",
+      "name": "Cerveza Budweiser",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 7
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Cervezas y refajos",
+      "name": "Cerveza Club Colombia (Presentación por confirmar)",
+      "priceCop": 8000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 10
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    },
+    {
+      "status": "inactive",
+      "category": "Alimentos",
+      "name": "Chorizo Tradicional",
+      "priceCop": 13000,
+      "stock": {
+        "state": "recorded",
+        "quantity": 97
+      },
+      "sku": null,
+      "source": "catalogo_productos_final(1).pdf"
+    }
+  ],
+  "excluded": [
+    {
+      "name": "Hamburguesa 2x1 – SKU Alterno",
+      "priceCop": 20000,
+      "status": "excluded",
+      "sku": null
+    },
+    {
+      "name": "MADRES",
+      "priceCop": 30000,
+      "status": "excluded",
+      "sku": null
+    },
+    {
+      "name": "COMBO PAPI",
+      "priceCop": 60000,
+      "status": "excluded",
+      "sku": null
+    },
+    {
+      "name": "Batido Natural de Pulpa",
+      "priceCop": 14000,
+      "status": "excluded",
+      "sku": null
+    },
+    {
+      "name": "Limón Postobón – 1,5 L",
+      "priceCop": null,
+      "status": "excluded",
+      "sku": null
+    }
+  ],
+  "sharedReferences": [
+    {
+      "name": "Agua de Pulpa (jugos en agua)",
+      "sourcePriceColumnCop": 95,
+      "stockQuantity": null,
+      "note": "Referencia compartida; valor impreso en columna 'Precio (COP)' del PDF. No interpretarlo como inventario."
+    },
+    {
+      "name": "Leche de Pulpa (jugos en leche)",
+      "sourcePriceColumnCop": 99,
+      "stockQuantity": null,
+      "note": "Referencia compartida; valor impreso en columna 'Precio (COP)' del PDF. No interpretarlo como inventario."
+    },
+    {
+      "name": "Postobón – 1,5 L (sabor sin identificar)",
+      "sourcePriceColumnCop": 5,
+      "stockQuantity": null,
+      "note": "Referencia compartida; valor impreso en columna 'Precio (COP)' del PDF. No interpretarlo como inventario."
+    }
+  ]
+}

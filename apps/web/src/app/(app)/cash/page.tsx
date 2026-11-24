@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import {
@@ -26,9 +26,20 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { Textarea } from '@/components/ui/textarea';
-import { apiFetch, apiFetchBlob } from '@/lib/api';
+import { useAuth } from '@/features/auth/auth-provider';
+import { editCashAmount, parseCashAmount, pasteCashAmount, requireCashAmount } from '@/features/cash/cash-format';
+import {
+  getSaleRecoveryAction,
+  recoverSale,
+  recoveryQueryKeys,
+  type RecoveryOrder,
+  type RecoveryState,
+} from '@/features/cash/sale-recovery';
+import { apiFetch } from '@/lib/api';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format';
 import { formatReceiptNumber } from '@/lib/receipt-number';
+import { openSaleReceiptPdf } from '@/lib/sale-receipt-preview';
+import { presentPaymentMethods } from '../../../features/pos/payment-method-presentation';
 
 const denominations = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
 const manualMovementOptions = [
@@ -87,6 +98,9 @@ type SaleListItem = {
   notes: string | null;
   total: number | string;
   subtotal: number | string;
+  cashSessionId?: string;
+  orderTicketId?: string | null;
+  orderTicket?: RecoveryOrder | null;
   deliveryFee?: number | string | null;
   items: Array<{
     quantity: number | string;
@@ -224,6 +238,7 @@ type CloseCashResponse = {
 };
 
 export default function CashPage() {
+  const { user } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [openingAmount, setOpeningAmount] = useState('50000');
@@ -234,6 +249,10 @@ export default function CashPage() {
   const [reopenReason, setReopenReason] = useState('');
   const [manualType, setManualType] = useState<'OTHER_INCOME' | 'OTHER_EXPENSE'>('OTHER_EXPENSE');
   const [manualAmount, setManualAmount] = useState('');
+  const [manualAmountError, setManualAmountError] = useState('');
+  const manualAmountInput = useRef<HTMLInputElement>(null);
+  const manualAmountCaret = useRef<number | null>(null);
+  const manualAmountSelection = useRef<{ start: number | null; end: number | null }>({ start: null, end: null });
   const [manualClassification, setManualClassification] = useState(manualMovementClasses[0] ?? 'Retiro de caja');
   const [manualDescription, setManualDescription] = useState('');
   const [confirmedClosingAmount, setConfirmedClosingAmount] = useState<number | null>(null);
@@ -243,11 +262,18 @@ export default function CashPage() {
   const [convertOrderType, setConvertOrderType] = useState<'COUNTER' | 'DINE_IN' | 'DELIVERY'>('DINE_IN');
   const [convertTableId, setConvertTableId] = useState('');
   const [convertReason, setConvertReason] = useState('');
+  const [recoveryError, setRecoveryError] = useState('');
+  const recoveryState = useRef<RecoveryState>({ busy: false, unknownResults: new Set() });
 
   const currentCash = useQuery({
     queryKey: ['cash-current'],
     queryFn: () => apiFetch<CashSession | null>('/cash-register/current'),
   });
+  const selectedRecovery = selectedSale
+    ? getSaleRecoveryAction(selectedSale, user, currentCash.data?.id) : null;
+  const hasUnknownRecovery = recoveryState.current.unknownResults.has(
+    selectedRecovery?.order?.id ?? selectedSale?.orderTicketId ?? selectedSale?.id ?? '',
+  );
   const history = useQuery({
     queryKey: ['cash-history'],
     queryFn: () => apiFetch<CashSession[]>('/cash-register/history'),
@@ -302,17 +328,21 @@ export default function CashPage() {
   const operationalResult = Number(cashDailySummary.data?.operationalResult ?? dailySummary.data?.metrics?.netProfit ?? 0);
   const cashExpenses = Number(expensesByMethod.cash ?? 0);
   const cashPurchases = Number(purchasesByMethod.cash ?? 0);
-  const digitalExpenses = ['nequi', 'daviplata', 'transfer', 'card', 'other'].reduce(
+  const digitalExpenses = ['nequi', 'bold', 'transfer', 'daviplata', 'card', 'other'].reduce(
     (sum, method) => sum + Number(expensesByMethod[method] ?? 0),
     0,
   );
-  const digitalPurchases = ['nequi', 'daviplata', 'transfer', 'card', 'other'].reduce(
+  const digitalPurchases = ['nequi', 'bold', 'transfer', 'daviplata', 'card', 'other'].reduce(
     (sum, method) => sum + Number(purchasesByMethod[method] ?? 0),
     0,
   );
-  const paymentBreakdown = Object.entries(salesByMethod).map(([method, total]) => ({
-    paymentMethod: enterpriseMethodLabels[method] ?? method,
-    total: Number(total ?? 0),
+  const paymentBreakdown = presentPaymentMethods(Object.keys(salesByMethod).map((method) => ({
+    id: method,
+    code: method,
+    name: enterpriseMethodLabels[method] ?? method,
+  }))).map((method) => ({
+    paymentMethod: method.label,
+    total: Number(salesByMethod[method.code] ?? 0),
   }));
   const rankedPaymentMethods = [...paymentBreakdown]
     .map((item) => ({ ...item, totalValue: Number(item.total ?? 0) }))
@@ -404,7 +434,7 @@ export default function CashPage() {
         method: 'POST',
         body: JSON.stringify({
           type: manualType,
-          amount: Number(manualAmount),
+          amount: requireCashAmount(manualAmount, manualAmountError),
           classification: manualClassification,
           description: manualDescription || undefined,
         }),
@@ -412,32 +442,28 @@ export default function CashPage() {
     onSuccess: async () => {
       toast.success('Movimiento manual registrado');
       setManualAmount('');
+      setManualAmountError('');
       setManualDescription('');
       await invalidateCash(queryClient);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : 'No pudimos registrar el movimiento.'),
   });
 
-  const convertSaleToOrder = useMutation({
+  const recoverSelectedSale = useMutation({
+    retry: false,
     mutationFn: () => {
       if (!selectedSale) {
         throw new Error('Selecciona primero una venta.');
       }
-
-      return apiFetch<{ success: boolean; orderTicket: { id: string; number: string } }>(
-        `/sales/${selectedSale.id}/convert-to-order`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            type: convertOrderType,
-            tableId: convertOrderType === 'DINE_IN' ? convertTableId : undefined,
-            customerName: selectedSale.customerName ?? undefined,
-            deliveryReference: selectedSale.deliveryReference ?? undefined,
-            notes: selectedSale.notes ?? undefined,
-            reason: convertReason,
-          }),
-        },
-      );
+      return recoverSale({
+        sale: selectedSale,
+        actor: user,
+        cashSessionId: currentCash.data?.id,
+        reason: convertReason,
+        conversion: { type: convertOrderType, tableId: convertTableId },
+        state: recoveryState.current,
+        request: apiFetch,
+      });
     },
     onSuccess: async (response) => {
       toast.success(`Pedido recuperado como ${response.orderTicket.number}`);
@@ -445,57 +471,19 @@ export default function CashPage() {
       setConvertOrderType('DINE_IN');
       setConvertTableId('');
       setConvertReason('');
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['sales'] }),
-        queryClient.invalidateQueries({ queryKey: ['tables'] }),
-        queryClient.invalidateQueries({ queryKey: ['orders-active'] }),
-        queryClient.invalidateQueries({ queryKey: ['reports-operational'] }),
-        queryClient.invalidateQueries({ queryKey: ['cash-operational-log'] }),
-      ]);
+      await Promise.all(recoveryQueryKeys.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
       router.push(`/pos?orderId=${response.orderTicket.id}`);
     },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'No pudimos recuperar esta venta como comanda.'),
-  });
-
-  const reopenConvertedOrder = useMutation({
-    mutationFn: () => {
-      if (!selectedSale?.conversion) {
-        throw new Error('Esta venta no tiene una comanda vinculada.');
-      }
-
-      return apiFetch<{ success: boolean; orderTicket: { id: string; number: string } }>(
-        `/sales/${selectedSale.id}/reopen-converted-order`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            reason: convertReason,
-          }),
-        },
-      );
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : 'No pudimos recuperar esta comanda.';
+      setRecoveryError(message);
+      toast.error(message);
     },
-    onSuccess: async (response) => {
-      toast.success(`Comanda ${response.orderTicket.number} reabierta correctamente`);
-      setSelectedSale(null);
-      setConvertReason('');
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['sales'] }),
-        queryClient.invalidateQueries({ queryKey: ['tables'] }),
-        queryClient.invalidateQueries({ queryKey: ['orders-active'] }),
-        queryClient.invalidateQueries({ queryKey: ['reports-operational'] }),
-        queryClient.invalidateQueries({ queryKey: ['cash-operational-log'] }),
-      ]);
-      router.push(`/pos?orderId=${response.orderTicket.id}`);
-    },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'No pudimos reabrir esta comanda.'),
   });
 
   const openReceiptPdf = async (saleId: string) => {
     try {
-      const blob = await apiFetchBlob(`/sales/${saleId}/receipt-pdf`);
-      const objectUrl = URL.createObjectURL(blob);
-      window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      await openSaleReceiptPdf(saleId);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No pudimos abrir el comprobante.');
     }
@@ -504,6 +492,14 @@ export default function CashPage() {
   const openConvertedOrder = (orderTicketId: string) => {
     setSelectedSale(null);
     router.push(`/pos?orderId=${orderTicketId}`);
+  };
+
+  const selectSaleForRecovery = (sale: SaleListItem) => {
+    setRecoveryError('');
+    setConvertReason('');
+    setConvertOrderType('DINE_IN');
+    setConvertTableId('');
+    setSelectedSale(sale);
   };
 
   const openingAmountNum = Number(openingAmount);
@@ -517,19 +513,24 @@ export default function CashPage() {
     !closeChecklist.isLoading &&
     !closeCash.isPending;
   const canReopen = Boolean(reopenReason.trim()) && !reopenCash.isPending;
-  const canManualMove = Number(manualAmount) > 0 && !createManualMovement.isPending;
+  const canManualMove = parseCashAmount(manualAmount) !== null && !manualAmountError && !createManualMovement.isPending;
+
+  useEffect(() => {
+    if (manualAmountCaret.current === null) return;
+    manualAmountInput.current?.setSelectionRange(manualAmountCaret.current, manualAmountCaret.current);
+    manualAmountCaret.current = null;
+  }, [manualAmount, manualAmountError]);
   const canConvertSelectedSale =
-    Boolean(selectedSale) &&
-    selectedSale?.status !== 'CANCELLED' &&
-    !selectedSale?.conversion &&
+    selectedRecovery?.kind === 'convert' &&
     convertReason.trim().length >= 8 &&
     (convertOrderType !== 'DINE_IN' || Boolean(convertTableId)) &&
-    !convertSaleToOrder.isPending;
+    !hasUnknownRecovery &&
+    !recoverSelectedSale.isPending;
   const canReopenSelectedOrder =
-    Boolean(selectedSale?.conversion) &&
-    selectedSale?.conversion?.orderTicket.status === 'PAID' &&
+    (selectedRecovery?.kind === 'reopen' || selectedRecovery?.kind === 'restore') &&
     convertReason.trim().length >= 8 &&
-    !reopenConvertedOrder.isPending;
+    !hasUnknownRecovery &&
+    !recoverSelectedSale.isPending;
 
   useEffect(() => {
     setConfirmedClosingAmount(null);
@@ -989,8 +990,39 @@ export default function CashPage() {
                   ))}
                 </Select>
               </Field>
-              <Field label="Valor (COP)">
-                <Input type="number" value={manualAmount} onChange={(event) => setManualAmount(event.target.value)} />
+              <Field label="Valor (COP)" error={manualAmountError}>
+                <Input
+                  ref={manualAmountInput}
+                  data-testid="cash-manual-amount"
+                  type="text"
+                  inputMode="decimal"
+                  value={manualAmount}
+                  onKeyDown={(event) => {
+                    manualAmountSelection.current = {
+                      start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd,
+                    };
+                  }}
+                  onChange={(event) => {
+                    const result = editCashAmount(event.target.value, event.target.selectionStart ?? event.target.value.length, {
+                      previousValue: manualAmount,
+                      inputType: event.nativeEvent && 'inputType' in event.nativeEvent ? String(event.nativeEvent.inputType) : '',
+                      selectionStart: manualAmountSelection.current.start,
+                      selectionEnd: manualAmountSelection.current.end,
+                    });
+                    manualAmountSelection.current = { start: null, end: null };
+                    manualAmountCaret.current = result.caret;
+                    setManualAmount(result.value);
+                    setManualAmountError(result.error);
+                  }}
+                  onPaste={(event) => {
+                    event.preventDefault();
+                    const start = event.currentTarget.selectionStart ?? manualAmount.length;
+                    const result = pasteCashAmount(manualAmount, event.clipboardData.getData('text'), start, event.currentTarget.selectionEnd ?? start);
+                    manualAmountCaret.current = result.caret;
+                    setManualAmount(result.value);
+                    setManualAmountError(result.error);
+                  }}
+                />
               </Field>
               <Field label="Descripción">
                 <Input value={manualDescription} onChange={(event) => setManualDescription(event.target.value)} placeholder="Soporte o detalle del movimiento" />
@@ -1030,7 +1062,9 @@ export default function CashPage() {
                     ))
                   : null}
                 {!sales.isLoading && sales.data?.length
-                  ? sales.data.map((sale) => (
+                  ? sales.data.map((sale) => {
+                      const recovery = getSaleRecoveryAction(sale, user, currentCash.data?.id);
+                      return (
                       <div key={sale.id} className="grid gap-4 px-5 py-4 transition hover:bg-brand-50/35 xl:grid-cols-[1.05fr_0.95fr]">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
@@ -1074,7 +1108,7 @@ export default function CashPage() {
                               title="Ver detalle de la venta"
                               aria-label="Ver detalle de la venta"
                               className="h-9 w-9 min-w-0 rounded-full p-0"
-                              onClick={() => setSelectedSale(sale)}
+                              onClick={() => selectSaleForRecovery(sale)}
                             >
                               <Eye className="h-4.5 w-4.5" />
                             </Button>
@@ -1088,38 +1122,34 @@ export default function CashPage() {
                             >
                               <FileDown className="h-4.5 w-4.5" />
                             </Button>
-                            {sale.conversion ? (
+                            {recovery.order && recovery.kind !== 'blocked' ? (
                               <Button
                                 type="button"
                                 variant="secondary"
                                 title={
-                                  sale.conversion.orderTicket.status === 'PAID'
-                                    ? 'Reabrir comanda convertida'
-                                    : 'Abrir comanda convertida'
+                                  recovery.kind === 'open' ? 'Abrir comanda' : 'Reabrir comanda'
                                 }
                                 aria-label={
-                                  sale.conversion.orderTicket.status === 'PAID'
-                                    ? 'Reabrir comanda convertida'
-                                    : 'Abrir comanda convertida'
+                                  recovery.kind === 'open' ? 'Abrir comanda' : 'Reabrir comanda'
                                 }
                                 className="h-9 min-w-0 rounded-full px-3 text-[11px]"
                                 onClick={() =>
-                                  sale.conversion?.orderTicket.status === 'PAID'
-                                    ? setSelectedSale(sale)
-                                    : openConvertedOrder(sale.conversion!.orderTicket.id)
+                                  recovery.kind === 'open'
+                                    ? openConvertedOrder(recovery.order!.id)
+                                    : selectSaleForRecovery(sale)
                                 }
                               >
-                                {sale.conversion.orderTicket.status === 'PAID' ? 'Reabrir' : 'Abrir'}
+                                {recovery.kind === 'open' ? 'Abrir' : 'Reabrir'}
                               </Button>
                             ) : null}
-                            {!sale.conversion && sale.status !== 'CANCELLED' ? (
+                            {recovery.kind === 'convert' ? (
                               <Button
                                 type="button"
                                 variant="secondary"
                                 title="Recuperar como comanda"
                                 aria-label="Recuperar como comanda"
                                 className="h-9 min-w-0 rounded-full px-3 text-[11px]"
-                                onClick={() => setSelectedSale(sale)}
+                                onClick={() => selectSaleForRecovery(sale)}
                               >
                                 Recuperar
                               </Button>
@@ -1127,7 +1157,8 @@ export default function CashPage() {
                           </div>
                         </div>
                       </div>
-                    ))
+                      );
+                    })
                   : null}
                 {!sales.isLoading && !sales.data?.length ? (
                   <div className="p-6">
@@ -1247,9 +1278,9 @@ export default function CashPage() {
                 <Card className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-semibold text-ink">Recuperar pedido como comanda</p>
+                      <p className="text-sm font-semibold text-ink">Recuperar comanda</p>
                       <p className="mt-1 text-[13px] leading-6 text-stone-500">
-                        Úsalo solo para ventas históricas que debieron seguir abiertas como pedido. El flujo normal del POS ahora nace siempre desde una comanda.
+                        Reabre la comanda cobrada para continuar la atención. Solo las ventas históricas sin comanda necesitan convertirse.
                       </p>
                     </div>
                     {selectedSale.conversion ? (
@@ -1260,20 +1291,30 @@ export default function CashPage() {
                       </Badge>
                     ) : null}
                   </div>
-                  {selectedSale.conversion ? (
+                  {recoveryError || hasUnknownRecovery ? (
+                    <p role="alert" className="mt-4 text-[13px] leading-6 text-stone-600">
+                      {recoveryError || 'UNKNOWN_RESULT: resultado incierto. No repitas la operación; verifica la venta y la comanda con supervisión.'}
+                    </p>
+                  ) : null}
+                  {selectedRecovery?.kind === 'blocked' ? (
+                    <p role="alert" className="mt-4 text-[13px] leading-6 text-stone-600">{selectedRecovery.message}</p>
+                  ) : selectedRecovery?.order ? (
                     <div className="mt-4 rounded-[1.25rem] border border-emerald-200 bg-emerald-50 p-4">
-                      {selectedSale.conversion.orderTicket.status === 'PAID' ? (
+                      {selectedRecovery.kind !== 'open' ? (
                         <>
                           <p className="text-sm font-semibold text-emerald-900">
-                            Esta venta ya fue convertida y esa comanda se cobró después como {selectedSale.conversion.orderTicket.number}.
+                            Comanda cobrada: {selectedRecovery.order.number}.
                           </p>
                           <p className="mt-1 text-[13px] leading-6 text-emerald-800">
-                            Si necesitas volver a dejarla abierta, el sistema reversa esa venta cobrada y reabre la comanda restaurando los productos de esta venta original.
+                            {selectedRecovery.kind === 'restore'
+                              ? 'Se reversa la venta final cobrada y se restauran los productos y el total de esta venta original. Los cambios posteriores de la comanda se reemplazan.'
+                              : 'Se reversa la venta cobrada y se reabre la misma comanda, conservando sus productos, precios y ajustes. La reversa de caja e inventario la realiza el servidor.'}
                           </p>
                           <div className="mt-4">
                             <Field label="Motivo de reapertura" required hint="Queda registrado en auditoría. Mínimo 8 caracteres.">
                               <Textarea
                                 value={convertReason}
+                                disabled={recoverSelectedSale.isPending}
                                 onChange={(event) => setConvertReason(event.target.value)}
                                 placeholder="Ejemplo: la comanda se cerró antes de tiempo y debe seguir abierta."
                               />
@@ -1284,16 +1325,16 @@ export default function CashPage() {
                               type="button"
                               variant="secondary"
                               disabled={!canReopenSelectedOrder}
-                              onClick={() => reopenConvertedOrder.mutate()}
+                              onClick={() => recoverSelectedSale.mutate()}
                             >
-                              {reopenConvertedOrder.isPending ? 'Reabriendo...' : 'Reabrir comanda'}
+                              {recoverSelectedSale.isPending ? 'Reabriendo...' : selectedRecovery.kind === 'restore' ? 'Restaurar comanda original' : 'Reabrir comanda'}
                             </Button>
                           </div>
                         </>
                       ) : (
                         <>
                           <p className="text-sm font-semibold text-emerald-900">
-                            Esta venta ya quedó abierta otra vez como {selectedSale.conversion.orderTicket.number}.
+                            Esta venta está vinculada a la comanda abierta {selectedRecovery.order.number}.
                           </p>
                           <p className="mt-1 text-[13px] leading-6 text-emerald-800">
                             Puedes retomarla en punto de venta para seguir editándola o cobrarla después.
@@ -1302,7 +1343,7 @@ export default function CashPage() {
                             <Button
                               type="button"
                               variant="secondary"
-                              onClick={() => openConvertedOrder(selectedSale.conversion!.orderTicket.id)}
+                              onClick={() => openConvertedOrder(selectedRecovery.order!.id)}
                             >
                               Abrir comanda
                             </Button>
@@ -1351,9 +1392,9 @@ export default function CashPage() {
                           type="button"
                           variant="secondary"
                           disabled={!canConvertSelectedSale}
-                          onClick={() => convertSaleToOrder.mutate()}
+                          onClick={() => recoverSelectedSale.mutate()}
                         >
-                          {convertSaleToOrder.isPending ? 'Recuperando...' : 'Recuperar como comanda'}
+                          {recoverSelectedSale.isPending ? 'Recuperando...' : 'Recuperar como comanda'}
                         </Button>
                       </div>
                     </>
@@ -1479,6 +1520,7 @@ function translatePaymentMethod(method: string) {
   const labels: Record<string, string> = {
     CASH: 'Efectivo',
     NEQUI: 'Nequi',
+    BOLD: 'Bold',
     DAVIPLATA: 'Daviplata',
     TRANSFER: 'Transferencia',
     BANK_TRANSFER: 'Transferencia',

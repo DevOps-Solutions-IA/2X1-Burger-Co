@@ -6,10 +6,12 @@ import { DeliveryPricingService } from './delivery-pricing/delivery-pricing.serv
 import { DeliveryExternalDataService } from './providers/delivery-external-data.service';
 import { DeliveryProviderUsageService } from './providers/delivery-provider-usage.service';
 import { PrismaExternalCache } from './providers/prisma-external-cache';
+import { DeliveryOriginSettingsService } from './providers/delivery-origin-settings.service';
+import { GoogleRequestBudgetService } from './providers/google-request-budget.service';
 
 @Module({
   controllers: [DeliveryPricingController, DeliveryLocationController],
-  providers: [DeliveryPricingService, DeliveryLocationService, DeliveryExternalDataService, PrismaExternalCache, DeliveryProviderUsageService],
-  exports: [DeliveryPricingService, DeliveryLocationService, DeliveryExternalDataService, PrismaExternalCache, DeliveryProviderUsageService],
+  providers: [DeliveryPricingService, DeliveryLocationService, DeliveryExternalDataService, DeliveryOriginSettingsService, PrismaExternalCache, DeliveryProviderUsageService, GoogleRequestBudgetService],
+  exports: [DeliveryPricingService, DeliveryLocationService, DeliveryExternalDataService, DeliveryOriginSettingsService, PrismaExternalCache, DeliveryProviderUsageService, GoogleRequestBudgetService],
 })
 export class DeliveryModule {}

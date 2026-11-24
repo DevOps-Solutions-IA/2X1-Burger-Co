@@ -2,6 +2,7 @@ import type { RoutingProvider } from './routing-provider.interface';
 import { DeliveryProviderError } from './provider-errors';
 import { fetchJsonWithTimeout } from './provider-http';
 import type { RouteRequest, RouteResult } from './provider-types';
+import type { GoogleBudgetAdmission } from './google-request-policy';
 
 type GoogleRoutesResponse = {
   routes?: Array<{
@@ -17,6 +18,7 @@ export class GoogleRoutesProvider implements RoutingProvider {
     private readonly timeoutMs: number,
     private readonly apiKey: string | undefined,
     private readonly baseUrl = 'https://routes.googleapis.com/directions/v2:computeRoutes',
+    private readonly admission?: GoogleBudgetAdmission,
   ) {}
 
   async getRoute(request: RouteRequest): Promise<RouteResult> {
@@ -59,6 +61,7 @@ export class GoogleRoutesProvider implements RoutingProvider {
           units: 'METRIC',
         }),
       },
+      this.admission,
     );
 
     const route = response.routes?.[0];

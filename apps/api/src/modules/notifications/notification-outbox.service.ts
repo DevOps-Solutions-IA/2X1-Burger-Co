@@ -8,11 +8,12 @@ import {
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
-import type { AuditResult } from '../audit/audit.types';
+import type { AuditDatabaseClient, AuditResult } from '../audit/audit.types';
 import { decideNotificationReconciliation, deterministicNotificationHash } from './domain';
 import type { NotificationReconciliationObservation } from './domain/notification.types';
 import {
   type CreateNotificationIntentInput,
+  type NotificationIntentCreateClient,
   type NotificationClaimResult,
 } from './persistence/notification-intent.repository';
 import { NotificationIntentRepository } from './persistence/notification-intent.repository';
@@ -79,7 +80,7 @@ export class NotificationOutboxService {
     private readonly audit: AuditService,
   ) {}
 
-  enqueue(input: EnqueueNotificationIntentInput, now = new Date()): Promise<NotificationIntent> {
+  enqueue(input: EnqueueNotificationIntentInput, now = new Date(), client?: NotificationIntentCreateClient & AuditDatabaseClient): Promise<NotificationIntent> {
     this.assertIdentity(input);
     const factEnvelope = this.sanitizeFactEnvelope(input.factEnvelope);
     const factHash = deterministicNotificationHash(factEnvelope);
@@ -102,7 +103,8 @@ export class NotificationOutboxService {
       expiresAt: input.expiresAt ?? null,
       now,
     };
-    return this.repository.create(createInput).then(async (intent) => {
+    const create = client ? this.repository.create(createInput, client) : this.repository.create(createInput);
+    return create.then(async (intent) => {
       const suppressedAtCreation = intent.status === NotificationIntentStatus.SUPPRESSED;
       await this.auditTransition({
         action: suppressedAtCreation ? 'NOTIFICATION_INTENT_SUPPRESSED_AT_ENQUEUE' : 'NOTIFICATION_INTENT_ENQUEUED',
@@ -119,7 +121,7 @@ export class NotificationOutboxService {
           purpose: intent.purpose,
           status: intent.status,
         },
-      });
+      }, client);
       return intent;
     });
   }
@@ -326,13 +328,17 @@ export class NotificationOutboxService {
         secureCommandId: input.secureCommandId,
         outboundMessageId,
         nextRetryAt: new Date(now.getTime() + NotificationOutboxService.OPTIONS.retryDelayMs),
+        now,
+        errorCode: input.errorCode ?? null,
       }).then(async (intent) => {
+        const terminal = intent.status === NotificationIntentStatus.FAILED
+          || intent.status === NotificationIntentStatus.UNKNOWN_RESULT;
         await this.auditTransition({
-          action: 'NOTIFICATION_RECONCILIATION_DEFERRED',
+          action: terminal ? `NOTIFICATION_RECONCILIATION_${intent.status}` : 'NOTIFICATION_RECONCILIATION_DEFERRED',
           notificationIntentId: intent.id,
-          result: 'NO_OP',
-          reasonCode: input.observation,
-          metadata: { secureCommandId: input.secureCommandId },
+          result: terminal ? this.reconciliationResult(intent.status) : 'NO_OP',
+          reasonCode: intent.lastErrorCode ?? input.observation,
+          metadata: { secureCommandId: input.secureCommandId, attempts: intent.attempts, nextRetryAt: intent.nextRetryAt },
         });
         return intent;
       });
@@ -377,7 +383,7 @@ export class NotificationOutboxService {
       const postDispatch = candidate.status === NotificationIntentStatus.COMMAND_PENDING
         || candidate.status === NotificationIntentStatus.DISPATCHED;
       const errorCode = expired
-        ? 'NOTIFICATION_EXPIRED'
+        ? postDispatch ? 'NOTIFICATION_RESULT_UNKNOWN' : 'NOTIFICATION_EXPIRED'
         : postDispatch
           ? 'NOTIFICATION_RECONCILIATION_ATTEMPTS_EXHAUSTED'
           : 'NOTIFICATION_ATTEMPTS_EXHAUSTED';
@@ -385,11 +391,9 @@ export class NotificationOutboxService {
         notificationIntentId: candidate.id,
         expectedVersion: candidate.version,
         expectedStatus: candidate.status,
-        targetStatus: expired
-          ? NotificationIntentStatus.EXPIRED
-          : postDispatch
-            ? NotificationIntentStatus.UNKNOWN_RESULT
-            : NotificationIntentStatus.FAILED,
+        targetStatus: postDispatch
+          ? NotificationIntentStatus.UNKNOWN_RESULT
+          : expired ? NotificationIntentStatus.EXPIRED : NotificationIntentStatus.FAILED,
         errorCode,
         now,
       });
@@ -397,7 +401,7 @@ export class NotificationOutboxService {
         action: 'NOTIFICATION_MAINTENANCE_SETTLED',
         notificationIntentId: settledIntent.id,
         result: settledIntent.status === NotificationIntentStatus.UNKNOWN_RESULT ? 'BLOCKED' : 'FAILED',
-        reasonCode: errorCode,
+        reasonCode: settledIntent.lastErrorCode ?? errorCode,
         metadata: { targetStatus: settledIntent.status, previousStatus: candidate.status },
       });
       settled.push(settledIntent);
@@ -411,10 +415,10 @@ export class NotificationOutboxService {
     result: AuditResult;
     reasonCode: string | null;
     metadata?: Readonly<Record<string, unknown>>;
-  }>): Promise<void> {
-    await this.audit.log({
+  }>, client?: AuditDatabaseClient): Promise<void> {
+    const event = {
       actorId: AUDIT_ACTOR_ID,
-      actorType: 'SYSTEM',
+      actorType: 'SYSTEM' as const,
       action: input.action,
       module: AUDIT_MODULE,
       entity: AUDIT_ENTITY,
@@ -423,7 +427,9 @@ export class NotificationOutboxService {
       reasonCode: input.reasonCode,
       metadata: input.metadata,
       source: AUDIT_SOURCE,
-    });
+    };
+    if (client) await this.audit.log(event, client);
+    else await this.audit.log(event);
   }
 
   private reconciliationResult(targetStatus: NotificationIntentStatus): AuditResult {

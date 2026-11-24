@@ -9,12 +9,18 @@ import type { SofiaWhatsappService } from '../../sofia-whatsapp.service';
 import type { SofiaWhatsappQrGatewayProvider } from './sofia-whatsapp-qr-gateway.provider';
 import { SofiaWhatsappQrGatewayService } from './sofia-whatsapp-qr-gateway.service';
 
-describe('SofiaWhatsappQrGatewayService governance gate', () => {
+const enabledChannel = {
+  key: 'whatsapp.channel.v1',
+  value: { schemaVersion: 1, revision: 1, enabled: true, paused: false },
+};
+
+describe('SofiaWhatsappQrGatewayService global channel gate', () => {
   const settingFindMany = jest.fn();
+  const settingFindUnique = jest.fn();
   const auditLog = jest.fn();
   const configGet = jest.fn();
   const service = new SofiaWhatsappQrGatewayService(
-    { setting: { findMany: settingFindMany } } as unknown as PrismaService,
+    { setting: { findMany: settingFindMany, findUnique: settingFindUnique } } as unknown as PrismaService,
     { log: auditLog } as unknown as AuditService,
     { get: configGet } as unknown as ConfigService,
     {} as SofiaWhatsappService,
@@ -28,7 +34,7 @@ describe('SofiaWhatsappQrGatewayService governance gate', () => {
     roles,
     permissions,
   });
-  const authorizedOperator = actor(['supervisor'], ['settings.update']);
+  const authorizedOperator = actor(['admin'], ['settings.update']);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -40,6 +46,10 @@ describe('SofiaWhatsappQrGatewayService governance gate', () => {
       return undefined;
     });
     settingFindMany.mockResolvedValue([]);
+    settingFindUnique.mockImplementation(async ({ where }: { where: { key: string } }) => {
+      const rows = await settingFindMany();
+      return rows.find((row: { key: string }) => row.key === where.key) ?? null;
+    });
     auditLog.mockResolvedValue({ id: 'audit-qr-blocked' });
   });
 
@@ -47,26 +57,26 @@ describe('SofiaWhatsappQrGatewayService governance gate', () => {
     await service.onModuleDestroy();
   });
 
-  it('does not bootstrap Baileys when governance has not approved real QR', async () => {
+  it('does not bootstrap Baileys when the global channel setting is absent', async () => {
     await expect(service.connect(authorizedOperator)).rejects.toMatchObject({
-      response: expect.objectContaining({ reason: 'QR_GOVERNANCE_NOT_APPROVED' }),
+      response: expect.objectContaining({ reason: 'CHANNEL_DISABLED' }),
     });
 
     expect(auditLog).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'SOFIA_QR_CONNECT_BLOCKED',
-        newValues: expect.objectContaining({ reason: 'QR_GOVERNANCE_NOT_APPROVED' }),
+        newValues: expect.objectContaining({ reason: 'CHANNEL_DISABLED' }),
       }),
     );
   });
 
   it.each([
-    ['SOFIA_KILL_SWITCH', { active: true }, 'KILL_SWITCH_ACTIVE'],
-    ['SOFIA_GLOBAL_PAUSED', { paused: true }, 'GLOBAL_PAUSED'],
-  ])('blocks QR when %s is active', async (key, value, reason) => {
+    [false, false, 'CHANNEL_DISABLED'],
+    [true, true, 'CHANNEL_PAUSED'],
+  ])('blocks QR for global channel enabled=%s paused=%s', async (enabled, paused, reason) => {
     settingFindMany.mockResolvedValue([
       { key: 'SOFIA_QR_REAL_ALLOWED', value: { allowed: true } },
-      { key, value },
+      { ...enabledChannel, value: { ...enabledChannel.value, enabled, paused } },
     ]);
 
     await expect(service.connect(authorizedOperator)).rejects.toMatchObject({
@@ -75,14 +85,14 @@ describe('SofiaWhatsappQrGatewayService governance gate', () => {
   });
 
   it.each([
+    ['WHATSAPP_QR_ENABLED', false, 'QR_GATEWAY_DISABLED'],
     ['WHATSAPP_QR_ALLOW_RECEIVE', false, 'QR_RECEIVE_DISABLED'],
     ['WHATSAPP_QR_SANDBOX_ONLY', true, 'QR_SANDBOX_ONLY'],
     ['WHATSAPP_MODE', 'supervised', 'QR_RECEIVE_ONLY_MODE_REQUIRED'],
+    ['WHATSAPP_PROVIDER', 'mock', 'QR_PROVIDER_NOT_SELECTED'],
     ['WHATSAPP_QR_ALLOW_REAL_SEND', true, 'QR_REAL_SEND_MUST_REMAIN_DISABLED'],
   ])('fails closed when %s is %s', async (configKey, value, reason) => {
-    settingFindMany.mockResolvedValue([
-      { key: 'SOFIA_QR_REAL_ALLOWED', value: { allowed: true } },
-    ]);
+    settingFindMany.mockResolvedValue([enabledChannel]);
     const baseConfig = configGet.getMockImplementation();
     configGet.mockImplementation((key: string) =>
       key === configKey ? value : baseConfig?.(key),
@@ -94,9 +104,45 @@ describe('SofiaWhatsappQrGatewayService governance gate', () => {
   });
 
   it.each([
+    [[], 'CHANNEL_DISABLED'],
+    [[{ ...enabledChannel, value: { ...enabledChannel.value, enabled: false } }], 'CHANNEL_DISABLED'],
+    [[{ ...enabledChannel, value: { ...enabledChannel.value, paused: true } }], 'CHANNEL_PAUSED'],
+  ])('discovery cannot bypass the global channel policy %j', async (rows, reason) => {
+    settingFindMany.mockResolvedValue(rows);
+    const baseConfig = configGet.getMockImplementation();
+    configGet.mockImplementation((key: string) =>
+      key === 'WHATSAPP_QR_DISCOVERY_MODE' ? true : baseConfig?.(key),
+    );
+
+    await expect(service.connect(authorizedOperator)).rejects.toMatchObject({
+      response: expect.objectContaining({ reason }),
+    });
+  });
+
+  it('Sofia pause, kill switch, QR approval and automation flags do not own the global channel', async () => {
+    settingFindMany.mockResolvedValue([
+      enabledChannel,
+      { key: 'SOFIA_GLOBAL_PAUSED', value: { paused: true } },
+      { key: 'SOFIA_KILL_SWITCH', value: { active: true } },
+      { key: 'SOFIA_QR_REAL_ALLOWED', value: { allowed: false } },
+    ]);
+    const baseConfig = configGet.getMockImplementation();
+    configGet.mockImplementation((key: string) =>
+      ['SOFIA_AUTO_REPLY_ENABLED', 'SOFIA_AUTO_SAFE_ENABLED', 'SOFIA_WHATSAPP_OUTBOUND_HANDLER_ENABLED']
+        .includes(key) ? true : baseConfig?.(key),
+    );
+    const internal = service as unknown as {
+      getQrRuntimeGate(): Promise<{ allowed: boolean }>;
+    };
+
+    await expect(internal.getQrRuntimeGate()).resolves.toMatchObject({ allowed: true });
+  });
+
+  it.each([
     ['connect', (unauthorized: AuthUser) => service.connect(unauthorized)],
     ['disconnect', (unauthorized: AuthUser) => service.disconnect(unauthorized)],
     ['logout', (unauthorized: AuthUser) => service.logout(unauthorized)],
+    ['discovery-result', (unauthorized: AuthUser) => service.getDiscoveryResult(unauthorized)],
   ])('blocks direct %s calls without role and permission', async (_operation, mutation) => {
     await expect(mutation(actor(['admin'], []))).rejects.toMatchObject({
       response: { code: 'SOFIA_QR_SESSION_MUTATION_FORBIDDEN' },
@@ -104,8 +150,12 @@ describe('SofiaWhatsappQrGatewayService governance gate', () => {
     await expect(mutation(actor(['cashier'], ['settings.update']))).rejects.toMatchObject({
       response: { code: 'SOFIA_QR_SESSION_MUTATION_FORBIDDEN' },
     });
+    await expect(mutation(actor(['supervisor'], ['settings.update']))).rejects.toMatchObject({
+      response: { code: 'SOFIA_QR_SESSION_MUTATION_FORBIDDEN' },
+    });
 
     expect(settingFindMany).not.toHaveBeenCalled();
+    expect(settingFindUnique).not.toHaveBeenCalled();
     expect(auditLog).not.toHaveBeenCalled();
   });
 });
@@ -128,7 +178,7 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
   function subject(
     overrides: Record<string, unknown> = {},
     settingsRows: Array<{ key: string; value: unknown }> = [
-      { key: 'SOFIA_QR_REAL_ALLOWED', value: { allowed: true } },
+      enabledChannel,
     ],
   ) {
     const processInboundWebhook = jest.fn().mockResolvedValue({ processingStatus: 'SUGGESTED_ONLY' });
@@ -136,7 +186,9 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
     const prisma = {
       setting: {
         findMany: jest.fn().mockResolvedValue(settingsRows),
-        findUnique: jest.fn().mockResolvedValue(null),
+        findUnique: jest.fn(async ({ where }: { where: { key: string } }) =>
+          settingsRows.find((row) => row.key === where.key) ?? null,
+        ),
       },
       whatsappInboundEvent: { count: jest.fn().mockResolvedValue(0) },
       whatsappOutboundMessage: { count: jest.fn().mockResolvedValue(0) },
@@ -159,7 +211,7 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
     email: 'test-operator@example.test',
     fullName: 'Test Operator',
     sessionVersion: 1,
-    roles: ['supervisor'],
+    roles: ['admin'],
     permissions: ['settings.update'],
   };
 
@@ -280,7 +332,7 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
     });
   });
 
-  it('WHATSAPP_QR_DISCOVERY_MODE captures identity once, never reaches CONNECTED, and tears the session down — even with governance NOT yet approved', async () => {
+  it('WHATSAPP_QR_DISCOVERY_MODE captures identity once with the global channel enabled, never reaches CONNECTED, and tears the session down', async () => {
     const { instance, auditLog } = subject(
       {
         WHATSAPP_QR_DISCOVERY_MODE: true,
@@ -291,10 +343,8 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
         WHATSAPP_EXPECTED_BUSINESS_IDENTITY: '',
         WHATSAPP_EXPECTED_SESSION_OWNER: '',
       },
-      // Governance has NOT approved qrRealAllowed — this is the real-world
-      // state during a first bootstrap (approval requires an already-valid
-      // @lid, which is exactly what discovery mode exists to obtain).
-      [],
+      // Discovery can capture unknown binding, but still requires the global channel policy.
+      [enabledChannel],
     );
     authorizeLease(instance);
     const socket = {
@@ -336,6 +386,9 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
     );
     expect(JSON.stringify(discoveryAuditCall)).not.toContain('573201112233');
     expect(JSON.stringify(discoveryAuditCall)).not.toContain('999888777666555');
+
+    await expect(internal.getDiscoveryResult({ ...testOperator, roles: ['supervisor'] }))
+      .rejects.toMatchObject({ response: { code: 'SOFIA_QR_SESSION_MUTATION_FORBIDDEN' } });
 
     const firstRead = (await internal.getDiscoveryResult(testOperator)) as Record<string, unknown>;
     expect(firstRead).toMatchObject({
@@ -386,7 +439,7 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
         WHATSAPP_EXPECTED_BUSINESS_IDENTITY: '',
         WHATSAPP_EXPECTED_SESSION_OWNER: '',
       },
-      [],
+      [enabledChannel],
     );
     authorizeLease(instance);
     auditLog.mockRejectedValueOnce(new Error('ECONNREFUSED: audit database unreachable'));
@@ -473,7 +526,7 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
         WHATSAPP_EXPECTED_BUSINESS_IDENTITY: '',
         WHATSAPP_EXPECTED_SESSION_OWNER: '',
       },
-      [],
+      [enabledChannel],
     );
     authorizeLease(instance);
     const socket = {
@@ -504,13 +557,11 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
     expect(internal.reconnectTimer).toBeNull();
   });
 
-  it('getStatus() surfaces the real QR while WHATSAPP_QR_DISCOVERY_MODE is on and governance is not yet approved', async () => {
-    // Regression for a real bug found while running the actual canary:
-    // connect() bypassing the governance gate was not enough — getStatus()
-    // (the only way an operator retrieves the QR image to scan) had its own
-    // separate, non-bypassed getQrRuntimeGate() call, so it kept reporting
-    // status:'DISABLED', qrAvailable:false even after a real QR was ready.
-    const { instance } = subject({ WHATSAPP_QR_DISCOVERY_MODE: true }, []);
+  it('getStatus() surfaces the discovery QR when the global channel is enabled and Sofia is paused', async () => {
+    const { instance } = subject({ WHATSAPP_QR_DISCOVERY_MODE: true }, [
+      enabledChannel,
+      { key: 'SOFIA_GLOBAL_PAUSED', value: { paused: true } },
+    ]);
     const internal = instance as unknown as {
       real: { socket: unknown; connectionStatus: string; qrImageDataUrl: string | null };
     };
@@ -554,7 +605,7 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
     }
   });
 
-  it('still rejects a normal (non-discovery) connection when governance has not approved qrRealAllowed', async () => {
+  it('rejects a normal (non-discovery) connection when the global channel policy is absent', async () => {
     const { instance } = subject({}, []);
     authorizeLease(instance);
     const socket = {
@@ -581,7 +632,7 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
 
     expect(internal.real).toMatchObject({
       connectionStatus: 'FAILED',
-      lastErrorCode: 'QR_GOVERNANCE_NOT_APPROVED',
+      lastErrorCode: 'CHANNEL_DISABLED',
     });
   });
 
@@ -810,10 +861,13 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
     expect(processInboundWebhook).not.toHaveBeenCalled();
   });
 
-  it('stops a live socket when receive permission is revoked before inbound processing', async () => {
-    const { instance, processInboundWebhook, auditLog } = subject({
-      WHATSAPP_QR_ALLOW_RECEIVE: false,
-    });
+  it.each([
+    [{ WHATSAPP_QR_ALLOW_RECEIVE: false }, [enabledChannel], 'QR_RECEIVE_DISABLED'],
+    [{}, [], 'CHANNEL_DISABLED'],
+    [{}, [{ ...enabledChannel, value: { ...enabledChannel.value, enabled: false } }], 'CHANNEL_DISABLED'],
+    [{}, [{ ...enabledChannel, value: { ...enabledChannel.value, paused: true } }], 'CHANNEL_PAUSED'],
+  ])('stops a live socket before inbound processing for %j / %j', async (overrides, rows, reason) => {
+    const { instance, processInboundWebhook, auditLog } = subject(overrides, rows);
     const internal = instance as unknown as {
       real: { socket: unknown; connectionStatus: string; lastErrorCode: string | null };
       onRealMessagesUpsert(payload: unknown, socket: unknown, fencingToken: number): Promise<void>;
@@ -845,7 +899,7 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
     expect(processInboundWebhook).not.toHaveBeenCalled();
     expect(internal.real).toMatchObject({
       connectionStatus: 'FAILED',
-      lastErrorCode: 'QR_RECEIVE_DISABLED',
+      lastErrorCode: reason,
     });
     expect(teardown).toHaveBeenCalledWith(false);
     expect(release).toHaveBeenCalledTimes(1);

@@ -2,13 +2,13 @@
 
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
-import { formatCurrency, formatNumber } from '@/lib/format';
-import { sanitizeCurrencyInput } from './pos.helpers';
+import { formatNumber } from '@/lib/format';
+import { formatPosCurrency as formatCurrency, getPosCartLineTotal, sanitizeCurrencyInput } from './pos.helpers';
 import type { CartItem, OrderType } from './pos.types';
 
 export function PosCartPanel({
   cart,
-  baseSaleTotal,
+  financialSummary,
   paymentTotal,
   difference,
   orderType,
@@ -22,7 +22,7 @@ export function PosCartPanel({
   onNormalizeItemPriceInput,
 }: {
   cart: CartItem[];
-  baseSaleTotal: number;
+  financialSummary: { productSubtotal: number; manualCharge: number; discount: number; deliveryFee: number; total: number };
   paymentTotal: number;
   difference: number;
   orderType: OrderType;
@@ -87,7 +87,7 @@ export function PosCartPanel({
                 <div className="text-right">
                   <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-stone-400">Subtotal</p>
                   <p className="mt-0.5 min-w-[5rem] text-[15px] font-bold tabular-nums text-ink">
-                    {formatCurrency(item.price * item.quantity)}
+                    {formatCurrency(getPosCartLineTotal(item))}
                   </p>
                 </div>
               </div>
@@ -109,8 +109,8 @@ export function PosCartPanel({
         <div className="rounded-2xl border border-brand-200/60 bg-brand-50/40 p-5">
           <div className="grid grid-cols-3 gap-4 text-center">
             <div>
-              <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-stone-500">Subtotal</p>
-              <p className="mt-2 text-[18px] font-extrabold tabular-nums text-brand-700">{formatCurrency(baseSaleTotal)}</p>
+              <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-stone-500">Total</p>
+              <p className="mt-2 text-[18px] font-extrabold tabular-nums text-brand-700">{formatCurrency(financialSummary.total)}</p>
             </div>
             <div>
               <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-stone-500">Pagado</p>
@@ -122,6 +122,11 @@ export function PosCartPanel({
                 {formatCurrency(difference)}
               </p>
             </div>
+          </div>
+          <div className="mt-3 space-y-1 border-t border-stone-200 pt-3 text-[11px] text-stone-500" data-testid="pos-financial-breakdown">
+            <p className="flex justify-between"><span>Productos</span><span>{formatCurrency(financialSummary.productSubtotal)}</span></p>
+            <p className="flex justify-between"><span>Cargo</span><span>{formatCurrency(financialSummary.manualCharge)}</span></p>
+            <p className="flex justify-between"><span>Descuento</span><span>-{formatCurrency(financialSummary.discount)}</span></p>
           </div>
           {orderType === 'DELIVERY' ? (
             <div className="mt-3 border-t border-stone-200 pt-3 text-center">
@@ -136,10 +141,14 @@ export function PosCartPanel({
           <div className="flex items-center gap-2">
             <input
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
+              aria-label="Total final deseado"
               className="h-9 flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3 text-right text-[13px] font-semibold tabular-nums text-ink placeholder:text-stone-400 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100/50"
               value={manualSaleTotal}
-              onChange={(event) => onManualSaleTotalChange(sanitizeCurrencyInput(event.target.value))}
+              onChange={(event) => {
+                const value = event.target.value;
+                onManualSaleTotalChange(/[^\d.,]/.test(value) || (value.match(/,/g)?.length ?? 0) > 1 ? value : sanitizeCurrencyInput(value));
+              }}
               placeholder="Ajuste global"
             />
             {manualSaleTotal ? (

@@ -7,6 +7,8 @@ import {
   IsOptional,
   IsString,
   Min,
+  Max,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -42,4 +44,16 @@ export class ReplaceOrderTicketItemsDto {
   @IsInt()
   @Min(0)
   expectedRevision?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(9999999999.99)
+  desiredTotal?: number | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  adjustmentRequestId?: string;
 }

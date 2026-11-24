@@ -1,20 +1,10 @@
-'use client';
+import { CrmFrame } from '@/components/sofia';
+import { CrmOverview } from '@/features/sofia/crm/CrmOverview';
 
-import { CrmFrame, PageHeader } from '@/components/sofia';
-import { CustomersListView } from '@/features/sofia/crm/CustomersListView';
-
-export default function SofiaCrmCustomersPage() {
+export default function SofiaCrmOverviewPage() {
   return (
     <CrmFrame>
-      <div className="space-y-4" data-testid="sofia-crm-customers-page">
-        <PageHeader
-          eyebrow="CRM"
-          title="Clientes"
-          description="Directorio de clientes del CRM: identidad enmascarada, estado, tags y acceso al Customer 360 de cada cliente."
-          data-testid="sofia-crm-customers-header"
-        />
-        <CustomersListView />
-      </div>
+      <CrmOverview />
     </CrmFrame>
   );
 }

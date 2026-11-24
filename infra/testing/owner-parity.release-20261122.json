@@ -1,0 +1,917 @@
+{
+  "schemaVersion": 1,
+  "baseline": "owner-source-snapshot-20261108",
+  "approvalId": "preprod-unified-20261122-reviewed-owner-v1",
+  "sourceCommit": "95753cc844d1b36042b182ab7d3093f294aeb37b",
+  "changes": [
+    {
+      "path": "apps/api/package.json",
+      "classification": "RELEASE_DEPENDENCIES",
+      "previousSha256": "579b74f15a665f175490274adce8109af5982b112bd433310a7fd7c44a1ba779",
+      "approvedSha256": "b27b4682247964b753a43ef59b33b9b6d28773e7869b3f5ee33b5e9406b1b7db",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Reconciles dependency versions and production build requirements in the integrated repository; dependency audit and compilation were checked. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DEPENDENCY_AUDIT_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-location.service.spec.ts",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "9287927f147d8f98228fb13d4489593e173e74f6ece2b622bb71a467719c1b24",
+      "approvedSha256": "7b662c5155b3810af8cf2f97e629d5153d19211571bfdac9770e3e5993d6baed",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates delivery assignment/quote and provider boundaries while retaining server-side validation and provider budget controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/delivery/providers/delivery-external-data.service.ts",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "5be169f1f30a8ea243ad45b3766840d93e43c9213de7e27d58aff40be2bbd818",
+      "approvedSha256": "0977c9f7094c0ae7d90e89c8f2c01c0d82b1eb68858abcde71744f962d5fde0b",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates delivery assignment/quote and provider boundaries while retaining server-side validation and provider budget controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/delivery/providers/delivery-selected-location.spec.ts",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "fdd6bc4727230f066517d6b045a99f0e6144fd19a7ea8b4b341732ce03da04d0",
+      "approvedSha256": "c6f969484ea038fdd21ca9115da66d0855cf372ba8cb528e17a3d546bec17f72",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates delivery assignment/quote and provider boundaries while retaining server-side validation and provider budget controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-budget-wiring.spec.ts",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "9fdfda6e498985ba47464d168acbe8c501f3d0fc85605d918f6ce1bca72cefd2",
+      "approvedSha256": "470f01fde182ffde0f0a17ea09fbbe966ffc8de17b84b8f4dd3209e4a6e8de28",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates delivery assignment/quote and provider boundaries while retaining server-side validation and provider budget controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-geocoding.provider.spec.ts",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "97c809f28a3d9e10352185a9b516e9ec0da43cf7d5f43221321c56f256caad0c",
+      "approvedSha256": "45409acfa67244d787d46e4357d12a7d39f9422acce56dfa4f855299e31ec4a3",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates delivery assignment/quote and provider boundaries while retaining server-side validation and provider budget controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/delivery/providers/google-geocoding.provider.ts",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "fb761ef4124757b4d839e25c20878c0609ee038259c0bf99bf7c265c10cbabe4",
+      "approvedSha256": "5a80e22b7e3c741758d4e7f18ef17fe9f51c0b2f613508fd0d72c6bf781de7ce",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates delivery assignment/quote and provider boundaries while retaining server-side validation and provider budget controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/delivery-operations/delivery-workflow.policy.spec.ts",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "18518cd06de22787db0ecd2f06c70e59cea2a34b732a7447246545077e1ff7ff",
+      "approvedSha256": "b9f4fc98e7bc49ca242c2c86eef293c4c1ff5c023d3c5c360226a26551a75869",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates delivery assignment/quote and provider boundaries while retaining server-side validation and provider budget controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/delivery-operations/delivery-workflow.policy.ts",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "55e9428bca2f953e51748fe7f6dd5048777aab2c6826940ef9f89c8106ca9741",
+      "approvedSha256": "7c44adbccaf614418997a8d157fa35b0caeb381dcf596bd260e7d4f722990168",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates delivery assignment/quote and provider boundaries while retaining server-side validation and provider budget controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/delivery-operations/persistence/prisma-delivery-workflow.repository.ts",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "8a3dbc0b77609edcb6e6e0e49a2fbbccea3ea4a8e6934b570f096f7eb8f8a17a",
+      "approvedSha256": "6a7efba9688a9573e0198e83a8614a314fc11d03229d247fc914e1dd62e62f1c",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates delivery assignment/quote and provider boundaries while retaining server-side validation and provider budget controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/expenses/expenses.service.ts",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "78174246d895d34d81a20e6011d65dfe6d9518c1253b0806723b45f0bca39c39",
+      "approvedSha256": "b2bccdcd6b94b9a71eebef782382c87791b99780fd933f47fc157aa5bf209afa",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates financial cash-session fencing and transaction accounting with regression coverage preserving movement consistency. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/delivery-receipt.renderer.ts",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "ae61b06735991d028cd5510ba4af39987b3b26eb221c56fefdd7c2b3129f8de8",
+      "approvedSha256": "20b64199c28686a142ef53368dde308841b8d6d2740cd68e887f7810f2fbdb11",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates receipt layout, identity and PDF/thermal rendering with explicit regression checks and retained financial state. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/kitchen-preparation-progress.spec.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "c87a790c181ff1057e098bf9d3c7c8aa3ebad62765476ee11f4e7cd9821856e8",
+      "approvedSha256": "56b4364e858e463adc6f7d753718e2dac82bb54d67d2b69bb69cad3ace7a322e",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/kitchen-preparation-progress.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "b0ed7d25e65e895e1933a17b1f153906f5af504a8cbf9da53c7d5e705451d942",
+      "approvedSha256": "776513314d7c886b3c2701585f7ffd4a0876d623feaf11d18c08289319bbcc24",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.controller.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "e14a81c9a074d6767664f30361202e759afc0b1ad2f92f13b220bd0568d8d564",
+      "approvedSha256": "68bdf47bc79caf840a249eebf6b73c39e0bd3599d2de66abd3cb67eb4757412f",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates a protected owner component or its accompanying test while preserving business contract checks and isolated regression coverage. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.delivery-paid.integration.spec.ts",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "fd37e855a3130d9b518c80f3b7bac01e62492c25a1636faca06aeaaa243f580e",
+      "approvedSha256": "8b052786f517deffe2edf0d6165e6437f8ab15c78497db2a3c50b10271b1cbed",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates a protected owner component or its accompanying test while preserving business contract checks and isolated regression coverage. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.kds-blocked-baseline.spec.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "209f037f5474d9949a6676420ec5c54a9567e953b540eef7da3254ea97cba741",
+      "approvedSha256": "dbfbaa7fa47119eca2d1230ddda3d287b35ad9a52f6663bcbbd4e0057030fc61",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates a protected owner component or its accompanying test while preserving business contract checks and isolated regression coverage. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.kds-preparation.spec.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "bd26a7d07f3ece72c569a8e6d8d89aab0e3332293da1d1267c56002a976d3e61",
+      "approvedSha256": "55087ad35dfc531eba8ffb6d445fb912d8daaf77847944b47232353874726dfb",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates a protected owner component or its accompanying test while preserving business contract checks and isolated regression coverage. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.kitchen-tv-privacy.spec.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "a49a59ff6877c1b4b114fd752582c78e1c98b2b053196ff014043e4a10118f03",
+      "approvedSha256": "cac75f0a60b186cc6e0d8213d216087de2a0902a8aa92cb590587c51293baa5e",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.module.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "93deb4b01edeb64d4f9c4020dca93b0f7fa3b52f9dd7c2f7e85a625cf5ebf9f7",
+      "approvedSha256": "b174d01b9b756c7c9f3b6e6a9ef0a6f9a70be26165d54fbbec3853089e150777",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates a protected owner component or its accompanying test while preserving business contract checks and isolated regression coverage. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.reopen-cash-fence.spec.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "894b75a897d838b856dc4e1f03af9f76991cce68be5618ccd282626aa2d39eda",
+      "approvedSha256": "47e1925e0bab009a4db9738fa7c5dd6723a6f139eb253cc64b1bd54fba3e586d",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates a protected owner component or its accompanying test while preserving business contract checks and isolated regression coverage. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.served-tv.integration.spec.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "cab1061c1f682c5ee63eccd71505f5901602faf872769a4b16df3e1707e50a9a",
+      "approvedSha256": "6610972f5d4d873bd8f11f6806d77fdd01733a3622afeea4e70809923bccb03e",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates a protected owner component or its accompanying test while preserving business contract checks and isolated regression coverage. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.service.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "ad042a14bb0c165717547ef5ff5d890b933841bcbc61df3d943b33484b69f3a9",
+      "approvedSha256": "ca1a075324913c12f735b8940f185bb3665af02435f2c2e978b25fca60acfecb",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Unifies order revisions, SERVIDA readiness, kitchen snapshots, checkout and audited state changes with KDS regression coverage. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.waiter-sync-audit.spec.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "3a337d5ccee14582f73bbba6b83955f36a4b0b56914513895c5843cc43e09694",
+      "approvedSha256": "d584a686896e543104ee8b0bbef28a09abe994bd65bd84d6e7f972663fb978da",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/purchases/purchases.cash-session-fence.spec.ts",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "5e5350a6d36e2442f7a92857b1eb221609484c5cea3241eb90bc045bab860b78",
+      "approvedSha256": "517759d0c453a2e98652ad7225202f4d433264011c56f209d32d618c1e2caf79",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates financial cash-session fencing and transaction accounting with regression coverage preserving movement consistency. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/purchases/purchases.service.ts",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "005ea0c4b2fb95359a58214d9ff1248c211ff48828fec23bbbc13283c9e9cdc0",
+      "approvedSha256": "32441106f6eb682457b7931b791ca9d9e8948a55939fcfdbe12d7d8d8760ed67",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates financial cash-session fencing and transaction accounting with regression coverage preserving movement consistency. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/reports/cash-close-report.renderer.owner-parity.spec.ts",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "3142cce7635ccad0a94f054c4ff56b2ca9b5f217d6642a32e80d0f6d60620baf",
+      "approvedSha256": "68f89eefaf79e8a1b22e5b81e8f5848d7b2e6c6c44577ef1662762331d0c68f3",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates PDF close-of-cash report generation and its regression assertions; cash-close tests were executed against the new code. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/reports/cash-close-report.renderer.spec.ts",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "a4bc785dc21e54477bdf3b9a9cea7da9f9acd4f42caa4caa817dc7d4bf1ebc61",
+      "approvedSha256": "5a5c9a14133dbaa79acce3e4635e70418ade70975973d5b26877685ca26d114b",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates PDF close-of-cash report generation and its regression assertions; cash-close tests were executed against the new code. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/reports/cash-close-report.renderer.ts",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "b02efb66c079ef69cc41d306beee866e639800600bbec6c2d33b631596d7970e",
+      "approvedSha256": "8efdfbac1c92039e0a39ae47c95420e1928012a20be511f40eb37e7deaf2705e",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates PDF close-of-cash report generation and its regression assertions; cash-close tests were executed against the new code. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/reports/reports.service.ts",
+      "classification": "FINANCIAL_REPORTING",
+      "previousSha256": "119651a5296e1b902d16875409dcc24ac8dc9e171e2dc12ea9e06bf70caacdcd",
+      "approvedSha256": "e01a76036d1c0ad0df663fc67364643cd7a542db5f036a45ad14bbdd8bf3c046",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates reporting aggregation and read permissions with cash reporting tests and typecheck. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/sales/sale-receipt.renderer.spec.ts",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "98ff616ba7006433ae62e5d61f843e0a2d99806460d23d9cdf4ce6edd5a6b05b",
+      "approvedSha256": "09e1a2fe0a3d33a6d28cd75768456b1d75866b6bb0db7026777e2fc3a4d3244c",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates receipt layout, identity and PDF/thermal rendering with explicit regression checks and retained financial state. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/sales/sales.cash-session-fence.spec.ts",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "3931ecad903571514409b75d7d1c7bdfaf538e096629b24699eba28002ce9ac9",
+      "approvedSha256": "e1f3f0f36794b717be733a13857233f3531c195efbde3c7794d8c6cf6ff95ebb",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates a protected owner component or its accompanying test while preserving business contract checks and isolated regression coverage. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/sales/sales.service.ts",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "19bd96c67dff4a634f8decc85f94948d5bd3041faae81727770ec6ac49e8f7aa",
+      "approvedSha256": "1de9fb5aa60172befcef8bf54b8c24c1e73d38b0d0143f050e991ee587c14df8",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates sale recovery, transaction locking, cash-session fencing and idempotent financial behavior; targeted regressions exercised those boundaries. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.service.spec.ts",
+      "classification": "SETTINGS_AND_RBAC",
+      "previousSha256": "a5b772d0a3a9d063d172b31d44197c2c719ed81afe6ffebf02e950ce998b1a29",
+      "approvedSha256": "f60aede4ec14f744215c223e6978a3b36d95febd3fa816a4b9592ca266ee9240",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates settings and role-scoped behavior; tests exercise the service and selected UI contracts without changing permissions. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.service.ts",
+      "classification": "SETTINGS_AND_RBAC",
+      "previousSha256": "046d2410fa299c396de5dafbaf6093cc0c7b68d4886c4b767de9d7b99e816c9c",
+      "approvedSha256": "78daf32a123f8b4aecf1611e10c5ebb6c601d746899afc4bf73435a4b0fed625",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates settings and role-scoped behavior; tests exercise the service and selected UI contracts without changing permissions. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/package.json",
+      "classification": "RELEASE_DEPENDENCIES",
+      "previousSha256": "9aa389c749220f6c5461125b2002b27ebb8995c9a27d520bc3b5f5087098f8dd",
+      "approvedSha256": "1e9adfd0fb8013e449b6d3656ba96e042fba87fc9c06fe05240ad08a63720f66",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Reconciles dependency versions and production build requirements in the integrated repository; dependency audit and compilation were checked. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DEPENDENCY_AUDIT_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(app)/cash/page.tsx",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "a25412870e5a53bd0c2d3edbaf5d3776abce3d0cc6c24c664078066996976402",
+      "approvedSha256": "2587b58e9b319193715373aac3a917519d2c04f780a4608e8c0c62ee05d11af1",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates a protected owner component or its accompanying test while preserving business contract checks and isolated regression coverage. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(app)/pos/page.tsx",
+      "classification": "POS_AND_CHECKOUT",
+      "previousSha256": "6d93f48f4ef8ee8938c67dd16ee651d24ee6e0c93c59a406e9ef2ff87c0aea77",
+      "approvedSha256": "bd47b9a5fccd6d413489dd7d4c6a8d920d569bee2523556828a48b1b0dcc0948",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates POS state, payment display and active-order information without bypassing server-side pricing or checkout controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(app)/settings/page.tsx",
+      "classification": "SETTINGS_AND_RBAC",
+      "previousSha256": "637e80188c0c48a7578d7f8aaa487006853534f8c6a1c9848be27d247f5e91c4",
+      "approvedSha256": "0985d83acce223a911687c8b4f592279907b192da3189b18ce40dc329ce73310",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates settings and role-scoped behavior; tests exercise the service and selected UI contracts without changing permissions. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(delivery)/delivery/page.tsx",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "26266ee2a955c1798d04c31ae7b307ba74db430bbe9bc37644d1c92c51e77159",
+      "approvedSha256": "40957dfabe31bf9fdd3b9fb1f5e70c6df82747c8278280dc61bee3ea5144759a",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates delivery assignment/quote and provider boundaries while retaining server-side validation and provider budget controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(waiter)/waiter/page.client.tsx",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "0a1e08b359a4a73cde0f723eb1366fbe89a468531d068b5b3e39e13f91776f56",
+      "approvedSha256": "c57ec44a375c29a1c741a3c14a2dd224f9f9636a41885aa309f8bd6145cbb78f",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/kitchen/KitchenTvDisplay.tsx",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "6c56f517246f9e59492a4fe03a3582f433afc10240f5a57bc7b56a7c0acafbab",
+      "approvedSha256": "6a3df27e5b71293400300addb971bb5fbd70ac07e8a9a6f90039d553cc370944",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/kitchen/ServeOrderButton.tsx",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "1d0dee91af63a016afb69932b26c7fcc5e894b5b2f475b8e1386d90f3290576f",
+      "approvedSha256": "213765730132cbc3ce9b07ed6b6e3803b397ce759586558162f346644345a708",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-audio.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "3affef9cb4e39f35904c838c5b5e4f08880da423cb33039b12aaeaf267429a90",
+      "approvedSha256": "d1d268cc2ccd0342907a346a85030fe25e6228ab87c48fa11a2435dd41d56004",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-display.module.css",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "b51a35b82f2ef1b21c37c7fa481ad5e91d4994d19bd04162b32a71b0b6a92814",
+      "approvedSha256": "5a0057d0d722424c491cdbb544d2a2e365376c9494abcb62e121e4c0919fe96e",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-display.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "524c0d82e126720f0d93f70d52394f940439d601362c4cc85c303c541c089629",
+      "approvedSha256": "80d3e95137d9ba11090f5a190f57e39f0119ff4bc5d682a2d4c5f5e28acbf920",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-queue.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "bdf183d651c66780ad8cb527a7ad10bd063c9f03872235e98046f29f0b45f4ea",
+      "approvedSha256": "5df5e4faa7fe73717e1a7cb6abd52e8faa655e386012784c86851e60d9df1b0b",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/kitchen/useKitchenDisplay.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "9892af2c54ae91900604c5bee37078fc2f99449f5e73f2bd4b96dba5ccb43d29",
+      "approvedSha256": "3f96e71c4f6bf3f167ea4b30ff38205f2b60a5700fcfb8686e505a668b68a507",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/kitchen/useKitchenTvQueue.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "9e911e6da6bdecd59c42d50a3b61a9e8dc4c02f9830017a21ae7054c96d74c9a",
+      "approvedSha256": "98f69451dc40ec0d7cd7a627961189d440175b3729b6fc385754868a6be402de",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/PosActiveOrdersPanel.tsx",
+      "classification": "POS_AND_CHECKOUT",
+      "previousSha256": "f76845b2989dd9a5cf86b226d2a56e7e37e582455585ee9227cf5aee1e5bbd17",
+      "approvedSha256": "76f1243c8e5d85a5a03a3d8317ca0ea4c6c9142c3aedd2960ca97e485b45cf7d",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates POS state, payment display and active-order information without bypassing server-side pricing or checkout controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/PosOrderMetadataPanel.tsx",
+      "classification": "POS_AND_CHECKOUT",
+      "previousSha256": "1eda2dd51fe0077c3e999f97dea4b94655f0ceaea83ced6808b62fe7709d4aea",
+      "approvedSha256": "feae9eb1f8bf327a477b1718268e2077d3aa03e92ecae53e1997566b6895cbb3",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates POS state, payment display and active-order information without bypassing server-side pricing or checkout controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/PosPaymentPanel.tsx",
+      "classification": "POS_AND_CHECKOUT",
+      "previousSha256": "6832b8dd6541297fa1c1f8e2a5b9cc44a656e722cfcd5e9d56c217eac5eeaf65",
+      "approvedSha256": "3aec3b25e5f1d2072be643daafa949b3e84b15049ac45d7391234c0b9774fd7f",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates POS state, payment display and active-order information without bypassing server-side pricing or checkout controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/PosProductGrid.tsx",
+      "classification": "POS_AND_CHECKOUT",
+      "previousSha256": "c2e50803ff1410530536b6ffb66bb805483dbf198b5bf77911f2138e3e4a4c18",
+      "approvedSha256": "24c963ed6837645b1d44f093b699d15c5fd1c4ad7566e4bda95b99677a0335ea",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates POS state, payment display and active-order information without bypassing server-side pricing or checkout controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/PosWhatsappReceiptModal.tsx",
+      "classification": "POS_AND_CHECKOUT",
+      "previousSha256": "3b1472e4bb95ef8a1dc184b846208f70cb5ee1ab6f0b6f6055edd4e3b9d003aa",
+      "approvedSha256": "e1b6d792b542411977661a77a507c6eb3838d78334466b48f04c30df872aab6b",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates receipt layout, identity and PDF/thermal rendering with explicit regression checks and retained financial state. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/pos.types.ts",
+      "classification": "POS_AND_CHECKOUT",
+      "previousSha256": "e4eb54559da3c47de197ae1ce21b048c1060d9484012a718734009ddcd23c18d",
+      "approvedSha256": "207172378237272c329df9c416e67abf45e03da1eb3fe548ad4805b884769774",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates POS state, payment display and active-order information without bypassing server-side pricing or checkout controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/waiter/waiter-workspace-state.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "eaa7aa39c2d9cf61e331a28abbac9050aadb3b50c5faffa79eaeb227183fc595",
+      "approvedSha256": "f8c295fe265e285255d193eff7009164696826d0b52186de7c175c002a6cf89d",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/lib/thermal-receipt.test.ts",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "f3e716c4dfde7fd4015c228f87999a55d2c70c5953b20010133503516fa60d76",
+      "approvedSha256": "353463e71b754becb544954f51710659a6eec04a94f7cef6d672c2e38a3555ab",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates receipt layout, identity and PDF/thermal rendering with explicit regression checks and retained financial state. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/src/lib/thermal-receipt.ts",
+      "classification": "CASH_AND_RECEIPTS",
+      "previousSha256": "2172d691c981e5f271c9fa26e72a2dc1803964bbc424744ee4c39b41511f51c7",
+      "approvedSha256": "d80b27b6abac8fcc5df4945de278766da83fa91765e8742058367f6f54086db6",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates receipt layout, identity and PDF/thermal rendering with explicit regression checks and retained financial state. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "FINANCE_CASH_113_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/delivery-workspace.test.mjs",
+      "classification": "DELIVERY_GUARDS",
+      "previousSha256": "e331f6cdc01fb293e922f342333049cc53e928c9c8d2d7d8ccb44ca72dff7a5d",
+      "approvedSha256": "b8f6d6108b3db55f9465618d21a49897f97b0b4502b27f02aa543937f55d3693",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates delivery assignment/quote and provider boundaries while retaining server-side validation and provider budget controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DELIVERY_75_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/kitchen-audio.test.mjs",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "f064defaae208553e8b3c8319a9a31d2689e3f2210f1808892994433257cebf0",
+      "approvedSha256": "27ccf07445c991b799578acfd65c0d6da1ebfa10acae1145c7e5c89954c9e643",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/kitchen-board-hook.test.mjs",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "a511fb08bb3e55737fb9e495c7501155e7da2730f141acb868ce86adfa195577",
+      "approvedSha256": "0a79b74a38f7f8aa5a361686fa702acb3fad84bdceff112d3f81ada4e59df095",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/kitchen-display.test.mjs",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "4523ef87762a6f690ab92f60cf6c406fa78d566d7d02a2b0045154f3e9c3aa4e",
+      "approvedSha256": "481342274e31307a0b77dc994c65f455c0f31a848843e4a31074a79d14e62226",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/kitchen-query-auth.test.mjs",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "03ca24895a756de42fb236b541d3c8c2a9e5d919b8f9ac5379aac35504ceb999",
+      "approvedSha256": "144eff68072ee16fbe3969a874755d76c7cb010406bd26b15aab9db9533bc334",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/kitchen-queue.test.mjs",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "b86678668db2364ace69f2e0e2a9b06fa3e8a3a66d5a010589eaca55aa8d8742",
+      "approvedSha256": "0692ed7c9d9b3bfb2a9ca8c282eab1ec414d421b4a6f3a814ff3f403e5abb009",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/kitchen-serve.test.mjs",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "81b29069316b8c67018ee5f9a89e31470eb46c34490a4e1a6c179273b3e91ecb",
+      "approvedSha256": "83d7a644d905f50a332c665591c024ab0e00daa7fb82964f5b4c37709741381b",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/kitchen-ui.test.mjs",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "ec4d57b4ec2bd7e2a4acb8950916d3d9125c5a71b1646111f4d559e408aa23c6",
+      "approvedSha256": "633130c9aaa7ceb17a7b5380d17870bb0a437d2f6eb85621cb549ced1624022e",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/pos-global-adjustment.test.mjs",
+      "classification": "POS_AND_CHECKOUT",
+      "previousSha256": "07cb46f2e7442f351f0af1e0057d64dda6c72f1800aab1024577e2912bd315bf",
+      "approvedSha256": "d4341773c2cb4e383fd068459ad9f9653328c4461d32825c631a5241745e4279",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates POS state, payment display and active-order information without bypassing server-side pricing or checkout controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/pos-paid-service.test.mjs",
+      "classification": "POS_AND_CHECKOUT",
+      "previousSha256": "e9c20d23cc868719786c1a72584dc23f9716f33077405447714c781c945231db",
+      "approvedSha256": "2f059dabb7c83940d0447736c8822390a41cacf95b6667731a1c8aa7d8437714",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates POS state, payment display and active-order information without bypassing server-side pricing or checkout controls. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/receipt-business-settings.test.mjs",
+      "classification": "SETTINGS_AND_RBAC",
+      "previousSha256": "8443b9c08216e9b499269a709e66957bcb00362dc36e83ca9543abc4edd77759",
+      "approvedSha256": "75ddc6d518a3f2e6c048935711ba7691e9fcb59101a86a1519ef74cd21c51dcd",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates receipt layout, identity and PDF/thermal rendering with explicit regression checks and retained financial state. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "WEB_CONTRACT_679_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/waiter-cart-notes.test.mjs",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "b95da0c42ad5bf16cf453c0c58b385b7e89a053aa67af16a4ae1bc47055f1707",
+      "approvedSha256": "c737de1b0eab867f2b5d3ffc6fee10e0b76a4484a25f1e52880a652e66463015",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "apps/web/tests/waiter-served.test.mjs",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "07758d5bd8362e9dc1c58acc6800a39ea5cd1a7638ba7350b28b984224109771",
+      "approvedSha256": "64c1554577fad36cfb4feb9f47ea0814c272d7c1e47948f3f9a9bf80537f7d2f",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "package.json",
+      "classification": "RELEASE_DEPENDENCIES",
+      "previousSha256": "28213864f26ec88bb06f91a087219fe72995bebb18be4dcd5bad1e8bde034e85",
+      "approvedSha256": "59d1d1ba86c180d402fc66f85af25406917fd158b833e06c8256dc4f690aaeaa",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Reconciles dependency versions and production build requirements in the integrated repository; dependency audit and compilation were checked. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DEPENDENCY_AUDIT_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "classification": "RELEASE_DEPENDENCIES",
+      "previousSha256": "62f7d3cc7bdf9dcd232f51350350cdd7ea4b7ff4adb54c1c22f8accd637fe407",
+      "approvedSha256": "b0e31127d47cca5827e060715d0c4afb41d7ac44d250f984d5fe130cc7b2032c",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Reconciles dependency versions and production build requirements in the integrated repository; dependency audit and compilation were checked. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "DEPENDENCY_AUDIT_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "prisma/schema.prisma",
+      "classification": "PRISMA_SCHEMA",
+      "previousSha256": "22639d82e3bfb05112efe18028f51c0238be9da252d9fd3e46b910d8e391664e",
+      "approvedSha256": "34fe759380ed42168f4ebdb0e3a5a46b2e05ad033ca5b0428d4711760c0c0fe6",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. The expanded Prisma schema defines stock evidence, order processing and bundle relationships; migration version 42 was installed cleanly, upgraded and replayed. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "PRISMA_42_FRESH_UPGRADE_IDEMPOTENT_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    },
+    {
+      "path": "tests/e2e/ephemeral/kitchen-tv-served.spec.ts",
+      "classification": "ORDER_AND_KITCHEN",
+      "previousSha256": "65875e97a81d96cf8f537319093746ded8967dde4aa931dcd1116f576473b90c",
+      "approvedSha256": "90a357639f0b3be375156194c41856798c545d6182a7fb17aecff5e0ae1cd849",
+      "reason": "Reviewed newer 2026-11-22 integration versus immutable 2026-11-08 owner snapshot. Updates kitchen queue snapshots, served signals or waiter role-scoped drafts and verifies kitchen/order regression behavior. Individual file is pinned by exact SHA-256; no wildcard approval.",
+      "evidence": [
+        "ORDER_KDS_166_PASS",
+        "TYPESCRIPT_LINT_BUILD_PASS",
+        "OWNER_REGRESSION_PASS"
+      ]
+    }
+  ]
+}

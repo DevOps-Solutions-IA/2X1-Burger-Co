@@ -1,0 +1,659 @@
+[
+  {
+    "head_sha": "35ab6299a914e3ca286eda3d7915f52863a67cda",
+    "tree_sha": "ba7a2c57ec1cb2d64fce2c87f0d41c227ba12200",
+    "tree_truncated": false,
+    "all_tree_entries": 1818,
+    "files": [
+      {
+        "path": "apps/api/src/modules/auth/auth.a63-logout-access-token-not-invalidated.spec.ts",
+        "branch_blob": "e32246777a52aea10a8b852fcdc380db9c7c07f8",
+        "main_blob": "e32246777a52aea10a8b852fcdc380db9c7c07f8",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-register.a69-credential-leak-fix.spec.ts",
+        "branch_blob": "40d6bb32dd0bcd5f65f7de0ae38c7e68ae34bc1a",
+        "main_blob": "40d6bb32dd0bcd5f65f7de0ae38c7e68ae34bc1a",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/expenses/expenses.a65-cash-movement-amount-sync.spec.ts",
+        "branch_blob": "ea40e016382cb76044c20a303e6c9c90bb2c7be0",
+        "main_blob": "ea40e016382cb76044c20a303e6c9c90bb2c7be0",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/expenses/expenses.a69-credential-leak-fix.spec.ts",
+        "branch_blob": "08c4763cee99ea92cff4e8c7f9806b435367d3e2",
+        "main_blob": "08c4763cee99ea92cff4e8c7f9806b435367d3e2",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/ingredients/ingredients.a67-costprice-defense-in-depth.spec.ts",
+        "branch_blob": "37b4b797b6fdde892e3c73640afbc5a342bb360f",
+        "main_blob": "37b4b797b6fdde892e3c73640afbc5a342bb360f",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/inventory/inventory.a69-credential-leak-fix.spec.ts",
+        "branch_blob": "548d65a4b433e6b4aab3e6c85f25bf03f11c4343",
+        "main_blob": "548d65a4b433e6b4aab3e6c85f25bf03f11c4343",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.a69-credential-leak-fix.spec.ts",
+        "branch_blob": "247459e046bd4e33178cfe04152795293b4d24ff",
+        "main_blob": "247459e046bd4e33178cfe04152795293b4d24ff",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.a73-mutation-cost-leak-fix.spec.ts",
+        "branch_blob": "b3708014284c98538f6bbf888c2cd8f40a922c4a",
+        "main_blob": "b3708014284c98538f6bbf888c2cd8f40a922c4a",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/products/products.a65-costprice-leak-fix.spec.ts",
+        "branch_blob": "9e3ddbacb06e44260e62ead40a1a1b639d330f99",
+        "main_blob": "9e3ddbacb06e44260e62ead40a1a1b639d330f99",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/purchases/purchases.a69-credential-leak-fix.spec.ts",
+        "branch_blob": "f56e873eef1a7ca58a9e2f6cf308ee0d6b43c007",
+        "main_blob": "f56e873eef1a7ca58a9e2f6cf308ee0d6b43c007",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/reports/reports.a67-cost-leak-fix.spec.ts",
+        "branch_blob": "7cbca4c420ab8dceaed9eda59c8412ce30c0fd73",
+        "main_blob": "7cbca4c420ab8dceaed9eda59c8412ce30c0fd73",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/reports/reports.a69-credential-leak-fix.spec.ts",
+        "branch_blob": "daa0a830e9e23b50430520ee016bbd29439f6d8a",
+        "main_blob": "daa0a830e9e23b50430520ee016bbd29439f6d8a",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/sales/sales.a69-credential-leak-fix.spec.ts",
+        "branch_blob": "708cd111bb01eb02967f47d2760c8b0eefd1369f",
+        "main_blob": "708cd111bb01eb02967f47d2760c8b0eefd1369f",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/sales/sales.a73-mutation-cost-leak-fix.spec.ts",
+        "branch_blob": "e2ccbe758c4c497d4e0c8ca2a31f8926872ad37c",
+        "main_blob": "e2ccbe758c4c497d4e0c8ca2a31f8926872ad37c",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/sofia.a71-delivery-cost-leak-fix.spec.ts",
+        "branch_blob": "91287d3fcfd3aa1b3337ca0bbb01e331652136e0",
+        "main_blob": "91287d3fcfd3aa1b3337ca0bbb01e331652136e0",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/users/users.a65-password-rotation-session-invalidation.spec.ts",
+        "branch_blob": "b9414f93dba371c13eda417e7a3b368660bb3703",
+        "main_blob": "b9414f93dba371c13eda417e7a3b368660bb3703",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/users/users.a71-credential-leak-fix.spec.ts",
+        "branch_blob": "e406d33d2150337fd1a1623d8a31451fcfbb2aa0",
+        "main_blob": "e406d33d2150337fd1a1623d8a31451fcfbb2aa0",
+        "status": "identical_blob"
+      }
+    ],
+    "counts": {
+      "identical_blob": 17,
+      "different_blob": 0,
+      "absent_in_main": 0
+    }
+  },
+  {
+    "head_sha": "a08b8e2185a181cc877de5239a98361422ae75eb",
+    "tree_sha": "4224c2eec950216a2b967534964425ae7625a0ef",
+    "tree_truncated": false,
+    "all_tree_entries": 1812,
+    "files": [
+      {
+        "path": "apps/api/src/modules/secure-command/command-admin-read.service.ts",
+        "branch_blob": "06c8aebf4a902a8b3639808260eed6879ac0b124",
+        "main_blob": "06c8aebf4a902a8b3639808260eed6879ac0b124",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/secure-command/dto/list-secure-commands.dto.ts",
+        "branch_blob": "6a10f415b0fddcf0450fb4d06ffb637eeb0295da",
+        "main_blob": "6a10f415b0fddcf0450fb4d06ffb637eeb0295da",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/secure-command/persistence/prisma-command.repository.ts",
+        "branch_blob": "dacac74c9ac9a309ce0011bd63a778a62cc3e734",
+        "main_blob": "dacac74c9ac9a309ce0011bd63a778a62cc3e734",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/secure-command/ports/command-repository.port.ts",
+        "branch_blob": "e4d77a67a8a69581f5f946e71e5da8d659538534",
+        "main_blob": "e4d77a67a8a69581f5f946e71e5da8d659538534",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/secure-command/secure-command-admin.controller.ts",
+        "branch_blob": "e1b434e4b9c9f74c061d85cbb866cb54db5ab668",
+        "main_blob": "e1b434e4b9c9f74c061d85cbb866cb54db5ab668",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/secure-command/secure-command.module.ts",
+        "branch_blob": "325f3765d43c74c6d1815b7ff7da450ab866dd82",
+        "main_blob": "69061dbd7599c02aa92c1760bc31dd5373c33de0",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/crm/dto/crm.dto.ts",
+        "branch_blob": "3a7ea0d9fff72a4cd6ba04ae65069f2f08f2ed7a",
+        "main_blob": "3a7ea0d9fff72a4cd6ba04ae65069f2f08f2ed7a",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/crm/phase8-crm.repository.ts",
+        "branch_blob": "9790f053ada89acaa93373fa52609217d98e0c25",
+        "main_blob": "9790f053ada89acaa93373fa52609217d98e0c25",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/crm/sofia-crm.controller.ts",
+        "branch_blob": "d36d9b2fb2ba9f25fb4a5a27306f466bde614c5b",
+        "main_blob": "d36d9b2fb2ba9f25fb4a5a27306f466bde614c5b",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/crm/sofia-crm.service.ts",
+        "branch_blob": "5c439d28892a7ae79140aeb4d9e8fcd40189eba5",
+        "main_blob": "5c439d28892a7ae79140aeb4d9e8fcd40189eba5",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/package.json",
+        "branch_blob": "0b27140a55f6d8f3252f4060bdac12b3660de6f6",
+        "main_blob": "ded3b474d93d951e763ed2321f48768db6216de4",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/conversations/page.tsx",
+        "branch_blob": "86d5f192e5f6f6b2bc27eb9c78fd36338838d2cd",
+        "main_blob": "ad3595c9dc6fdb9e08fe42d8544bcad62f8e2290",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/crm/campaigns/page.tsx",
+        "branch_blob": "c71c07f37106d44780e2f497e0ed6a23f3056859",
+        "main_blob": "c71c07f37106d44780e2f497e0ed6a23f3056859",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/crm/customers/[customerId]/page.tsx",
+        "branch_blob": "3ebdff5c70f13c65d23361a1ee61a0e8d434bf7c",
+        "main_blob": "3ebdff5c70f13c65d23361a1ee61a0e8d434bf7c",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/crm/page.tsx",
+        "branch_blob": "f7a3d98426faab40da94a00b3e42f79c95eabd11",
+        "main_blob": "f7a3d98426faab40da94a00b3e42f79c95eabd11",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/crm/pipeline/page.tsx",
+        "branch_blob": "c6afb547420724ad02192298aae145de22d2e47e",
+        "main_blob": "c6afb547420724ad02192298aae145de22d2e47e",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/crm/segments/page.tsx",
+        "branch_blob": "27b36c01846a4aba11961fd5127aeba577d39a68",
+        "main_blob": "27b36c01846a4aba11961fd5127aeba577d39a68",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/crm/tasks/page.tsx",
+        "branch_blob": "2a41a3b65e860f6d486227bfbe22c0eb1b71fbeb",
+        "main_blob": "2a41a3b65e860f6d486227bfbe22c0eb1b71fbeb",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/customers/[customerId]/page.tsx",
+        "branch_blob": "acbf1e746b48c91343a2e207bdf009f1b6b12470",
+        "main_blob": "acbf1e746b48c91343a2e207bdf009f1b6b12470",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/customers/page.tsx",
+        "branch_blob": "d0e5897a07e4c0aacbdc58f45d5814fa1ca34b05",
+        "main_blob": "d0e5897a07e4c0aacbdc58f45d5814fa1ca34b05",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/page.tsx",
+        "branch_blob": "0a6f3b516fb7caaa571726e9517eb3e7c0b88456",
+        "main_blob": "fa317fc0e8600f20655016839a5def081c00aba3",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/performance/page.tsx",
+        "branch_blob": "513e4a82bfbd20a592f4820a29cf64da02814d79",
+        "main_blob": "bf52b09c09d8b5217b77f34d3060df234f534787",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/safety/page.tsx",
+        "branch_blob": "05862e057ed2eacfb21bb18c4046767a471d20f6",
+        "main_blob": "b31613d15b3c5c8e5f7dea16861681d1f2e89699",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/validation/page.tsx",
+        "branch_blob": "677ad01a0c6fc1f4c095f015f2246f2b29534aca",
+        "main_blob": "ded75cc04e1a8bed0eefd22137f8ec395f5c009b",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/whatsapp-qr/page.tsx",
+        "branch_blob": "480d3b2bb3848d24d8432789932f878287b7fd76",
+        "main_blob": "126e74bcb4068294031dca7085ef4175a454221f",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/ControlTowerFrame.tsx",
+        "branch_blob": "18d334fa4a31314fe8978671d21ea8df3be93232",
+        "main_blob": "9283d90c0b7a1633b12526eb193ac7c5f0708347",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/CrmFrame.tsx",
+        "branch_blob": "18800ae4754729ec879fa8df7c435068c2442543",
+        "main_blob": "18800ae4754729ec879fa8df7c435068c2442543",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/Customer360Tabs.tsx",
+        "branch_blob": "a85980b015b1a4375f0a56146f1ee374e8632195",
+        "main_blob": "a85980b015b1a4375f0a56146f1ee374e8632195",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/EmptyStrip.tsx",
+        "branch_blob": "d535b253d90cae6a23d46d0d2adf4d8bbf65721c",
+        "main_blob": "8266914f5947a264e353c6b10b360256a8381718",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/PageHeader.tsx",
+        "branch_blob": "383def650f1be236b028b6ae1c26f116dbf67104",
+        "main_blob": "7516825be11fd53cc4a3e38c8e5e3764e79152ff",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/Pager.tsx",
+        "branch_blob": "edfc8850183d34c3779665505de5e9e107cf5ed3",
+        "main_blob": "6985e931d3d3d54cb8621011985b988a59327178",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/QueryStateBoundary.tsx",
+        "branch_blob": "c1d17ce7b30ee8a6858e69a6c868df892981d321",
+        "main_blob": "cc139c758a625e089a8232f0b09e3c171cbe18da",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/SectionHeading.tsx",
+        "branch_blob": "5e12d035f06ebc9ba11a307c573a12904398a163",
+        "main_blob": "3fb5496728844e29c8241b2583476197b2d10263",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/SectionTabs.tsx",
+        "branch_blob": "24e12f56941f4097ee9b45c0860387be114449d0",
+        "main_blob": "60c7fb3f2300dcdcbcb2fa2584fc47b512523c18",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/StatCard.tsx",
+        "branch_blob": "3d4c5427f96e6d9bb9da651455def8fdea7b64f7",
+        "main_blob": "eaf6730382fbf74dfe5211ef499ffc2e33839aec",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/StatusBadge.tsx",
+        "branch_blob": "60fa67c17344892155505fb6794b3c88bac541d2",
+        "main_blob": "9d7d1e523398a0211f9a5dda660c273de76d768c",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/chart-theme.ts",
+        "branch_blob": "1c948f27685e55fa9a9ea9ca2e809a43e6478b80",
+        "main_blob": "876a783a35fca93541f0c718d326a60a0d456c18",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/console-theme.ts",
+        "branch_blob": "cd3fedae52d681314a9a160d845346d285f32896",
+        "main_blob": null,
+        "status": "absent_in_main"
+      },
+      {
+        "path": "apps/web/src/components/sofia/index.ts",
+        "branch_blob": "728ba888be0f07e610d06639ac3f363e458ae582",
+        "main_blob": "5281b1204baded398cd5b900e0927914220568fd",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/components/sofia/status-tone.ts",
+        "branch_blob": "9bc99f44abb2dd535cb339e2b2b59c5690a5b8c0",
+        "main_blob": "094e1327488d39ca7866f333c427203445631c8d",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/features/auth/access-control.ts",
+        "branch_blob": "7975139bc3d5633fef2a715cd54329e5436820e8",
+        "main_blob": "7975139bc3d5633fef2a715cd54329e5436820e8",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/contracts.ts",
+        "branch_blob": "933ca7eb308f66534e42172b46d4490cd51eebeb",
+        "main_blob": "47995f62777fdeec84162aae5bb42e5be9e7cacb",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/conversations/ConversationDetailPanel.tsx",
+        "branch_blob": "22fc8b2c97fd7ca1c9f312319fa34944878d1527",
+        "main_blob": "ba53805fb85c86e7ac9d2d1e7b6a182bc4324c81",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/conversations/ConversationsInboxView.tsx",
+        "branch_blob": "fe89330fcefa2ff65e0660280868aaf013927fbe",
+        "main_blob": "363de13d2c6e552f586387b064dd8b10cce827f6",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/conversations/format.ts",
+        "branch_blob": "6ec5c6bcceb30b596f697c1cde4a182af1697d61",
+        "main_blob": "4c1c9c2415723b20c936992ebc3a430bcb237db1",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm-display.ts",
+        "branch_blob": "c1944f6bafce9dd36b38a3967992e511a30dfef3",
+        "main_blob": "c1944f6bafce9dd36b38a3967992e511a30dfef3",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/CustomersListView.tsx",
+        "branch_blob": "be15cd6b4cc63e863b5b5e1fba37e22e6984a3b8",
+        "main_blob": "be15cd6b4cc63e863b5b5e1fba37e22e6984a3b8",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/campaigns/CampaignCard.tsx",
+        "branch_blob": "8d18010468fce4df1e4fd8c42f57a7b727aaaba5",
+        "main_blob": "8d18010468fce4df1e4fd8c42f57a7b727aaaba5",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/campaigns/CampaignsView.tsx",
+        "branch_blob": "1d9c6c10dbc16e74a5d52ac84406f5f46d56f2ea",
+        "main_blob": "1d9c6c10dbc16e74a5d52ac84406f5f46d56f2ea",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/campaigns/CreateCampaignForm.tsx",
+        "branch_blob": "9d8f7a3e7031f4e73e29008faf7f521e0ca1a792",
+        "main_blob": "9d8f7a3e7031f4e73e29008faf7f521e0ca1a792",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/ActivityPanel.tsx",
+        "branch_blob": "506fc737738bfa853bafa57adc7a791c198cc830",
+        "main_blob": "6b81a2a866dbcba0037402bb473577e295c8e8ce",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/CasesPanel.tsx",
+        "branch_blob": "97392cce41ca115a810903e3e8566425ba45d0d8",
+        "main_blob": "97392cce41ca115a810903e3e8566425ba45d0d8",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/ConsentsPanel.tsx",
+        "branch_blob": "77d6b20ccdb29d6345bdc903b8594c64752781aa",
+        "main_blob": "77d6b20ccdb29d6345bdc903b8594c64752781aa",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/IdentityPanel.tsx",
+        "branch_blob": "d37500d87c6dc2e70898243949cb8ccd3e80838d",
+        "main_blob": "d37500d87c6dc2e70898243949cb8ccd3e80838d",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/LeadPanel.tsx",
+        "branch_blob": "053628f668e7dfc086e8f659f4347fc1f934762d",
+        "main_blob": "053628f668e7dfc086e8f659f4347fc1f934762d",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/NotesPanel.tsx",
+        "branch_blob": "db4f7015aeb78934251582f56bba4f439e740e5b",
+        "main_blob": "db4f7015aeb78934251582f56bba4f439e740e5b",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/SegmentsPanel.tsx",
+        "branch_blob": "e4f9879959be8fd04258c43d4efd5645a8cb9fa1",
+        "main_blob": "e4f9879959be8fd04258c43d4efd5645a8cb9fa1",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/TagsPanel.tsx",
+        "branch_blob": "4c9d88270ceada8ddd0ef49db0e7ef69b5e22572",
+        "main_blob": "4c9d88270ceada8ddd0ef49db0e7ef69b5e22572",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/TasksPanel.tsx",
+        "branch_blob": "08e87656adfc87a3d9a59f3b086502c564d4fe1d",
+        "main_blob": "08e87656adfc87a3d9a59f3b086502c564d4fe1d",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/pipeline/CreateLeadForm.tsx",
+        "branch_blob": "656246a8aa86370810208bfdaee90ff8feeade9e",
+        "main_blob": "656246a8aa86370810208bfdaee90ff8feeade9e",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/pipeline/CustomerPicker.tsx",
+        "branch_blob": "1738e1845465ddd75436db3cfb86c3473025b6f3",
+        "main_blob": "1738e1845465ddd75436db3cfb86c3473025b6f3",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/pipeline/LeadCard.tsx",
+        "branch_blob": "d12932f2c2efdbdab1c4c2b1fff154c5fd906780",
+        "main_blob": "d12932f2c2efdbdab1c4c2b1fff154c5fd906780",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/pipeline/PipelineBoard.tsx",
+        "branch_blob": "89f5ab2b81397a5faf8544d2605f0021cd53c609",
+        "main_blob": "89f5ab2b81397a5faf8544d2605f0021cd53c609",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/pipeline/TransitionLeadForm.tsx",
+        "branch_blob": "b3f6f3399ecc824e21a372a21c820fc9315f3c40",
+        "main_blob": "b3f6f3399ecc824e21a372a21c820fc9315f3c40",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/pipeline/lead-display.ts",
+        "branch_blob": "081b194fb8d6725174aee1ff7a27526af35c2f0d",
+        "main_blob": "081b194fb8d6725174aee1ff7a27526af35c2f0d",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/segments/CreateSegmentForm.tsx",
+        "branch_blob": "31ece97b7ac290a26947d9d1e87fd392d476ade5",
+        "main_blob": "31ece97b7ac290a26947d9d1e87fd392d476ade5",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/segments/SegmentCard.tsx",
+        "branch_blob": "d927b6a8e3239c539e54b6cfb5981b28c73ae5fb",
+        "main_blob": "d927b6a8e3239c539e54b6cfb5981b28c73ae5fb",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/segments/SegmentsListView.tsx",
+        "branch_blob": "2efb2df7c9d46d90b9eca3c9b53a16e27304c76e",
+        "main_blob": "2efb2df7c9d46d90b9eca3c9b53a16e27304c76e",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/tasks/CreateTaskForm.tsx",
+        "branch_blob": "2b2e7e36e4a128959b6f23a0ca583fe4956ebc63",
+        "main_blob": "2b2e7e36e4a128959b6f23a0ca583fe4956ebc63",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/tasks/TaskRow.tsx",
+        "branch_blob": "f59b789119e05ac3b96d6196238ec36dc3845872",
+        "main_blob": "f59b789119e05ac3b96d6196238ec36dc3845872",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/tasks/TasksView.tsx",
+        "branch_blob": "e41a8561d80ed5f3d82c965a9fd2771ecc5b1462",
+        "main_blob": "e41a8561d80ed5f3d82c965a9fd2771ecc5b1462",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/navigation.ts",
+        "branch_blob": "e8993d558e9d7aab4bbed8d1e6a0df91925398a4",
+        "main_blob": "e8993d558e9d7aab4bbed8d1e6a0df91925398a4",
+        "status": "identical_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/queries.ts",
+        "branch_blob": "0f1d7fb972a0f302540a6e47fc6c95ca69b52612",
+        "main_blob": "90d708fe6485603e60ce4471ce14440cdd557ebe",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/validation/CasesPanel.tsx",
+        "branch_blob": "df625e278b133ae76ceff436bacc4af39043aedf",
+        "main_blob": "9afc7e35789ac57615f64a8aa4215e64eb73b63b",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/validation/CommandsPanel.tsx",
+        "branch_blob": "f70c6205e6a244f726293a82e14231ec91284215",
+        "main_blob": "4e00ca15a37ad8c1bd5ef88e4b5d7749e767d6b1",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/validation/ValidationTabs.tsx",
+        "branch_blob": "dd54f8bb64015742c11918a2c3646d0f6b68ed5e",
+        "main_blob": "78da5e5d2dac044d08b1e8d61df750960b93c17f",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/validation/labels.ts",
+        "branch_blob": "c84016a4b4fdd7a45d6ebb9fb433ab4aa38d180b",
+        "main_blob": "0f5b89dbe6b4f4f0bc1c3d2adba0bd4cb2e1d9b7",
+        "status": "different_blob"
+      },
+      {
+        "path": "apps/web/src/features/sofia/whatsapp-qr/QrStatusCard.tsx",
+        "branch_blob": "dc5aa7f1990d96116fba4f52b301477cd731bc78",
+        "main_blob": "619e599047a0e8d8375a302c33f11256e054ae18",
+        "status": "different_blob"
+      },
+      {
+        "path": "infra/release/sofia-crm-clean-slate.test.mjs",
+        "branch_blob": "6258661def8389322bae7e183ff6b8c91464ad8d",
+        "main_blob": "2815f7cd613ec8affe2f42dc2409bf346fe4fd12",
+        "status": "different_blob"
+      },
+      {
+        "path": "pnpm-lock.yaml",
+        "branch_blob": "fd2c8033f130ab4c25f2db5f940911523e5b4b4c",
+        "main_blob": "e0f8e0ce8e561c7282e6d248a2b77253c59023f6",
+        "status": "different_blob"
+      },
+      {
+        "path": "tests/e2e/ephemeral/mobile.spec.ts",
+        "branch_blob": "224fafd9046fe9d3f86ef3c7b67c6ec91b052ba6",
+        "main_blob": "224fafd9046fe9d3f86ef3c7b67c6ec91b052ba6",
+        "status": "identical_blob"
+      },
+      {
+        "path": "tests/e2e/ephemeral/operator-console.spec.ts",
+        "branch_blob": "51c19763c6c8d0f862fd675e1ffd579b3b648cc4",
+        "main_blob": "51c19763c6c8d0f862fd675e1ffd579b3b648cc4",
+        "status": "identical_blob"
+      }
+    ],
+    "counts": {
+      "identical_blob": 48,
+      "different_blob": 33,
+      "absent_in_main": 1
+    }
+  },
+  {
+    "head_sha": "04f49d35d5b36232461ca6da962c32bae916a512",
+    "tree_sha": "7ce190f108e5fc747c8bd4ebcc5802159eb71160",
+    "tree_truncated": false,
+    "all_tree_entries": 1274,
+    "files": [
+      {
+        "path": "CONTRIBUTING.md",
+        "branch_blob": "76002bb435b3464ea49b882ba927b3c946ffc07b",
+        "main_blob": "76002bb435b3464ea49b882ba927b3c946ffc07b",
+        "status": "identical_blob"
+      },
+      {
+        "path": "README.md",
+        "branch_blob": "424fd4333a5865defa8ac6b99884a3929cc0fbf4",
+        "main_blob": "424fd4333a5865defa8ac6b99884a3929cc0fbf4",
+        "status": "identical_blob"
+      },
+      {
+        "path": "SECURITY.md",
+        "branch_blob": "d139604dc52b52b6f785bb0f9b591d3273b089fe",
+        "main_blob": "d139604dc52b52b6f785bb0f9b591d3273b089fe",
+        "status": "identical_blob"
+      },
+      {
+        "path": "docs/ARCHITECTURE.md",
+        "branch_blob": "400bc4ff82c9040f9d0a9ebfada84e2fd638955a",
+        "main_blob": "400bc4ff82c9040f9d0a9ebfada84e2fd638955a",
+        "status": "identical_blob"
+      }
+    ],
+    "counts": {
+      "identical_blob": 4,
+      "different_blob": 0,
+      "absent_in_main": 0
+    }
+  }
+]

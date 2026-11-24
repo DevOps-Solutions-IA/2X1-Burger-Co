@@ -71,13 +71,13 @@ export default function DeliveryLoginPage() {
               <div>
                 <label className="mb-2 block text-sm font-medium text-stone-200">Nombre</label>
                 <Input data-testid="delivery-login-name" {...register('name')} placeholder="Tu nombre de acceso"
-                  className="border-white/12 bg-black text-stone-50 placeholder:text-stone-500 focus:border-brand-500 focus:ring-brand-500/20" />
+                  className="border-white/12 bg-white text-ink caret-ink placeholder:text-stone-500 autofill:[-webkit-text-fill-color:theme(colors.ink)] focus:border-brand-500 focus:ring-brand-500/20" />
                 {errors.name ? <p className="mt-2 text-sm text-red-400">{errors.name.message}</p> : null}
               </div>
               <div>
                 <label className="mb-2 block text-sm font-medium text-stone-200">Codigo de acceso</label>
                 <Input data-testid="delivery-login-code" {...register('accessCode')} type="password" placeholder="Ingresa tu codigo"
-                  className="uppercase tracking-[0.18em] border-white/12 bg-black text-stone-50 placeholder:text-stone-500 focus:border-brand-500 focus:ring-brand-500/20" />
+                  className="uppercase tracking-[0.18em] border-white/12 bg-white text-ink caret-ink placeholder:text-stone-500 autofill:[-webkit-text-fill-color:theme(colors.ink)] focus:border-brand-500 focus:ring-brand-500/20" />
                 {errors.accessCode ? <p className="mt-2 text-sm text-red-400">{errors.accessCode.message}</p> : null}
               </div>
               {error ? (

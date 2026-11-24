@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CatalogAvailabilityController } from './catalog-availability.controller';
 import { DeliveryModule } from '../delivery/delivery.module';
 import { AuthoritativeDeliveryQuoteAdapter } from '../delivery/delivery-quote.adapter';
 import { AuditModule } from '../modules/audit/audit.module';
@@ -19,6 +20,7 @@ import {
 } from './contracts/sofia-domain-contracts';
 
 @Module({
+  controllers: [CatalogAvailabilityController],
   imports: [ProductsModule, CategoriesModule, RecipesModule, IngredientsModule, InventoryModule, DeliveryModule, AuditModule],
   providers: [
     ProductsCatalogReadAdapter,

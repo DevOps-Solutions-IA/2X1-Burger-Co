@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/api';
 import { useSofiaCrmTransitionLead } from '@/features/sofia/queries';
 import type { SofiaCrmLeadSummary, SofiaCrmPipelineStage } from '@/features/sofia/contracts';
 import { CRM_LEAD_STATUS_LABEL, CRM_LEAD_STATUS_OPTIONS } from './lead-display';
+import { crmReasonCode } from '../crm-operational';
 
 /**
  * Formulario de transición de un lead a otra etapa/estado del mismo pipeline.
@@ -30,11 +31,12 @@ export function TransitionLeadForm({
 
   const transitionLead = useSofiaCrmTransitionLead();
 
-  const canSubmit = reasonCode.trim().length > 0 && (toStageId !== lead.currentStageId || toStatus !== lead.status);
+  const normalizedReason = crmReasonCode(reasonCode);
+  const canSubmit = Boolean(normalizedReason) && (toStageId !== lead.currentStageId || toStatus !== lead.status);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (!canSubmit || !normalizedReason || transitionLead.isPending) return;
     transitionLead.mutate(
       {
         leadId: lead.id,
@@ -42,7 +44,7 @@ export function TransitionLeadForm({
         toStageId,
         toStatus,
         idempotencyKey: crypto.randomUUID(),
-        reasonCode: reasonCode.trim(),
+        reasonCode: normalizedReason,
       },
       { onSuccess: () => onClose() },
     );
@@ -86,6 +88,8 @@ export function TransitionLeadForm({
           value={reasonCode}
           onChange={(event) => setReasonCode(event.target.value)}
           placeholder="Ej: cliente confirmó pedido, seguimiento sin respuesta…"
+          aria-label="Motivo del cambio"
+          maxLength={64}
           data-testid="sofia-crm-pipeline-transition-reason"
         />
       </div>

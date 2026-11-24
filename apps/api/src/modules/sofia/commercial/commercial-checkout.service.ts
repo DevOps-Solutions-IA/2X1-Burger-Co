@@ -245,7 +245,7 @@ export class CommercialCheckoutService {
   }
 
   private async validateAvailability(state: CommercialConversationState) {
-    return Promise.all(state.items.map(async (item) => {
+    const perLine = await Promise.all(state.items.map(async (item) => {
       const product = await this.catalog.getActiveById(item.productId);
       if (product.persistedPrice !== item.unitPrice) throw new BadRequestException({ code: 'SOFIA_PRICE_CHANGED', productId: item.productId });
       const result = product.kind === 'PREPARED' ? await this.recipeAvailability.check({ productId: item.productId, quantity: item.quantity }) : await this.productAvailability.check({ productId: item.productId, quantity: item.quantity });
@@ -257,6 +257,18 @@ export class CommercialCheckoutService {
       if (item.modifiers.some((entry) => entry.kind === 'ADD')) throw new BadRequestException({ code: 'SOFIA_MODIFIER_UNSUPPORTED' });
       return { productId: item.productId, quantity: item.quantity, checkedAt: result.checkedAt, reasonCode: result.reasonCode };
     }));
+    // Individual line checks can all pass despite shared inventory being insufficient
+    // for the whole draft (e.g., two MAXY FAMILY lines consume twelve cheddar).
+    if (this.recipeAvailability.checkCart) {
+      const aggregate = await this.recipeAvailability.checkCart(
+        state.items.map(({ productId, quantity }) => ({ productId, quantity }))
+      );
+      const missing = aggregate.find((entry) => !entry.available);
+      if (missing) {
+        throw new BadRequestException({ code: 'SOFIA_PRODUCT_UNAVAILABLE', reasonCode: missing.reasonCode });
+      }
+    }
+    return perLine;
   }
 
   private async confirm(state: CommercialConversationState, command: CommercialMessageCommand): Promise<CommercialTurnResult> {

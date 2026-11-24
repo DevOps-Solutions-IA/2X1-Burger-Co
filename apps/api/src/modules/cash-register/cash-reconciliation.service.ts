@@ -3,7 +3,7 @@ import { CashMovementType, Prisma, SaleChannel, SaleStatus } from '@prisma/clien
 import { PrismaService } from '../../prisma/prisma.service';
 import { toNumber } from '../../common/utils/decimal.util';
 
-type MethodBucket = 'cash' | 'nequi' | 'daviplata' | 'transfer' | 'card' | 'other';
+type MethodBucket = 'cash' | 'nequi' | 'bold' | 'daviplata' | 'transfer' | 'card' | 'other';
 
 type PaymentMethodLike = {
   id?: string | null;
@@ -13,14 +13,16 @@ type PaymentMethodLike = {
 
 type AmountByMethod = Record<MethodBucket, number>;
 
-const METHOD_BUCKETS: MethodBucket[] = ['cash', 'nequi', 'daviplata', 'transfer', 'card', 'other'];
+const METHOD_BUCKETS: MethodBucket[] = ['cash', 'nequi', 'bold', 'transfer', 'daviplata', 'card', 'other'];
+const DIGITAL_METHOD_BUCKETS = METHOD_BUCKETS.filter(method => method !== 'cash');
 
 function emptyByMethod(): AmountByMethod {
   return {
     cash: 0,
     nequi: 0,
-    daviplata: 0,
+    bold: 0,
     transfer: 0,
+    daviplata: 0,
     card: 0,
     other: 0,
   };
@@ -39,6 +41,10 @@ function normalizeMethodBucket(paymentMethod?: PaymentMethodLike | null): Method
 
   if (code === 'nequi') {
     return 'nequi';
+  }
+
+  if (code === 'bold') {
+    return 'bold';
   }
 
   if (code === 'daviplata' || code === 'daviplata ') {
@@ -277,13 +283,13 @@ export class CashReconciliationService {
     const manualCash = this.calculateManualCash(input.session?.movements ?? []);
     const openingCash = toNumber(input.session?.openingAmount ?? 0);
     const cashRevenue = salesByMethod.cash;
-    const digitalRevenue = sumMethods(salesByMethod, ['nequi', 'daviplata', 'transfer', 'card', 'other']);
+    const digitalRevenue = sumMethods(salesByMethod, DIGITAL_METHOD_BUCKETS);
     const totalSales = sumMethods(salesByMethod);
     const totalRevenue = roundMoney(cashRevenue + digitalRevenue);
     const cashExpenses = expensesByMethod.cash;
-    const digitalExpenses = sumMethods(expensesByMethod, ['nequi', 'daviplata', 'transfer', 'card', 'other']);
+    const digitalExpenses = sumMethods(expensesByMethod, DIGITAL_METHOD_BUCKETS);
     const cashPurchases = purchasesByMethod.cash;
-    const digitalPurchases = sumMethods(purchasesByMethod, ['nequi', 'daviplata', 'transfer', 'card', 'other']);
+    const digitalPurchases = sumMethods(purchasesByMethod, DIGITAL_METHOD_BUCKETS);
     const totalExpenses = roundMoney(cashExpenses + digitalExpenses + cashPurchases + digitalPurchases + manualCash.otherExpense);
     const expectedPhysicalCash = roundMoney(
       openingCash + cashRevenue + manualCash.otherIncome + manualCash.adjustment - cashExpenses - cashPurchases - manualCash.otherExpense,
@@ -329,15 +335,16 @@ export class CashReconciliationService {
       methodLabels: {
         cash: 'Efectivo',
         nequi: 'Nequi',
-        daviplata: 'Daviplata',
+        bold: 'Bold',
         transfer: 'Transferencia',
+        daviplata: 'Daviplata',
         card: 'Tarjeta',
         other: 'Otros',
       },
       formulas: {
         expectedPhysicalCash:
           'openingCash + cashSales + cashOtherIncome + cashAdjustments - cashExpenses - cashPurchases - cashOtherExpense',
-        digitalRevenue: 'nequiSales + daviplataSales + transferSales + cardSales + otherSales',
+        digitalRevenue: 'nequiSales + boldSales + transferSales + daviplataSales + cardSales + otherSales',
         totalRevenue: 'cashRevenue + digitalRevenue',
         totalExpenses: 'cashExpenses + digitalExpenses + cashPurchases + digitalPurchases + manualCashOtherExpense',
         cashDifference: 'countedPhysicalCash - expectedPhysicalCash',
@@ -366,7 +373,14 @@ export class CashReconciliationService {
         const isLinkedExpense = movement.type === CashMovementType.EXPENSE && movement.referenceType === 'expense';
         const isLinkedPurchase = movement.type === CashMovementType.EXPENSE && movement.referenceType === 'purchase';
 
-        if (isLinkedSale || isLinkedExpense || isLinkedPurchase) {
+        // Conversion/reopen cash reversals exactly cancel SALE movements for
+        // the now-CANCELLED source receipts. Only PAID sale payments contribute
+        // to cashRevenue above, so subtracting their linked reversal AGAIN
+        // would double-refund the customer in the projected physical cash.
+        // Manual adjustments without these reserved referenceTypes still count.
+        const isAutomaticSaleReversal = movement.type === CashMovementType.ADJUSTMENT
+          && ['sale_conversion', 'order_reopen', 'sale_reopen'].includes(movement.referenceType ?? '');
+        if (isLinkedSale || isLinkedExpense || isLinkedPurchase || isAutomaticSaleReversal) {
           return totals;
         }
 
@@ -415,15 +429,16 @@ export class CashReconciliationService {
       methodLabels: {
         cash: 'Efectivo',
         nequi: 'Nequi',
-        daviplata: 'Daviplata',
+        bold: 'Bold',
         transfer: 'Transferencia',
+        daviplata: 'Daviplata',
         card: 'Tarjeta',
         other: 'Otros',
       },
       formulas: {
         expectedPhysicalCash:
           'openingCash + cashSales + cashOtherIncome + cashAdjustments - cashExpenses - cashPurchases - cashOtherExpense',
-        digitalRevenue: 'nequiSales + daviplataSales + transferSales + cardSales + otherSales',
+        digitalRevenue: 'nequiSales + boldSales + transferSales + daviplataSales + cardSales + otherSales',
         totalRevenue: 'cashRevenue + digitalRevenue',
         totalExpenses: 'cashExpenses + digitalExpenses + cashPurchases + digitalPurchases + manualCashOtherExpense',
         cashDifference: 'countedPhysicalCash - expectedPhysicalCash',

@@ -34,7 +34,7 @@ export function IdentityPanel({ customer }: { customer: SofiaCrmCustomerDetail }
       </Card>
 
       <Card data-testid="sofia-customer360-identities">
-        <h3 className="text-[13.5px] font-extrabold text-ink">Identidades enmascaradas</h3>
+        <h3 className="text-[13.5px] font-extrabold text-ink">Contacto protegido</h3>
         {customer.identities.length === 0 ? (
           <div className="mt-3">
             <EmptyState icon={<Phone className="h-5 w-5" aria-hidden="true" />} title="Sin identidades" description="Este cliente no tiene identidades registradas todavía." />
@@ -50,7 +50,7 @@ export function IdentityPanel({ customer }: { customer: SofiaCrmCustomerDetail }
                   <div>
                     <p className="text-[13px] font-bold text-ink">{identity.valueMasked}</p>
                     <p className="text-[11px] text-stone-600">
-                      {identity.type} {identity.isPrimary ? '· Principal' : ''}
+                      Teléfono {identity.isPrimary ? '· Principal' : ''}
                     </p>
                   </div>
                 </div>
@@ -69,7 +69,7 @@ export function IdentityPanel({ customer }: { customer: SofiaCrmCustomerDetail }
         <div className="flex items-start gap-2.5">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-stone-500" aria-hidden="true" />
           <p className="text-[12px] leading-5 text-stone-600">
-            Las identidades se muestran siempre enmascaradas. SOFIA nunca expone números completos ni evidencia cruda desde este panel.
+            Los datos de contacto se mantienen enmascarados para proteger al cliente.
           </p>
         </div>
       </Card>

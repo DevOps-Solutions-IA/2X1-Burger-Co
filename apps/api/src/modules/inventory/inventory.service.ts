@@ -195,6 +195,9 @@ export class InventoryService {
         if (!product) {
           throw new BadRequestException('No se encontró el producto.');
         }
+        if (!product.isActive || product.kind !== ProductKind.DIRECT_STOCK || !product.trackStock) {
+          throw new BadRequestException('Solo puedes ajustar productos activos con inventario directo. Los preparados se ajustan por insumos.');
+        }
 
         const nextStock = product.currentStock.add(dto.quantity);
         if (nextStock.isNegative()) {
@@ -306,6 +309,9 @@ export class InventoryService {
           const product = await tx.product.findUnique({ where: { id: item.itemId } });
           if (!product) {
             throw new BadRequestException('Producto no encontrado para conteo.');
+          }
+          if (!product.isActive || product.kind !== ProductKind.DIRECT_STOCK || !product.trackStock) {
+            throw new BadRequestException('Solo se cuentan productos activos con inventario directo. Los preparados se cuentan a través de sus insumos.');
           }
 
           const countedStock = toDecimal(item.countedStock);

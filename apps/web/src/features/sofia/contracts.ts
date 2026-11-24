@@ -25,7 +25,7 @@ export const sofiaDashboardSummarySchema = z.object({
     automationBlocked: z.boolean(),
     productionEnabled: z.literal(false),
     productionBlocked: z.literal(true),
-    receiveOnly: z.literal(true),
+    receiveOnly: z.boolean(),
     realSendingEnabled: z.literal(false),
     autoReplyEnabled: z.literal(false),
     autoSafeEnabled: z.literal(false),
@@ -435,6 +435,10 @@ export const secureCommandDetailSchema = z.object({
   approvals: z.array(secureCommandApprovalSchema),
 });
 
+export const secureCommandApproveResultSchema = secureCommandApprovalSchema.extend({
+  status: z.literal('APPROVED'),
+});
+
 /* ------------------------------------------------------------------ */
 /*  Validación — Servicio al Cliente (escalaciones de SOFIA)           */
 /* ------------------------------------------------------------------ */
@@ -759,7 +763,13 @@ export const sofiaCrmCampaignsPageSchema = z.object({
   pagination: sofiaCrmPaginationSchema,
 });
 
-export const sofiaCrmCampaignSendResultSchema = record;
+export const sofiaCrmCampaignSendResultSchema = z.object({
+  campaignId: z.string().min(1),
+  status: z.literal('BLOCKED'),
+  reason: z.literal('BAILEYS_PROACTIVE_OUTREACH_DISABLED'),
+  blockedDeliveries: z.number().int().nonnegative(),
+  sent: z.literal(false),
+});
 
 /* ------------------------------------------------------------------ */
 /*  CRM — timeline unificado (correlaciona interacciones, casos, leads,

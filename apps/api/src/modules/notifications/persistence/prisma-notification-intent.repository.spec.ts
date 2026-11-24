@@ -48,8 +48,10 @@ function harness() {
     findMany: jest.fn(),
     updateMany: jest.fn(),
   };
-  const prisma = { notificationIntent };
-  return { repository: new PrismaNotificationIntentRepository(prisma as never), notificationIntent };
+  const whatsappOutboundMessage = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
+  const prisma = { notificationIntent, whatsappOutboundMessage,
+    $transaction: async (run: (tx: unknown) => unknown) => run({ notificationIntent, whatsappOutboundMessage }) };
+  return { repository: new PrismaNotificationIntentRepository(prisma as never), notificationIntent, whatsappOutboundMessage };
 }
 
 describe('PrismaNotificationIntentRepository', () => {
@@ -201,10 +203,10 @@ describe('PrismaNotificationIntentRepository', () => {
 
     expect(notificationIntent.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
-        OR: [expect.objectContaining({
+        OR: expect.arrayContaining([expect.objectContaining({
           status: { in: [NotificationIntentStatus.COMMAND_PENDING, NotificationIntentStatus.DISPATCHED] },
           attempts: { lt: 3 },
-        })],
+        })]),
       },
       take: 20,
     }));
@@ -223,7 +225,7 @@ describe('PrismaNotificationIntentRepository', () => {
   });
 
   it('crosses the external-dispatch boundary only with an active fenced claim', async () => {
-    const { repository, notificationIntent } = harness();
+    const { repository, notificationIntent, whatsappOutboundMessage } = harness();
     notificationIntent.updateMany.mockResolvedValue({ count: 1 });
     notificationIntent.findUnique.mockResolvedValue(intent({
       status: NotificationIntentStatus.COMMAND_PENDING,
@@ -255,6 +257,10 @@ describe('PrismaNotificationIntentRepository', () => {
         claimOwnerHash: null,
         leaseExpiresAt: null,
       }),
+    });
+    expect(whatsappOutboundMessage.updateMany).toHaveBeenCalledWith({
+      where: { id: 'outbound-1', OR: [{ secureCommandId: null }, { secureCommandId: 'command-1' }] },
+      data: { secureCommandId: 'command-1' },
     });
   });
 
@@ -342,7 +348,12 @@ describe('PrismaNotificationIntentRepository', () => {
   it('defers command reconciliation with the immutable command binding and a bounded attempt', async () => {
     const { repository, notificationIntent } = harness();
     notificationIntent.updateMany.mockResolvedValue({ count: 1 });
-    notificationIntent.findUnique.mockResolvedValue(intent({
+    notificationIntent.findUnique.mockResolvedValueOnce(intent({
+      status: NotificationIntentStatus.COMMAND_PENDING,
+      secureCommandId: 'command-1',
+      attempts: 1,
+      version: 2,
+    })).mockResolvedValue(intent({
       status: NotificationIntentStatus.COMMAND_PENDING,
       secureCommandId: 'command-1',
       attempts: 2,
@@ -356,6 +367,7 @@ describe('PrismaNotificationIntentRepository', () => {
       secureCommandId: 'command-1',
       outboundMessageId: null,
       nextRetryAt: new Date('2026-08-08T12:00:05.000Z'),
+      now,
     });
 
     expect(notificationIntent.updateMany).toHaveBeenCalledWith({

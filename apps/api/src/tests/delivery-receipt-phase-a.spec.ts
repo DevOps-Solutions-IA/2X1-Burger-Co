@@ -250,17 +250,31 @@ describe('Delivery receipt versioning (Phase A)', () => {
     expect(JSON.stringify(payload)).not.toContain('3009990001');
   });
 
-  it('keeps the frozen legacy delivery send path retired without operational side effects', async () => {
+  it('routes legacy delivery requests to governed document handling without sending, duplicating or changing the order', async () => {
     const token = await login();
     const { order } = await createDeliveryOrder(token);
     const admin = await prisma.user.findFirstOrThrow({ where: { email: 'admin@2x1burgerco.local' } });
     const before = await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id } });
+    const previousOutbound = await prisma.whatsappOutboundMessage.count();
 
-    await expect(whatsappService.sendDeliveryOrderSummary(order.id, admin.id))
-      .rejects.toThrow('WHATSAPP_LEGACY_TRANSPORT_RETIRED');
-    await expect(whatsappService.sendDeliveryOrderSummary(order.id, admin.id))
-      .rejects.toThrow('WHATSAPP_LEGACY_TRANSPORT_RETIRED');
+    const first = await whatsappService.sendDeliveryOrderSummary(order.id, admin.id);
+    const second = await whatsappService.sendDeliveryOrderSummary(order.id, admin.id);
 
+    // The compatibility route may register a suppressed/pending-approval request,
+    // but can never claim a provider send or bypass the transactional policy.
+    for (const result of [first, second]) {
+      expect(result).toMatchObject({ success: false, sent: false });
+      expect(['BLOCKED', 'APPROVAL_PENDING', 'ALREADY_REQUESTED', 'UNKNOWN_RESULT'])
+        .toContain(result.status);
+      expect(result.reason).toEqual(expect.any(String));
+      expect(result.queued).toBe(result.status === 'APPROVAL_PENDING');
+    }
+    const intents = await prisma.notificationIntent.findMany({
+      where: { aggregateType: 'TRANSACTIONAL_DOCUMENT', aggregateId: order.id },
+    });
+    expect(intents.length).toBeLessThanOrEqual(1);
+    expect(intents.every(intent => ['SUPPRESSED', 'PENDING'].includes(intent.status))).toBe(true);
+    expect(await prisma.whatsappOutboundMessage.count()).toBe(previousOutbound);
     expect(await prisma.auditLog.count({
       where: { entityId: order.id, action: 'DELIVERY_RECEIPT_INITIAL_SENT' },
     })).toBe(0);

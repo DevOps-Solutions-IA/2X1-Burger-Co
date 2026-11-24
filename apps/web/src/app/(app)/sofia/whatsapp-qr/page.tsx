@@ -12,13 +12,14 @@ export default function SofiaWhatsappQrPage() {
       <div className="space-y-4" data-testid="sofia-whatsapp-qr-page">
         <PageHeader
           eyebrow="Canal WhatsApp"
-          title="Vinculación QR — receive-only"
-          description="Estado del canal WhatsApp QR: conectado, esperando escaneo o desconectado. SOFIA recibe y analiza mensajes de este canal; el envío real permanece bloqueado en todo el sistema."
+          title="Conexión de WhatsApp"
+          description="Vincula el canal para recibir mensajes. Conectar WhatsApp no habilita el envío de respuestas."
           statusBadges={
-            status.data ? (
+            status.data && !status.isError ? (
               <>
                 <StatusBadge tone={status.data.connected ? 'success' : 'blocked'} label={status.data.connected ? 'Canal conectado' : 'Canal no conectado'} />
-                <StatusBadge tone="read_only" label="Receive-only" />
+                <StatusBadge tone="read_only" label={status.data.mode === 'disabled' ? 'Canal deshabilitado' : 'Solo recepción'} />
+                <StatusBadge tone="blocked" label="Envío bloqueado" />
               </>
             ) : undefined
           }

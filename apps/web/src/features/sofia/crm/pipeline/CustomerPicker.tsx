@@ -52,13 +52,13 @@ export function CustomerPicker({
           </span>
           <div className="min-w-0">
             <p className="break-words text-[13px] font-bold leading-snug text-ink">{label}</p>
-            <p className="break-words text-[11px] leading-snug text-stone-600">{selectedCustomerId}</p>
+            <p className="text-[11px] text-stone-600">Cliente seleccionado</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClear}
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-stone-500 hover:bg-stone-200 hover:text-ink"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-stone-600 hover:bg-stone-200 hover:text-ink"
           aria-label="Cambiar cliente"
           data-testid="sofia-crm-pipeline-customer-clear"
         >
@@ -73,6 +73,7 @@ export function CustomerPicker({
       <div className="relative">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" aria-hidden="true" />
         <Input
+          aria-label="Buscar cliente"
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
           placeholder="Buscar cliente por nombre o identidad…"
@@ -86,11 +87,11 @@ export function CustomerPicker({
           data-testid="sofia-crm-pipeline-customer-results"
         >
           {customers.isLoading && <p className="px-4 py-3 text-[12px] font-medium text-stone-600">Buscando…</p>}
-          {customers.isError && <p className="px-4 py-3 text-[12px] font-semibold text-red-700">No se pudo buscar clientes.</p>}
-          {customers.data && customers.data.data.length === 0 && (
+          {customers.isError && <div role="alert" className="px-4 py-3 text-xs text-danger">No se pudo buscar clientes. <button type="button" className="min-h-11 font-bold underline" onClick={() => void customers.refetch()}>Reintentar</button></div>}
+          {!customers.isError && customers.data && customers.data.data.length === 0 && (
             <p className="px-4 py-3 text-[12px] text-stone-600">Ningún cliente coincide con la búsqueda.</p>
           )}
-          {customers.data?.data.map((customer) => {
+          {!customers.isError && !customers.isFetching && customers.data?.data.map((customer) => {
             const primaryIdentity = customer.identities.find((identity) => identity.isPrimary) ?? customer.identities[0];
             const label = customerDisplayName(customer.displayName);
             return (

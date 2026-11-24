@@ -110,6 +110,50 @@ function harness(existing: WhatsappOutboundMessage | null = null) {
 }
 
 describe('PrismaNotificationOutboundMaterializer', () => {
+  it.each([
+    ['READY_FOR_PICKUP', 'orderReady'], ['IN_TRANSIT', 'deliveryDispatch'],
+    ['SALE_RECEIPT', 'invoice'], ['INVOICE', 'invoice'],
+    ['PAYMENT_RECEIPT', 'paymentReceipt'], ['CASH_CLOSE', 'cashClose'],
+  ])('binds trusted %s facts to %s', async (eventType, usage) => {
+    const facts = { ...(intent().factEnvelope as object), usage };
+    const result = await harness().service.materialize(intent({ eventType, factEnvelope: facts, factHash: deterministicNotificationHash(facts) }));
+    expect(result.binding).toHaveProperty('transactionalUsage', usage);
+    expect(result.binding).toHaveProperty('notificationFactHash', deterministicNotificationHash(facts));
+  });
+
+  it('preserves legacy bindings when usage is absent', async () => {
+    const result = await harness().service.materialize(intent());
+    expect(result.binding).not.toHaveProperty('transactionalUsage');
+    expect(result.binding).not.toHaveProperty('notificationFactHash');
+  });
+
+  it('keeps document source as hash-bound metadata and never persists a media URL', async () => {
+    const h = harness();
+    const facts = { ...(intent().factEnvelope as object), usage: 'invoice', documentSource: { kind: 'SALE_RECEIPT', saleId: 'sale-1' } };
+    const candidate = intent({ eventType: 'SALE_RECEIPT', factEnvelope: facts, factHash: deterministicNotificationHash(facts) });
+    const result = await h.service.materialize(candidate);
+    expect(result.binding).toHaveProperty('transactionalUsage', 'invoice');
+    expect(result.binding).toHaveProperty('notificationFactHash', candidate.factHash);
+    expect(result.binding.bodyHash).toBe(bodyHash);
+    expect(h.tx.whatsappOutboundMessage.upsert).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({ mediaUrl: null }) }));
+    const changed = { ...facts, documentSource: { kind: 'SALE_RECEIPT', saleId: 'sale-2' } };
+    await expect(h.service.materialize({ ...candidate, factEnvelope: changed })).rejects.toThrow('NOTIFICATION_FACT_HASH_MISMATCH');
+  });
+
+  it.each(['marketing', 'sofia', 'invoice', '', null, 1, '__proto__'])('rejects unknown or event-mismatched supplied usage %s', async usage => {
+    const h = harness();
+    const facts = { ...(intent().factEnvelope as object), usage };
+    await expect(h.service.materialize(intent({ factEnvelope: facts, factHash: deterministicNotificationHash(facts) }))).rejects.toThrow('NOTIFICATION_TRANSACTIONAL_USAGE_INVALID');
+    expect(h.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects transactional usage with marketing purpose or unknown event', async () => {
+    const facts = { ...(intent().factEnvelope as object), usage: 'orderReady' };
+    const candidate = intent({ factEnvelope: facts, factHash: deterministicNotificationHash(facts) });
+    await expect(harness().service.materialize({ ...candidate, purpose: CustomerConsentPurpose.MARKETING })).rejects.toThrow('NOTIFICATION_TRANSACTIONAL_USAGE_INVALID');
+    await expect(harness().service.materialize({ ...candidate, eventType: 'UNKNOWN' })).rejects.toThrow('NOTIFICATION_TRANSACTIONAL_USAGE_INVALID');
+  });
+
   it('creates one canonical approval-pending outbound with deterministic bindings', async () => {
     const { service, tx } = harness();
 

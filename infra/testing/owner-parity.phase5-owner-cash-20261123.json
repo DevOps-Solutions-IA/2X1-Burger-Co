@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "approvalId": "preprod-unified-phase5-owner-cash-supplement-20261123-v1",
+  "parentApprovalSha256": "cb3f14335c81500e53e16224884acad8e6a5b3df56f6412b92966d031501f545",
+  "sourceCommit": "f6263b2a2a481c718ab18cf86ed5565770911643",
+  "changes": [
+    {
+      "path": "apps/api/src/modules/sales/sales.conversion-baseline.spec.ts",
+      "classification": "REGRESSION_TEST",
+      "previousSha256": "dacdb7285ff4aab215160374563e1da492abd58cbf257a69fc9b98068883fb5a",
+      "approvedSha256": "104032b2030f6b34f31961472e4e1447fea9533c669d7ce6bd451fda73d87646",
+      "reason": "Reviewed modernization of the disposable SQL transaction fixture for sale conversions: mocks exactly the immutable original sale-inventory debit and asserts one matching reversal ledger entry, maintaining historical product quantity and order snapshot assertions without relaxing duplicate conversion rejection. Production code and data are untouched.",
+      "evidence": [
+        "CONVERSION_MOCK_2_PASS",
+        "SOURCE_LEDGER_REVERSAL_ASSERTED",
+        "OWNER_CASH_337_PASS"
+      ]
+    }
+  ]
+}

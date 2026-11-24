@@ -1,0 +1,23 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { normalizeTransactionalPhone } from '../../whatsapp-channel/transactional-documents/whatsapp-transactional-document.service';
+
+/**
+ * Explicit, immutable pilot destination fence.
+ *
+ * During the trial every operational notification must target exactly one
+ * preapproved WhatsApp phone. Never derive authority from a customer's
+ * free-text phone, a historical order or a room/group.
+ *
+ * The configured value is SHA-256(canonical E.164 phone without '+').
+ * Missing/malformed/mismatched values fail closed, never trigger real sends.
+ */
+export function isApprovedOperationalTestRecipient(phone: string | null | undefined): boolean {
+  const expected = process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
+  if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected)) return false;
+  // Reject JIDs, group suffixes, injected text and extension notation.
+  if (typeof phone !== 'string' || !/^[+\d\s().-]+$/.test(phone)) return false;
+  const normalized = normalizeTransactionalPhone(phone);
+  if (!normalized) return false;
+  const actual = createHash('sha256').update(normalized).digest();
+  return timingSafeEqual(actual, Buffer.from(expected, 'hex'));
+}

@@ -6,7 +6,10 @@ import {
   SofiaCatalogPriceSource,
 } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { CATALOG_READ_SERVICE, type CatalogReadService } from '../../../application/contracts/sofia-domain-contracts';
+import {
+  CATALOG_READ_SERVICE, RECIPE_AVAILABILITY_SERVICE,
+  type CatalogReadService, type RecipeAvailabilityService,
+} from '../../../application/contracts/sofia-domain-contracts';
 import {
   SOFIA_COMMERCIAL_CATALOG_SEED,
   SOFIA_MAXI_FAMILY_FORBIDDEN_CLAIMS,
@@ -24,16 +27,24 @@ export class SofiaCommercialCatalogService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(CATALOG_READ_SERVICE) private readonly catalogRead: CatalogReadService,
+    @Inject(RECIPE_AVAILABILITY_SERVICE) private readonly recipeAvailability: RecipeAvailabilityService,
   ) {}
 
   async ensureSeedCatalog() {
     const results = [];
     for (const item of SOFIA_COMMERCIAL_CATALOG_SEED) {
-      const linkedProduct = item.linkedProductName ? await this.findLinkedProduct(item.linkedProductName) : null;
-      const linkedProductUpdate = item.linkedProductName
+      // Bind confirmed offers by immutable SKU, not legacy display names.
+      // Policy-only entries remain unlinked and can never fabricate a price.
+      const { linkedProductCode, ...persistableItem } = item;
+      const linkedProduct = linkedProductCode
+        ? await this.catalogRead.findActive({ code: linkedProductCode })
+        : item.linkedProductName
+          ? await this.findLinkedProduct(item.linkedProductName)
+          : null;
+      const linkedProductUpdate = linkedProductCode || item.linkedProductName
         ? {
             linkedProductId: linkedProduct?.id ?? null,
-            linkedProductName: item.linkedProductName,
+            linkedProductName: linkedProduct?.name ?? item.linkedProductName ?? null,
             priceSource: linkedProduct ? SofiaCatalogPriceSource.PRODUCT : item.priceSource,
           }
         : {};
@@ -41,9 +52,9 @@ export class SofiaCommercialCatalogService {
         await this.prisma.sofiaCommercialCatalogItem.upsert({
           where: { slug: item.slug },
           create: {
-            ...item,
+            ...persistableItem,
             linkedProductId: linkedProduct?.id ?? null,
-            linkedProductName: item.linkedProductName ?? null,
+            linkedProductName: linkedProduct?.name ?? item.linkedProductName ?? null,
             priceSource: linkedProduct ? SofiaCatalogPriceSource.PRODUCT : item.priceSource,
           },
           update: {
@@ -131,6 +142,9 @@ export class SofiaCommercialCatalogService {
     const item = await this.findBySlug(slug);
     if (item.availability === 'CONFIGURATION_ONLY') {
       const composition = item.composition?.requiredCopy ?? item.shortDescription ?? 'sin detalle comercial configurado';
+      if (item.availabilityReason === 'STOCK_UNAVAILABLE') {
+        return `${item.name}: ${composition}. Por ahora no hay inventario suficiente para venderlo; consulta disponibilidad más adelante.`;
+      }
       return `${item.name}: ${composition}. Esta referencia conserva la política comercial, pero todavía no está disponible para comprar porque no tiene un producto activo con precio persistido.`;
     }
     if (item.slug === 'maxi-family') {
@@ -149,15 +163,29 @@ export class SofiaCommercialCatalogService {
   }
 
   async listAvailableBeverages() {
-    const products = await this.catalogRead.listActive();
+    const products = (await this.catalogRead.listActive())
+      .filter((product) => this.isDrink(product));
+    const decisions = await Promise.all(products.map(async product => ({
+      product,
+      available: await this.stockIsAvailable(product.id),
+    })));
+    return decisions.filter(({ product, available }) =>
+      available && Number.isFinite(product.persistedPrice) && product.persistedPrice > 0,
+    ).map(({ product }) => ({
+      id: product.id,
+      name: product.name,
+      price: product.persistedPrice,
+    }));
+  }
 
-    return products
-      .filter((product) => this.isDrink(product))
-      .map((product) => ({
-        id: product.id,
-        name: product.name,
-        price: product.persistedPrice,
-      }));
+  /** Fail closed when inventory is unavailable; never advertise an unsellable item. */
+  private async stockIsAvailable(productId: string): Promise<boolean> {
+    try {
+      const result = await this.recipeAvailability.check({ productId, quantity: 1, channel: 'DOMICILIO' });
+      return result.available === true;
+    } catch {
+      return false;
+    }
   }
 
   maxiFamilyRequiredCopy() {
@@ -200,7 +228,11 @@ export class SofiaCommercialCatalogService {
         : persistedPrice === null || !Number.isFinite(persistedPrice) || persistedPrice <= 0
             ? 'PERSISTED_PRICE_NOT_POSITIVE'
             : 'ACTIVE_PRODUCT_WITH_PERSISTED_PRICE';
-    const available = availabilityReason === 'ACTIVE_PRODUCT_WITH_PERSISTED_PRICE';
+    const eligible = availabilityReason === 'ACTIVE_PRODUCT_WITH_PERSISTED_PRICE';
+    const stockAvailable = eligible && product !== null
+      ? await this.stockIsAvailable(product.id)
+      : false;
+    const available = eligible && stockAvailable;
 
     return {
       id: item.id,
@@ -210,7 +242,7 @@ export class SofiaCommercialCatalogService {
       linkedProductId: item.linkedProductId,
       linkedProductName: product?.name ?? item.linkedProductName,
       availability: available ? 'AVAILABLE' : 'CONFIGURATION_ONLY',
-      availabilityReason,
+      availabilityReason: eligible && !stockAvailable ? 'STOCK_UNAVAILABLE' : availabilityReason,
       purchasable: available,
       price: available ? persistedPrice : null,
       priceSource: available ? 'PRODUCT' : 'NONE',

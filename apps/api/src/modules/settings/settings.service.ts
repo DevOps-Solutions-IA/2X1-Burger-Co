@@ -5,10 +5,15 @@ import { type Prisma as PrismaNamespace } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
+import { resolveReceiptBusinessProfile } from '../orders/receipt-business-profile';
+import { loadBrandLogo } from '../orders/delivery-receipt.renderer';
+import { resolveThermalPrinterSettings } from './thermal-printer-settings';
+import { renderThermalPrinterTestPdf } from './thermal-printer-test.renderer';
+import { normalizeDeliveryOriginSetting } from '../../delivery/providers/delivery-origin-settings.service';
+import { PUBLIC_SETTING_KEYS, isPublicSettingKey, canUpdatePublicSettingKey } from './public-settings';
 
 const BUSINESS_TIMEZONE = 'America/Bogota';
 const BACKUP_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}\.dump$/;
-const INTERNAL_SETTING_KEYS = ['SOFIA_CRM_HASH_GENERATION_FENCE'] as const;
 
 @Injectable()
 export class SettingsService {
@@ -17,11 +22,53 @@ export class SettingsService {
     private readonly auditService: AuditService,
   ) {}
 
-  findAll() {
-    return this.prisma.setting.findMany({
-      where: { key: { notIn: [...INTERNAL_SETTING_KEYS] } },
+  async findAll() {
+    const settings = await this.prisma.setting.findMany({
+      where: { key: { in: [...PUBLIC_SETTING_KEYS] } },
       orderBy: [{ category: 'asc' }, { key: 'asc' }],
     });
+    return settings
+      .filter(setting => isPublicSettingKey(setting.key))
+      .map(setting => {
+        if (setting.key === 'whatsapp.closing-summary') {
+          const value = this.publicProfileValue(setting.value);
+          return { ...setting, value: { enabled: value.enabled === true,
+            groupLabel: typeof value.groupLabel === 'string' ? value.groupLabel.slice(0, 120) : '' } };
+        }
+        if (setting.key === 'business.profile') {
+          const value = this.publicProfileValue(setting.value);
+          const profile = resolveReceiptBusinessProfile(value);
+          return { ...setting, value: { ...value, ...profile, nit: profile.taxId } };
+        }
+        if (setting.key === 'printing.thermal') {
+          return { ...setting, value: resolveThermalPrinterSettings(setting.value) };
+        }
+        return setting;
+      });
+  }
+
+  async getThermalPrinterSettings() {
+    const setting = await this.prisma.setting.findUnique({
+      where: { key: 'printing.thermal' }, select: { value: true },
+    });
+    return { ...resolveThermalPrinterSettings(setting?.value), status: 'DRIVER_NOT_VERIFIED' as const };
+  }
+
+  async generateThermalPrinterTestPdf(): Promise<Buffer> {
+    const [profile, thermal] = await Promise.all([
+      this.prisma.setting.findUnique({ where: { key: 'business.profile' }, select: { value: true } }),
+      this.prisma.setting.findUnique({ where: { key: 'printing.thermal' }, select: { value: true } }),
+    ]);
+    return renderThermalPrinterTestPdf({
+      businessProfile: resolveReceiptBusinessProfile(this.publicProfileValue(profile?.value)),
+      settings: resolveThermalPrinterSettings(thermal?.value),
+      logoBuffer: loadBrandLogo(),
+    });
+  }
+
+  private publicProfileValue(value: unknown): Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? value as Record<string, unknown> : {};
   }
 
   async getOperationsStatus() {
@@ -66,13 +113,22 @@ export class SettingsService {
   }
 
   async update(dto: UpdateSettingsDto, actorId: string) {
-    if (dto.items.some(({ key }) => INTERNAL_SETTING_KEYS.includes(
-      key as (typeof INTERNAL_SETTING_KEYS)[number],
-    ))) {
+    if (dto.items.some(({ key }) => !canUpdatePublicSettingKey(key))) {
       throw new ForbiddenException('SETTING_KEY_RESERVED');
     }
-    const operations = dto.items.map((item) =>
-      {
+    // Validate the complete batch before constructing any Prisma write operations.
+    const items = dto.items.map(item => {
+      if (item.key === 'printing.thermal') {
+        return { ...item, value: { ...resolveThermalPrinterSettings(item.value) } };
+      }
+      if (item.key === 'delivery.origin') {
+        return { ...item, value: normalizeDeliveryOriginSetting(item.value) };
+      }
+      return item;
+    });
+    return this.prisma.$transaction(async (tx) => {
+      const updated = [];
+      for (const item of items) {
         const normalizedValue =
           item.key === 'reports.daily-close'
             ? {
@@ -81,7 +137,7 @@ export class SettingsService {
               }
             : item.value;
 
-        return this.prisma.setting.upsert({
+        const setting = await tx.setting.upsert({
           where: { key: item.key },
           update: {
             value: normalizedValue as PrismaNamespace.InputJsonValue,
@@ -95,20 +151,19 @@ export class SettingsService {
             description: item.description,
           },
         });
+        updated.push(setting);
       }
-    );
 
-    const updated = await this.prisma.$transaction(operations);
+      await this.auditService.log({
+        userId: actorId,
+        action: 'UPDATE',
+        module: 'settings',
+        entity: 'setting',
+        newValues: items,
+      }, tx);
 
-    await this.auditService.log({
-      userId: actorId,
-      action: 'UPDATE',
-      module: 'settings',
-      entity: 'setting',
-      newValues: dto.items,
+      return updated;
     });
-
-    return updated;
   }
 
   private async readLatestBackup() {

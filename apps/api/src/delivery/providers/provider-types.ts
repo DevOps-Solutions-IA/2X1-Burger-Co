@@ -29,6 +29,7 @@ export type GeocodeRequest = {
   country?: string;
   neighborhood?: string;
   reference?: string;
+  focus?: { latitude: number; longitude: number } | null;
 };
 
 export type GeocodeMatchQuality = 'EXACT' | 'STRONG' | 'PARTIAL' | 'AMBIGUOUS' | 'NOT_FOUND';

@@ -75,6 +75,8 @@ describe('OrdersService RULE 3 — delivery destination coordinate preservation'
         deliveryLocationSource: 'commercial_quote',
         deliveryFee: 5_000,
         subtotal: 30_000,
+        // A spatial edit must start from a real, reconciled commercial snapshot.
+        items: { create: { productId: seed.burger.id, quantity: 1, unitPrice: 25_000, totalPrice: 25_000 } },
       },
     });
     return { seed, order, actor: actor(seed.adminUser) };

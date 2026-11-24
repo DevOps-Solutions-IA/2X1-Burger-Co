@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Pager, QueryStateBoundary, StatusBadge, type SofiaStatusTone } from '@/components/sofia';
 import { useSofiaCustomerServiceCases } from '@/features/sofia/queries';
 import { formatDateTime } from '@/lib/format';
+import { crmCaseLabel } from '../crm-operational';
 
 const CASE_STATUS_TONE: Record<string, SofiaStatusTone> = {
   OPEN: 'pending',
@@ -68,13 +69,13 @@ export function CasesPanel({ customerId }: { customerId: string }) {
                   {result.items.map((serviceCase) => (
                     <li key={serviceCase.id} className="rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-[13px] font-bold text-ink">{serviceCase.category}</p>
-                        <StatusBadge tone={CASE_STATUS_TONE[serviceCase.status] ?? 'read_only'} label={CASE_STATUS_LABEL[serviceCase.status] ?? serviceCase.status} />
+                        <p className="text-[13px] font-bold text-ink">{crmCaseLabel(serviceCase.category)}</p>
+                        <StatusBadge tone={CASE_STATUS_TONE[serviceCase.status] ?? 'read_only'} label={CASE_STATUS_LABEL[serviceCase.status] ?? 'Por revisar'} />
                       </div>
                       {serviceCase.sanitizedSummary && <p className="mt-1 text-[12px] leading-5 text-stone-600">{serviceCase.sanitizedSummary}</p>}
                       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
                         <p className="text-[11px] text-stone-600">
-                          Fuente: {serviceCase.source} &middot; {formatDateTime(serviceCase.createdAt)}
+                          {formatDateTime(serviceCase.createdAt)}
                         </p>
                         <Link
                           href="/sofia/validation"

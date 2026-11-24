@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DeliveryWorkflowStatus, OrderTicketStatus, Prisma } from '@prisma/client';
+import { isDeepStrictEqual } from 'node:util';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
   DeliveryWorkflowError,
@@ -38,6 +39,7 @@ export class PrismaDeliveryWorkflowRepository extends DeliveryWorkflowRepository
               id: true,
               type: true,
               status: true,
+              servedAt: true,
               assignedRiderId: true,
               deliveryWorkflowStatus: true,
               deliveryWorkflowVersion: true,
@@ -56,6 +58,7 @@ export class PrismaDeliveryWorkflowRepository extends DeliveryWorkflowRepository
             version: order.deliveryWorkflowVersion,
             fulfillment: order.type,
             orderStatus: order.status,
+            servedAt: order.servedAt,
             hasAssignedRider: order.assignedRiderId !== null,
             assignedRiderId: order.assignedRiderId,
           });
@@ -144,6 +147,7 @@ export class PrismaDeliveryWorkflowRepository extends DeliveryWorkflowRepository
             throw new DeliveryWorkflowError('STALE_DELIVERY_WORKFLOW_VERSION');
           }
 
+          const metadata = this.commandMetadata(input);
           const event = await tx.deliveryWorkflowEvent.create({
             data: {
               orderTicketId: order.id,
@@ -153,10 +157,10 @@ export class PrismaDeliveryWorkflowRepository extends DeliveryWorkflowRepository
               toStatus: input.toStatus,
               actorId: input.actorId ?? null,
               reasonCode: input.reasonCode,
-              ...(input.sanitizedMetadata
+              ...(Object.keys(metadata).length > 0
                 ? {
                     sanitizedMetadata:
-                      input.sanitizedMetadata as unknown as Prisma.InputJsonObject,
+                      metadata as unknown as Prisma.InputJsonObject,
                   }
                 : {}),
             },
@@ -199,11 +203,17 @@ export class PrismaDeliveryWorkflowRepository extends DeliveryWorkflowRepository
       idempotencyKey: string;
       fromStatus: DeliveryWorkflowStatus | null;
       toStatus: DeliveryWorkflowStatus;
+      actorId: string | null;
+      reasonCode: string;
+      sanitizedMetadata: Prisma.JsonValue | null;
     },
   ): DeliveryWorkflowTransitionResult {
     if (
       event.toStatus !== input.toStatus ||
-      event.version !== input.expectedVersion + 1
+      event.version !== input.expectedVersion + 1 ||
+      event.actorId !== (input.actorId ?? null) ||
+      event.reasonCode !== input.reasonCode ||
+      !isDeepStrictEqual(event.sanitizedMetadata ?? {}, this.commandMetadata(input))
     ) {
       throw new DeliveryWorkflowError('DELIVERY_WORKFLOW_IDEMPOTENCY_CONFLICT');
     }
@@ -214,6 +224,14 @@ export class PrismaDeliveryWorkflowRepository extends DeliveryWorkflowRepository
       toStatus: event.toStatus,
       version: event.version,
       idempotencyKey: event.idempotencyKey,
+    };
+  }
+
+  private commandMetadata(input: PersistDeliveryWorkflowTransition) {
+    // Bind replay to the rider actually written, not caller-supplied audit metadata.
+    return {
+      ...input.sanitizedMetadata,
+      ...(input.assignedRiderId !== undefined ? { assignedRiderId: input.assignedRiderId } : {}),
     };
   }
 

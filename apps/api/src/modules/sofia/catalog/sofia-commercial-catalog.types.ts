@@ -13,7 +13,8 @@ export type SofiaCommercialCatalogAvailabilityReason =
   | 'PRODUCT_LINK_MISSING'
   | 'LINKED_PRODUCT_NOT_FOUND'
   | 'LINKED_PRODUCT_INACTIVE'
-  | 'PERSISTED_PRICE_NOT_POSITIVE';
+  | 'PERSISTED_PRICE_NOT_POSITIVE'
+  | 'STOCK_UNAVAILABLE';
 
 export type SofiaCommercialCatalogItemSnapshot = {
   id: string;

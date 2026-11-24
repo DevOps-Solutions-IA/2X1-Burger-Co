@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "approvalId": "preprod-phase10-button-wcag-disabled-20261124-v1",
+  "sourceCommit": "0a2422fc431517c8bb828c7ea756b0bc0bc0608f",
+  "parentApprovalSha256": "6dff23f97fadc5d8db846291833182e01d5de7193f3ee8850a404c8eacb32e9b",
+  "changes": [
+    {
+      "path": "apps/web/src/components/ui/button.tsx",
+      "mode": "MODIFIED",
+      "previousSha256": "900ce3a28726b19a2467360c8b9fd051ccbf5fae122f2e6b8ab092c3bfdd2726",
+      "approvedSha256": "406e27e0ae4d3cda84c0fe12d675bc6bfe06330ae320d3412bf6653b5b49b9ee",
+      "classification": "CONTRAST_SAFE_DISABLED_VARIANTS_IN_DESIGN_SYSTEM",
+      "evidence": [
+        "LOCAL_CHROMIUM_74_TESTS_73_PASS_ONE_WCAG_CONTRAST_FAIL",
+        "AXE_TRACE_DISABLED_REFRESH_OPACITY_HALF",
+        "ALL_BUTTON_VARIANTS_KEEP_OPAQUE_HIGH_CONTRAST_TEXT",
+        "NO_RELEASE_FLAGS_OR_SERVER_BEHAVIOR_CHANGED"
+      ],
+      "reason": "The full 74-scenario real Chromium run exposed a genuine WCAG AA color contrast failure during the Sofia Conversations refresh transition. Tracing the actual DOM showed the shared Button control rendered with the opacity-50 disabled utility while its asynchronous fetch was active. Preserve readable opaque text in each design-system button variant and communicate disabled state by neutral high-contrast colors, without disabling accessibility tests or changing business logic."
+    },
+    {
+      "path": "tests/e2e/ephemeral/disabled-button-contrast.spec.ts",
+      "mode": "CREATED",
+      "previousSha256": null,
+      "approvedSha256": "346155a75aeed22ef945dbffbc80da82534ad632446224f87253f7952b10e836",
+      "classification": "REAL_BROWSER_DISABLED_READABILITY_AND_WCAG_REGRESSION",
+      "evidence": [
+        "REAL_CHROMIUM_VIEWPORT_INBOX",
+        "COMPUTED_RGB_WCAG_4_5_THRESHOLD",
+        "DISABLED_NATIVE_CONTROL_OPACITY_ONE",
+        "RE_ENABLED_SCREEN_AUDITED_BY_AXE"
+      ],
+      "reason": "Add a browser-level guard against regressions in the disabled inbox refresh button, including a real login and populated inbox, native disabled-state pointer semantics, opacity remaining fully opaque, calculated text/background luminance ratio of at least 4.5:1, restoration to enabled state and full axe-core WCAG A/AA accessibility scan. No skipped cases or retries."
+    }
+  ]
+}

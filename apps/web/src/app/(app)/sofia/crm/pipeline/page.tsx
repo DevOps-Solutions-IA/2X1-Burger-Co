@@ -23,8 +23,8 @@ export default function SofiaCrmPipelinePage() {
       <div className="space-y-4" data-testid="sofia-crm-pipeline-page">
         <PageHeader
           eyebrow="CRM"
-          title="Pipeline"
-          description="Leads reales agrupados por etapa del pipeline activo. Cada transición queda auditada con motivo, actor y versión."
+          title="Oportunidades"
+          description="Revisa oportunidades por etapa y registra el próximo paso."
           data-testid="sofia-crm-pipeline-header"
         />
 
@@ -69,7 +69,8 @@ export default function SofiaCrmPipelinePage() {
                       <div className="min-w-[14rem]">
                         <Select
                           value={activePipeline.id}
-                          onChange={(event) => setSelectedPipelineId(event.target.value)}
+                          aria-label="Seleccionar pipeline comercial"
+                          onChange={(event) => { setSelectedPipelineId(event.target.value); setIsCreatingLead(false); }}
                           data-testid="sofia-crm-pipeline-select"
                         >
                           {result.data.map((pipeline) => (
@@ -95,13 +96,13 @@ export default function SofiaCrmPipelinePage() {
                     data-testid="sofia-crm-pipeline-new-lead-toggle"
                   >
                     <Plus className="h-4 w-4" />
-                    Nuevo lead
+                    Nueva oportunidad
                   </Button>
                 </div>
 
-                {isCreatingLead && <CreateLeadForm pipeline={activePipeline} onClose={() => setIsCreatingLead(false)} />}
+                {isCreatingLead && <CreateLeadForm key={`create:${activePipeline.id}`} pipeline={activePipeline} onClose={() => setIsCreatingLead(false)} />}
 
-                <PipelineBoard pipeline={activePipeline} />
+                <PipelineBoard key={`board:${activePipeline.id}`} pipeline={activePipeline} />
               </div>
             );
           }}

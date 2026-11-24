@@ -52,16 +52,18 @@ test('Validation surfaces both SecureCommand queue and customer-service escalati
 });
 
 test('CRM routes are connected to real backend-typed data', () => {
-  const customers = read('app', '(app)', 'sofia', 'crm', 'page.tsx');
+  const overview = read('app', '(app)', 'sofia', 'crm', 'page.tsx');
+  const customers = read('app', '(app)', 'sofia', 'crm', 'customers', 'page.tsx');
   const pipeline = read('app', '(app)', 'sofia', 'crm', 'pipeline', 'page.tsx');
   const segments = read('app', '(app)', 'sofia', 'crm', 'segments', 'page.tsx');
   const campaigns = read('app', '(app)', 'sofia', 'crm', 'campaigns', 'page.tsx');
   const tasks = read('app', '(app)', 'sofia', 'crm', 'tasks', 'page.tsx');
 
-  for (const source of [customers, pipeline, segments, campaigns, tasks]) {
+  for (const source of [overview, customers, pipeline, segments, campaigns, tasks]) {
     assert.doesNotMatch(source, /\bmock\b|\bsample\b|\bfake\b|\bdemo\b/i);
   }
 
+  assert.match(overview, /CrmOverview/);
   assert.match(customers, /CustomersListView/);
   assert.match(pipeline, /useSofiaCrmPipelines/);
 
@@ -82,8 +84,8 @@ test('campaign send always stays blocked-by-design in the UI copy, never present
   assert.match(files, /bloquead/i, 'la UI de campañas debe explicar que el envío real está bloqueado por diseño');
 });
 
-test('SOFIA/CRM legacy deep links keep redirecting to their real destination', () => {
-  assert.match(read('app', '(app)', 'sofia', 'customers', 'page.tsx'), /redirect\('\/sofia\/crm'\)/);
+test('SOFIA/CRM legacy deep links keep redirecting to their canonical destinations', () => {
+  assert.match(read('app', '(app)', 'sofia', 'customers', 'page.tsx'), /redirect\('\/sofia\/crm\/customers'\)/);
   assert.match(read('app', '(app)', 'sofia', 'customers', '[customerId]', 'page.tsx'), /redirect\(`\/sofia\/crm\/customers\//);
 });
 
@@ -94,6 +96,11 @@ test('Customer 360 route exists and aggregates all real customer data (identity,
   for (const panel of ['IdentityPanel', 'TagsPanel', 'SegmentsPanel', 'ConsentsPanel', 'ActivityPanel', 'LeadPanel', 'TasksPanel', 'NotesPanel', 'CasesPanel']) {
     assert.match(detail, new RegExp(panel), `Customer 360 debe montar ${panel}`);
   }
+});
+
+test('Customer 360 returns to the customer directory, not the CRM overview', () => {
+  const detail = read('app', '(app)', 'sofia', 'crm', 'customers', '[customerId]', 'page.tsx');
+  assert.match(detail, /<Link\s+href="\/sofia\/crm\/customers"[^>]*data-testid="sofia-customer360-back-link"/);
 });
 
 test('shared SOFIA component family matches the expected set — no orphan or duplicated design-system components', () => {

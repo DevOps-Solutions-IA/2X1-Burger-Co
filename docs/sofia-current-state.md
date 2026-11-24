@@ -1,6 +1,216 @@
 # Sofia - Estado actual
 
-Ultima actualizacion: 2026-10-06 (Fase 2 del programa "SOFIA operational reintegration").
+## Transporte transaccional WhatsApp - ultimo corte 2026-11-21
+
+VERIFIED: el circuito de facturas, comprobantes y avisos quedo conectado y
+validado en local sobre el canal global, con autorizacion externa Ed25519,
+aprobacion humana, fencing, revalidacion documental pre-I/O y reconciliacion.
+El handler solo acepta `WHATSAPP_SEND_TRANSACTIONAL`; no crea outbox, comando,
+intent ni pago. `assertExecutionState` y `assertCurrentForIntent` bloquean
+settings, conversacion, cliente, consentimiento y fuente canonica dentro de la
+transaccion del transporte. `CASH_CLOSE` sigue bloqueado sin autoridad de grupo.
+
+VERIFIED: 775 pruebas backend focalizadas, 663 Web PASS y una omitida; typechecks,
+builds, lint, secret scan, `git diff --check` y audit prod PASS. La integracion
+PostgreSQL/HTTP aislada paso 8/8 sobre base nueva en tmpfs, sin reset: DI real,
+RBAC, CAS de aprobacion, firma/journal/cuota, envio de PDF canonico a socket
+mockeado, replay sin reenvio y reconciliacion. `realMessagesSent=0`.
+
+BLOCKED: no se declara envio real ni binding fisico. Falta enrolar la clave
+publica owner en el runtime, verificar una firma externa real, completar el
+binding receive-only y validar el destinatario controlado. La restauracion total
+del host exige revocar el epoch externo. Sin produccion, mensajes, cuentas,
+migraciones, commit/push/merge ni cambios en `main`.
+Informe: [transporte transaccional](reports/2026-11-21-whatsapp-transactional-transport.md).
+Plan: [cocina y transporte](superpowers/plans/2026-11-20-kitchen-identity-and-transactional-whatsapp.md).
+
+## Autoridad global desde Configuracion - corte 2026-11-20
+
+VERIFIED: la sesion QR se registra una sola vez en WhatsappChannelModule,
+fuera de SofiaModule. SOFIA consume inbound mediante puerto/bridge. La politica
+privada whatsapp.channel.v1 tiene revision CAS, auditoria y habilitacion/pausa de
+recepcion efectivas desde `/settings#whatsapp`. No depende de la pausa, kill ni
+aprobacion del agente. Discovery no omite la pausa del canal.
+
+VERIFIED: controles globales de estado, QR, conexion/desconexion/logout conectados;
+no se conecto ninguna cuenta. Mutaciones/custodia admin-only, aliases con no-store.
+270 pruebas backend y 647 Web PASS, una omitida; cinco grupos HTTP/PG/browser PASS.
+Lint/typechecks/builds, audit prod y secret scan PASS. Revision independiente sin
+hallazgos abiertos en el delta; no equivale a aprobacion productiva.
+
+VERIFIED: imagenes locales instaladas, ambas cero HIGH/CRITICAL:
+API `sha256:d114cc95df4052c09b946f1ee333bf274b7ea27c3c1cfa2e44c4c152e89b591b`;
+Web `sha256:8012b061fe22e4e81c02a7f1d323004a7353d2ca0941d003a2c88d777ee9b246`.
+API/Web saludables, DB normal 41/41 sin migracion/reinicio de PostgreSQL.
+Sin produccion, envio real, activacion, commit/push/merge.
+
+BLOCKED: independencia TRANSACCIONAL end-to-end y envios reales siguen pendientes.
+No confundir autoridad de la sesion/recepcion con productores y ejecutor de envio.
+Los seis usos siguen siendo solicitudes y sus efectivos no estan habilitados.
+Informe: [canal global](reports/2026-11-20-whatsapp-global-channel-authority.md).
+Los cortes inferiores son historicos; sus imagenes ya no son las instaladas.
+
+## WhatsApp global y auditoria SOFIA - corte 2026-11-20 posterior
+
+VERIFIED: configuracion por seis usos en `/settings#whatsapp`, revision CAS,
+RBAC y auditoria atomica. Persiste preferencias, NO activa envios. El transporte
+y binding siguen acoplados a SOFIA; la independencia operacional solicitada y
+los productores de facturas/pagos/cierre siguen PENDIENTES. No es un nuevo sender.
+
+VERIFIED: textos de acceso mesero/domiciliario corregidos y campana con licencia
+integrada a cocina conservando dedup. Effect 3.22.1 y Next 15.5.29 remediados;
+audit prod nivel low: cero vulnerabilidades conocidas. 187 pruebas backend y
+639 Web PASS, una Web omitida; lint/typechecks/builds PASS. Cuatro grupos de
+integracion HTTP/PG/browser PASS y cinco checks del runtime normal PASS.
+
+VERIFIED: imagenes locales instaladas y escaneadas, cero HIGH/CRITICAL cada una:
+API `sha256:301f29414d5f1e766a6645a898c089c0aafb830329128e1e927fc2f111fad8a2`;
+Web `sha256:7a5884ef4ea8ee82b7b7aae2dd98915ac2c7d8fdfedfead25dac7d62b902339f`.
+API/Web saludables; DB normal 41/41, PostgreSQL no reiniciado ni migrado.
+Sin produccion, binding fisico, envio real, activacion, commit/push/merge.
+
+BLOCKED: auditoria SOFIA confirma canary sin ejecutor integrado, lectura de pagos
+legacy 410 y checks constantes que no acreditan readiness. No se corrigieron
+silenciosamente ni se declararon PASS. El HIGH historico Effect de los cortes
+inferiores esta remediado por este parche; los demas gates siguen pendientes.
+
+Informe: [configuracion y validacion](reports/2026-11-20-whatsapp-settings-and-operational-readiness.md).
+Auditoria: [SOFIA completa](reports/2026-11-20-sofia-complete-operational-audit.md).
+Plan: [canal y activacion](superpowers/plans/2026-11-20-whatsapp-operational-activation.md).
+Los cortes inferiores conservan evidencia historica; sus imagenes ya no son
+las instaladas. No hubo CI remoto del arbol dirty actual.
+
+## Referencia de imagen local - corte 2026-11-20
+
+VERIFIED: Web local actualizado por mejoras exclusivas de visualizacion de cocina.
+SOFIA/CRM conserva la navegacion del corte 2026-11-19. Imagen Web actual:
+`sha256:efdd2fed5f3a4d48a62a802635fac84129aa7329149eb05145dacfd01b2892fe`.
+Web healthy, API READY y DB local 41/41. API/PostgreSQL no reiniciados.
+Sin activacion, produccion, envio real, commit/push/merge. Los cortes inferiores
+conservan evidencia historica; sus imagenes ya no son la instalada.
+Informe: [cocina](reports/2026-11-20-kitchen-complete-cards.md).
+
+## Navegacion integrada local - corte 2026-11-19
+
+VERIFIED: Clientes Sofia integrado como pestana de SOFIA. Se elimina su entrada
+duplicada en el menu general; se conserva la navegacion dentro de la ficha del
+cliente. Resumen operativo simplificado sin metricas tecnicas de validacion.
+Revisiones/Actividad siguen accesibles como enlaces secundarios. Backend,
+contratos, Prisma, permisos y controles de envio no se cambian en esta tarea.
+
+VERIFIED: 609 pruebas Web PASS/una omitida, 17 arquitectura, 77 backend,
+33 checks de navegador/API/PG aislados PASS. Lint/typecheck/build Web y secret
+scan PASS. Imagen Web LOCAL instalada en :3301:
+`sha256:e314df72740d8946128606a5ba52a2e6f964f264d67225af366a9c52dc08f5e5`.
+Escaneo de esta imagen: cero HIGH/CRITICAL. API READY, DB local 41/41; solo Web
+recreado. Sin produccion, envio real, activacion, commits, push ni merge.
+
+BLOCKED: audit global de dependencias detecta un HIGH en
+`prisma > @prisma/config > effect` (GHSA-7589-6fvf-x4pw); no se suprime ni
+remedia en este cambio de presentacion. No equivale a CI o release aprobado.
+El canary pendiente permanece separado y no habilitado.
+
+Informe: [navegacion integrada](reports/2026-11-19-sofia-integrated-navigation.md).
+Los cortes inferiores son evidencia historica de sus respectivas fechas;
+la imagen del corte 2026-11-16 ya no es la instalada.
+
+## Panel operativo local - corte 2026-11-16
+
+VERIFIED: se revisaron 13 rutas canonicas SOFIA/CRM y dos redirecciones heredadas
+en `inventario-local-integration`. El panel conserva la identidad general de
+Caja/POS, presenta estados operativos y mantiene las restricciones efectivas.
+La vinculacion de WhatsApp ahora tiene sus controles existentes junto al QR.
+Se corrigieron contratos de escritura, cache por actor/permisos y el cierre del
+formulario de oportunidades. No se cambiaron backend, schema ni migraciones en
+esta intervencion.
+
+VERIFIED: 604 pruebas Web PASS/una omitida, 17 arquitectura, 77 backend y 33
+validaciones reales API/PG/navegador. Imagen Web LOCAL instalada y healthy:
+`sha256:ab8dba47a936de77e1a7d0888a853143b44aef842a23821757067daf4c14b091`.
+Escaneo de esa imagen: cero HIGH/CRITICAL. Web login 200; API readiness READY,
+DB local 41/41. Solo se recreo Web; API y PostgreSQL normales no se reiniciaron.
+
+Este es un candidato local sucio sobre `8f28be2db3f96cf7f09817dc02ac50de36c0cbb3`,
+no un nuevo SHA publicado ni un CI remoto aprobado. No hubo commit/push/merge,
+acceso productivo, envio real ni activacion. El canary criptografico de abajo
+sigue siendo un trabajo separado, incompleto y no habilitado para envio.
+
+Informe: [panel operativo](reports/2026-11-16-sofia-operational-workspace.md).
+
+## Canary local autorizado - corte 2026-11-16
+
+USER_DECISION: se autoriza preparar y probar hasta dos mensajes reales, solo en
+local, a un destinatario controlado, durante un maximo de 15 minutos y con
+aprobacion externa verificable. Esto no autoriza outbound general, automatizacion,
+clientes reales, pagos ni produccion.
+
+VERIFIED en el worktree `inventario-local-integration`: verificador Ed25519 y
+ledger de cupo implementados sin registro en el runtime; 74 pruebas unitarias,
+typecheck y build API pasan. Las herramientas offline tienen cinco pruebas
+adicionales aprobadas. Ninguna de estas pruebas acredita envio ni binding real.
+Tambien pasan ocho pruebas de ledger con PostgreSQL real desechable, incluyendo
+conexiones concurrentes y rollback de auditoria. La revision independiente detecto
+reapertura de cuota tras perdida total del ledger: el envio sigue NO-GO hasta
+proteger tambien ese caso con estado fuera de la DB y su integracion obligatoria.
+VERIFIED posteriormente: journal offline con 41 pruebas adicionales PASS. Su
+finalizacion esta bloqueada hasta revisar el ejecutor confiable; no acredita dos
+envios ni reemplaza la fachada journal + PG pendiente. La perdida/rollback total
+del host requiere custodia/epoch externo, no una recuperacion automatica.
+
+USER_DECISION posterior: el owner confirma creacion interactiva de una clave
+cifrada exclusiva. VERIFIED: publica Ed25519, fingerprint coincidente y permisos
+locales restrictivos; el agente no abrio la privada. Esto no prueba todavia una
+firma externa ni constituye por si solo enrolamiento del runtime.
+
+BLOCKED para activar: falta enrolar la publica y verificar una firma externa,
+completar el binding fisico y verificar el destinatario. Tambien falta
+la integracion acotada de ejecucion mediante SecureCommand y el gateway existente.
+La firma de backups no se reutiliza. Una sesion admin o un contexto JSON aportado
+por el solicitante no establecen por si solos una raiz de confianza.
+
+No se han enviado mensajes ni iniciado la ventana real. El envio general sigue
+bloqueado. La API local fue preparada para descubrimiento QR receive-only, sin
+llamar a connect ni iniciar binding fisico. Readiness READY sobre DB local de
+41/41; produccion, auto reply, Auto Safe y pagos siguen deshabilitados.
+Plan: [canary local gobernado](superpowers/plans/2026-11-16-local-whatsapp-governed-canary.md).
+Los cortes siguientes se conservan como evidencia de sus fechas, no como prueba
+de activacion del canary actual.
+
+## Consolidacion - corte inicial 2026-11-01 22:25 UTC
+
+La linea candidata unica es PR #59, rama `feat/phase8-crm-workspace-rebuild`,
+basada en `main` `c06db9454a2081f7acb40526dff7b9d2f28ae0a5` al iniciar este corte.
+Concentra el workspace CRM, remediacion de dependencias y cobertura CI rescatada
+de #57. El expediente de #58 se conserva sin reescribir su evidencia historica.
+Las correcciones de #38 y #39 ya fueron rescatadas por #53 y #55; no deben
+fusionarse sus implementaciones antiguas por encima de esos rescates.
+
+Estado en este corte: VALIDACION EN CURSO, no release aprobado. El CI `41356371795` paso audit,
+secret scan, Prisma y builds, pero fallo en concurrencia de refresh tokens por
+agotamiento del pool en la orquestacion del test. No acredita los jobs posteriores.
+La reparacion debe preservar el comportamiento productivo de autenticacion.
+
+Se identificaron dos stacks Docker locales con frontera 39: uno con API/Web de
+distinto SHA y otro coherente pero anterior a main. No certifican el candidato.
+El usuario local solicitado no se encontro en esas dos bases activas; no se ha
+creado un sustituto ni restablecido su password. Localizar su base y validar una
+pareja API/Web del mismo SHA es trabajo pendiente, no evidencia de exito.
+
+Produccion no se consulta ni modifica en esta consolidacion. Bold real,
+outbound WhatsApp, auto reply y auto safe siguen fuera del alcance de activacion.
+Los cortes siguientes conservan el contexto y limites de sus fechas.
+
+## Reconciliación de fuente y CI — 2026-10-19
+
+La fuente publicada revisada es `main` en `c06db9454a2081f7acb40526dff7b9d2f28ae0a5`. La [ejecución CI 38097296593](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/actions/runs/38097296593) terminó en `success` sobre ese SHA el 2026-10-11. Este corte verifica GitHub y su CI; no recertifica el runtime de WSL, los contenedores del owner, las migraciones aplicadas, el canary físico ni un despliegue productivo.
+
+La implementación de Macro Phase 8/CRM ya fue fusionada en [PR #23](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/23). Su presentación atravesó la reversión [#26](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/26) y el reinicio de presentación [#27](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/27); la Torre de Control y el CRM se reintegraron con [#45](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/45) y recibieron la actualización visual y de controles WhatsApp de [#56](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/56). El wiring supervisado de IA y la migración 39 de [#31](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/31) también están fusionados. Estos hechos no certifican su activación física.
+
+El modo de descubrimiento incorporado en [PR #52](https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/pull/52), deshabilitado por defecto y prohibido en producción, aborda la circularidad del binding descrita en la validación del 2026-10-06. Obtener la identidad, escanear el QR y completar el canary receive-only formal siguen requiriendo evidencia del entorno y la interacción física correspondiente. La evidencia aislada del 2026-08-17 no se convierte por esta reconciliación en aprobación del canary actual.
+
+Los apartados siguientes conservan los resultados de sus fechas y candidatos. Las menciones históricas a CI pendiente, ausencia de remote, frontend revertido, frontera de 37 migraciones o ramas sin fusionar deben contrastarse con este corte y con sus PRs; no definen por sí solas trabajo pendiente actual. El alcance, las fuentes y la recuperación local todavía no ejecutada se detallan en [el expediente de consolidación](../.engineering/reports/consolidation-audit-2026-10-19/README.md).
+
+Ultima validacion runtime documentada en este archivo: 2026-10-06 (Fase 2 del programa "SOFIA operational reintegration").
 
 Este archivo es la fuente de verdad vigente para agentes. Los reportes historicos solo son evidencia de capacidad anterior y no certifican el runtime actual.
 

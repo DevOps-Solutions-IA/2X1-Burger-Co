@@ -31,7 +31,7 @@ export function PageHeader({
 }: {
   eyebrow: string;
   title: string;
-  description: string;
+  description?: string;
   statusBadges?: ReactNode;
   actions?: ReactNode;
   className?: string;
@@ -40,7 +40,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'flex flex-col gap-3 rounded-2xl border border-stone-200/90 bg-white px-5 py-4 shadow-soft lg:flex-row lg:items-center lg:justify-between',
+        'flex flex-col gap-3 border-b border-stone-200 pb-4 lg:flex-row lg:items-end lg:justify-between',
         className,
       )}
       data-testid={testId}
@@ -51,8 +51,8 @@ export function PageHeader({
           <SofiaModuleTag />
           {statusBadges && <div className="flex flex-wrap items-center gap-1.5">{statusBadges}</div>}
         </div>
-        <h1 className="mt-1.5 text-[1.5rem] font-bold leading-tight tracking-tight text-ink lg:text-[1.7rem]">{title}</h1>
-        <p className="mt-1 max-w-[64ch] text-[12.5px] leading-5.5 text-stone-600">{description}</p>
+        <h1 className="mt-2 text-[1.66rem] font-bold leading-tight tracking-tight text-ink lg:text-[1.86rem]">{title}</h1>
+        {description ? <p className="mt-1.5 max-w-[64ch] text-[13px] leading-6 text-stone-600">{description}</p> : null}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>

@@ -15,8 +15,8 @@ concurrency:
 
 jobs:
   quality:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
     services:
       postgres:
         image: postgres:16-alpine
@@ -51,6 +51,17 @@ jobs:
         run: pnpm audit --prod --audit-level=low
       - name: Local secret scan
         run: ./infra/release/secret-scan.sh
+      - name: Patched Zod and login resolver compatibility
+        run: node --test infra/testing/zod-form-resolver-compatibility.test.mjs
+      - name: Immutable patched container base contract
+        run: node --test infra/release/container-base-security.test.mjs
+      - name: Owner parity coverage guard
+        # Required contract supplied by the owner-parity sidecar; missing is a failure.
+        run: node --test infra/testing/owner-parity.test.mjs
+      - name: Hosted CI disk preflight safety contract
+        run: node --test infra/release/ci-runner-disk-preflight.test.mjs
+      - name: Version-matched immutable rollback compatibility guard
+        run: node --test infra/release/verify-rollback-frontier.test.mjs
       - name: Generate Prisma client
         run: PRISMA_GENERATE_SKIP_AUTOINSTALL=1 pnpm exec prisma generate --schema prisma/schema.prisma
       - name: Validate Prisma schema
@@ -70,6 +81,10 @@ jobs:
           pnpm test:e2e:lint
       - name: Typecheck ephemeral UI contracts
         run: pnpm test:e2e:typecheck
+      - name: Ephemeral source identity guards (no runtime)
+        run: pnpm --dir apps/api exec tsx --test ../../tests/e2e/fixtures/run-source-identity.test.ts
+      - name: Binary PDF receipt extraction regression
+        run: pnpm --dir apps/api exec tsx --test ../../tests/e2e/fixtures/pdfkit-content.test.ts
       - run: pnpm --filter @inventory-fastfood/api typecheck
       - run: pnpm --filter @inventory-fastfood/api build
       - run: pnpm --filter @inventory-fastfood/web typecheck
@@ -79,6 +94,7 @@ jobs:
           pnpm --dir apps/api exec jest src/config/env.spec.ts src/config/canary-release-config.spec.ts src/release/release-manifest.spec.ts --runInBand --detectOpenHandles
           node --test \
             infra/release/canary-deploy-config.test.mjs \
+            infra/release/seed-versioned-canary.test.mjs \
             infra/release/generate-image-sbom.test.mjs \
             infra/release/migration-attestation.test.mjs \
             infra/release/normalize-next-build.test.mjs \
@@ -224,8 +240,23 @@ jobs:
             src/tests/whatsapp-production.integration.spec.ts \
             --runInBand \
             --detectOpenHandles
+      - name: Supervised WhatsApp regression harness (external effects OFF)
+        run: |
+          set -euo pipefail
+          SPEC_FILES=(
+            src/modules/notifications/whatsapp-outbound-wave2b-handler-gateway-harness.spec.ts
+            src/modules/notifications/whatsapp-outbound-wave2b-supervised-harness.integration.spec.ts
+          )
+          FOUND_COUNT=$(pnpm --dir apps/api exec jest --listTests --runTestsByPath "${SPEC_FILES[@]}" | wc -l)
+          test "$FOUND_COUNT" -eq 2
+          TEST_DATABASE_URL="$DATABASE_URL" pnpm --dir apps/api exec jest \
+            --runTestsByPath "${SPEC_FILES[@]}" \
+            --runInBand \
+            --detectOpenHandles
       - name: Phase 5 canonical payment regression
         run: TEST_DATABASE_URL="$DATABASE_URL" pnpm --dir apps/api exec jest src/tests/phase5-order-payment.integration.spec.ts --runInBand --detectOpenHandles
+      - name: Phase 5 cross-channel order sequence under PostgreSQL lock contention
+        run: TEST_DATABASE_URL="$DATABASE_URL" pnpm --dir apps/api exec jest src/modules/orders/orders.consecutive-lock.integration.spec.ts --runInBand --detectOpenHandles
       - name: Critical integration
         run: pnpm --dir apps/api exec jest src/tests/app.critical.spec.ts --runInBand --detectOpenHandles
       - name: Linea C - PR#40 security regression coverage guard
@@ -288,6 +319,37 @@ jobs:
             "${SPEC_FILES[@]}" \
             --runInBand \
             --detectOpenHandles
+      - name: Delivery lifecycle and notification execution regression coverage guard
+        # GH-AUD-006: keep both rescued regression suites in CI. This step uses
+        # only quality's job-local PostgreSQL; Jest setup disables real providers.
+        run: |
+          set -euo pipefail
+          export TEST_DATABASE_URL="$DATABASE_URL"
+          REGRESSION_SPECS=(
+            src/modules/delivery-operations/delivery-workflow.lifecycle.integration.spec.ts
+            src/modules/notifications/notification-command-execution.service.spec.ts
+          )
+          DISCOVERED_SPECS=$(pnpm --dir apps/api exec jest \
+            --runTestsByPath "${REGRESSION_SPECS[@]}" --listTests --json --runInBand)
+          node - "$DISCOVERED_SPECS" "${REGRESSION_SPECS[@]}" <<'NODE'
+          const { resolve } = require('node:path');
+          const target = new URL(process.env.TEST_DATABASE_URL);
+          if (target.protocol !== 'postgresql:' || target.hostname !== 'localhost' ||
+              target.port !== '5432' || target.pathname !== '/inventory_fastfood_system_test') {
+            throw new Error('Regression suites require the quality job PostgreSQL service.');
+          }
+          const discovered = JSON.parse(process.argv[2]).sort();
+          const expected = process.argv.slice(3).map((file) => resolve('apps/api', file)).sort();
+          if (expected.length !== 2 || discovered.length !== 2 ||
+              discovered.some((file, index) => file !== expected[index])) {
+            throw new Error('Jest must discover exactly the two expected regression suites.');
+          }
+          console.log('Delivery/notification regression suites discovered: 2/2.');
+          NODE
+          pnpm --dir apps/api exec jest \
+            --runTestsByPath "${REGRESSION_SPECS[@]}" \
+            --runInBand \
+            --detectOpenHandles
       - name: Test-DB harness isolation guard (CVE-2026-14456 review, reserve 1)
         # infra/scripts/wait-for-postgres.sh used to call `docker compose up -d
         # postgres` with no dedicated test project/compose file, reusing the
@@ -304,52 +366,138 @@ jobs:
         # step must keep running on every CI build — removing it would let the
         # unsafe fail-by-accident behavior regress silently.
         run: bash infra/scripts/__tests__/wait-for-postgres.test.sh
+      - name: Install Chromium for quality Web and KDS browser regressions
+        # Real browser tests run in the quality job before ephemeral-e2e starts.
+        # That later job has its own isolated runner and browser installation.
+        run: pnpm exec playwright install --with-deps chromium
+      - name: POS adjustment integrity (isolated job-local database)
+        run: |
+          node --test infra/testing/pos-adjustment-ci.test.mjs infra/testing/pos-adjustment-migration40.test.mjs
+          node infra/testing/pos-adjustment-ci.mjs
+          KDS_VISUAL_GEOMETRY=true pnpm --dir apps/web exec node --test tests/*.test.mjs
+          pnpm --dir apps/api exec tsx --test ../web/src/lib/thermal-receipt.test.ts
+      - name: Owner cash closure, receipts, origin and KDS regression suites
+        # The POS harness above creates/migrates this disposable database. Resolve
+        # its exact guarded target, never relax fixtures or change job-global URLs.
+        # Receipt financials/renderers and thermal/settings already run in that
+        # harness; frontend KDS/served/receipt contracts run in tests/*.test.mjs.
+        run: |
+          set -euo pipefail
+          OWNER_TEST_DATABASE_URL="$(node --input-type=module -e "import { qualityDatabaseTarget } from './infra/testing/pos-adjustment-ci.mjs'; process.stdout.write(qualityDatabaseTarget(process.env).url);")"
+          SPEC_FILES=(
+            src/common/utils/cash-session-lock.util.spec.ts
+            src/modules/cash-register/cash-register.service.spec.ts
+            src/modules/cash-register/cash-register.close-atomicity.spec.ts
+            src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts
+            src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts
+            src/modules/expenses/expenses.cash-session-fence.spec.ts
+            src/modules/purchases/purchases.cash-session-fence.spec.ts
+            src/modules/sales/sales.cash-session-fence.spec.ts
+            src/modules/orders/orders.reopen-cash-fence.spec.ts
+            src/modules/health/health.service.spec.ts
+            src/modules/health/migration-identity.spec.ts
+            src/modules/health/migration-identity-forward-bridge.spec.ts
+            src/modules/reports/reports.cash-session.integration.spec.ts
+            src/modules/reports/reports.session-scope.spec.ts
+            src/modules/reports/reports.period-reconciliation.spec.ts
+            src/modules/reports/reports.cash-close.spec.ts
+            src/modules/reports/cash-close-report.renderer.spec.ts
+            src/modules/reports/cash-close-report.renderer.owner-parity.spec.ts
+            src/modules/orders/receipt-operator.spec.ts
+            src/modules/sales/sale-receipt.operator.spec.ts
+            src/delivery/providers/delivery-origin-settings.service.spec.ts
+            src/modules/settings/settings.controller.spec.ts
+            src/modules/orders/kitchen-preparation-progress.spec.ts
+            src/modules/orders/kitchen-tv-privacy.spec.ts
+            src/modules/orders/kitchen-tv-scope.spec.ts
+            src/modules/orders/orders.kitchen-tv-privacy.spec.ts
+            src/modules/orders/orders.kds-preparation.spec.ts
+            src/modules/orders/orders.kds-blocked-baseline.spec.ts
+            src/modules/orders/orders.kds-snapshot.spec.ts
+            src/modules/orders/orders.kitchen-rounds.integration.spec.ts
+            src/modules/orders/orders.served-tv.integration.spec.ts
+            src/modules/orders/orders.waiter-workspace.integration.spec.ts
+            src/modules/orders/orders.delivery-paid-scope.spec.ts
+            src/modules/orders/orders.delivery-paid.integration.spec.ts
+            src/modules/orders/orders.waiter-sync-audit.spec.ts
+            src/modules/sales/sales.conversion-baseline.spec.ts
+          )
+          DISCOVERED_SPECS=$(pnpm --dir apps/api exec jest \
+            --runTestsByPath "${SPEC_FILES[@]}" --listTests --json --runInBand)
+          node - "$DISCOVERED_SPECS" "${SPEC_FILES[@]}" <<'NODE'
+          const { resolve } = require('node:path');
+          const discovered = JSON.parse(process.argv[2]).sort();
+          const expected = process.argv.slice(3).map((file) => resolve('apps/api', file)).sort();
+          if (discovered.length !== expected.length ||
+              discovered.some((file, index) => file !== expected[index])) {
+            throw new Error('Jest must discover every exact owner regression suite.');
+          }
+          console.log(`Owner regression suites discovered: ${discovered.length}/${expected.length}.`);
+          NODE
+          DATABASE_URL="$OWNER_TEST_DATABASE_URL" TEST_DATABASE_URL="$OWNER_TEST_DATABASE_URL" \
+            pnpm --dir apps/api exec jest --runTestsByPath "${SPEC_FILES[@]}" --runInBand --detectOpenHandles
+      - name: Owner frontend cash formatter regression
+        # src/features is outside the existing tests/*.test.mjs glob.
+        run: pnpm --dir apps/web exec node --test src/features/cash/cash-format.test.mjs
+      - name: Quota-independent candidate identity and private per-run secret contracts
+        run: node --test infra/release/cross-job-candidate.test.mjs infra/release/derive-preprod-ci-secret.test.mjs
       - name: Generate CycloneDX SBOM
         run: SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD) node infra/release/generate-sbom.mjs --output .release/sbom.cdx.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Check quality SBOM and retain digest in signed workflow logs
         if: always()
-        with:
-          name: ci-evidence-${{ github.sha }}
-          path: |
-            .release/sbom.cdx.json
-            apps/api/coverage
-          if-no-files-found: ignore
-          retention-days: 14
+        run: |
+          test -s .release/sbom.cdx.json
+          echo "Quality SBOM for ${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum .release/sbom.cdx.json | tee -a "$GITHUB_STEP_SUMMARY"
+
 
   artifact:
     needs: quality
-    runs-on: ubuntu-latest
+    outputs:
+      candidate_sha256: ${{ steps.candidate_identity.outputs.candidate_sha256 }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Reject dirty release source
         run: test -z "$(git status --porcelain)"
+      - name: Prepare disposable GitHub runner disk for reproducible Docker builds
+        run: bash infra/release/ci-runner-disk-preflight.sh prepare
       - name: Build immutable local artifacts
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
         run: |
-          RELEASE_REPRODUCIBILITY_SECRET="$(openssl rand -hex 32)"
+          RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
           export RELEASE_REPRODUCIBILITY_SECRET
           FIRST_OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
           FIRST_RECORD="${FIRST_OUTPUT##*$'\n'}"
+          test -s "$FIRST_RECORD"
+          # Reclaim unreferenced build layers without touching the pinned first image.
+          bash infra/release/ci-runner-disk-preflight.sh reclaim-cache
           SECOND_OUTPUT="$(RELEASE_OUTPUT_DIR="${{ runner.temp }}/release-artifacts-repro" RELEASE_TAG_SUFFIX=-repro ./infra/release/build-artifacts.sh "${{ github.sha }}")"
           SECOND_RECORD="${SECOND_OUTPUT##*$'\n'}"
           test -f "$FIRST_RECORD"
           test -f "$SECOND_RECORD"
           node infra/release/verify-artifact-reproducibility.mjs "$FIRST_RECORD" "$SECOND_RECORD"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: release-metadata-${{ github.sha }}
-          path: ${{ runner.temp }}/release-artifacts
-          compression-level: 0
-          retention-days: 30
+      - name: Verify saved images and export compact cross-job candidate identity
+        id: candidate_identity
+        run: |
+          RECORD="$(find "${{ runner.temp }}/release-artifacts" -name artifact-record.json -type f -print -quit)"
+          test -s "$RECORD"
+          bash infra/release/load-artifacts.sh "$RECORD"
+          node infra/release/cross-job-candidate.mjs emit "$RECORD" "${{ github.sha }}" | tee -a "$GITHUB_OUTPUT"
+
 
   ephemeral-e2e:
     needs: [quality, artifact]
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -362,10 +510,21 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: release-metadata-${{ github.sha }}
-          path: ${{ runner.temp }}/release-artifacts
+      - name: Prepare disposable GitHub runner disk for reproducible Docker builds
+        run: bash infra/release/ci-runner-disk-preflight.sh prepare
+      - name: Rebuild exact candidate and verify against upstream runtime attestation
+        env:
+          RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
+          EXPECTED_CANDIDATE_SHA256: ${{ needs.artifact.outputs.candidate_sha256 }}
+        run: |
+          test -n "$EXPECTED_CANDIDATE_SHA256"
+          RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
+          export RELEASE_REPRODUCIBILITY_SECRET
+          OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
+          RECORD="${OUTPUT##*$'\n'}"
+          test -s "$RECORD"
+          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "${{ github.sha }}"
+          bash infra/release/load-artifacts.sh "$RECORD"
       - name: Install Chromium for isolated UI tests
         run: pnpm exec playwright install --with-deps chromium
       - name: Install PDF verification runtime
@@ -383,18 +542,34 @@ jobs:
           EPHEMERAL_API_IMAGE="$(node -p "require(process.argv[1]).api.tag" "$ARTIFACT_RECORD")" \
           EPHEMERAL_WEB_IMAGE="$(node -p "require(process.argv[1]).web.tag" "$ARTIFACT_RECORD")" \
             pnpm test:e2e:core
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Preserve bounded isolated browser failure diagnostics
+        if: failure()
+        run: |
+          DIRECTORY=".engineering/evidence/phase-2-3/runs"
+          if [[ -d "$DIRECTORY" ]]; then
+            while IFS= read -r -d '' log; do
+              echo "::group::Isolated Playwright failure diagnostics"
+              tail -n 240 "$log"
+              echo "::endgroup::"
+            done < <(find "$DIRECTORY" -type f -name playwright.log -print0)
+          fi
+      - name: Assert ephemeral-e2e evidence and record SHA256 hashes in CI logs
         if: always()
-        with:
-          name: ephemeral-e2e-evidence-${{ github.sha }}
-          path: .engineering/evidence/phase-2-3/runs
-          if-no-files-found: error
-          retention-days: 14
+        run: |
+          DIRECTORY=".engineering/evidence/phase-2-3/runs"
+          test -d "$DIRECTORY"
+          test "$(find "$DIRECTORY" -type f | wc -l)" -gt 0
+          find "$DIRECTORY" -type f -print0 | sort -z | xargs -0 sha256sum > "${{ runner.temp }}/ephemeral-e2e.sha256"
+          echo "ephemeral-e2e evidence inventory digest" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "${{ runner.temp }}/ephemeral-e2e.sha256" | tee -a "$GITHUB_STEP_SUMMARY"
+
 
   recovery-drill:
     needs: [quality, artifact]
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -407,28 +582,44 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: release-metadata-${{ github.sha }}
-          path: ${{ runner.temp }}/release-artifacts
+      - name: Prepare disposable GitHub runner disk for reproducible Docker builds
+        run: bash infra/release/ci-runner-disk-preflight.sh prepare
+      - name: Rebuild exact candidate and verify against upstream runtime attestation
+        env:
+          RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
+          EXPECTED_CANDIDATE_SHA256: ${{ needs.artifact.outputs.candidate_sha256 }}
+        run: |
+          test -n "$EXPECTED_CANDIDATE_SHA256"
+          RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
+          export RELEASE_REPRODUCIBILITY_SECRET
+          OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
+          RECORD="${OUTPUT##*$'\n'}"
+          test -s "$RECORD"
+          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "${{ github.sha }}"
+          bash infra/release/load-artifacts.sh "$RECORD"
       - name: Encrypted backup, isolated restore and reconciliation
         run: |
           ARTIFACT_RECORD="$(find "${{ runner.temp }}/release-artifacts" -name artifact-record.json -type f -print -quit)"
           test -n "$ARTIFACT_RECORD"
           bash infra/release/load-artifacts.sh "$ARTIFACT_RECORD"
           RECOVERY_ARTIFACT_RECORD="$ARTIFACT_RECORD" bash infra/recovery/run-ephemeral-recovery-drill.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Assert recovery-drill evidence and record SHA256 hashes in CI logs
         if: always()
-        with:
-          name: recovery-drill-evidence-${{ github.sha }}
-          path: .engineering/evidence/phase-2-4/runs
-          if-no-files-found: error
-          retention-days: 14
+        run: |
+          DIRECTORY=".engineering/evidence/phase-2-4/runs"
+          test -d "$DIRECTORY"
+          test "$(find "$DIRECTORY" -type f | wc -l)" -gt 0
+          find "$DIRECTORY" -type f -print0 | sort -z | xargs -0 sha256sum > "${{ runner.temp }}/recovery-drill.sha256"
+          echo "recovery-drill evidence inventory digest" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "${{ runner.temp }}/recovery-drill.sha256" | tee -a "$GITHUB_STEP_SUMMARY"
+
 
   canary-rollback:
     needs: [quality, artifact]
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -441,10 +632,21 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: release-metadata-${{ github.sha }}
-          path: ${{ runner.temp }}/release-artifacts
+      - name: Prepare disposable GitHub runner disk for reproducible Docker builds
+        run: bash infra/release/ci-runner-disk-preflight.sh prepare
+      - name: Rebuild exact candidate and verify against upstream runtime attestation
+        env:
+          RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
+          EXPECTED_CANDIDATE_SHA256: ${{ needs.artifact.outputs.candidate_sha256 }}
+        run: |
+          test -n "$EXPECTED_CANDIDATE_SHA256"
+          RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
+          export RELEASE_REPRODUCIBILITY_SECRET
+          OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
+          RECORD="${OUTPUT##*$'\n'}"
+          test -s "$RECORD"
+          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "${{ github.sha }}"
+          bash infra/release/load-artifacts.sh "$RECORD"
       - name: Exact candidate canary, rollback and candidate restoration
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/canary-release-artifacts
@@ -459,18 +661,22 @@ jobs:
           trap cleanup EXIT
           RELEASE_REPRODUCIBILITY_SECRET="$(openssl rand -hex 32)"
           export RELEASE_REPRODUCIBILITY_SECRET
-          BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh 4156efdf27097463aacd6b5a73c3e103404c849c)"
+          # Use the last reviewed, immutable 42-migration baseline: a 38-migration
+          # image cannot become ready again after the candidate migrates the DB.
+          BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh 34babf150c860883a476af9e6015648ee892ff77)"
           BASELINE_RECORD="${BASELINE_OUTPUT##*$'\n'}"
           test -f "$BASELINE_RECORD"
           CANDIDATE_RECORD="$(find "${{ runner.temp }}/release-artifacts" -name artifact-record.json -type f -print -quit)"
           test -n "$CANDIDATE_RECORD"
           bash infra/release/load-artifacts.sh "$CANDIDATE_RECORD"
+          # Fail before any rollback deployment if the immutable baseline would
+          # refuse the candidate's already-applied database migration frontier.
+          node infra/release/verify-rollback-frontier.mjs "$BASELINE_RECORD" "$CANDIDATE_RECORD"
           bash infra/release/rollback-drill.sh "$BASELINE_RECORD" "$CANDIDATE_RECORD" "$STATE_DIR"
           test -f "$STATE_DIR/rollback-drill.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Require rollback evidence and log its SHA256 checksum
         if: always()
-        with:
-          name: canary-rollback-evidence-${{ github.sha }}
-          path: ${{ runner.temp }}/phase7-canary-state/rollback-drill.json
-          if-no-files-found: error
-          retention-days: 14
+        run: |
+          EVIDENCE="${{ runner.temp }}/phase7-canary-state/rollback-drill.json"
+          test -s "$EVIDENCE"
+          sha256sum "$EVIDENCE" | tee -a "$GITHUB_STEP_SUMMARY"
