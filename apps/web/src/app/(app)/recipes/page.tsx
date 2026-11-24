@@ -215,7 +215,7 @@ export default function RecipesPage() {
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
         <Card>
           <div className="rounded-[1.5rem] border border-brand-100 bg-brand-50/45 px-4 py-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-700">01 / Producto base</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-900">01 / Producto base</p>
             <p className="mt-2 text-[13px] leading-6 text-stone-600">Selecciona un producto preparado y define exactamente qué insumos consume por venta.</p>
           </div>
 

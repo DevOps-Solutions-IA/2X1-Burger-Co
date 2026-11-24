@@ -21,6 +21,7 @@
 - Jest: permisos de `POST`, creación transaccional, no sobrescritura de recetas activas o archivadas, prevalidación de insumos y auditoría.
 - Playwright con Chromium en base efímera: creación de un producto preparado sintético sin receta, guardado desde **Nueva receta**, verificación de insumos persistidos y protección ante intento posterior de recreación.
 - Playwright concurrencia real: dos solicitudes simultáneas sobre el mismo producto deben terminar exactamente en `201` y `409`, conservando la ficha ganadora.
+- WCAG A/AA: el título de etapa y las notificaciones usan texto oscuro de contraste comprobado. Una prueba de Node valida las cuatro variantes de Sonner sobre sus fondos reales y Playwright verifica los colores calculados y ejecuta la auditoría Axe sin exclusiones.
 
 El protocolo de lectura nullable (`HTTP 200` sin cuerpo para un producto sin receta) sigue intacto; los errores de autenticación, permisos, conectividad y JSON inválido continúan bloqueando cambios. Ninguna prueba escribe en producción ni en el catálogo comercial real.
 

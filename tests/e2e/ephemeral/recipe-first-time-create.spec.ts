@@ -95,6 +95,10 @@ test('new recipe UI creates a missing composition, then blocks overwrite of exis
   await page.getByRole('button', { name: 'Crear receta', exact: true }).click();
   const posted = await postRequest;
   expect(posted.status()).toBe(201);
+  // Verify the actual computed success-toast foreground, not only the source
+  // token. This toast and the recipe eyebrow are also audited by axe below.
+  await expect(page.locator('[data-sonner-toast][data-type="success"]'))
+    .toHaveCSS('color', 'rgb(20, 83, 45)');
   await expect(page.getByRole('button', { name: 'Guardar receta', exact: true })).toBeVisible();
   const saved = await request.get(`${apiBaseUrl}/recipes/${product.id}`, { headers: auth });
   expect(saved.ok()).toBe(true);
@@ -109,6 +113,8 @@ test('new recipe UI creates a missing composition, then blocks overwrite of exis
   await expect(page.getByTestId('recipe-already-exists')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Crear receta', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Editar receta existente' })).toBeVisible();
+  await expect(page.getByText('01 / Producto base'))
+    .toHaveCSS('color', 'rgb(138, 79, 12)');
   await expectAccessiblePage(page);
   await page.getByRole('button', { name: 'Editar receta existente' }).click();
   await expect(page.getByRole('button', { name: 'Guardar receta', exact: true })).toBeVisible();
