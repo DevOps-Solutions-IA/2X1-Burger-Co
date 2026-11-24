@@ -17,6 +17,7 @@ import { inspectCiRunnerAmendedRelease } from './owner-parity.phase5-runner.mjs'
 import { inspectCiQuotaAmendedRelease, restoreRunnerReviewedWorkflow } from './owner-parity.phase5-quota.mjs';
 import { restoreBeforeCiRemediation, validateCiRemediation } from './owner-parity.phase5-remediation.mjs';
 import { verifyPhase6E2eAmendment } from './owner-parity.phase6-e2e.mjs';
+import { verifyPhase7CiE2eApproval } from './owner-parity.phase7-ci-e2e.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -37,6 +38,8 @@ const remediationBytes = readFileSync(new URL('./owner-parity.phase5-remediation
 const remediationApproval = JSON.parse(remediationBytes.toString('utf8'));
 const e2eAmendmentBytes = readFileSync(new URL('./owner-parity.phase6-e2e-20261123.json', import.meta.url));
 const e2eAmendment = JSON.parse(e2eAmendmentBytes.toString('utf8'));
+const phase7ApprovalBytes = readFileSync(new URL('./owner-parity.phase7-ci-e2e-20261124.json', import.meta.url));
+const phase7Approval = JSON.parse(phase7ApprovalBytes.toString('utf8'));
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
@@ -50,6 +53,30 @@ function readCurrentRepository(path) {
     throw new Error('OUTSIDE_CHECKOUT');
   }
   return readFileSync(target);
+}
+
+// Phase 7 is an exact successor to the verified Phase 6 contract. Earlier
+// immutable overlays always see their original approved bytes, not an exemption.
+const phase7Paths = new Set(phase7Approval.changes.map(change => change.path));
+function readHistoricalPhase7(commit, path) {
+  if (commit !== phase7Approval.sourceCommit || !phase7Paths.has(path)) {
+    throw new Error('OWNER_PHASE7_CI_E2E_HISTORICAL_SCOPE');
+  }
+  try {
+    return execFileSync('git', ['show', `${commit}:${path}`], {
+      cwd: root, maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return null; // Only genuinely new, explicitly pinned source paths may be absent.
+  }
+}
+
+function readPreviousPhase7(path) {
+  if (!phase7Paths.has(path)) return readCurrentRepository(path);
+  verifyPhase7CiE2eApproval(phase7Approval, readCurrentRepository, readHistoricalPhase7);
+  const old = readHistoricalPhase7(phase7Approval.sourceCommit, path);
+  if (old === null) throw new Error('OWNER_PHASE7_CI_E2E_NO_PREVIOUS_BYTES');
+  return old;
 }
 
 const phase6Paths = new Set(e2eAmendment.changes.map(change => change.path));
@@ -67,12 +94,12 @@ function readRepository(path) {
   if (phase6Paths.has(path)) {
     // Review the new exact bytes before presenting the immutable 957e9aab
     // source to prior approvals. A changed or missing file always fails closed.
-    verifyPhase6E2eAmendment(e2eAmendment, readCurrentRepository, readHistoricalSource);
+    verifyPhase6E2eAmendment(e2eAmendment, readPreviousPhase7, readHistoricalSource);
     return readHistoricalSource(e2eAmendment.sourceCommit, path);
   }
   if (path === '.github/workflows/ci.yml') {
-    validateCiRemediation(remediationApproval, readCurrentRepository);
-    return restoreBeforeCiRemediation(readCurrentRepository(path));
+    validateCiRemediation(remediationApproval, readPreviousPhase7);
+    return restoreBeforeCiRemediation(readPreviousPhase7(path));
   }
   return readCurrentRepository(path);
 }
@@ -100,18 +127,52 @@ function isolatedTree() {
   return { snapshot, bytes, read };
 }
 
+test('phase7 exact CI and KDS amendments preserve all earlier owner pins', () => {
+  assert.equal(sha256(phase7ApprovalBytes), '68d5c7c0ba6b609e5d8989db032129a553184a81b7b1987658503a57faebcee8');
+  assert.deepEqual(verifyPhase7CiE2eApproval(phase7Approval, readCurrentRepository, readHistoricalPhase7), {
+    status: 'PASS', sourceCommit: '96952d4dd4dc072c144decea3e4f2b1af84854fd',
+    parentApprovalSha256: sha256(e2eAmendmentBytes), reviewedPaths: 4,
+  });
+  for (const change of phase7Approval.changes) {
+    assert.throws(() => verifyPhase7CiE2eApproval(phase7Approval,
+      path => path === change.path ? Buffer.from('unreviewed changed release bytes') : readCurrentRepository(path),
+      readHistoricalPhase7), /OWNER_PHASE7_CI_E2E_INVALID/);
+  }
+  for (const mutate of [
+    x => { x.parentApprovalSha256 = '0'.repeat(64); },
+    x => { x.sourceCommit = '0'.repeat(40); },
+    x => { x.approvalId = 'blanket approval'; },
+    x => { x.changes.pop(); },
+    x => { x.changes[0].path = '.github/workflows/**'; },
+    x => { x.changes[1].approvedSha256 = '0'.repeat(64); },
+    x => { x.changes[2].mode = 'MODIFIED'; },
+    x => { x.changes[3].previousSha256 = '0'.repeat(64); },
+    x => { x.changes[0].evidence.push('UNREVIEWED'); },
+    x => { x.changes[2].reason = 'generic'; },
+    x => { x.changes[3].extra = true; },
+  ]) {
+    const mutated = structuredClone(phase7Approval);
+    mutate(mutated);
+    assert.throws(() => verifyPhase7CiE2eApproval(mutated, readCurrentRepository, readHistoricalPhase7),
+      /OWNER_PHASE7_CI_E2E_INVALID/);
+  }
+  assert.throws(() => verifyPhase7CiE2eApproval(phase7Approval, readCurrentRepository,
+    (commit, path) => path === '.github/workflows/ci.yml' ? Buffer.from('forged historical CI') : readHistoricalPhase7(commit, path)),
+  /OWNER_PHASE7_CI_E2E_INVALID/);
+});
+
 test('phase6 exact browser amendments preserve both historical owner approvals', () => {
   assert.equal(sha256(e2eAmendmentBytes), 'ff6f6a23e11bb0e1dc029b6af2f4b0fa628847fd3599c4a99491cef26d117aa4');
-  const approved = verifyPhase6E2eAmendment(e2eAmendment, readCurrentRepository, readHistoricalSource);
+  const approved = verifyPhase6E2eAmendment(e2eAmendment, readPreviousPhase7, readHistoricalSource);
   assert.deepEqual(approved, {
     status: 'PASS', parentApprovalSha256: sha256(remediationBytes),
     sourceCommit: '957e9aab3673460ab70dd42f0d0566cf29608392', reviewedPaths: 2,
   });
   for (const change of e2eAmendment.changes) {
     assert.throws(() => verifyPhase6E2eAmendment(e2eAmendment,
-      path => path === change.path ? Buffer.from('unreviewed UI expectation') : readCurrentRepository(path),
+      path => path === change.path ? Buffer.from('unreviewed UI expectation') : readPreviousPhase7(path),
       readHistoricalSource), /OWNER_PHASE6_E2E_INVALID/);
-    assert.throws(() => verifyPhase6E2eAmendment(e2eAmendment, readCurrentRepository,
+    assert.throws(() => verifyPhase6E2eAmendment(e2eAmendment, readPreviousPhase7,
       (commit, path) => path === change.path ? Buffer.from('forged history') : readHistoricalSource(commit, path)),
     /OWNER_PHASE6_E2E_INVALID/);
   }
@@ -128,25 +189,25 @@ test('phase6 exact browser amendments preserve both historical owner approvals',
   ]) {
     const altered = structuredClone(e2eAmendment);
     mutate(altered);
-    assert.throws(() => verifyPhase6E2eAmendment(altered, readCurrentRepository, readHistoricalSource),
+    assert.throws(() => verifyPhase6E2eAmendment(altered, readPreviousPhase7, readHistoricalSource),
       /OWNER_PHASE6_E2E_INVALID/);
   }
 });
 
 test('phase5 CI remediation preserves the reviewed parent and exact source pins', () => {
   assert.equal(sha256(remediationBytes), 'd10767e0df88e853c7dd46e750a924e571458f88ec2282f59fff83972db4327a');
-  const result = validateCiRemediation(remediationApproval, readCurrentRepository);
+  const result = validateCiRemediation(remediationApproval, readPreviousPhase7);
   assert.deepEqual(result, {
     status: 'PASS',
     parentWorkflowSha256: '27fa3644162237feda5e9eb478292d1a5d770a043627653d89e8e0fdbd333ca6',
     remediatedWorkflowSha256: '4b3708de9cc14f09f2a324085a8baff7511a4a096c9cde0db175de9c3cc7ce4a',
     scopedFiles: 5,
   });
-  assert.equal(sha256(restoreBeforeCiRemediation(readCurrentRepository('.github/workflows/ci.yml'))),
+  assert.equal(sha256(restoreBeforeCiRemediation(readPreviousPhase7('.github/workflows/ci.yml'))),
     '27fa3644162237feda5e9eb478292d1a5d770a043627653d89e8e0fdbd333ca6');
   for (const entry of remediationApproval.changes) {
     assert.throws(() => validateCiRemediation(remediationApproval,
-      path => path === entry.path ? Buffer.from('unreviewed remediation mutation') : readCurrentRepository(path)),
+      path => path === entry.path ? Buffer.from('unreviewed remediation mutation') : readPreviousPhase7(path)),
     /OWNER_CI_REMEDIATION_/);
   }
   for (const edit of [
@@ -158,7 +219,7 @@ test('phase5 CI remediation preserves the reviewed parent and exact source pins'
   ]) {
     const changed = structuredClone(remediationApproval);
     edit(changed);
-    assert.throws(() => validateCiRemediation(changed, readCurrentRepository),
+    assert.throws(() => validateCiRemediation(changed, readPreviousPhase7),
       /OWNER_CI_REMEDIATION_INVALID/);
   }
 });

@@ -58,6 +58,8 @@ jobs:
       - name: Owner parity coverage guard
         # Required contract supplied by the owner-parity sidecar; missing is a failure.
         run: node --test infra/testing/owner-parity.test.mjs
+      - name: Hosted CI disk preflight safety contract
+        run: node --test infra/release/ci-runner-disk-preflight.test.mjs
       - name: Generate Prisma client
         run: PRISMA_GENERATE_SKIP_AUTOINSTALL=1 pnpm exec prisma generate --schema prisma/schema.prisma
       - name: Validate Prisma schema
@@ -461,6 +463,8 @@ jobs:
           fetch-depth: 0
       - name: Reject dirty release source
         run: test -z "$(git status --porcelain)"
+      - name: Prepare disposable GitHub runner disk for reproducible Docker builds
+        run: bash infra/release/ci-runner-disk-preflight.sh prepare
       - name: Build immutable local artifacts
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
@@ -469,6 +473,9 @@ jobs:
           export RELEASE_REPRODUCIBILITY_SECRET
           FIRST_OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
           FIRST_RECORD="${FIRST_OUTPUT##*$'\n'}"
+          test -s "$FIRST_RECORD"
+          # Reclaim unreferenced build layers without touching the pinned first image.
+          bash infra/release/ci-runner-disk-preflight.sh reclaim-cache
           SECOND_OUTPUT="$(RELEASE_OUTPUT_DIR="${{ runner.temp }}/release-artifacts-repro" RELEASE_TAG_SUFFIX=-repro ./infra/release/build-artifacts.sh "${{ github.sha }}")"
           SECOND_RECORD="${SECOND_OUTPUT##*$'\n'}"
           test -f "$FIRST_RECORD"
@@ -501,6 +508,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Prepare disposable GitHub runner disk for reproducible Docker builds
+        run: bash infra/release/ci-runner-disk-preflight.sh prepare
       - name: Rebuild exact candidate and verify against upstream runtime attestation
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
@@ -560,6 +569,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Prepare disposable GitHub runner disk for reproducible Docker builds
+        run: bash infra/release/ci-runner-disk-preflight.sh prepare
       - name: Rebuild exact candidate and verify against upstream runtime attestation
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
@@ -608,6 +619,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Prepare disposable GitHub runner disk for reproducible Docker builds
+        run: bash infra/release/ci-runner-disk-preflight.sh prepare
       - name: Rebuild exact candidate and verify against upstream runtime attestation
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts

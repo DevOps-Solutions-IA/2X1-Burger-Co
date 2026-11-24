@@ -432,7 +432,8 @@ async function expectTvOrder(page: Page, order: Order, operator: Pick<Session, '
   const turn = snapshot.items.findIndex(entry => entry.id === order.id) + 1;
   await expect(card.first().getByRole('article')).toHaveAccessibleName(`Comanda ${destination}, turno ${turn}`);
   await expect(card.first().getByTestId('kitchen-ticket-title')).toHaveText(destination);
-  await expect(card.first().getByTestId('kitchen-ticket-header')).toContainText(`Referencia ${order.number}`);
+  // The public kitchen header intentionally omits internal order references.
+  await expect(card.first().getByTestId('kitchen-ticket-header')).not.toContainText(/Referencia|CMD-/);
   if (!item.notes) throw new Error('The scenario must exercise visible item notes.');
   const expectedContent = {
     [`${item.id}:item`]: `2 x ${item.product.name}`,
@@ -1350,8 +1351,15 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
         // untruncated notes instead of forcing an undersized second row.
         if (viewport.height >= 1080) expect(dense.rows).toBeGreaterThan(1);
         else expect(dense.rows).toBe(1);
-        expect(two.tickets[0]!.bounds.width * two.tickets[0]!.bounds.height)
-          .toBeGreaterThan(dense.tickets[0]!.bounds.width * dense.tickets[0]!.bounds.height * 2);
+        if (viewport.height === 720) {
+          // Readability limits cap the board at two full-size tickets in 720p.
+          // Additional orders must wait FIFO, never shrink or clip those cards.
+          expect(dense.capacity).toBe(two.capacity);
+          expect(dense.tickets[0]!.bounds).toEqual(two.tickets[0]!.bounds);
+        } else {
+          expect(two.tickets[0]!.bounds.width * two.tickets[0]!.bounds.height)
+            .toBeGreaterThan(dense.tickets[0]!.bounds.width * dense.tickets[0]!.bounds.height * 2);
+        }
         await capture('twelve-orders');
         await add();
         await add();
@@ -1431,9 +1439,18 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
           expect(compacted.tickets[0]!.id).toBe(overflow.tickets[1]!.id);
           expect(compacted.tickets[0]!.bounds).toEqual(overflow.tickets[0]!.bounds);
           expect(compacted.tickets[0]!.bounds.x).toBeLessThan(overflow.tickets[1]!.bounds.x);
-          const rowCrossing = compacted.tickets[dense.columns - 1]!;
-          expect(rowCrossing.id).toBe(overflow.tickets[dense.columns]!.id);
-          expect(rowCrossing.bounds.y).toBeLessThan(overflow.tickets[dense.columns]!.bounds.y);
+          const lastAdmitted = compacted.tickets[dense.columns - 1]!;
+          expect(lastAdmitted.id).toBe(overflowQueue[dense.columns]!.id);
+          if (dense.rows > 1) {
+            // A genuine second row crosses upward into the vacated row-one slot.
+            expect(lastAdmitted.bounds.y).toBeLessThan(overflow.tickets[dense.columns]!.bounds.y);
+          } else {
+            // 720p has exactly one readable row: the first waiting order enters
+            // its final column, with no fictional second-row ticket to inspect.
+            expect(dense.capacity).toBe(dense.columns);
+            expect(compacted.rows).toBe(1);
+            expect(lastAdmitted.bounds).toEqual(overflow.tickets[dense.columns - 1]!.bounds);
+          }
           const durations = await animations.evaluate(probe => probe.observed);
           if (viewport.reducedMotion) expect(durations, 'Reduced motion must still compact, without native movement.').toEqual([]);
           else {
@@ -1516,7 +1533,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
           expect(ticket.id).toBe(long.id);
           expect(ticket.title).toBe(long.customerName);
           await expect(card.getByRole('article')).toHaveAccessibleName(`Comanda ${long.customerName}, turno 1`);
-          await expect(card.getByTestId('kitchen-ticket-header')).toContainText('Referencia ' + long.number);
+          await expect(card.getByTestId('kitchen-ticket-header')).not.toContainText(/Referencia|CMD-/);
           expect(ticket.context).toEqual([]);
           for (const block of ticket.blocks) {
             expect(Number.isInteger(block.offset) && block.offset >= 0).toBe(true);
@@ -1748,11 +1765,29 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       await expectQueueContains(page, fresh.id);
       await expectStarts(page, 2);
       await confirmedRefreshes(page, 2, 2);
+      const pending = await tvQueue(admin);
+      const beforeAdmission = await expectFixedBoard(page, pending);
+      const freshPosition = pending.findIndex(entry => entry.id === fresh.id);
+      expect(freshPosition).toBeGreaterThanOrEqual(0);
+      if (freshPosition >= beforeAdmission.capacity) {
+        // A recovered SSE event may sound while its order is still outside the
+        // fixed FIFO visual window. Do not fake rotation or relax the audio check.
+        await expect(tvTicket(page, fresh)).toHaveCount(0);
+        const preceding = pending.slice(0, freshPosition - beforeAdmission.capacity + 1);
+        expect(preceding.every(entry => fixtures.some(item => item.id === entry.id))).toBe(true);
+        await serveFixtures(admin, fixtures.filter(item => preceding.some(entry => entry.id === item.id)));
+        const admitted = await tvQueue(admin);
+        await expectFixedBoard(page, admitted);
+      }
       await expect(tvTicket(page, fresh).first()).toBeInViewport({ ratio: 1, timeout: await visibleCycleTimeout(page) });
+      await expectStarts(page, 2); // SERVIDA must not replay an arrival chime.
     } finally {
       await page.unroute(queuePattern, abortQueue);
       await page.unroute(streamPattern, abortStream);
-      await serveFixtures(admin, fixtures);
+      // FIFO admission may already have served synthetic predecessors. Only
+      // retire still-pending fixtures; never repeat MARK_SERVED on a terminal ID.
+      const remaining = await fullServiceQueue(admin);
+      await serveFixtures(admin, fixtures.filter(item => remaining.some(entry => entry.id === item.id)));
       expect(browserFailures.get(page)).toEqual([]);
     }
   });
