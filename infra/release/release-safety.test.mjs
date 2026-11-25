@@ -97,6 +97,15 @@ test('release builds bind BuildKit layer timestamps to the source commit epoch',
   assert.match(loaderSource, /loaded image identity mismatch/);
 });
 
+test('release source extraction preserves tracked permissions under restrictive caller umask', () => {
+  const source = readFileSync(artifactBuilder, 'utf8');
+  const extraction = source.split('\n').find(line => line.startsWith('(umask 022; git -C '));
+  assert.ok(extraction, 'missing isolated source extraction');
+  const check = spawnSync('bash', ['-c', `set -euo pipefail; umask 077; ROOT_DIR="$1"; COMMIT=$(git -C "$ROOT_DIR" rev-parse HEAD); TEMP_DIR=$(mktemp -d); trap 'rm -rf "$TEMP_DIR"' EXIT; ${extraction}; test "$(stat -c %a "$TEMP_DIR")" = 700; test "$(stat -c %a "$TEMP_DIR/apps/api/src/assets/brand-logo.png")" = 644; test "$(stat -c %a "$TEMP_DIR/infra/release/build-artifacts.sh")" = 755; test "$(umask)" = 0077`, '_', root], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(source, /test "\$\(id -u\)" -ne 0 && test -r \/app\/apps\/api\/dist\/assets\/brand-logo\.png/);
+});
+
 test('artifact builds fail closed and dependency fetch retries are bounded', () => {
   const workflow = readFileSync(ciWorkflow, 'utf8');
   assert.doesNotMatch(workflow, /build-artifacts\.sh[^\n]*\|\s*tail/);

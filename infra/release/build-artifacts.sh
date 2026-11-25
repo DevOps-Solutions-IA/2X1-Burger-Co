@@ -11,7 +11,9 @@ EPOCH="$(git -C "$ROOT_DIR" show -s --format=%ct "$COMMIT")"
 TEMP_DIR="$(mktemp -d /tmp/inventory-release-build.XXXXXX)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
-git -C "$ROOT_DIR" archive "$COMMIT" | tar -x -C "$TEMP_DIR"
+# Preserve Git file modes independently of the caller umask. The temporary
+# root remains private (mktemp mode 0700); no secret is part of git archive.
+(umask 022; git -C "$ROOT_DIR" archive "$COMMIT" | tar -x -C "$TEMP_DIR")
 # Older rollback baselines may predate runtime-attestation helpers. They are
 # build-time readers only and do not alter the archived application source.
 for helper in runtime-artifact-digest.mjs generate-image-sbom.mjs; do
@@ -62,6 +64,10 @@ if ! docker build "${COMMON_ARGS[@]}" --secret id=release_reproducibility_secret
   cat "$OUTPUT_DIR/web-build.log" >&2
   exit 1
 fi
+
+# Verify application files as the actual unprivileged runtime user before attestation.
+docker run --rm --network none --entrypoint sh "$API_TAG" -ec \
+  'test "$(id -u)" -ne 0 && test -r /app/apps/api/dist/assets/brand-logo.png'
 
 API_DIGEST="$(docker image inspect --format '{{.Id}}' "$API_TAG")"
 WEB_DIGEST="$(docker image inspect --format '{{.Id}}' "$WEB_TAG")"
