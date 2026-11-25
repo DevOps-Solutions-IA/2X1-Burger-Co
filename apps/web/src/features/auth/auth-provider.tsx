@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ApiError,
   clearAccessToken,
@@ -35,6 +36,7 @@ interface AuthUser {
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  loggingOut: boolean;
   login: (email: string, password: string) => Promise<AuthUser>;
   loginWaiter: (name: string, accessCode: string) => Promise<AuthUser>;
   loginDelivery: (name: string, accessCode: string) => Promise<AuthUser>;
@@ -47,6 +49,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const queryClient = useQueryClient();
   const lastSessionToastAt = useRef(0);
 
   useEffect(() => {
@@ -98,25 +102,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       user,
       loading,
+      loggingOut,
       login: async (email: string, password: string) => {
         const result = await loginRequest(email, password);
         setAccessToken(result.accessToken);
         setUser(result.user);
+        setLoggingOut(false);
         return result.user;
       },
       loginWaiter: async (name: string, accessCode: string) => {
         const result = await waiterLoginRequest(name, accessCode);
         setAccessToken(result.accessToken);
         setUser(result.user);
+        setLoggingOut(false);
         return result.user;
       },
       loginDelivery: async (name: string, accessCode: string) => {
         const result = await deliveryLoginRequest(name, accessCode);
         setAccessToken(result.accessToken);
         setUser(result.user);
+        setLoggingOut(false);
         return result.user;
       },
       logout: async () => {
+        // Abort only the read-only topbar polling request before revoking the
+        // token; preserve every financial mutation and the awaited logout POST.
+        setLoggingOut(true);
+        try {
+          await queryClient.cancelQueries({ queryKey: ['sale-counters'], exact: true });
+        } catch (cancelError) {
+          // A read-only cancellation error must never skip server-side revocation.
+          console.warn('No se pudo cancelar la consulta de ventas al salir:', cancelError);
+        }
         try {
           await logoutRequest();
         } catch (error) {
@@ -142,7 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
     }),
-    [loading, user],
+    [loading, user, loggingOut, queryClient],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

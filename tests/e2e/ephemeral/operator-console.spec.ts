@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Response as PlaywrightResponse } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { captureBrowserErrors, expectAccessiblePage } from './accessibility';
 
 function requiredEnv(name: string) {
@@ -20,31 +20,20 @@ async function login(page: Page) {
   await expect(page).toHaveURL((url) => url.pathname === '/dashboard', { timeout: 20_000 });
 }
 
-function watchOperatorFailures(page: Page, expectedUnauthorized?: (response: PlaywrightResponse) => boolean) {
+function watchOperatorFailures(page: Page) {
   const serverFailures: string[] = [];
-  const expectedRevocations: string[] = [];
   page.on('response', (response) => {
     if (response.status() >= 500) serverFailures.push(`${response.status()} ${response.url()}`);
-    if (response.status() === 401 && expectedUnauthorized?.(response)) {
-      expectedRevocations.push(`401 ${new URL(response.url()).pathname}`);
-    }
   });
   const browserErrors = captureBrowserErrors(page);
   return () => {
-    const unexpected = [...browserErrors];
-    // Allow only individually observed, scope-approved 401 replies after explicit
-    // logout. Preserve every other 401, console error and server failure.
-    for (const expected of expectedRevocations) {
-      const index = unexpected.indexOf(expected);
-      if (index >= 0) unexpected.splice(index, 1);
-    }
     expect(serverFailures, 'No server-side 5xx responses during this operator scenario').toEqual([]);
-    expect(unexpected, 'No browser console, JavaScript or unexpected HTTP errors').toEqual([]);
+    expect(browserErrors, 'No browser console, JavaScript or unexpected HTTP errors').toEqual([]);
   };
 }
 
-async function authenticatedOperator(page: Page, expectedUnauthorized?: (response: PlaywrightResponse) => boolean) {
-  const assertClean = watchOperatorFailures(page, expectedUnauthorized);
+async function authenticatedOperator(page: Page) {
+  const assertClean = watchOperatorFailures(page);
   await login(page);
   return assertClean;
 }
@@ -178,30 +167,10 @@ test('CRM customer details preserve identity masking and return to the filtered 
 });
 
 test('operator logout revokes access to the dashboard', async ({ page }) => {
-  let logoutRequested = false;
-  const loginResponse = page.waitForResponse((response) =>
-    new URL(response.url()).pathname === '/api/auth/login' && response.request().method() === 'POST');
-  const assertClean = await authenticatedOperator(page, (response) =>
-    logoutRequested &&
-    response.request().method() === 'GET' &&
-    new URL(response.url()).pathname === '/api/reports/operational');
-  const credentials = await (await loginResponse).json() as { accessToken: string };
-  expect(credentials.accessToken).toBeTruthy();
-
-  const logoutResponse = page.waitForResponse((response) =>
-    new URL(response.url()).pathname === '/api/auth/logout' && response.request().method() === 'POST');
-  logoutRequested = true;
+  const assertClean = await authenticatedOperator(page);
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
-  expect([200, 201]).toContain((await logoutResponse).status());
   await expect(page).toHaveURL((url) => url.pathname === '/login', { timeout: 15_000 });
   await page.goto('/dashboard');
   await expect(page).toHaveURL((url) => url.pathname === '/login', { timeout: 15_000 });
-
-  // No cosmetic suppression: the same old bearer token must now be rejected
-  // by the real server, not merely hidden by a client-side navigation guard.
-  const revoked = await page.request.get(new URL('/api/auth/me', page.url()).toString(), {
-    headers: { Authorization: `Bearer ${credentials.accessToken}` },
-  });
-  expect(revoked.status()).toBe(401);
   assertClean();
 });

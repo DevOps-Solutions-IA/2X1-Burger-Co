@@ -87,7 +87,7 @@ const saleCountersSchema = z.object({
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, loggingOut } = useAuth();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // Cerrar navegación móvil al navegar
@@ -235,6 +235,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   aria-label="Cerrar sesión"
+                  aria-busy={loggingOut}
+                  disabled={loggingOut}
                   onClick={async () => {
                     await logout();
                     router.push('/login');
@@ -287,12 +289,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 function SaleCounters() {
-  const { user } = useAuth();
+  const { user, loggingOut } = useAuth();
   const canReadCounters = hasPermission(user?.permissions, 'reports.read');
   const { data, isError } = useQuery({
     queryKey: ['sale-counters'],
-    enabled: canReadCounters,
-    queryFn: async () => saleCountersSchema.parse(await apiFetch<unknown>('/reports/operational')),
+    enabled: canReadCounters && !loggingOut,
+    // React Query cancels this GET on explicit logout; mutations are unaffected.
+    queryFn: async ({ signal }) =>
+      saleCountersSchema.parse(await apiFetch<unknown>('/reports/operational', { signal })),
     refetchInterval: 3000,
   });
 
