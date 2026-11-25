@@ -21,8 +21,9 @@ for helper in runtime-artifact-digest.mjs generate-image-sbom.mjs; do
     git -C "$ROOT_DIR" show "HEAD:infra/release/$helper" >"$TEMP_DIR/infra/release/$helper"
   fi
 done
-mkdir -p "$TEMP_DIR/.release"
+mkdir -m 0755 "$TEMP_DIR/.release"
 (
+  umask 022
   cd "$TEMP_DIR"
   RELEASE_GIT_COMMIT="$COMMIT" \
   RELEASE_DIRTY_BUILD=false \
@@ -31,6 +32,7 @@ mkdir -p "$TEMP_DIR/.release"
     node infra/release/generate-release-manifest.mjs
   SOURCE_DATE_EPOCH="$EPOCH" node infra/release/generate-sbom.mjs
 ) >"$TEMP_DIR/.release/metadata-build.log" 2>&1
+chmod 0644 "$TEMP_DIR/.release/release-manifest.json" "$TEMP_DIR/.release/sbom.cdx.json"
 find "$TEMP_DIR/.release" -exec touch -h -d "@$EPOCH" {} +
 
 BUILD_ID="$(node -p "require('$TEMP_DIR/.release/release-manifest.json').buildId")"
@@ -39,7 +41,7 @@ RELEASE_REPRODUCIBILITY_SECRET="${RELEASE_REPRODUCIBILITY_SECRET:-}"
 export RELEASE_REPRODUCIBILITY_SECRET
 OUTPUT_DIR="$OUTPUT_ROOT/$BUILD_ID"
 mkdir -p "$OUTPUT_DIR"
-cp "$TEMP_DIR/.release/release-manifest.json" "$OUTPUT_DIR/release-manifest.json"
+install -m 0644 "$TEMP_DIR/.release/release-manifest.json" "$OUTPUT_DIR/release-manifest.json"
 cp "$TEMP_DIR/.release/sbom.cdx.json" "$OUTPUT_DIR/sbom.cdx.json"
 cp "$TEMP_DIR/.release/metadata-build.log" "$OUTPUT_DIR/metadata-build.log"
 
@@ -67,7 +69,9 @@ fi
 
 # Verify application files as the actual unprivileged runtime user before attestation.
 docker run --rm --network none --entrypoint sh "$API_TAG" -ec \
-  'test "$(id -u)" -ne 0 && test -r /app/apps/api/dist/assets/brand-logo.png'
+  'test "$(id -u)" -ne 0 && test -r /app/apps/api/dist/assets/brand-logo.png && test -r /app/release-manifest.json'
+docker run --rm --network none --entrypoint sh "$WEB_TAG" -ec \
+  'test "$(id -u)" -ne 0 && test -r /app/release-manifest.json'
 
 API_DIGEST="$(docker image inspect --format '{{.Id}}' "$API_TAG")"
 WEB_DIGEST="$(docker image inspect --format '{{.Id}}' "$WEB_TAG")"
