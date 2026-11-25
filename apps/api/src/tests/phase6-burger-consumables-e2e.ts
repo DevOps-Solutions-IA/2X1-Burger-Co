@@ -73,8 +73,8 @@ async function main(){
  }
  const comboIds=['CMB-UNO-ZERO400','CMB-DOS-POR-UNO','CMB-DOBLE-TODO','CMB-MAXY-FAMILY'].map(code=>product(code).id);
  for(const channel of ['MESA','PARA_LLEVAR','DOMICILIO']){
-  const availability=await post('/catalog/availability/individual',{productIds:comboIds,channel});
-  assert.ok(availability.every((row:any)=>!row.available),channel);
+  const availability=await post('/catalog/availability/individual',{productIds:comboIds,channel}) as Array<{available: boolean}>;
+  assert.ok(availability.every((row)=>!row.available),channel);
  }
  console.log('PHASE6_ZERO_STOCK_SAFETY_AND_THREE_VERIFIED_PURCHASE_EQUIVALENCES_PASS');
 
@@ -102,8 +102,8 @@ async function main(){
  assert.equal(buyRows.find(p=>p.ingredientId===ingredient(PICKS).id&&p.presentationCode==='CAJA1000')?.stockQuantity?.toNumber(),1000);
  console.log('PHASE6_PURCHASE_PACKAGE100_BOX1000_WRAPPERS_PACK100_KARDEX_10_PASS');
 
- const available=await post('/catalog/availability/individual',{productIds:comboIds,channel:'PARA_LLEVAR'});
- assert.ok(available.every((row:any)=>row.available));
+ const available=await post('/catalog/availability/individual',{productIds:comboIds,channel:'PARA_LLEVAR'}) as Array<{available: boolean}>;
+ assert.ok(available.every((row)=>row.available));
  const cash=await post('/cash-register/open',{openingAmount:50000,notes:'CAJA FICTICIA FASE6'});
  assert.equal(cash.status,'OPEN');
  const pay=await db.paymentMethod.findFirstOrThrow({where:{code:'cash'}});

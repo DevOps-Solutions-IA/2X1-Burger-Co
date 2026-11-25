@@ -3,7 +3,7 @@
  * No development-habitual or production writes. No real external integrations.
  */
 import assert from 'node:assert/strict';
-import request from 'supertest';
+import request, { type Response } from 'supertest';
 import { JwtService } from '@nestjs/jwt';
 import type { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
@@ -40,7 +40,7 @@ async function main() {
  },{secret:process.env.JWT_ACCESS_SECRET!,expiresIn:'1h'});
  const api=request(app.getHttpServer());
  const auth=()=>({Authorization:`Bearer ${token}`});
- const ok=(response:any,expected:number,label:string)=>{
+ const ok=(response:Response,expected:number,label:string)=>{
   if(response.status!==expected) {
    console.error('PHASE5_STEP_FAILED',label,'HTTP',response.status,JSON.stringify(response.body).slice(0,1800));
   }
@@ -71,9 +71,9 @@ async function main() {
  const pay=await db.paymentMethod.findFirstOrThrow({where:{code:'cash'}});
  const zero=await post('/catalog/availability/individual',{productIds:[
   byCode('CMB-UNO-ZERO400').id,byCode('CMB-MAXY-FAMILY').id,
- ]},'Availability before purchase');
+ ]},'Availability before purchase') as Array<{available: boolean}>;
  assert.equal(zero.length,2);
- assert.ok(zero.every((x:any)=>x.available===false));
+ assert.ok(zero.every((x)=>x.available===false));
  console.log('PHASE5_POS_BOTH_COMBOS_CORRECTLY_OUT_OF_STOCK_BEFORE_PURCHASE_PASS');
 
  const purchase=await post('/purchases',{
@@ -111,14 +111,14 @@ async function main() {
 
  const available=await post('/catalog/availability/individual',{productIds:[
    byCode('CMB-UNO-ZERO400').id,byCode('CMB-MAXY-FAMILY').id,
- ]},'Availability after purchase');
+ ]},'Availability after purchase') as Array<{available: boolean}>;
  assert.equal(available.length,2);
- assert.ok(available.every((x:any)=>x.available===true));
+ assert.ok(available.every((x)=>x.available===true));
  const shared=await post('/catalog/availability',{items:[
   {productId:byCode('CMB-UNO-ZERO400').id,quantity:20},
   {productId:byCode('PRD-ADICION-CARNE-100G').id,quantity:20},
- ]},'Shared-cart availability');
- assert.ok(shared.some((x:any)=>x.available===false));
+ ]},'Shared-cart availability') as Array<{available: boolean}>;
+ assert.ok(shared.some((x)=>x.available===false));
  console.log('PHASE5_POS_AVAILABILITY_IS_AUTHENTIC_AND_CART_AGGREGATES_SHARED_MEAT_PASS');
 
  const cash=await post('/cash-register/open',{openingAmount:50000,notes:'CAJA AISLADA SOLO PRUEBA FASE5'},'Open test cash session');
@@ -164,8 +164,8 @@ async function main() {
  },'Create kitchen ticket');
  assert.ok(order.id);
  assert.equal(order.status,'OPEN');
- const kds=await get('/orders/kitchen/queue?view=tv&page=1&limit=100','Kitchen queue');
- assert.ok(kds.items?.some((x:any)=>x.id===order.id),'new counter ticket must appear on kitchen TV');
+ const kds=await get('/orders/kitchen/queue?view=tv&page=1&limit=100','Kitchen queue') as {items?: Array<{id: string}>};
+ assert.ok(kds.items?.some((x)=>x.id===order.id),'new counter ticket must appear on kitchen TV');
  const served=await post(`/orders/${order.id}/kitchen-transition`,{
    action:'MARK_SERVED',expectedRevision:order.revision,
  },'Mark kitchen served');
