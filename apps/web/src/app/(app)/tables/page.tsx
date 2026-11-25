@@ -136,6 +136,8 @@ export default function TablesPage() {
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [form, setForm] = useState<TableForm>(defaultForm);
   const [groupForm, setGroupForm] = useState(defaultGroupForm);
+  const [newGroupWaiterIds, setNewGroupWaiterIds] = useState<string[]>([]);
+  const [editGroupWaiterIds, setEditGroupWaiterIds] = useState<string[]>([]);
   const [groupEditForm, setGroupEditForm] = useState(defaultGroupEditForm);
   const [groupEditTableIds, setGroupEditTableIds] = useState<string[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState('');
@@ -250,6 +252,7 @@ export default function TablesPage() {
     if (!selectedGroup) {
       setGroupEditForm(defaultGroupEditForm);
       setGroupEditTableIds([]);
+      setEditGroupWaiterIds([]);
       return;
     }
 
@@ -262,6 +265,7 @@ export default function TablesPage() {
       isActive: selectedGroup.isActive,
     });
     setGroupEditTableIds(selectedGroup.tables.map((table) => table.id));
+    setEditGroupWaiterIds(selectedGroup.assignments.map((assignment) => assignment.waiter.id));
   }, [selectedGroup]);
 
   const activeTables = useMemo(
@@ -345,37 +349,48 @@ export default function TablesPage() {
   });
 
   const createGroup = useMutation({
-    mutationFn: () =>
-      apiFetch<TableGroup>('/table-groups', {
+    mutationFn: async () => {
+      const group = await apiFetch<TableGroup>('/table-groups', {
         method: 'POST',
         body: JSON.stringify({
           name: groupForm.name,
           area: groupForm.area || undefined,
           description: groupForm.description || undefined,
         }),
-      }),
+      });
+      // Membership additions are idempotent. A partial failure keeps the created
+      // group visible, so remaining participants can be added without duplicating it.
+      for (const waiterId of newGroupWaiterIds) {
+        await apiFetch(`/table-groups/${group.id}/participants`, {
+          method: 'POST',
+          body: JSON.stringify({ waiterId }),
+        });
+      }
+      return group;
+    },
     onSuccess: async (group) => {
       toast.success('Grupo de mesas creado correctamente');
       setGroupForm((current) => ({ ...current, name: '', area: '', description: '' }));
+      setNewGroupWaiterIds([]);
       setSelectedGroupId(group.id);
       await invalidateTableAssignmentData();
     },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'No pudimos crear el grupo de mesas.'),
+    onError: async (error) => {
+      // A group can already exist if a subsequent participant request fails.
+      // Refresh before retrying: do not create a second group unknowingly.
+      await invalidateTableAssignmentData();
+      toast.error(error instanceof Error ? `Revisa los grupos antes de reintentar: ${error.message}` : 'Revisa los grupos antes de reintentar.');
+    },
   });
 
   const assignWaiterToGroup = useMutation({
     mutationFn: () =>
-      apiFetch('/waiter-assignments', {
+      apiFetch(`/table-groups/${selectedGroup?.id}/participants`, {
         method: 'POST',
-        body: JSON.stringify({
-          waiterId: groupForm.waiterId,
-          scope: 'GROUP',
-          tableGroupId: selectedGroup?.id,
-        }),
+        body: JSON.stringify({ waiterId: groupForm.waiterId }),
       }),
     onSuccess: async () => {
-      toast.success('Mesero asignado al grupo');
+      toast.success('Mesero incorporado al grupo');
       setGroupForm((current) => ({ ...current, waiterId: '' }));
       await invalidateTableAssignmentData();
     },
@@ -387,20 +402,6 @@ export default function TablesPage() {
     mutationFn: async () => {
       if (!selectedGroup) {
         throw new Error('Selecciona un grupo para editar.');
-      }
-
-      const currentWaiterId = selectedGroup.assignments[0]?.waiter.id ?? '';
-      const nextWaiter = waiters.find((waiter) => waiter.id === groupEditForm.waiterId);
-      const currentWaiter = waiters.find((waiter) => waiter.id === currentWaiterId);
-      if (
-        currentWaiterId &&
-        groupEditForm.waiterId &&
-        currentWaiterId !== groupEditForm.waiterId &&
-        !window.confirm(
-          `Este grupo pasará de ${currentWaiter?.fullName ?? 'el responsable actual'} a ${nextWaiter?.fullName ?? 'el nuevo responsable'}. ${currentWaiter?.fullName ?? 'El responsable actual'} dejará de ver estas mesas.`,
-        )
-      ) {
-        return selectedGroup;
       }
 
       const updated = await apiFetch<TableGroup>(`/table-groups/${selectedGroup.id}`, {
@@ -433,15 +434,21 @@ export default function TablesPage() {
         ),
       ]);
 
-      if (groupEditForm.waiterId && groupEditForm.waiterId !== currentWaiterId) {
-        await apiFetch('/waiter-assignments', {
-          method: 'POST',
-          body: JSON.stringify({
-            waiterId: groupEditForm.waiterId,
-            scope: 'GROUP',
-            tableGroupId: selectedGroup.id,
-          }),
-        });
+      const currentMemberIds = new Set(selectedGroup.assignments.map((item) => item.waiter.id));
+      const chosenMemberIds = new Set(editGroupWaiterIds);
+      for (const waiterId of chosenMemberIds) {
+        if (!currentMemberIds.has(waiterId)) {
+          await apiFetch(`/table-groups/${selectedGroup.id}/participants`, {
+            method: 'POST', body: JSON.stringify({ waiterId }),
+          });
+        }
+      }
+      for (const assignment of selectedGroup.assignments) {
+        if (!chosenMemberIds.has(assignment.waiter.id)) {
+          await apiFetch(`/waiter-assignments/${assignment.id}?scope=GROUP`, {
+            method: 'DELETE',
+          });
+        }
       }
 
       return updated;
@@ -837,7 +844,7 @@ export default function TablesPage() {
                       </div>
                       <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2">
                         <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-stone-400">Responsable</p>
-                        <p className="mt-0.5 truncate font-semibold text-ink">{assignedWaiter?.fullName ?? 'Sin asignar'}</p>
+                        <p className="mt-0.5 font-semibold text-ink">{group.assignments.length ? group.assignments.map((assignment) => assignment.waiter.fullName).join(', ') : 'Sin asignar'}</p>
                       </div>
                     </div>
                     <p className="mt-2 break-words text-[12px] leading-5 text-stone-600">
@@ -886,13 +893,26 @@ export default function TablesPage() {
                   className="min-h-20"
                 />
               </Field>
+              <div className="space-y-2 rounded-xl border border-stone-200 p-3" data-testid="new-group-participants">
+                <p className="text-sm font-semibold text-ink">Meseros participantes</p>
+                <label className="flex gap-2 text-sm">
+                  <input type="checkbox" checked={waiters.length > 0 && waiters.every((waiter) => newGroupWaiterIds.includes(waiter.id))}
+                    onChange={(event) => setNewGroupWaiterIds(event.target.checked ? waiters.map((waiter) => waiter.id) : [])} />
+                  Todos los meseros activos
+                </label>
+                {waiters.map((waiter) => <label key={waiter.id} className="flex gap-2 text-sm">
+                  <input type="checkbox" checked={newGroupWaiterIds.includes(waiter.id)}
+                    onChange={(event) => setNewGroupWaiterIds((current) => event.target.checked ? [...new Set([...current, waiter.id])] : current.filter((id) => id !== waiter.id))} />
+                  {waiter.fullName}
+                </label>)}
+              </div>
               <Button type="submit" className="w-full" disabled={!groupForm.name.trim() || createGroup.isPending}>
                 {createGroup.isPending ? 'Creando grupo...' : 'Crear grupo de mesas'}
               </Button>
             </form>
 
             <div className="min-w-0 space-y-3 rounded-2xl border border-stone-200 p-4">
-              <h4 className="text-sm font-bold text-ink">Asignar responsable al grupo</h4>
+              <h4 className="text-sm font-bold text-ink">Agregar mesero participante al grupo</h4>
               <Field label="Grupo">
                 <Select value={selectedGroup?.id ?? ''} onChange={(event) => setSelectedGroupId(event.target.value)}>
                   {activeGroups.map((group) => (
@@ -970,20 +990,20 @@ export default function TablesPage() {
                     className="min-h-20"
                   />
                 </Field>
-                <Field label="Responsable actual">
-                  <Select
-                    value={groupEditForm.waiterId}
-                    onChange={(event) => setGroupEditForm((current) => ({ ...current, waiterId: event.target.value }))}
-                    data-testid="admin-table-group-responsible-select"
-                  >
-                    <option value="">Sin responsable</option>
-                    {waiters.map((waiter) => (
-                      <option key={waiter.id} value={waiter.id}>
-                        {waiter.fullName}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                <div className="space-y-2 rounded-xl border border-stone-200 bg-white p-3" data-testid="edit-group-participants">
+                  <p className="text-sm font-semibold text-ink">Meseros participantes del grupo</p>
+                  <p className="text-xs text-stone-600">Cada participante puede atender mesas del grupo. Las comandas mantienen su mesero asignado.</p>
+                  <label className="flex gap-2 text-sm">
+                    <input type="checkbox" checked={waiters.length > 0 && waiters.every((waiter) => editGroupWaiterIds.includes(waiter.id))}
+                      onChange={(event) => setEditGroupWaiterIds(event.target.checked ? waiters.map((waiter) => waiter.id) : [])} />
+                    Todos los meseros activos
+                  </label>
+                  {waiters.map((waiter) => <label key={waiter.id} className="flex gap-2 text-sm">
+                    <input type="checkbox" checked={editGroupWaiterIds.includes(waiter.id)}
+                      onChange={(event) => setEditGroupWaiterIds((current) => event.target.checked ? [...new Set([...current, waiter.id])] : current.filter((id) => id !== waiter.id))} />
+                    {waiter.fullName}
+                  </label>)}
+                </div>
 
                 <div className="rounded-[1.25rem] border border-stone-200 bg-stone-50/70 p-3">
                   <div className="flex items-center justify-between gap-3">

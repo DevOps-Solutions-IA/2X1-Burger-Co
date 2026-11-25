@@ -639,6 +639,76 @@ export class TablesService {
     return { ...assignment, scope: 'TABLE' as const };
   }
 
+  /** Eligible active staff for one table; direct overrides group, group permits
+   * multiple participants, no allocations means the available waiter team.
+   * Only safe identity fields leave this method.
+   */
+  async findEligibleWaitersForTable(tableId: string, client: TableAssignmentClient = this.prisma) {
+    const table = await client.diningTable.findUnique({
+      where: { id: tableId },
+      select: { id: true, isActive: true, status: true, groupId: true, group: { select: { isActive: true } } },
+    });
+    if (!table || !table.isActive || table.status === DiningTableStatus.OUT_OF_SERVICE) {
+      throw new BadRequestException('La mesa no está disponible para asignar un mesero.');
+    }
+    const direct = await client.waiterTableAssignment.findMany({
+      where: { tableId, isActive: true },
+      select: { waiterId: true },
+    });
+    const fromGroup = !direct.length && table.groupId && table.group?.isActive
+      ? await client.waiterTableGroupAssignment.findMany({
+          where: { tableGroupId: table.groupId, isActive: true },
+          select: { waiterId: true },
+        }) : [];
+    const chosen = direct.length ? direct.map((entry) => entry.waiterId) : fromGroup.map((entry) => entry.waiterId);
+    // Global assignment mode is restrictive: never offer an unrelated waiter
+    // for an unallocated table while some other table is already allocated.
+    if (!chosen.length && await this.hasAnyActiveWaiterAssignments(client)) return [];
+    return client.user.findMany({
+      where: {
+        isActive: true,
+        roles: { some: { role: { name: 'waiter' } } },
+        ...(chosen.length ? { id: { in: chosen } } : {}),
+      },
+      select: { id: true, fullName: true, accessName: true },
+      orderBy: { fullName: 'asc' },
+    });
+  }
+
+  /** Add a participant without replacing the group's existing active waiters.
+   * Legacy replaceGroupAssignment remains exclusive for older callers.
+   */
+  async addGroupParticipant(tableGroupId: string, waiterId: string, actorId: string) {
+    const waiter = await this.assertWaiterUser(waiterId);
+    await this.assertActiveTableGroup(tableGroupId);
+    const assignment = await this.prisma.$transaction(async (tx) => {
+      // Serializes simultaneous additions and avoids unique-key collisions.
+      await tx.$queryRawUnsafe('SELECT id FROM table_groups WHERE id = $1 FOR UPDATE', tableGroupId);
+      const existing = await tx.waiterTableGroupAssignment.findFirst({
+        where: { tableGroupId, waiterId, isActive: true },
+      });
+      if (existing) return existing;
+      const inactive = await tx.waiterTableGroupAssignment.findFirst({
+        where: { tableGroupId, waiterId, isActive: false },
+      });
+      if (inactive) return tx.waiterTableGroupAssignment.update({
+        where: { id: inactive.id },
+        data: { isActive: true, assignedAt: new Date(), assignedById: actorId },
+      });
+      return tx.waiterTableGroupAssignment.create({
+        data: { tableGroupId, waiterId, assignedById: actorId, isActive: true },
+      });
+    });
+    await this.auditService.log({
+      userId: actorId, action: 'ADD_WAITER_GROUP_PARTICIPANT',
+      module: 'tables', entity: 'waiter_table_group_assignment',
+      entityId: assignment.id,
+      newValues: { waiterId, tableGroupId, waiterName: waiter.fullName },
+    });
+    this.realtimeService.publishOperationalRefresh('tables');
+    return assignment;
+  }
+
   async replaceGroupAssignment(tableGroupId: string, waiterId: string, actorId: string, isActive = true) {
     await this.assertWaiterUser(waiterId);
     await this.assertActiveTableGroup(tableGroupId);

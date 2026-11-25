@@ -1895,6 +1895,39 @@ export class OrdersService {
     return parts.length ? parts.join(', ') : null;
   }
 
+  private async resolvePosWaiterAssignment(
+    waiterId: string | undefined,
+    type: OrderTicketType,
+    tableId: string | null | undefined,
+    actor: AuthUser,
+    client: Prisma.TransactionClient,
+    autoAssignSingle = false,
+  ) {
+    if (waiterId === undefined && !autoAssignSingle) return {};
+    if (!this.isPrivilegedOrderOperator(actor)) {
+      if (waiterId === undefined) return {};
+      throw new ForbiddenException('Solo caja o administración puede asignar un mesero desde POS.');
+    }
+    if (type !== OrderTicketType.DINE_IN || !tableId) {
+      if (waiterId === undefined) return {};
+      throw new BadRequestException('Solo se puede asignar un mesero a una comanda de mesa.');
+    }
+    const eligible = await this.tablesService.findEligibleWaitersForTable(tableId, client);
+    const waiter = waiterId === undefined
+      ? (eligible.length === 1 ? eligible[0] : null)
+      : eligible.find((entry) => entry.id === waiterId);
+    if (!waiter) {
+      if (waiterId === undefined) return {};
+      throw new ConflictException('El mesero ya no está disponible para esta mesa. Actualiza la selección.');
+    }
+    return {
+      assignedWaiterId: waiter.id,
+      assignedAt: new Date(),
+      waiterNameSnapshot: waiter.fullName,
+      waiterAccessNameSnapshot: waiter.accessName,
+    };
+  }
+
   async create(dto: CreateOrderTicketDto, actor: AuthUser) {
     const session = await this.getCurrentCashSession();
     const type = (dto.type as OrderTicketType | undefined) ?? OrderTicketType.COUNTER;
@@ -1917,6 +1950,9 @@ export class OrdersService {
           if (actor.roles.includes('waiter') && !this.isPrivilegedOrderOperator(actor)) {
             await this.tablesService.assertWaiterCanOperateTable(actor, table?.id, tx);
           }
+          const posAssignedWaiter = await this.resolvePosWaiterAssignment(
+            dto.assignedWaiterId, type, table?.id, actor, tx, true,
+          );
           const { items, priceOverrides } = await this.buildOrderItems(tx, dto.items, {
             trustProvidedUnitPrice: this.isPrivilegedOrderOperator(actor),
           });
@@ -1982,6 +2018,7 @@ export class OrdersService {
               cashSessionId: session.id,
               createdById: actor.sub,
               ...assignToWaiter,
+              ...posAssignedWaiter,
               items: {
                 create: items,
               },
@@ -2274,6 +2311,9 @@ export class OrdersService {
         }
         await this.tablesService.assertWaiterCanOperateTable(actor, table?.id, tx);
       }
+      const posAssignedWaiter = await this.resolvePosWaiterAssignment(
+        dto.assignedWaiterId, nextType, table?.id, actor, tx,
+      );
       const nextStatus = (dto.status as OrderTicketStatus | undefined) ?? current.status;
       const currentItems = await tx.orderTicketItem.findMany({
         where: { orderTicketId: id },
@@ -2392,6 +2432,7 @@ export class OrdersService {
           cancelledAt:
             nextStatus === OrderTicketStatus.CANCELLED && !current.cancelledAt ? new Date() : undefined,
           ...(access.shouldAssign ? this.getWaiterAssignmentSnapshot(actor) : {}),
+          ...posAssignedWaiter,
           revision: {
             increment: 1,
           },

@@ -40,6 +40,16 @@ export class TableGroupsController {
     return this.tablesService.deactivateTableGroup(id, actorId);
   }
 
+  @Post(':id/participants')
+  @Roles('admin', 'supervisor')
+  addParticipant(
+    @Param('id') id: string,
+    @Body('waiterId') waiterId: string,
+    @CurrentUser('sub') actorId: string,
+  ) {
+    return this.tablesService.addGroupParticipant(id, waiterId, actorId);
+  }
+
   @Post(':id/tables')
   @Roles('admin', 'supervisor')
   addTable(

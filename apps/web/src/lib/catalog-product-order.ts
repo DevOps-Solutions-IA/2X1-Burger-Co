@@ -32,6 +32,24 @@ export function isApprovedCommercialSku(product: Pick<CatalogProduct, 'code'>): 
   return /^[A-Z][A-Z0-9]{2}-[A-Z0-9-]+-\d{3}$/.test(product.code);
 }
 
+/** Catalog membership follows persisted API rows, never an approved-SKU regex.
+ * Formatting/sort priorities may depend on the commercial catalog, visibility may not.
+ */
+export function filterVisibleCatalogProducts<T extends CatalogProduct & {
+  kind: string; brand: string; isActive: boolean; category: { name: string };
+}>(
+  products: readonly T[],
+  filters: { search: string; kind: string; brand: string; status: 'ALL' | 'ACTIVE' | 'INACTIVE' },
+  matches: (values: string[], search: string) => boolean,
+): T[] {
+  return sortCatalogProducts(products.filter((product) =>
+    matches([product.name, commercialProductName(product), product.code, product.category.name, product.kind], filters.search) &&
+    (filters.kind === 'ALL' || product.kind === filters.kind) &&
+    (filters.brand === 'ALL' || product.brand === filters.brand) &&
+    (filters.status === 'ALL' || (filters.status === 'ACTIVE' ? product.isActive : !product.isActive)),
+  ));
+}
+
 export function commercialProductName(product: Pick<CatalogProduct, 'name' | 'code'>): string {
   // Approved commercial SKUs always display the owner's exact professional names.
   // Historical alias labels are only for older development-era identifiers.

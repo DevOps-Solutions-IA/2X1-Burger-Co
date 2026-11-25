@@ -21,6 +21,7 @@ import { verifyPhase7CiE2eApproval } from './owner-parity.phase7-ci-e2e.mjs';
 import { verifyPhase8ReleaseApproval } from './owner-parity.phase8-release-20261124.mjs';
 import { verifyPhase9OperatorE2eApproval } from './owner-parity.phase9-operator-e2e-20261124.mjs';
 import { verifyPhase10ButtonContrastApproval } from './owner-parity.phase10-button-contrast-20261124.mjs';
+import { verifyPhase11PosWaiterApproval } from './owner-parity.phase11-pos-waiters-20261124.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -49,6 +50,9 @@ const phase9ApprovalBytes = readFileSync(new URL('./owner-parity.phase9-operator
 const phase9Approval = JSON.parse(phase9ApprovalBytes.toString('utf8'));
 const phase10ApprovalBytes = readFileSync(new URL('./owner-parity.phase10-button-contrast-20261124.json', import.meta.url));
 const phase10Approval = JSON.parse(phase10ApprovalBytes.toString('utf8'));
+const phase11ApprovalBytes = readFileSync(new URL('./owner-parity.phase11-pos-waiters-20261124.json', import.meta.url));
+const phase11Approval = JSON.parse(phase11ApprovalBytes.toString('utf8'));
+
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
@@ -62,6 +66,24 @@ function readCurrentRepository(path) {
     throw new Error('OUTSIDE_CHECKOUT');
   }
   return readFileSync(target);
+}
+
+// Phase 11 is an append-only, exactly pinned approval of six business files.
+// Historical owner guards still inspect their original bytes, but never before
+// verifying that current source matches the reviewed replacement SHA-256.
+const phase11Paths = new Set(phase11Approval.changes.map(change => change.path));
+function readHistoricalPhase11(commit, path) {
+  if (commit !== phase11Approval.sourceCommit || !phase11Paths.has(path)) {
+    throw new Error('OWNER_PHASE11_POS_WAITER_HISTORICAL_SCOPE');
+  }
+  return execFileSync('git', ['show', `${commit}:${path}`], {
+    cwd: root, maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+  });
+}
+function readApprovedPhase11(path) {
+  if (!phase11Paths.has(path)) return readCurrentRepository(path);
+  verifyPhase11PosWaiterApproval(phase11Approval, readCurrentRepository, readHistoricalPhase11);
+  return readHistoricalPhase11(phase11Approval.sourceCommit, path);
 }
 
 // Phase 10 reviews only the shared disabled-button design-system fix and its
@@ -147,6 +169,7 @@ function readHistoricalSource(commit, path) {
 // bytes, after the exact latest CI remediation and all of its source-file pins
 // are independently checked. This is never a blanket exception for new edits.
 function readRepository(path) {
+  if (phase11Paths.has(path)) return readApprovedPhase11(path);
   if (phase6Paths.has(path)) {
     // Review the new exact bytes before presenting the immutable 957e9aab
     // source to prior approvals. A changed or missing file always fails closed.
@@ -182,6 +205,40 @@ function isolatedTree() {
   };
   return { snapshot, bytes, read };
 }
+
+test('phase11 POS waiter changes are approved only for the exact six source bytes and their historical parent', () => {
+  assert.equal(sha256(phase11ApprovalBytes), 'aa8f67121c39f67efeaa1dcc174c6298b6948ca639ab6354574a54cfaab227e3');
+  assert.equal(phase11Approval.parentApprovalSha256, sha256(phase10ApprovalBytes));
+  assert.deepEqual(verifyPhase11PosWaiterApproval(
+    phase11Approval, readCurrentRepository, readHistoricalPhase11), {
+    status: 'PASS', sourceCommit: '96469b44b01ffd6b45a915bdcfc9b3c789b112e4', reviewedPaths: 6,
+  });
+  for (const entry of phase11Approval.changes) {
+    assert.throws(() => verifyPhase11PosWaiterApproval(phase11Approval,
+      path => path === entry.path ? Buffer.from('UNREVIEWED MUTATION') : readCurrentRepository(path),
+      readHistoricalPhase11), /OWNER_PHASE11_POS_WAITER_SOURCE_INVALID/);
+    assert.throws(() => verifyPhase11PosWaiterApproval(phase11Approval,
+      readCurrentRepository, (commit, path) => path === entry.path ? Buffer.from('FORGED BEFORE BYTES') : readHistoricalPhase11(commit, path)),
+    /OWNER_PHASE11_POS_WAITER_SOURCE_INVALID/);
+  }
+  for (const mutate of [
+    x => { x.sourceCommit = '0'.repeat(40); },
+    x => { x.parentApprovalSha256 = '0'.repeat(64); },
+    x => { x.approvalId = 'any files'; },
+    x => { x.changes[0].path = 'apps/api/**'; },
+    x => { x.changes[1].approvedSha256 = '0'.repeat(64); },
+    x => { x.changes[2].previousSha256 = '0'.repeat(64); },
+    x => { x.changes[3].evidence.push('BYPASS'); },
+    x => { x.changes[4].reason = 'not independently reviewed'; },
+    x => { x.changes.pop(); },
+    x => { x.changes[5].extra = true; },
+  ]) {
+    const forged = structuredClone(phase11Approval);
+    mutate(forged);
+    assert.throws(() => verifyPhase11PosWaiterApproval(
+      forged, readCurrentRepository, readHistoricalPhase11), /OWNER_PHASE11_POS_WAITER_SOURCE_INVALID/);
+  }
+});
 
 test('phase10 WCAG disabled-button remediation preserves immutable owner scope and real browser coverage', () => {
   assert.equal(sha256(phase10ApprovalBytes), '9b20417370b9fe267719ab6fafe4662801f3c069d74591615909f208d4d07999');
