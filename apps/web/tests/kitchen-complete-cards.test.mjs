@@ -79,3 +79,16 @@ test('oversized waiting content does not blank the valid FIFO prefix or silently
   assert.ok(result.contentWarning);
   assert.deepEqual(result.cards.map(card => card.order.id), orders.slice(0, 11).map(order => order.id));
 });
+
+test('720p TV preserves two full-size FIFO cards even when a third short ticket fits mathematically', () => {
+  const orders = Array.from({ length: 12 }, (_, i) => order(String(i)));
+  const fit = load('kitchen-card-layout').fitKitchenCards;
+  const measure = () => ({ header: 100, content: 40 });
+  const two = fit(orders.slice(0, 2), { width: 1248, height: 595, scale: 1, measure });
+  const dense = fit(orders, { width: 1248, height: 595, scale: 1, measure });
+  assert.equal(two.capacity, 2);
+  assert.deepEqual([dense.columns, dense.rows, dense.capacity, dense.waitingCount], [2, 1, 2, 10]);
+  assert.deepEqual(dense.cards.map(card => card.order.id), orders.slice(0, 2).map(card => card.id));
+  const fullHd = fit(orders, { width: 1880, height: 960, scale: 1, measure });
+  assert.equal(fullHd.capacity, 12, '1080p does not inherit the 720p cap');
+});

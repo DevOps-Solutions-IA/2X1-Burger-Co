@@ -72,6 +72,12 @@ export class TablesController {
     return this.tablesService.removeTableFromGroup(id, tableId, actorId);
   }
 
+  @Get(':id/eligible-waiters')
+  @Roles('admin', 'cashier', 'supervisor')
+  eligibleWaiters(@Param('id') id: string) {
+    return this.tablesService.findEligibleWaitersForTable(id);
+  }
+
   @Get('waiter-assignments')
   @Roles('admin', 'supervisor')
   findWaiterAssignments() {

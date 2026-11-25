@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ProductKind, Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -119,7 +119,12 @@ export class RecipesService {
     });
   }
 
-  async upsert(productId: string, dto: UpsertRecipeDto, actorId: string) {
+  /** Only first-time creation: never replace an existing (including archived) recipe. */
+  async create(productId: string, dto: UpsertRecipeDto, actorId: string) {
+    return this.upsert(productId, dto, actorId, true);
+  }
+
+  async upsert(productId: string, dto: UpsertRecipeDto, actorId: string, createOnly = false) {
     const product = await this.prisma.product.findUnique({ where: { id: productId } });
 
     if (!product) {
@@ -150,6 +155,11 @@ export class RecipesService {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRawUnsafe('SELECT id FROM products WHERE id = $1 FOR UPDATE', productId);
       const existing = await tx.recipe.findUnique({ where: { productId } });
+      // The product row lock serializes concurrent first-time creators and
+      // editors. A second create MUST NOT overwrite the winning composition.
+      if (createOnly && existing) {
+        throw new ConflictException('Este producto ya tiene receta. Usa Editar receta; no se sobrescribió ningún insumo.');
+      }
 
       if (existing) {
         await tx.recipeItem.deleteMany({ where: { recipeId: existing.id } });
@@ -196,7 +206,7 @@ export class RecipesService {
 
       await this.auditService.log({
         userId: actorId,
-        action: 'UPSERT',
+        action: createOnly ? 'CREATE' : 'UPSERT',
         module: 'recipes',
         entity: 'recipe',
         entityId: recipe.id,

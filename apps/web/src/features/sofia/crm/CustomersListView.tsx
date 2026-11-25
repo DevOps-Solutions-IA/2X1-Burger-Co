@@ -143,6 +143,11 @@ export function CustomersListView() {
                                 </span>
                               ) : null}
                             </span>
+                            {/* Keep the responsive date and accessible identity inside the
+                                first logical cell. The row must have exactly four direct
+                                cells even before responsive styles finish loading. */}
+                            <span className="col-start-2 row-start-2 text-[11px] text-stone-600 md:hidden">Cliente desde {formatDate(customer.createdAt)}</span>
+                            <span className="sr-only">Abrir perfil de {name}</span>
                           </span>
                           <span className="hidden min-w-0 truncate text-sm font-medium text-stone-700 md:block">{primaryIdentity?.valueMasked ?? 'Sin identidad'}</span>
                           <span className="hidden text-sm text-stone-700 md:block">{formatDate(customer.createdAt)}</span>
@@ -150,8 +155,6 @@ export function CustomersListView() {
                             <StatusBadge tone={customer.status === 'ACTIVE' ? 'success' : 'read_only'} label={customer.status === 'ACTIVE' ? 'Activo' : 'Archivado'} />
                             <ArrowUpRight className="hidden h-4 w-4 text-stone-500 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 md:block" aria-hidden="true" />
                           </span>
-                          <span className="col-start-2 row-start-2 text-[11px] text-stone-600 md:hidden">Cliente desde {formatDate(customer.createdAt)}</span>
-                          <span className="sr-only">Abrir perfil de {name}</span>
                         </Link>
                       </li>
                     );

@@ -230,6 +230,7 @@ export type PosOrderMetadata = {
   type: OrderType;
   status?: OrderStatus;
   tableId?: string;
+  assignedWaiterId?: string;
   customerName?: string;
   customerPhone?: string;
   deliveryReference?: string;

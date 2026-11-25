@@ -17,8 +17,12 @@ export function fitKitchenCards(orders: KitchenTvOrder[], options: Options) {
   if (!orders.length) return { cards: [] as KitchenBoardCard[], columns: 1, rows: 1, capacity: 0, waitingCount: 0 };
   let lastCapacity = Infinity;
   const prepared = orders.slice(0, 12).map(order => ({ order, blocks: kitchenOrderBlocks(order) }));
+  // A 1280×720 display has one usable row after the TV header. Keep two
+  // comfortably sized FIFO tickets, even when an unusually short third order
+  // could mathematically fit. Content is never discarded: the remainder waits.
+  const maximumVisible = width <= 1300 && height <= 720 ? 2 : 12;
   let contentWarning: string | undefined;
-  for (let requested = Math.min(12, orders.length); requested >= 1; requested--) {
+  for (let requested = Math.min(maximumVisible, orders.length); requested >= 1; requested--) {
     const geometry = kitchenBoardGeometry(requested, width, height, scale);
     if (geometry.capacity >= lastCapacity) continue;
     lastCapacity = geometry.capacity;

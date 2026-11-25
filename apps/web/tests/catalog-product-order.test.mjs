@@ -183,9 +183,9 @@ test('actual catalog filter retains search/kind/brand/status before ordering', (
   assert.ok(callback);
   const js = ts.transpileModule(`const filter = ${callback};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const run = (list, search = '', kind = 'ALL', brand = 'ALL', status = 'ACTIVE') =>
-    Function('products', 'search', 'kindFilter', 'brandFilter', 'statusFilter', 'matchesSearch', 'sortCatalogProducts', 'commercialProductName', 'isApprovedCommercialSku', `${js}\nreturn filter();`)(
+    Function('products', 'search', 'kindFilter', 'brandFilter', 'statusFilter', 'matchesSearch', 'filterVisibleCatalogProducts', `${js}\nreturn filter();`)(
       { data: list }, search, kind, brand, status,
-      (values, term) => values.some(value => value.toLowerCase().includes(term.toLowerCase())), sortCatalogProducts, helper.commercialProductName, helper.isApprovedCommercialSku,
+      (values, term) => values.some(value => value.toLowerCase().includes(term.toLowerCase())), helper.filterVisibleCatalogProducts,
     );
   const list = [
     product('Maxy Family', 'CMB-COMBO-MAXY-FAMILY-007'),
@@ -199,7 +199,24 @@ test('actual catalog filter retains search/kind/brand/status before ordering', (
   assert.deepEqual(names(run(list, 'doble')), ['Doble Todo']);
   assert.deepEqual(names(run(list, '', 'DIRECT_STOCK', 'OTHER')), ['Agua']);
   assert.deepEqual(run(list, '', 'DIRECT_STOCK', 'HOUSE'), []);
-  assert.deepEqual(names(run(list, '', 'ALL', 'ALL', 'INACTIVE')), ['Combo 1']);
-  assert.equal(run(list, '', 'ALL', 'ALL', 'ALL').length, 5);
-  assert.equal(run(list, '', 'ALL', 'ALL', 'ALL').some(item => item.code === 'LEGACY-OLD'), false);
+  assert.deepEqual(names(run(list, '', 'ALL', 'ALL', 'INACTIVE')), ['Combo 1', 'Histórico']);
+  assert.equal(run(list, '', 'ALL', 'ALL', 'ALL').length, 6);
+  assert.equal(run(list, '', 'ALL', 'ALL', 'ALL').some(item => item.code === 'LEGACY-OLD'), true);
+});
+
+test('new user-created limonadas are visible even with a non-commercial SKU', () => {
+  const input = [
+    product('Limonada de coco', 'LIMONADA-COCO', { category: { name: 'Limonadas' } }),
+    product('Limonada cerezada', 'LIM-CEREZA-01', { category: { name: 'Limonadas' }, isActive: false }),
+    product('Combo aprobado', 'CMB-COMBO-NO-1-004'),
+  ];
+  const match = (values, search) => values.join(' ').toLowerCase().includes(search.toLowerCase());
+  const catalog = helper.filterVisibleCatalogProducts(input,
+    { search: '', kind: 'ALL', brand: 'ALL', status: 'ACTIVE' }, match);
+  assert.deepEqual(new Set(catalog.map(item => item.code)),
+    new Set(['LIMONADA-COCO', 'CMB-COMBO-NO-1-004']));
+  const all = helper.filterVisibleCatalogProducts(input,
+    { search: 'limonada', kind: 'ALL', brand: 'ALL', status: 'ALL' }, match);
+  assert.deepEqual(new Set(all.map(item => item.code)), new Set(['LIMONADA-COCO', 'LIM-CEREZA-01']));
+  assert.equal(input.length, 3, 'the underlying catalog is not mutated or deleted');
 });

@@ -16,6 +16,10 @@ export class UpdateOrderTicketDto {
 
   @IsOptional()
   @IsString()
+  assignedWaiterId?: string;
+
+  @IsOptional()
+  @IsString()
   customerName?: string;
 
   @IsOptional()

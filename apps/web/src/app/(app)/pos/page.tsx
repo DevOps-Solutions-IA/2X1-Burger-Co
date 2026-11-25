@@ -124,6 +124,7 @@ export default function PosPage() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerLookupEnabled, setCustomerLookupEnabled] = useState(false);
   const [selectedTableId, setSelectedTableId] = useState('');
+  const [assignedWaiterId, setAssignedWaiterId] = useState('');
   const [orderType, setOrderType] = useState<OrderType>('TAKEAWAY');
   const [orderStatus, setOrderStatus] = useState<OrderStatus>('OPEN');
 
@@ -226,6 +227,27 @@ export default function PosPage() {
     queryFn: () => apiFetch<DiningTable[]>('/tables'),
     refetchInterval: 4000,
   });
+  const eligibleWaiters = useQuery({
+    queryKey: ['tables', selectedTableId, 'eligible-waiters'],
+    queryFn: () => apiFetch<Array<{ id: string; fullName: string; accessName: string | null }>>(
+      `/tables/${encodeURIComponent(selectedTableId)}/eligible-waiters`,
+    ),
+    enabled: orderType === 'DINE_IN' && Boolean(selectedTableId),
+    refetchInterval: 10000,
+  });
+  useEffect(() => {
+    if (orderType !== 'DINE_IN' || !selectedTableId) {
+      setAssignedWaiterId('');
+      return;
+    }
+    if (!eligibleWaiters.isSuccess) return;
+    const choices = eligibleWaiters.data;
+    setAssignedWaiterId((current) => {
+      if (current && choices.some((entry) => entry.id === current)) return current;
+      return choices.length === 1 ? choices[0]!.id : '';
+    });
+  }, [orderType, selectedTableId, eligibleWaiters.data, eligibleWaiters.isSuccess]);
+
   const activeOrders = useQuery({
     queryKey: ['orders-active'],
     queryFn: () => apiFetch<ActiveOrder[]>('/orders?activeOnly=true'),
@@ -773,6 +795,7 @@ export default function PosPage() {
     setOrderType(order.type);
     setOrderStatus(order.status);
     setSelectedTableId(order.tableId ?? '');
+    setAssignedWaiterId(order.assignedWaiterId ?? '');
     setCustomerName(order.customerName ?? '');
     setCustomerPhone(order.customerPhone ?? '');
     setDeliveryReference(order.deliveryReference ?? '');
@@ -950,6 +973,7 @@ export default function PosPage() {
     setCustomerName('');
     setCustomerPhone('');
     setSelectedTableId('');
+    setAssignedWaiterId('');
     setOrderType('TAKEAWAY');
     setDeliveryFee(0);
     setDeliveryPricingEstimate(null);
@@ -1199,6 +1223,7 @@ export default function PosPage() {
         type: orderType,
         status: orderStatus,
         tableId: orderType === 'DINE_IN' ? selectedTableId : '',
+        assignedWaiterId: orderType === 'DINE_IN' && assignedWaiterId ? assignedWaiterId : undefined,
         customerName: customerName || '',
         customerPhone: customerPhone || '',
         deliveryReference: orderType === 'DELIVERY' ? deliveryReference || '' : '',
@@ -1304,6 +1329,7 @@ export default function PosPage() {
     !isPosCartSnapshotUnchanged(cart, storedServiceOrder) ||
     orderType !== storedServiceOrder.type ||
     (selectedTableId || '') !== (storedServiceOrder.tableId || '') ||
+    (orderType === 'DINE_IN' && assignedWaiterId !== (storedServiceOrder.assignedWaiterId ?? '')) ||
     orderNotes !== (storedServiceOrder.notes || '') ||
     customerName !== (storedServiceOrder.customerName || '') ||
     customerPhone !== (storedServiceOrder.customerPhone || '') ||
@@ -1478,11 +1504,15 @@ export default function PosPage() {
             orderStatus={orderStatus}
             isServed={Boolean(storedServiceOrder?.servedAt) || storedServiceOrder?.status === 'SERVED'}
             selectedTableId={selectedTableId}
+            assignedWaiterId={assignedWaiterId}
+            eligibleWaiters={eligibleWaiters.data ?? []}
+            eligibleWaitersLoading={eligibleWaiters.isLoading || eligibleWaiters.isFetching}
+            onAssignedWaiterChange={setAssignedWaiterId}
             availableTables={availableTables}
             orderNotes={orderNotes}
             onOrderTypeChange={setOrderType}
             onOrderStatusChange={setOrderStatus}
-            onSelectedTableChange={setSelectedTableId}
+            onSelectedTableChange={(id) => { setSelectedTableId(id); setAssignedWaiterId(''); }}
             onOrderNotesChange={setOrderNotes}
             deliverySlot={(
               <PosDeliveryPanel

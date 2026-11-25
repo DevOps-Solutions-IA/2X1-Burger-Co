@@ -12,12 +12,16 @@ type PosOrderMetadataPanelProps = {
   orderStatus: OrderStatus;
   isServed?: boolean;
   selectedTableId: string;
+  assignedWaiterId: string;
+  eligibleWaiters: Array<{ id: string; fullName: string }>;
+  eligibleWaitersLoading: boolean;
   availableTables: DiningTable[];
   orderNotes: string;
   deliverySlot: ReactNode;
   onOrderTypeChange: (value: OrderType) => void;
   onOrderStatusChange: (value: OrderStatus) => void;
   onSelectedTableChange: (value: string) => void;
+  onAssignedWaiterChange: (value: string) => void;
   onOrderNotesChange: Dispatch<SetStateAction<string>>;
 };
 
@@ -26,11 +30,15 @@ export function PosOrderMetadataPanel({
   orderStatus,
   isServed = orderStatus === 'SERVED',
   selectedTableId,
+  assignedWaiterId,
+  eligibleWaiters,
+  eligibleWaitersLoading,
   availableTables,
   orderNotes,
   deliverySlot,
   onOrderTypeChange,
   onSelectedTableChange,
+  onAssignedWaiterChange,
   onOrderNotesChange,
 }: PosOrderMetadataPanelProps) {
   return (
@@ -89,6 +97,20 @@ export function PosOrderMetadataPanel({
                 <option key={table.id} value={table.id}>
                   {table.area ? `${table.label} · ${table.area}` : table.label}
                 </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Mesero responsable" hint="Solo personal activo habilitado para esta mesa.">
+            <Select
+              className="mt-3 h-11 rounded-2xl border-stone-300 bg-stone-50 px-4"
+              value={assignedWaiterId}
+              onChange={(event) => onAssignedWaiterChange(event.target.value)}
+              disabled={!selectedTableId || eligibleWaitersLoading}
+              data-testid="pos-table-waiter-select"
+            >
+              <option value="">{eligibleWaitersLoading ? 'Consultando meseros...' : 'Sin asignación específica'}</option>
+              {eligibleWaiters.map((waiter) => (
+                <option key={waiter.id} value={waiter.id}>{waiter.fullName}</option>
               ))}
             </Select>
           </Field>

@@ -16,7 +16,7 @@ import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
-import { commercialProductName, isApprovedCommercialSku, sortCatalogProducts } from '@/lib/catalog-product-order';
+import { commercialProductName, filterVisibleCatalogProducts } from '@/lib/catalog-product-order';
 import { formatCurrency, formatNumber, matchesSearch } from '@/lib/format';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 
@@ -189,27 +189,14 @@ export default function ProductsPage() {
   });
 
   const filteredProducts = useMemo(
-    () =>
-      sortCatalogProducts((products.data ?? []).filter((product) => {
-        const matchesTerm = matchesSearch(
-          [product.name, commercialProductName(product), product.code, product.category.name, product.kind],
-          search,
-        );
-        const matchesKind = kindFilter === 'ALL' ? true : product.kind === kindFilter;
-        const matchesBrand = brandFilter === 'ALL' ? true : product.brand === brandFilter;
-        const commercial = isApprovedCommercialSku(product);
-        const matchesStatus = commercial && (
-          statusFilter === 'ACTIVE' ? product.isActive
-            : statusFilter === 'INACTIVE' ? !product.isActive : true
-        );
-
-        return matchesTerm && matchesKind && matchesBrand && matchesStatus;
-      })),
+    () => filterVisibleCatalogProducts(products.data ?? [], {
+      search, kind: kindFilter, brand: brandFilter, status: statusFilter,
+    }, matchesSearch),
     [products.data, search, kindFilter, brandFilter, statusFilter],
   );
 
   const metrics = useMemo(() => {
-    const list = (products.data ?? []).filter(isApprovedCommercialSku);
+    const list = products.data ?? [];
     return {
       active: list.filter((item) => item.isActive).length,
       prepared: list.filter((item) => item.kind === 'PREPARED').length,
@@ -252,6 +239,12 @@ export default function ProductsPage() {
     },
     onSuccess: async (response: Product) => {
       toast.success(selectedProduct ? 'Producto actualizado' : 'Producto creado');
+      // Reveal the saved item immediately even if previous catalog filters hid it.
+      setSearch(response.name);
+      setStatusFilter('ALL');
+      setBrandFilter('ALL');
+      setKindFilter('ALL');
+      queryClient.setQueryData<Product[]>(['products'], (current) => current ? [response, ...current.filter(item => item.id !== response.id)] : [response]);
       setSelectedProduct(response);
       setForm(mapProductToForm(response));
       await Promise.all([

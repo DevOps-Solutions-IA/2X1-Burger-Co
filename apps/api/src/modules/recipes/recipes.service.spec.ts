@@ -69,6 +69,56 @@ describe('Recipes lifecycle (no DB)', () => {
     expect(h.tx.$queryRawUnsafe).toHaveBeenCalled();
   });
 
+  it('creates a first-time recipe atomically, without touching existing recipe lines', async () => {
+    const h = harness();
+    h.tx.recipe.findUnique.mockResolvedValue(null as never);
+    const input = { items: [{ ingredientId: 'ingredient', quantity: 1.5 }], yieldQuantity: 2 };
+    await expect(h.service.create('product', input, 'operator')).resolves.toMatchObject({ productId: 'product' });
+    expect(h.tx.recipeItem.deleteMany).not.toHaveBeenCalled();
+    expect(h.tx.recipe.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { productId: 'product' },
+      create: expect.objectContaining({
+        yieldQuantity: new Prisma.Decimal(2),
+        items: { create: [expect.objectContaining({ quantity: new Prisma.Decimal(1.5) })] },
+      }),
+    }));
+    expect(h.tx.$queryRawUnsafe.mock.invocationCallOrder[0]).toBeLessThan(h.tx.recipe.findUnique.mock.invocationCallOrder[0]!);
+    expect(h.tx.recipe.findUnique.mock.invocationCallOrder[0]).toBeLessThan(h.tx.recipe.upsert.mock.invocationCallOrder[0]!);
+    expect(h.audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'CREATE', module: 'recipes' }), h.tx);
+  });
+
+  it.each([true, false])('refuses POST when an active or archived recipe already exists (%s)', async (active) => {
+    const h = harness(active);
+    await expect(h.service.create('product', {
+      items: [{ ingredientId: 'ingredient', quantity: 1 }],
+    }, 'operator')).rejects.toMatchObject({ status: 409 });
+    expect(h.tx.recipeItem.deleteMany).not.toHaveBeenCalled();
+    expect(h.tx.recipe.upsert).not.toHaveBeenCalled();
+    expect(h.audit.log).not.toHaveBeenCalled();
+    expect(h.tx.$queryRawUnsafe).toHaveBeenCalledWith('SELECT id FROM products WHERE id = $1 FOR UPDATE', 'product');
+  });
+
+  it('keeps the original prepared-only and duplicate-ingredient preconditions for POST', async () => {
+    const h = harness();
+    await expect(h.service.create('product', { items: [
+      { ingredientId: 'ingredient', quantity: 1 }, { ingredientId: 'ingredient', quantity: 2 },
+    ] }, 'operator')).rejects.toMatchObject({ status: 400 });
+    expect(h.prisma.$transaction).not.toHaveBeenCalled();
+    h.prisma.product.findUnique.mockResolvedValue({ id: 'product', name: 'Direct', kind: ProductKind.DIRECT_STOCK });
+    await expect(h.service.create('product', { items: [{ ingredientId: 'ingredient', quantity: 1 }] }, 'operator'))
+      .rejects.toMatchObject({ status: 400 });
+    expect(h.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('aborts new-recipe creation if audit log fails', async () => {
+    const h = harness();
+    h.tx.recipe.findUnique.mockResolvedValue(null as never);
+    h.audit.log.mockRejectedValue(new Error('audit unavailable'));
+    await expect(h.service.create('product', {
+      items: [{ ingredientId: 'ingredient', quantity: 1 }],
+    }, 'operator')).rejects.toThrow('audit unavailable');
+  });
+
   it('continues rejecting duplicated ingredients', async () => {
     const h = harness();
     await expect(h.service.upsert('product', { items: [
