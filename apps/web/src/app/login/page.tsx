@@ -120,7 +120,7 @@ export default function LoginPage() {
                 type="submit"
                 size="lg"
                 className="w-full"
-                disabled={isSubmitting}
+                disabled={loading || isSubmitting}
               >
                 {isSubmitting ? 'Entrando...' : 'Entrar al sistema'}
               </Button>

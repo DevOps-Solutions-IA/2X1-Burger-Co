@@ -19,11 +19,22 @@ const ACTIVE_ORDER_STATUSES: OrderTicketStatus[] = [
   OrderTicketStatus.PAYMENT_PENDING,
 ];
 
+const groupIdentity = { id: true, name: true, area: true, color: true, isActive: true } as const;
+const tableMembershipSelect = { select: { group: { select: groupIdentity } } } as const;
+
+function tableView<T extends { groupMemberships: ReadonlyArray<{ group: { id: string; name: string; isActive: boolean } }>; groupId: string | null }>(table: T) {
+  const { groupMemberships, ...rest } = table;
+  const groups = groupMemberships.map((entry) => entry.group).sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+  const group = groups.find((item) => item.id === table.groupId && item.isActive) ?? groups.find((item) => item.isActive) ?? null;
+  return { ...rest, groupId: group?.id ?? null, group, groups };
+}
+
 const waiterTableSelect = {
   id: true,
   label: true,
   area: true,
   groupId: true,
+  groupMemberships: tableMembershipSelect,
   group: {
     select: {
       id: true,
@@ -73,16 +84,9 @@ const waiterTableSelect = {
 } as const;
 
 const tableGroupInclude = {
-  tables: {
-    select: {
-      id: true,
-      label: true,
-      area: true,
-      status: true,
-      isActive: true,
-    },
-    orderBy: [{ area: 'asc' as const }, { label: 'asc' as const }],
-  },
+  memberships: { include: { table: { select: {
+    id: true, label: true, area: true, status: true, isActive: true,
+  } } } },
   assignments: {
     where: { isActive: true },
     include: {
@@ -98,6 +102,11 @@ const tableGroupInclude = {
     orderBy: { assignedAt: 'desc' as const },
   },
 } satisfies Prisma.TableGroupInclude;
+
+function groupView<T extends { memberships: Array<{ table: { label: string } }> }>(group: T) {
+  const { memberships, ...rest } = group;
+  return { ...rest, tables: memberships.map((entry) => entry.table).sort((a, b) => a.label.localeCompare(b.label, 'es', { numeric: true, sensitivity: 'base' })) };
+}
 
 type TableAssignmentClient = PrismaService | Prisma.TransactionClient;
 
@@ -140,9 +149,9 @@ export class TablesService {
         select: {
           tableGroup: {
             select: {
-              tables: {
-                where: { isActive: true },
-                select: { id: true },
+              memberships: {
+                where: { table: { isActive: true } },
+                select: { tableId: true },
               },
             },
           },
@@ -175,8 +184,8 @@ export class TablesService {
     return new Set([
       ...directAssignments.map((assignment) => assignment.tableId),
       ...groupAssignments.flatMap((assignment) =>
-        assignment.tableGroup.tables
-          .map((table) => table.id)
+        assignment.tableGroup.memberships
+          .map((membership) => membership.tableId)
           .filter((tableId) => {
             const directOwnerId = directTableOwner.get(tableId);
             return !directOwnerId || directOwnerId === waiterId;
@@ -230,17 +239,19 @@ export class TablesService {
       }
     }
 
-    return this.prisma.diningTable.findMany({
+    const tables = await this.prisma.diningTable.findMany({
       where,
       select: waiterTableSelect,
       orderBy: [{ area: 'asc' }, { label: 'asc' }],
     });
+    return tables.map(tableView);
   }
 
-  findAll() {
-    return this.prisma.diningTable.findMany({
+  async findAll() {
+    const tables = await this.prisma.diningTable.findMany({
       include: {
         group: true,
+        groupMemberships: tableMembershipSelect,
         orderTickets: {
           where: {
             status: {
@@ -270,6 +281,7 @@ export class TablesService {
       },
       orderBy: [{ area: 'asc' }, { label: 'asc' }],
     });
+    return tables.map(tableView);
   }
 
   async create(dto: CreateDiningTableDto, actorId: string) {
@@ -282,6 +294,7 @@ export class TablesService {
         label: dto.label.trim(),
         area: dto.area?.trim() || null,
         groupId: dto.groupId || null,
+        groupMemberships: dto.groupId ? { create: { groupId: dto.groupId } } : undefined,
         capacity: dto.capacity,
         status: (dto.status as DiningTableStatus | undefined) ?? DiningTableStatus.FREE,
         isActive: dto.isActive ?? true,
@@ -335,6 +348,7 @@ export class TablesService {
         label: dto.label?.trim(),
         area: dto.area === undefined ? undefined : dto.area.trim() || null,
         groupId: dto.groupId === undefined ? undefined : dto.groupId || null,
+        groupMemberships: dto.groupId ? { connectOrCreate: { where: { tableId_groupId: { tableId: id, groupId: dto.groupId } }, create: { groupId: dto.groupId } } } : undefined,
         capacity: dto.capacity,
         status: dto.status as DiningTableStatus | undefined,
         isActive: dto.isActive,
@@ -403,68 +417,91 @@ export class TablesService {
     return { success: true, mode: 'deleted' as const };
   }
 
-  findTableGroups() {
-    return this.prisma.tableGroup.findMany({
+  async findTableGroups() {
+    const groups = await this.prisma.tableGroup.findMany({
       include: tableGroupInclude,
       orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
     });
+    return groups.map(groupView);
   }
 
   async createTableGroup(dto: CreateTableGroupDto, actorId: string) {
-    const group = await this.prisma.tableGroup.create({
-      data: {
-        name: dto.name.trim(),
-        description: dto.description?.trim() || null,
-        area: dto.area?.trim() || null,
-        color: dto.color?.trim() || null,
-        isActive: dto.isActive ?? true,
-      },
-      include: tableGroupInclude,
-    });
-
-    await this.auditService.log({
-      userId: actorId,
-      action: 'CREATE',
-      module: 'tables',
-      entity: 'table_group',
-      entityId: group.id,
-      newValues: dto,
+    const group = await this.prisma.$transaction(async (tx) => {
+      const waiterIds = dto.waiterIds ?? [];
+      const valid = await tx.user.count({ where: { id: { in: waiterIds }, isActive: true, roles: { some: { role: { name: 'waiter' } } } } });
+      if (valid !== waiterIds.length) throw new BadRequestException('Uno o más meseros no están disponibles.');
+      const created = await tx.tableGroup.create({
+        data: {
+          name: dto.name.trim(),
+          description: dto.description?.trim() || null,
+          area: dto.area?.trim() || null,
+          color: dto.color?.trim() || null,
+          isActive: dto.isActive ?? true,
+          assignments: { create: waiterIds.map((waiterId) => ({ waiterId, assignedById: actorId, isActive: true })) },
+        },
+        include: tableGroupInclude,
+      });
+      await this.auditService.log({ userId: actorId, action: 'CREATE', module: 'tables', entity: 'table_group', entityId: created.id, newValues: dto }, tx);
+      return created;
     });
 
     this.realtimeService.publishOperationalRefresh('tables');
-    return group;
+    return groupView(group);
   }
 
   async updateTableGroup(id: string, dto: UpdateTableGroupDto, actorId: string) {
-    const current = await this.prisma.tableGroup.findUnique({ where: { id } });
-    if (!current) {
-      throw new NotFoundException('No se encontró el grupo de mesas.');
-    }
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM table_groups WHERE id = ${id} FOR UPDATE`;
+      const current = await tx.tableGroup.findUnique({ where: { id }, include: tableGroupInclude });
+      if (!current) throw new NotFoundException('No se encontró el grupo de mesas.');
 
-    const updated = await this.prisma.tableGroup.update({
-      where: { id },
-      data: {
-        name: dto.name?.trim(),
-        description: dto.description === undefined ? undefined : dto.description.trim() || null,
-        area: dto.area === undefined ? undefined : dto.area.trim() || null,
-        color: dto.color === undefined ? undefined : dto.color.trim() || null,
-        isActive: dto.isActive,
-      },
-      include: tableGroupInclude,
-    });
-
-    await this.auditService.log({
-      userId: actorId,
-      action: 'UPDATE',
-      module: 'tables',
-      entity: 'table_group',
-      entityId: updated.id,
-      oldValues: current,
-      newValues: dto,
+      if (dto.tableIds !== undefined) {
+        const existing = new Set(current.memberships.map((entry) => entry.tableId));
+        const affected = [...new Set([...existing, ...dto.tableIds])].sort();
+        if (affected.length) await tx.$queryRaw`SELECT id FROM dining_tables WHERE id IN (${Prisma.join(affected)}) ORDER BY id FOR UPDATE`;
+        const additions = dto.tableIds.filter((tableId) => !existing.has(tableId)).sort();
+        const valid = await tx.diningTable.count({ where: { id: { in: additions }, isActive: true, status: { not: DiningTableStatus.OUT_OF_SERVICE } } });
+        if (valid !== additions.length) throw new BadRequestException('Una o más mesas no están disponibles.');
+        const removed = [...existing].filter((tableId) => !dto.tableIds!.includes(tableId)).sort();
+        await tx.diningTableGroupMembership.deleteMany({ where: { groupId: id, tableId: { in: removed } } });
+        await tx.diningTable.updateMany({ where: { id: { in: removed }, groupId: id }, data: { groupId: null } });
+        await tx.diningTableGroupMembership.createMany({ data: additions.map((tableId) => ({ groupId: id, tableId })), skipDuplicates: true });
+        await tx.diningTable.updateMany({ where: { id: { in: additions }, groupId: null }, data: { groupId: id } });
+      }
+      if (dto.waiterIds !== undefined) {
+        const valid = await tx.user.count({ where: { id: { in: dto.waiterIds }, isActive: true, roles: { some: { role: { name: 'waiter' } } } } });
+        if (valid !== dto.waiterIds.length) throw new BadRequestException('Uno o más meseros no están disponibles.');
+        const active = current.assignments;
+        for (const entry of active.filter((item) => !dto.waiterIds!.includes(item.waiterId))) {
+          await tx.waiterTableGroupAssignment.deleteMany({ where: { tableGroupId: id, waiterId: entry.waiterId, isActive: false } });
+          await tx.waiterTableGroupAssignment.update({ where: { id: entry.id }, data: { isActive: false } });
+        }
+        for (const waiterId of dto.waiterIds.filter((item) => !active.some((entry) => entry.waiterId === item))) {
+          await tx.waiterTableGroupAssignment.upsert({
+            where: { waiterId_tableGroupId_isActive: { waiterId, tableGroupId: id, isActive: false } },
+            create: { waiterId, tableGroupId: id, assignedById: actorId, isActive: true },
+            update: { isActive: true, assignedById: actorId, assignedAt: new Date() },
+          });
+        }
+      }
+      const updated = await tx.tableGroup.update({
+        where: { id },
+        data: {
+          name: dto.name?.trim(),
+          description: dto.description === undefined ? undefined : dto.description.trim() || null,
+          area: dto.area === undefined ? undefined : dto.area.trim() || null,
+          color: dto.color === undefined ? undefined : dto.color.trim() || null,
+          isActive: dto.isActive,
+          updatedAt: new Date(),
+        },
+        include: tableGroupInclude,
+      });
+      await this.auditService.log({ userId: actorId, action: 'UPDATE', module: 'tables', entity: 'table_group', entityId: updated.id, oldValues: current, newValues: dto }, tx);
+      return updated;
     });
 
     this.realtimeService.publishOperationalRefresh('tables');
-    return updated;
+    return groupView(updated);
   }
 
   async deactivateTableGroup(id: string, actorId: string) {
@@ -475,7 +512,7 @@ export class TablesService {
     const group = await this.prisma.tableGroup.findUnique({
       where: { id },
       include: {
-        tables: { select: { id: true } },
+        memberships: { select: { tableId: true } },
         assignments: { select: { id: true } },
       },
     });
@@ -485,6 +522,7 @@ export class TablesService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM table_groups WHERE id = ${id} FOR UPDATE`;
       await tx.waiterTableGroupAssignment.deleteMany({
         where: { tableGroupId: id },
       });
@@ -502,7 +540,7 @@ export class TablesService {
       entity: 'table_group',
       entityId: id,
       oldValues: group,
-      newValues: { detachedTables: group.tables.map((table) => table.id) },
+      newValues: { detachedTables: group.memberships.map((membership) => membership.tableId) },
     });
 
     this.realtimeService.publishOperationalRefresh('tables');
@@ -521,7 +559,10 @@ export class TablesService {
 
     const updated = await this.prisma.diningTable.update({
       where: { id: tableId },
-      data: { groupId: dto.groupId || null },
+      data: {
+        groupId: dto.groupId || null,
+        groupMemberships: dto.groupId ? { connectOrCreate: { where: { tableId_groupId: { tableId, groupId: dto.groupId } }, create: { groupId: dto.groupId } } } : { deleteMany: table.groupId ? { groupId: table.groupId } : { groupId: { in: [] } } },
+      },
       include: { group: true },
     });
 
@@ -541,18 +582,32 @@ export class TablesService {
 
   async addTableToGroup(groupId: string, tableId: string, actorId: string) {
     await this.assertActiveTableGroup(groupId);
-    return this.assignTableGroup(tableId, { groupId }, actorId);
+    await this.assertActiveTable(tableId);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM table_groups WHERE id = ${groupId} FOR UPDATE`;
+      const group = await tx.tableGroup.findUnique({ where: { id: groupId } });
+      if (!group?.isActive) throw new BadRequestException('El grupo de mesas no existe o está inactivo.');
+      await tx.$queryRaw`SELECT id FROM dining_tables WHERE id = ${tableId} FOR UPDATE`;
+      const table = await tx.diningTable.findUnique({ where: { id: tableId } });
+      if (!table?.isActive || table.status === DiningTableStatus.OUT_OF_SERVICE) throw new BadRequestException('La mesa no está disponible.');
+      await tx.diningTableGroupMembership.createMany({ data: [{ groupId, tableId }], skipDuplicates: true });
+      await tx.diningTable.updateMany({ where: { id: tableId, groupId: null }, data: { groupId } });
+    });
+    await this.auditService.log({ userId: actorId, action: 'ADD_GROUP_MEMBERSHIP', module: 'tables', entity: 'dining_table', entityId: tableId, newValues: { groupId } });
+    this.realtimeService.publishOperationalRefresh('tables');
+    return this.prisma.diningTable.findUniqueOrThrow({ where: { id: tableId }, include: { group: true } });
   }
 
   async removeTableFromGroup(groupId: string, tableId: string, actorId: string) {
-    const table = await this.prisma.diningTable.findUnique({ where: { id: tableId } });
-    if (!table) {
-      throw new NotFoundException('No se encontró la mesa.');
-    }
-    if (table.groupId !== groupId) {
-      throw new BadRequestException('La mesa no pertenece a este grupo.');
-    }
-    return this.assignTableGroup(tableId, { groupId: null }, actorId);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM table_groups WHERE id = ${groupId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM dining_tables WHERE id = ${tableId} FOR UPDATE`;
+      await tx.diningTableGroupMembership.deleteMany({ where: { groupId, tableId } });
+      await tx.diningTable.updateMany({ where: { id: tableId, groupId }, data: { groupId: null } });
+    });
+    await this.auditService.log({ userId: actorId, action: 'REMOVE_GROUP_MEMBERSHIP', module: 'tables', entity: 'dining_table', entityId: tableId, oldValues: { groupId } });
+    this.realtimeService.publishOperationalRefresh('tables');
+    return this.prisma.diningTable.findUniqueOrThrow({ where: { id: tableId }, include: { group: true } });
   }
 
   async findWaiterAssignments() {
@@ -560,7 +615,7 @@ export class TablesService {
       this.prisma.waiterTableGroupAssignment.findMany({
         include: {
           waiter: { select: { id: true, fullName: true, accessName: true, isActive: true } },
-          tableGroup: { include: { tables: true } },
+          tableGroup: { include: tableGroupInclude },
           assignedBy: { select: { id: true, fullName: true } },
         },
         orderBy: [{ isActive: 'desc' }, { assignedAt: 'desc' }],
@@ -576,7 +631,7 @@ export class TablesService {
     ]);
 
     return [
-      ...groupAssignments.map((assignment) => ({ ...assignment, scope: 'GROUP' as const })),
+      ...groupAssignments.map((assignment) => ({ ...assignment, tableGroup: groupView(assignment.tableGroup), scope: 'GROUP' as const })),
       ...tableAssignments.map((assignment) => ({ ...assignment, scope: 'TABLE' as const })),
     ];
   }
@@ -646,7 +701,7 @@ export class TablesService {
   async findEligibleWaitersForTable(tableId: string, client: TableAssignmentClient = this.prisma) {
     const table = await client.diningTable.findUnique({
       where: { id: tableId },
-      select: { id: true, isActive: true, status: true, groupId: true, group: { select: { isActive: true } } },
+      select: { id: true, isActive: true, status: true },
     });
     if (!table || !table.isActive || table.status === DiningTableStatus.OUT_OF_SERVICE) {
       throw new BadRequestException('La mesa no está disponible para asignar un mesero.');
@@ -655,12 +710,12 @@ export class TablesService {
       where: { tableId, isActive: true },
       select: { waiterId: true },
     });
-    const fromGroup = !direct.length && table.groupId && table.group?.isActive
+    const fromGroup = !direct.length
       ? await client.waiterTableGroupAssignment.findMany({
-          where: { tableGroupId: table.groupId, isActive: true },
+          where: { tableGroup: { isActive: true, memberships: { some: { tableId } } }, isActive: true },
           select: { waiterId: true },
         }) : [];
-    const chosen = direct.length ? direct.map((entry) => entry.waiterId) : fromGroup.map((entry) => entry.waiterId);
+    const chosen = [...new Set((direct.length ? direct : fromGroup).map((entry) => entry.waiterId))];
     // Global assignment mode is restrictive: never offer an unrelated waiter
     // for an unallocated table while some other table is already allocated.
     if (!chosen.length && await this.hasAnyActiveWaiterAssignments(client)) return [];
@@ -714,12 +769,8 @@ export class TablesService {
     await this.assertActiveTableGroup(tableGroupId);
 
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM table_groups WHERE id = ${tableGroupId} FOR UPDATE`;
       if (isActive) {
-        const groupTables = await tx.diningTable.findMany({
-          where: { groupId: tableGroupId, isActive: true },
-          select: { id: true },
-        });
-
         const groupAssignmentsToDeactivate = await tx.waiterTableGroupAssignment.findMany({
           where: {
             tableGroupId,
@@ -743,30 +794,6 @@ export class TablesService {
           });
         }
 
-        if (groupTables.length) {
-          const tableAssignmentsToDeactivate = await tx.waiterTableAssignment.findMany({
-            where: {
-              tableId: { in: groupTables.map((table) => table.id) },
-              isActive: true,
-              waiterId: { not: waiterId },
-            },
-            select: { id: true, waiterId: true, tableId: true },
-          });
-
-          for (const assignment of tableAssignmentsToDeactivate) {
-            await tx.waiterTableAssignment.deleteMany({
-              where: {
-                waiterId: assignment.waiterId,
-                tableId: assignment.tableId,
-                isActive: false,
-              },
-            });
-            await tx.waiterTableAssignment.update({
-              where: { id: assignment.id },
-              data: { isActive: false },
-            });
-          }
-        }
       }
 
       const activeAssignment = await tx.waiterTableGroupAssignment.findFirst({
@@ -814,6 +841,7 @@ export class TablesService {
     await this.assertActiveTable(tableId);
 
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM dining_tables WHERE id = ${tableId} FOR UPDATE`;
       if (isActive) {
         const tableAssignmentsToDeactivate = await tx.waiterTableAssignment.findMany({
           where: {

@@ -97,6 +97,27 @@ test('release builds bind BuildKit layer timestamps to the source commit epoch',
   assert.match(loaderSource, /loaded image identity mismatch/);
 });
 
+test('release source extraction preserves tracked permissions under restrictive caller umask', () => {
+  const source = readFileSync(artifactBuilder, 'utf8');
+  const extraction = source.split('\n').find(line => line.startsWith('(umask 022; git -C '));
+  assert.ok(extraction, 'missing isolated source extraction');
+  const check = spawnSync('bash', ['-c', `set -euo pipefail; umask 077; ROOT_DIR="$1"; COMMIT=$(git -C "$ROOT_DIR" rev-parse HEAD); TEMP_DIR=$(mktemp -d); trap 'rm -rf "$TEMP_DIR"' EXIT; ${extraction}; test "$(stat -c %a "$TEMP_DIR")" = 700; test "$(stat -c %a "$TEMP_DIR/apps/api/src/assets/brand-logo.png")" = 644; test "$(stat -c %a "$TEMP_DIR/infra/release/build-artifacts.sh")" = 755; test "$(umask)" = 0077`, '_', root], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(source, /test "\$\(id -u\)" -ne 0 && test -r \/app\/apps\/api\/dist\/assets\/brand-logo\.png/);
+});
+
+test('generated release metadata remains readable under private caller umask', () => {
+  const source = readFileSync(artifactBuilder, 'utf8');
+  const start = source.indexOf('mkdir -m 0755 "$TEMP_DIR/.release"');
+  const end = source.indexOf('\nBUILD_ID=', start);
+  assert.ok(start >= 0 && end > start);
+  const block = source.slice(start, end);
+  const check = spawnSync('bash', ['-c', `set -euo pipefail; umask 077; ROOT_DIR="$1"; COMMIT=$(git -C "$ROOT_DIR" rev-parse HEAD); EPOCH=$(git -C "$ROOT_DIR" show -s --format=%ct "$COMMIT"); TEMP_DIR=$(mktemp -d); trap 'rm -rf "$TEMP_DIR"' EXIT; (umask 022; git -C "$ROOT_DIR" archive "$COMMIT" | tar -x -C "$TEMP_DIR"); ${block.trimEnd()}; test "$(stat -c %a "$TEMP_DIR")" = 700; test "$(stat -c %a "$TEMP_DIR/.release")" = 755; test "$(stat -c %a "$TEMP_DIR/.release/release-manifest.json")" = 644; test "$(stat -c %a "$TEMP_DIR/.release/sbom.cdx.json")" = 644; test "$(umask)" = 0077`, '_', root], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(source, /install -m 0644 .*release-manifest\.json/);
+  assert.equal((source.match(/test -r \/app\/release-manifest\.json/g) || []).length, 2);
+});
+
 test('artifact builds fail closed and dependency fetch retries are bounded', () => {
   const workflow = readFileSync(ciWorkflow, 'utf8');
   assert.doesNotMatch(workflow, /build-artifacts\.sh[^\n]*\|\s*tail/);

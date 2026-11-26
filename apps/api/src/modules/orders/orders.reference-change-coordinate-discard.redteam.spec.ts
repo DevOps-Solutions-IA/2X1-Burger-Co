@@ -179,7 +179,6 @@ describe('RED TEAM: reference-text change discards real coordinates, reopening L
       },
     });
 
-    // eslint-disable-next-line no-console
     console.log('SECOND RESULT', {
       latitude: second.deliveryLatitude,
       longitude: second.deliveryLongitude,

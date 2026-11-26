@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 describe('Notifications architecture', () => {
   it('declares command and WhatsApp policy dependencies without a service locator', () => {
@@ -15,17 +15,31 @@ describe('Notifications architecture', () => {
   });
 
   it('BAJO: SecureCommandService.execute() has exactly one call site in the notifications module (SecureCommandExecutionAdapter)', () => {
-    const moduleDir = __dirname;
+    const moduleDir = realpathSync(__dirname);
+    const requireLocalPath = (file: string): string => {
+      // The input originates solely from repository-owned architecture fixtures.
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- resolve symlinks before enforcing strict canonical containment
+    const canonical = realpathSync(file);
+      const pathname = relative(moduleDir, canonical);
+      if (pathname === '..' || pathname.startsWith(`..${sep}`) || isAbsolute(pathname)) {
+        throw new Error('Architecture audit must never read outside Notifications');
+      }
+      return canonical;
+    };
     const callSites: string[] = [];
     const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const safeDirectory = requireLocalPath(dir);
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- canonical scope is the Notifications source tree
+      for (const entry of readdirSync(safeDirectory, { withFileTypes: true })) {
         const entryPath = resolve(dir, entry.name);
         if (entry.isDirectory()) {
           walk(entryPath);
           continue;
         }
         if (!entry.name.endsWith('.ts') || entry.name.endsWith('.spec.ts')) continue;
-        const source = readFileSync(entryPath, 'utf8');
+        const safeFile = requireLocalPath(entryPath);
+        // eslint-disable-next-line security/detect-non-literal-fs-filename -- canonical scope and ts-only filter enforced
+        const source = readFileSync(safeFile, 'utf8');
         // Matches `<identifier>.execute(` calls on anything that could plausibly be the
         // SecureCommandService instance -- any identifier ENDING in `commands`/`Commands`
         // (`commands`, `secureCommands`, ...), not just the exact literal `commands` -- while

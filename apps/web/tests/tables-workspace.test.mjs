@@ -165,3 +165,28 @@ test('tables retains operational actions and destructive confirmations', () => {
     assert.ok(page.includes(field), `missing service information ${field}`);
   }
 });
+
+
+test('shared group tables and global direct assignments render in natural numerical order', async () => {
+  const { chromium } = require('@playwright/test');
+  const tables = [10, 6, 2, 1, 12].map(n => ({ id: `t${n}`, label: `Mesa ${n}`, area: n > 5 ? 'A' : 'Z', status: 'FREE', isActive: true, capacity: 4, notes: null, orderTickets: [] }));
+  const groups = [
+    { id: 'g1', name: 'Grupo 1', area: null, isActive: true, color: null, description: null, tables: [tables[3]], assignments: [] },
+    { id: 'g3', name: 'Grupo 3', area: null, isActive: true, color: null, description: null, tables, assignments: [] },
+  ];
+  const markup = renderPage({ data: tables, isLoading: false, isError: false }, { 'table-groups': groups, users: [{ id: 'w1', fullName: 'Mesero QA', isActive: true, roles: [{ name: 'waiter' }] }] });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const browserPage = await browser.newPage();
+    await browserPage.setContent(markup);
+    const labels = ['Mesa 1', 'Mesa 2', 'Mesa 6', 'Mesa 10', 'Mesa 12'];
+    const options = browserPage.getByTestId('group-table-options');
+    assert.deepEqual(await options.getByRole('checkbox').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))), labels);
+    assert.match(await options.innerText(), /Grupo 3/);
+    const direct = browserPage.getByTestId('admin-direct-table-assignment');
+    assert.deepEqual(await direct.getByRole('combobox').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))), labels.map(label => `Asignar mesero a ${label}`));
+    assert.equal(await direct.getByRole('option', { name: 'Usar grupos' }).count(), 5);
+    assert.equal(await direct.getByRole('textbox', { name: 'Buscar mesa para asignación directa' }).count(), 1);
+    assert.equal(await browserPage.getByRole('button', { name: 'Seleccionar todas', exact: true }).count(), 1);
+  } finally { await browser.close(); }
+});
