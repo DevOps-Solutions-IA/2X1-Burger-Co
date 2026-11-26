@@ -29,6 +29,7 @@ type DiningTable = {
   label: string;
   area: string | null;
   groupId?: string | null;
+  groups?: Array<{ id: string; name: string; isActive: boolean }>;
   group?: {
     id: string;
     name: string;
@@ -142,6 +143,7 @@ export default function TablesPage() {
   const [groupEditTableIds, setGroupEditTableIds] = useState<string[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState('');
   const [search, setSearch] = useState('');
+  const [directSearch, setDirectSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<TableFilter>('ALL');
   const editorRef = useRef<HTMLDivElement>(null);
 
@@ -196,7 +198,7 @@ export default function TablesPage() {
         body: JSON.stringify({
           label: form.label,
           area: form.area,
-          groupId: form.groupId || undefined,
+          groupId: selectedTable ? undefined : form.groupId || undefined,
           capacity: Number(form.capacity),
           status: form.status,
           notes: form.notes,
@@ -244,8 +246,8 @@ export default function TablesPage() {
   );
 
   const selectedGroup = useMemo(
-    () => activeGroups.find((group) => group.id === selectedGroupId) ?? activeGroups[0] ?? null,
-    [activeGroups, selectedGroupId],
+    () => (tableGroups.data ?? []).find((group) => group.id === selectedGroupId) ?? activeGroups[0] ?? tableGroups.data?.[0] ?? null,
+    [tableGroups.data, activeGroups, selectedGroupId],
   );
 
   useEffect(() => {
@@ -269,8 +271,8 @@ export default function TablesPage() {
   }, [selectedGroup]);
 
   const activeTables = useMemo(
-    () => (tables.data ?? []).filter((table) => table.isActive && table.status !== 'OUT_OF_SERVICE'),
-    [tables.data],
+    () => orderedTables.filter((table) => table.isActive && table.status !== 'OUT_OF_SERVICE'),
+    [orderedTables],
   );
 
   const activeDirectAssignmentsByTableId = useMemo(() => {
@@ -327,7 +329,7 @@ export default function TablesPage() {
       }
       if (
         !window.confirm(
-          `¿Eliminar ${selectedGroup.name}? El grupo se eliminará de forma definitiva. Las mesas no se borran; quedarán sin grupo asignado.`,
+          `¿Eliminar ${selectedGroup.name}? El grupo se eliminará de forma definitiva. Las mesas y sus demás grupos se conservan.`,
         )
       ) {
         return { success: false };
@@ -356,16 +358,9 @@ export default function TablesPage() {
           name: groupForm.name,
           area: groupForm.area || undefined,
           description: groupForm.description || undefined,
+          waiterIds: newGroupWaiterIds,
         }),
       });
-      // Membership additions are idempotent. A partial failure keeps the created
-      // group visible, so remaining participants can be added without duplicating it.
-      for (const waiterId of newGroupWaiterIds) {
-        await apiFetch(`/table-groups/${group.id}/participants`, {
-          method: 'POST',
-          body: JSON.stringify({ waiterId }),
-        });
-      }
       return group;
     },
     onSuccess: async (group) => {
@@ -376,8 +371,6 @@ export default function TablesPage() {
       await invalidateTableAssignmentData();
     },
     onError: async (error) => {
-      // A group can already exist if a subsequent participant request fails.
-      // Refresh before retrying: do not create a second group unknowingly.
       await invalidateTableAssignmentData();
       toast.error(error instanceof Error ? `Revisa los grupos antes de reintentar: ${error.message}` : 'Revisa los grupos antes de reintentar.');
     },
@@ -408,48 +401,14 @@ export default function TablesPage() {
         method: 'PATCH',
         body: JSON.stringify({
           name: groupEditForm.name,
-          area: groupEditForm.area || undefined,
-          description: groupEditForm.description || undefined,
-          color: groupEditForm.color || undefined,
+          area: groupEditForm.area,
+          description: groupEditForm.description,
+          color: groupEditForm.color,
           isActive: groupEditForm.isActive,
+          tableIds: groupEditTableIds,
+          waiterIds: editGroupWaiterIds,
         }),
       });
-
-      const previousTableIds = new Set(selectedGroup.tables.map((table) => table.id));
-      const nextTableIds = new Set(groupEditTableIds);
-      const tablesToAdd = [...nextTableIds].filter((tableId) => !previousTableIds.has(tableId));
-      const tablesToRemove = [...previousTableIds].filter((tableId) => !nextTableIds.has(tableId));
-
-      await Promise.all([
-        ...tablesToAdd.map((tableId) =>
-          apiFetch(`/table-groups/${selectedGroup.id}/tables`, {
-            method: 'POST',
-            body: JSON.stringify({ tableId }),
-          }),
-        ),
-        ...tablesToRemove.map((tableId) =>
-          apiFetch(`/table-groups/${selectedGroup.id}/tables/${tableId}`, {
-            method: 'DELETE',
-          }),
-        ),
-      ]);
-
-      const currentMemberIds = new Set(selectedGroup.assignments.map((item) => item.waiter.id));
-      const chosenMemberIds = new Set(editGroupWaiterIds);
-      for (const waiterId of chosenMemberIds) {
-        if (!currentMemberIds.has(waiterId)) {
-          await apiFetch(`/table-groups/${selectedGroup.id}/participants`, {
-            method: 'POST', body: JSON.stringify({ waiterId }),
-          });
-        }
-      }
-      for (const assignment of selectedGroup.assignments) {
-        if (!chosenMemberIds.has(assignment.waiter.id)) {
-          await apiFetch(`/waiter-assignments/${assignment.id}?scope=GROUP`, {
-            method: 'DELETE',
-          });
-        }
-      }
 
       return updated;
     },
@@ -457,20 +416,25 @@ export default function TablesPage() {
       toast.success('Grupo actualizado correctamente');
       await invalidateTableAssignmentData();
     },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'No pudimos actualizar el grupo.'),
+    onError: async (error) => {
+      await invalidateTableAssignmentData();
+      toast.error(error instanceof Error ? error.message : 'No pudimos actualizar el grupo.');
+    },
   });
 
   const assignTableDirectly = useMutation({
-    mutationFn: ({ tableId, waiterId }: { tableId: string; waiterId: string }) =>
-      apiFetch('/waiter-assignments', {
+    mutationFn: ({ tableId, waiterId }: { tableId: string; waiterId: string }) => {
+      const current = activeDirectAssignmentsByTableId.get(tableId);
+      if (!waiterId) return current ? apiFetch(`/waiter-assignments/${current.id}?scope=TABLE`, { method: 'DELETE' }) : Promise.resolve(null);
+      return apiFetch('/waiter-assignments', {
         method: 'POST',
         body: JSON.stringify({
           waiterId,
           scope: 'TABLE',
           tableId,
         }),
-      }),
+      });
+    },
     onSuccess: async () => {
       toast.success('Asignación directa actualizada');
       await invalidateTableAssignmentData();
@@ -598,7 +562,7 @@ export default function TablesPage() {
                           <h3 className="break-words text-[1rem] font-bold leading-tight text-ink">{table.label}</h3>
                           <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-600">
                             <MapPinned className="h-3.5 w-3.5" />
-                            <span className="truncate">{table.group?.name ?? table.area ?? 'Sin zona'}</span>
+                            <span className="truncate">{(tableGroups.data ?? []).filter((group) => group.tables.some((entry) => entry.id === table.id)).map((group) => group.name).join(', ') || table.area || 'Sin zona'}</span>
                           </span>
                         </div>
                         {compactNote ? (
@@ -744,6 +708,14 @@ export default function TablesPage() {
                 <option value="OUT_OF_SERVICE">Fuera de servicio</option>
               </Select>
             </Field>
+            {selectedTable ? (
+              <Field label="Grupos de mesas" hint="Administra las relaciones independientes en Grupos y responsables.">
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 p-3">
+                  {(tableGroups.data ?? []).filter((group) => group.tables.some((table) => table.id === selectedTable.id)).map((group) => <Badge key={group.id} tone="neutral">{group.name}</Badge>)}
+                  <a href="#table-groups" className="text-sm font-semibold text-brand-700 underline">Administrar grupos</a>
+                </div>
+              </Field>
+            ) : (
             <Field label="Grupo de mesas" hint="Opcional. Define el responsable desde Grupos de mesas.">
               <Select value={form.groupId} onChange={(event) => setForm((current) => ({ ...current, groupId: event.target.value }))}>
                 <option value="">Sin grupo</option>
@@ -754,6 +726,7 @@ export default function TablesPage() {
                 ))}
               </Select>
             </Field>
+            )}
             <Field label="Notas internas" hint="Opcional. Útil para restricciones o referencias del salón.">
               <Textarea value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} className="min-h-20" />
             </Field>
@@ -803,7 +776,7 @@ export default function TablesPage() {
                 Array.from({ length: 2 }).map((_, index) => <Skeleton key={index} className="h-32 rounded-[1.4rem]" />)
               ) : null}
 
-              {!tableGroups.isLoading && !activeGroups.length ? (
+              {!tableGroups.isLoading && !(tableGroups.data ?? []).length ? (
                 <div className="md:col-span-2">
                   <EmptyState
                     title="Sin grupos configurados"
@@ -812,7 +785,7 @@ export default function TablesPage() {
                 </div>
               ) : null}
 
-              {activeGroups.map((group) => {
+              {(tableGroups.data ?? []).map((group) => {
                 const assignedWaiter = group.assignments[0]?.waiter ?? null;
                 return (
                   <button
@@ -833,8 +806,8 @@ export default function TablesPage() {
                         <p className="truncate text-[15px] font-bold text-ink">{group.name}</p>
                         <p className="mt-1 truncate text-[12px] text-stone-500">{group.area ?? 'Sin área'}</p>
                       </div>
-                      <Badge tone={assignedWaiter ? 'success' : 'warning'}>
-                        {assignedWaiter ? 'Asignado' : 'Sin asignar'}
+                      <Badge tone={!group.isActive ? 'neutral' : assignedWaiter ? 'success' : 'warning'}>
+                        {!group.isActive ? 'Inactivo' : assignedWaiter ? 'Asignado' : 'Sin asignar'}
                       </Badge>
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
@@ -939,7 +912,7 @@ export default function TablesPage() {
                 type="button"
                 variant="secondary"
                 className="w-full"
-                disabled={!selectedGroup || !groupForm.waiterId || assignWaiterToGroup.isPending}
+                disabled={!selectedGroup?.isActive || !groupForm.waiterId || assignWaiterToGroup.isPending}
                 onClick={() => assignWaiterToGroup.mutate()}
               >
                 {assignWaiterToGroup.isPending ? 'Asignando...' : 'Asignar mesero'}
@@ -1010,8 +983,13 @@ export default function TablesPage() {
                     <p className="text-sm font-semibold text-ink">Mesas del grupo</p>
                     <Badge tone="neutral">{groupEditTableIds.length} seleccionadas</Badge>
                   </div>
-                  <div className="mt-3 max-h-56 space-y-2 overflow-y-auto pr-1">
-                    {activeTables.map((table) => {
+                  <p className="mt-2 text-xs text-stone-600">Una mesa puede pertenecer a varios grupos. Los cambios solo afectan al grupo seleccionado.</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setGroupEditTableIds((current) => [...new Set([...current, ...activeTables.map((table) => table.id)])])}>Seleccionar todas</Button>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setGroupEditTableIds([])}>Limpiar selección</Button>
+                  </div>
+                  <div data-testid="group-table-options" className="mt-3 max-h-72 grid gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                    {orderedTables.filter((table) => activeTables.some((entry) => entry.id === table.id) || groupEditTableIds.includes(table.id) || selectedGroup.tables.some((entry) => entry.id === table.id)).map((table) => {
                       const checked = groupEditTableIds.includes(table.id);
                       const directAssignment = activeDirectAssignmentsByTableId.get(table.id);
                       return (
@@ -1022,6 +1000,8 @@ export default function TablesPage() {
                           <input
                             type="checkbox"
                             className="mt-1 h-4 w-4 rounded border-stone-300 text-brand-600"
+                            aria-label={table.label}
+                            disabled={!checked && (!table.isActive || table.status === 'OUT_OF_SERVICE')}
                             checked={checked}
                             onChange={(event) =>
                               setGroupEditTableIds((current) =>
@@ -1035,6 +1015,7 @@ export default function TablesPage() {
                             <span className="block font-semibold text-ink">{table.label}</span>
                             <span className="block text-[12px] text-stone-500">
                               {table.area ?? 'Sin área'}
+                              {(tableGroups.data ?? []).filter((group) => group.id !== selectedGroup.id && group.tables.some((entry) => entry.id === table.id)).map((group) => ` · ${group.name}`).join('')}
                               {directAssignment ? ` · Asignación directa: ${directAssignment.waiter.fullName}` : ''}
                             </span>
                           </span>
@@ -1078,39 +1059,38 @@ export default function TablesPage() {
               </form>
             ) : null}
 
-            {selectedGroup ? (
+            {activeTables.length > 0 ? (
               <div className="min-w-0 space-y-3 rounded-2xl border border-stone-200 p-4" data-testid="admin-direct-table-assignment">
                 <div>
                   <h3 className="text-base font-semibold text-ink">Asignación directa</h3>
                   <p className="mt-1 text-sm leading-5 text-stone-600">
-                    Una mesa directa tiene prioridad sobre el responsable del grupo.
+                    Excepción global por mesa. Tiene prioridad sobre todos sus grupos; selecciona Usar grupos para retirarla.
                   </p>
                 </div>
-                <div className="max-h-52 space-y-2 overflow-y-auto pr-1">
-                  {selectedGroup.tables.map((table) => {
+                <Input aria-label="Buscar mesa para asignación directa" placeholder="Buscar mesa…" value={directSearch} onChange={(event) => setDirectSearch(event.target.value)} />
+                <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                  {activeTables.filter((table) => matchesTableFilters(table, directSearch, 'ALL')).map((table) => {
                     const directAssignment = activeDirectAssignmentsByTableId.get(table.id);
                     return (
-                      <div key={table.id} className="rounded-xl border border-stone-200 bg-white p-3">
+                      <div key={table.id} className="grid items-center gap-2 rounded-xl border border-stone-200 bg-white p-3 sm:grid-cols-2">
                         <div className="flex items-center justify-between gap-3">
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-ink">{table.label}</p>
                             <p className="mt-0.5 truncate text-[12px] text-stone-500">
-                              {directAssignment ? `Directa: ${directAssignment.waiter.fullName}` : 'Sigue responsable del grupo'}
+                              {directAssignment ? `Directa: ${directAssignment.waiter.fullName}` : ((tableGroups.data ?? []).filter((group) => group.isActive && group.tables.some((entry) => entry.id === table.id)).map((group) => group.name).join(', ') || 'Sin grupo asignado')}
                             </p>
                           </div>
                           {directAssignment ? <Badge tone="info">Directa</Badge> : <Badge tone="neutral">Grupo</Badge>}
                         </div>
                         <Select
-                          className="mt-2"
+                          disabled={assignTableDirectly.isPending}
                           aria-label={`Asignar mesero a ${table.label}`}
                           value={directAssignment?.waiterId ?? ''}
                           onChange={(event) => {
-                            if (event.target.value) {
-                              assignTableDirectly.mutate({ tableId: table.id, waiterId: event.target.value });
-                            }
+                            assignTableDirectly.mutate({ tableId: table.id, waiterId: event.target.value });
                           }}
                         >
-                          <option value="">Asignar directo</option>
+                          <option value="">Usar grupos</option>
                           {waiters.map((waiter) => (
                             <option key={waiter.id} value={waiter.id}>
                               {waiter.fullName}

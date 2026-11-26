@@ -1103,6 +1103,7 @@ model DiningTable {
   group             TableGroup?             @relation(fields: [groupId], references: [id], onDelete: SetNull)
   orderTickets      OrderTicket[]
   waiterAssignments WaiterTableAssignment[]
+  groupMemberships DiningTableGroupMembership[]
 
   @@index([groupId])
   @@index([status, isActive])
@@ -1119,10 +1120,22 @@ model TableGroup {
   createdAt   DateTime                     @default(now()) @map("created_at")
   updatedAt   DateTime                     @updatedAt @map("updated_at")
   tables      DiningTable[]
+  memberships DiningTableGroupMembership[]
   assignments WaiterTableGroupAssignment[]
 
   @@index([isActive])
   @@map("table_groups")
+}
+
+model DiningTableGroupMembership {
+  tableId String @map("table_id")
+  groupId String @map("group_id")
+  table DiningTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  group TableGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([tableId, groupId])
+  @@index([groupId])
+  @@map("dining_table_group_memberships")
 }
 
 model WaiterTableGroupAssignment {

@@ -4,6 +4,7 @@ type FilterableTable = {
   label: string;
   area: string | null;
   group?: { name: string } | null;
+  groups?: Array<{ name: string }>;
   status: string;
   isActive: boolean;
 };
@@ -14,6 +15,6 @@ export function matchesTableFilters(table: FilterableTable, search: string, stat
     return false;
   }
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
-  return normalize([table.label, table.area, table.group?.name].filter(Boolean).join(' '))
+  return normalize([table.label, table.area, table.group?.name, ...(table.groups ?? []).map((group) => group.name)].filter(Boolean).join(' '))
     .includes(normalize(search.trim()));
 }

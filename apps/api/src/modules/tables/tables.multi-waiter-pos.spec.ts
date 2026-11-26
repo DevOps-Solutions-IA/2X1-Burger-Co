@@ -42,7 +42,7 @@ describe('multi-waiter table groups and POS assignment — isolated contractual 
 
   it('lists both group waiters but respects a direct table override', async () => {
     const direct = jest.fn().mockResolvedValue([]);
-    const groups = jest.fn().mockResolvedValue([{ waiterId: 'waiter-one' }, { waiterId: 'waiter-two' }]);
+    const groups = jest.fn().mockResolvedValue([{ waiterId: 'waiter-one' }, { waiterId: 'waiter-two' }, { waiterId: 'waiter-one' }]);
     const findMany = jest.fn().mockResolvedValue([activeWaiter('waiter-one'), activeWaiter('waiter-two')]);
     const client = {
       diningTable: { findUnique: jest.fn().mockResolvedValue(table) },
@@ -52,6 +52,7 @@ describe('multi-waiter table groups and POS assignment — isolated contractual 
     };
     const service = Object.assign(Object.create(TablesService.prototype), { prisma: client }) as TablesService;
     expect(await service.findEligibleWaitersForTable('table-1')).toHaveLength(2);
+    expect(groups).toHaveBeenCalledWith(expect.objectContaining({ where: { tableGroup: { isActive: true, memberships: { some: { tableId: 'table-1' } } }, isActive: true } }));
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ id: { in: ['waiter-one', 'waiter-two'] } }),
     }));

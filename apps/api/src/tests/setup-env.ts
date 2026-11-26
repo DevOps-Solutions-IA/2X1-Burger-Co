@@ -1,4 +1,9 @@
+import { randomBytes } from 'node:crypto';
+
 process.env.NODE_ENV = 'test';
+// Nest validates the bootstrap configuration even when integration fixtures create their own users.
+// Supply a non-persistent, test-only value when the runner has not supplied one.
+process.env.ADMIN_PASSWORD ??= randomBytes(24).toString('hex');
 process.env.DEEPSEEK_ENABLED = 'false';
 process.env.SOFIA_AI_PROVIDER = 'rules';
 process.env.SOFIA_AI_MODE = 'disabled';

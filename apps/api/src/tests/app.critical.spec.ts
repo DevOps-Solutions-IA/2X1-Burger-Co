@@ -1070,10 +1070,11 @@ describe('Critical business flows', () => {
     expect(activeGroupAssignments).toHaveLength(1);
     expect(activeGroupAssignments.at(0)?.waiterId).toBe(andresUser.body.id);
 
-    const staleDirectAfterGroupReassignment = await prisma.waiterTableAssignment.findMany({
+    const preservedDirectAfterGroupReassignment = await prisma.waiterTableAssignment.findMany({
       where: { tableId: tableThree.id, isActive: true },
     });
-    expect(staleDirectAfterGroupReassignment).toHaveLength(0);
+    expect(preservedDirectAfterGroupReassignment).toHaveLength(1);
+    expect(preservedDirectAfterGroupReassignment[0]?.waiterId).toBe(virginiaUser.body.id);
 
     const virginiaAfter = await request(app.getHttpServer())
       .get('/tables/waiter')
@@ -1086,8 +1087,10 @@ describe('Critical business flows', () => {
 
     expect(virginiaAfter.body.map((table: { id: string }) => table.id)).not.toContain(tableTwo.id);
     expect(andresAfter.body.map((table: { id: string }) => table.id)).toEqual(
-      expect.arrayContaining([tableOne.id, tableTwo.id, tableThree.id]),
+      expect.arrayContaining([tableOne.id, tableTwo.id]),
     );
+    expect(andresAfter.body.map((table: { id: string }) => table.id)).not.toContain(tableThree.id);
+    expect(virginiaAfter.body.map((table: { id: string }) => table.id)).toContain(tableThree.id);
 
     await request(app.getHttpServer())
       .patch(`/table-groups/${group.body.id}`)
@@ -1168,6 +1171,43 @@ describe('Critical business flows', () => {
       .set('Authorization', `Bearer ${andresLogin.body.accessToken}`)
       .expect(200);
     expect(andresAfterInactiveGroup.body.map((table: { id: string }) => table.id)).not.toContain(tableTwo.id);
+  });
+
+  it('shares physical tables across independent groups, preserves direct overrides and applies group edits atomically', async () => {
+    const { accessToken: adminToken } = await login();
+    const { accessToken: waiterToken } = await loginWaiter();
+    const auth = `Bearer ${adminToken}`;
+    const waiter = await prisma.user.findFirstOrThrow({ where: { accessName: 'mesero principal' } });
+    const [one, two, three] = await Promise.all([
+      prisma.diningTable.findUniqueOrThrow({ where: { label: 'Mesa 1' } }),
+      prisma.diningTable.findUniqueOrThrow({ where: { label: 'Mesa 2' } }),
+      prisma.diningTable.findUniqueOrThrow({ where: { label: 'Mesa 3' } }),
+    ]);
+    const groups = await Promise.all(['Grupo 1', 'Grupo 2', 'Grupo 3'].map(async (name) => (await request(app.getHttpServer()).post('/table-groups').set('Authorization', auth).send({ name }).expect(201)).body));
+    const [g1, g2, g3] = groups;
+    const add = (groupId: string, tableId: string) => request(app.getHttpServer()).post(`/table-groups/${groupId}/tables`).set('Authorization', auth).send({ tableId }).expect(201);
+    await Promise.all([add(g1.id, one.id), add(g2.id, one.id), add(g3.id, one.id), add(g3.id, one.id)]);
+    await request(app.getHttpServer()).patch(`/table-groups/${g3.id}`).set('Authorization', auth).send({ tableIds: [one.id, two.id, three.id], waiterIds: [waiter.id] }).expect(200);
+    const memberships = () => prisma.diningTableGroupMembership.findMany({ where: { tableId: one.id }, orderBy: { groupId: 'asc' } });
+    expect(await memberships()).toHaveLength(3);
+    const visible = await request(app.getHttpServer()).get('/tables/waiter').set('Authorization', `Bearer ${waiterToken}`).expect(200);
+    expect(visible.body.filter((table: { id: string }) => table.id === one.id)).toHaveLength(1);
+    expect(visible.body.find((table: { id: string }) => table.id === one.id).groups).toHaveLength(3);
+    await request(app.getHttpServer()).patch(`/table-groups/${g1.id}`).set('Authorization', auth).send({ name: 'No debe guardarse', tableIds: [two.id], waiterIds: ['invalid-waiter'] }).expect(400);
+    expect(await memberships()).toHaveLength(3);
+    expect((await prisma.tableGroup.findUniqueOrThrow({ where: { id: g1.id } })).name).toBe('Grupo 1');
+    await request(app.getHttpServer()).delete(`/table-groups/${g1.id}/tables/${one.id}`).set('Authorization', auth).expect(200);
+    expect((await memberships()).map((entry) => entry.groupId)).toEqual(expect.arrayContaining([g2.id, g3.id]));
+    await request(app.getHttpServer()).patch(`/table-groups/${g3.id}`).set('Authorization', auth).send({ isActive: false }).expect(200);
+    expect(await prisma.diningTableGroupMembership.count({ where: { groupId: g3.id } })).toBe(3);
+    await request(app.getHttpServer()).patch(`/table-groups/${g3.id}`).set('Authorization', auth).send({ isActive: true }).expect(200);
+    await request(app.getHttpServer()).delete(`/table-groups/${g2.id}`).set('Authorization', auth).expect(200);
+    expect(await memberships()).toEqual([{ tableId: one.id, groupId: g3.id }]);
+    expect(await prisma.diningTable.count({ where: { id: { in: [one.id, two.id, three.id] } } })).toBe(3);
+    const direct = await request(app.getHttpServer()).post('/waiter-assignments').set('Authorization', auth).send({ scope: 'TABLE', tableId: one.id, waiterId: waiter.id }).expect(201);
+    await request(app.getHttpServer()).delete(`/waiter-assignments/${direct.body.id}?scope=TABLE`).set('Authorization', auth).expect(200);
+    const finalView = await request(app.getHttpServer()).get('/tables/waiter').set('Authorization', `Bearer ${waiterToken}`).expect(200);
+    expect(finalView.body.map((table: { id: string }) => table.id)).toEqual(expect.arrayContaining([one.id, two.id, three.id]));
   });
 
   it('tables and table groups support safe administrative deletion without losing operational history', async () => {
