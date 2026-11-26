@@ -22,6 +22,7 @@ import { verifyPhase8ReleaseApproval } from './owner-parity.phase8-release-20261
 import { verifyPhase9OperatorE2eApproval } from './owner-parity.phase9-operator-e2e-20261124.mjs';
 import { verifyPhase10ButtonContrastApproval } from './owner-parity.phase10-button-contrast-20261124.mjs';
 import { verifyPhase11PosWaiterApproval } from './owner-parity.phase11-pos-waiters-20261124.mjs';
+import { verifySharedTableSchema, schemaPath, migrationPath, sourceCommit as phase12SourceCommit } from './owner-parity.phase12-shared-table-groups-20261126.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -168,7 +169,13 @@ function readHistoricalSource(commit, path) {
 // Earlier immutable overlays are verified against their previously approved
 // bytes, after the exact latest CI remediation and all of its source-file pins
 // are independently checked. This is never a blanket exception for new edits.
+function readHistoricalPhase12(commit, path) {
+  if (commit !== phase12SourceCommit || path !== schemaPath) throw new Error('OWNER_PHASE12_HISTORICAL_SCOPE');
+  return execFileSync('git', ['show', `${commit}:${path}`], { cwd: root, maxBuffer: 8 * 1024 * 1024 });
+}
+
 function readRepository(path) {
+  if (path === schemaPath) return verifySharedTableSchema(readCurrentRepository, readHistoricalPhase12, phase11ApprovalBytes);
   if (phase11Paths.has(path)) return readApprovedPhase11(path);
   if (phase6Paths.has(path)) {
     // Review the new exact bytes before presenting the immutable 957e9aab
@@ -205,6 +212,17 @@ function isolatedTree() {
   };
   return { snapshot, bytes, read };
 }
+
+test('phase12 migration is approved only with exact new schema, exact additive SQL and historical parent bytes', () => {
+  assert.equal(sha256(verifySharedTableSchema(readCurrentRepository, readHistoricalPhase12, phase11ApprovalBytes)),
+    '34fe759380ed42168f4ebdb0e3a5a46b2e05ad033ca5b0428d4711760c0c0fe6');
+  for (const path of [schemaPath, migrationPath]) {
+    assert.throws(() => verifySharedTableSchema(name => name === path ? Buffer.from('UNREVIEWED MUTATION') : readCurrentRepository(name), readHistoricalPhase12, phase11ApprovalBytes), /OWNER_PHASE12_SHARED_TABLE_SCHEMA_INVALID/);
+    assert.throws(() => verifySharedTableSchema(name => { if (name === path) throw new Error('missing'); return readCurrentRepository(name); }, readHistoricalPhase12, phase11ApprovalBytes), /OWNER_PHASE12_SHARED_TABLE_SCHEMA_INVALID/);
+  }
+  assert.throws(() => verifySharedTableSchema(readCurrentRepository, () => Buffer.from('forged historical schema'), phase11ApprovalBytes), /OWNER_PHASE12_SHARED_TABLE_SCHEMA_INVALID/);
+  assert.throws(() => verifySharedTableSchema(readCurrentRepository, readHistoricalPhase12, Buffer.from('forged parent')), /OWNER_PHASE12_SHARED_TABLE_SCHEMA_INVALID/);
+});
 
 test('phase11 POS waiter changes are approved only for the exact six source bytes and their historical parent', () => {
   assert.equal(sha256(phase11ApprovalBytes), 'aa8f67121c39f67efeaa1dcc174c6298b6948ca639ab6354574a54cfaab227e3');
