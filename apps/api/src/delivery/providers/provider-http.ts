@@ -48,7 +48,11 @@ export async function fetchJsonWithTimeout<T>(
     });
 
     if (!response.ok) {
-      throw new DeliveryProviderError(`${provider} responded ${response.status}`, unavailableWarning, provider);
+      // Preserve Google's established budget/error contract. Other adapters expose safe
+      // actionable HTTP categories without leaking the request URL or response body.
+      const warning = !googleRequest && [401, 403].includes(response.status) ? 'PROVIDER_ACCESS_DENIED'
+        : !googleRequest && response.status === 429 ? 'PROVIDER_RATE_LIMITED' : unavailableWarning;
+      throw new DeliveryProviderError(`${provider} responded ${response.status}`, warning, provider);
     }
 
     return (await response.json()) as T;
@@ -57,7 +61,8 @@ export async function fetchJsonWithTimeout<T>(
       throw error;
     }
 
-    throw new DeliveryProviderError(`${provider} unavailable`, unavailableWarning, provider);
+    throw new DeliveryProviderError(`${provider} unavailable`,
+      !googleRequest && controller.signal.aborted ? 'PROVIDER_TIMEOUT' : unavailableWarning, provider);
   } finally {
     clearTimeout(timeout);
   }

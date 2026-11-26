@@ -38,7 +38,7 @@ type PosDeliveryPanelProps = {
   selectedDeliveryLocation: DeliveryResolvedLocation | null;
   deliveryLocationSuggestions: DeliveryLocationSuggestion[];
   deliveryLocationSearchIsFetching: boolean;
-  deliveryLocationSearchUnavailable?: boolean;
+  deliveryLocationSearchIssue?: string | null;
   resolveDeliveryLocationPending: boolean;
   customerName: string;
   customerPhone: string;
@@ -73,7 +73,7 @@ export function PosDeliveryPanel({
   selectedDeliveryLocation,
   deliveryLocationSuggestions,
   deliveryLocationSearchIsFetching,
-  deliveryLocationSearchUnavailable = false,
+  deliveryLocationSearchIssue = null,
   resolveDeliveryLocationPending,
   customerName,
   customerPhone,
@@ -256,9 +256,8 @@ export function PosDeliveryPanel({
               </div>
             ) : deliverySearchQuery.length >= 3 && !deliveryLocationSearchIsFetching ? (
               <p className="mt-2 text-[11px] font-semibold text-stone-500" data-testid="pos-delivery-no-suggestions">
-                {deliveryLocationSearchUnavailable
-                  ? 'La búsqueda de direcciones no está disponible. Reintenta antes de cotizar.'
-                  : 'Sin una dirección precisa. Incluye vía, número y ciudad; no se cotiza con el centro de la ciudad.'}
+                {deliveryLocationSearchIssue ??
+                  'Sin una dirección precisa. Incluye vía, número y ciudad; no se cotiza con el centro de la ciudad.'}
               </p>
             ) : (
               <p className="mt-2 text-[11px] font-semibold text-stone-500">

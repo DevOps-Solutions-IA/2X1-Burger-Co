@@ -2,7 +2,7 @@ import type { GeocodingProvider } from './geocoding-provider.interface';
 import { DeliveryProviderError } from './provider-errors';
 import { fetchJsonWithTimeout } from './provider-http';
 import type { GeocodeRequest, GeocodeResult, ReverseGeocodeRequest, ReverseGeocodeResult } from './provider-types';
-import { chooseOrsResult, preciseOrsResult, type OrsGeocodeFeature } from './ors-geocoding-precision';
+import { chooseOrsResult, normalizeOrsAddress, preciseOrsResult, type OrsGeocodeFeature } from './ors-geocoding-precision';
 
 type OrsGeocodeResponse = {
   features?: OrsGeocodeFeature[];
@@ -134,7 +134,7 @@ function isValidCoordinate(latitude: number | null | undefined, longitude: numbe
 }
 
 function buildGeocodeAttempts(request: GeocodeRequest) {
-  const addressText = normalizePart(request.addressText);
+  const addressText = normalizePart(normalizeOrsAddress(request.addressText));
   if (!addressText) return [];
   const neighborhood = normalizePart(request.neighborhood);
   const city = normalizePart(request.city) || 'Jamundí';

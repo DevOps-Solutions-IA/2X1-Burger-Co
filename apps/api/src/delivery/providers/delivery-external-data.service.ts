@@ -119,7 +119,7 @@ export class DeliveryExternalDataService {
       const placeId = request.locationPlaceId?.trim();
       let candidate: DeliveryLocationResolveResult | null;
       try {
-        candidate = placeId ? await this.cache.get<DeliveryLocationResolveResult>({
+        candidate = placeId ? await (this.prismaExternalCache ?? this.cache).get<DeliveryLocationResolveResult>({
           provider: 'google',
           cacheType: 'PLACE_DETAILS',
           cacheKey: `details-v1:${normalizeCachePart(placeId)}`,

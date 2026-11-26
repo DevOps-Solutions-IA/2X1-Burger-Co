@@ -23,7 +23,7 @@ import { PosActiveOrdersPanel } from '@/features/pos/PosActiveOrdersPanel';
 import { PosPaidOrderDetails } from '@/features/pos/PosPaidOrderDetails';
 import { PosCartPanel } from '@/features/pos/PosCartPanel';
 import { PosDeliveryPanel } from '@/features/pos/PosDeliveryPanel';
-import { getDeliveryAvailability } from '@/features/pos/delivery-availability';
+import { getDeliveryAvailability, getDeliverySearchIssue } from '@/features/pos/delivery-availability';
 import { PosLastReceiptPanel } from '@/features/pos/PosLastReceiptPanel';
 import { PosWhatsappReceiptModal } from '@/features/pos/PosWhatsappReceiptModal';
 import { PosOrderCommitActions } from '@/features/pos/PosOrderCommitActions';
@@ -496,7 +496,7 @@ export default function PosPage() {
     return cleanMessage || fallback;
   };
   const deliveryPrimaryWarning = (() => {
-    if (deliveryAvailability.kind === 'SETUP_REQUIRED') return deliveryAvailability.actionLabel;
+    if (deliveryAvailability.kind === 'SETUP_REQUIRED' || deliveryAvailability.kind === 'PROVIDER_UNAVAILABLE') return deliveryAvailability.actionLabel;
     if (
       deliveryStatus === 'AUTO_PRICED' &&
       deliveryCanCheckout &&
@@ -566,7 +566,7 @@ export default function PosPage() {
       };
     }
 
-    if (deliveryStatus === 'NEEDS_ADDRESS_CORRECTION' || deliveryWarnings.includes('LOCAL_ZONE_AMBIGUOUS')) {
+    if (deliveryAvailability.kind === 'ADDRESS_REQUIRED') {
       return {
         label: 'Corregir',
         message: 'Corrige la direccion con mas detalle.',
@@ -576,7 +576,7 @@ export default function PosPage() {
       };
     }
 
-    if (deliveryAvailability.kind === 'SETUP_REQUIRED' || deliveryStatus === 'PROVIDER_UNAVAILABLE' || deliveryWarnings.some((warning) => warning.includes('PROVIDER') || warning.includes('UNAVAILABLE'))) {
+    if (deliveryAvailability.kind === 'SETUP_REQUIRED' || deliveryAvailability.kind === 'PROVIDER_UNAVAILABLE') {
       return {
         label: deliveryAvailability.label,
         message: deliveryAvailability.humanMessage,
@@ -1535,9 +1535,7 @@ export default function PosPage() {
                 selectedDeliveryLocation={selectedDeliveryLocation}
                 deliveryLocationSuggestions={deliveryLocationSearch.data?.suggestions ?? []}
                 deliveryLocationSearchIsFetching={deliveryLocationSearch.isFetching}
-                deliveryLocationSearchUnavailable={deliveryLocationSearch.isError || Boolean(deliveryLocationSearch.data?.warnings?.some((warning) =>
-                  ['EXTERNAL_PROVIDERS_DISABLED', 'GEOCODING_UNAVAILABLE', 'CACHE_UNAVAILABLE', 'PROVIDER_API_KEY_MISSING', 'PROVIDER_RATE_LIMITED'].includes(warning)
-                ))}
+                deliveryLocationSearchIssue={getDeliverySearchIssue(deliveryLocationSearch.data?.warnings, deliveryLocationSearch.isError)}
                 resolveDeliveryLocationPending={resolveDeliveryLocation.isPending}
                 customerName={customerName}
                 customerPhone={customerPhone}

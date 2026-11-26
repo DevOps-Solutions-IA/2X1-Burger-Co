@@ -5,6 +5,7 @@ import ts from 'typescript';
 
 const file = new URL('../src/features/pos/delivery-availability.ts', import.meta.url);
 let helper;
+let searchIssue;
 function availability(input) {
   assert.ok(existsSync(file), 'delivery availability presentation helper must exist');
   if (!helper) {
@@ -13,6 +14,7 @@ function availability(input) {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
     }).outputText)(exports);
     helper = exports.getDeliveryAvailability;
+    searchIssue = exports.getDeliverySearchIssue;
   }
   return helper(input);
 }
@@ -190,4 +192,27 @@ test('presentation is deterministic and does not mutate the quote or its snapsho
   assert.deepEqual(availability(input), availability(input));
   assert.equal(input.finalFee, 5000);
   assert.equal(input.calculationVersion, 'snapshot-version');
+});
+
+test('provider outage takes precedence over missing coordinates caused by the outage', () => {
+  for (const code of ['GEOCODING_UNAVAILABLE', 'PROVIDER_TIMEOUT', 'PROVIDER_RATE_LIMITED', 'PROVIDER_CIRCUIT_OPEN', 'PROVIDER_QUOTA_HARD_LIMIT', 'PROVIDER_USAGE_UNAVAILABLE']) {
+    const result = availability(blocked(code, ['DESTINATION_MISSING', 'DESTINATION_COORDINATES_MISSING']));
+    assert.equal(result.kind, 'PROVIDER_UNAVAILABLE');
+    assert.equal(result.reasonCode, code);
+    assert.equal(result.quoteAvailable, false);
+  }
+  const denied = availability(blocked('GEOCODING_UNAVAILABLE', ['PROVIDER_ACCESS_DENIED', 'DESTINATION_MISSING']));
+  assert.equal(denied.kind, 'SETUP_REQUIRED');
+  assert.equal(denied.reasonCode, 'PROVIDER_ACCESS_DENIED');
+});
+
+test('suggestions expose safe, distinct provider reasons instead of generic advice', () => {
+  availability(null);
+  assert.match(searchIssue(['PROVIDER_ACCESS_DENIED']), /rechazó el acceso/);
+  assert.match(searchIssue(['PROVIDER_RATE_LIMITED']), /limitó temporalmente/);
+  assert.match(searchIssue(['PROVIDER_TIMEOUT']), /tardó demasiado/);
+  assert.match(searchIssue(['PROVIDER_USAGE_UNAVAILABLE']), /verificar la disponibilidad/);
+  assert.equal(searchIssue(['GEOCODING_NOT_FOUND']), null);
+  assert.equal(searchIssue(['unknown raw secret text']), null);
+  assert.match(searchIssue([], true), /no está disponible/);
 });

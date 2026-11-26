@@ -9,7 +9,7 @@ describe('selected ORS location authority', () => {
   const keys = [
     'DELIVERY_EXTERNAL_PROVIDERS_ENABLED', 'DELIVERY_GEOCODING_PROVIDER', 'OPENROUTESERVICE_API_KEY',
     'DELIVERY_PLACES_PROVIDER', 'DELIVERY_GOOGLE_PLACES_ENABLED', 'DELIVERY_GOOGLE_GEOCODING_ENABLED',
-    'GOOGLE_MAPS_API_KEY',
+    'GOOGLE_MAPS_API_KEY', 'DELIVERY_CACHE_ENABLED',
   ] as const;
   const original = Object.fromEntries(keys.map(key => [key, process.env[key]]));
   beforeEach(() => {
@@ -81,7 +81,8 @@ describe('selected ORS location authority', () => {
     expect(context.geocoding.result).toMatchObject({ matchQuality: 'STRONG', confidence: 'MEDIUM' });
   });
 
-  it('uses server-cached Google Place details and rejects forged client coordinates', async () => {
+  it.each(['true', 'false'])('verifies Google selection in durable candidate storage when general caching is %s', async cacheEnabled => {
+    process.env.DELIVERY_CACHE_ENABLED = cacheEnabled;
     process.env.DELIVERY_PLACES_PROVIDER = 'google';
     process.env.DELIVERY_GOOGLE_PLACES_ENABLED = 'true';
     process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED = 'true';

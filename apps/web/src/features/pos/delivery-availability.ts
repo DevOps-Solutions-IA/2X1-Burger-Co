@@ -24,6 +24,10 @@ const SETUP: Readonly<Record<string, readonly [string, string]>> = {
     'Los proveedores de domicilio están deshabilitados en este entorno.',
     'Solicita revisar la configuración de domicilios.',
   ],
+  PROVIDER_ACCESS_DENIED: [
+    'El proveedor rechazó el acceso. Revisa la credencial, restricciones y permisos.',
+    'Solicita revisar el acceso al proveedor.',
+  ],
   PROVIDER_API_KEY_MISSING: [
     'Falta configurar la credencial del proveedor de domicilio.',
     'Solicita configurar la credencial por el canal seguro.',
@@ -32,6 +36,9 @@ const SETUP: Readonly<Record<string, readonly [string, string]>> = {
 
 const OUTAGES: Readonly<Record<string, string>> = {
   GEOCODING_UNAVAILABLE: 'El proveedor no pudo ubicar la dirección en este momento.',
+  PROVIDER_TIMEOUT: 'El proveedor tardó demasiado en responder.',
+  PROVIDER_RATE_LIMITED: 'El proveedor limitó temporalmente las consultas.',
+  CACHE_UNAVAILABLE: 'No se pudo verificar la dirección seleccionada.',
   ROUTING_UNAVAILABLE: 'El proveedor no pudo calcular la ruta en este momento.',
   PROVIDER_UNAVAILABLE: 'El proveedor de domicilio no está disponible en este momento.',
   PROVIDER_CIRCUIT_OPEN: 'Las consultas al proveedor están suspendidas temporalmente por fallos.',
@@ -100,6 +107,15 @@ export function getDeliveryAvailability(input?: DeliveryAvailabilityInput | null
       return blocked('SETUP_REQUIRED', reason, 'Configuración pendiente', message, 'CONFIGURE', action);
     }
   }
+  for (const reason of [...codes, status]) {
+    const message = reason && Object.hasOwn(OUTAGES, reason) ? OUTAGES[reason] : undefined;
+    if (reason && message) {
+      const quota = reason === 'PROVIDER_QUOTA_HARD_LIMIT';
+      return blocked('PROVIDER_UNAVAILABLE', reason, 'Proveedor no disponible', message,
+        quota ? 'REVIEW' : 'RETRY', quota ? 'Solicita revisar la cuota antes de volver a cotizar.'
+          : 'Reintenta la cotización más tarde; no asumas una tarifa.', !quota);
+    }
+  }
   for (const reason of codes) {
     const message = reason && Object.hasOwn(ADDRESSES, reason) ? ADDRESSES[reason] : undefined;
     if (reason && message) {
@@ -111,15 +127,6 @@ export function getDeliveryAvailability(input?: DeliveryAvailabilityInput | null
     return blocked('ADDRESS_REQUIRED', status, 'Revisar dirección', ADDRESSES[status] ?? 'La dirección necesita más detalle para calcular el domicilio.',
       'CORRECT_ADDRESS', 'Agrega ciudad, barrio y una referencia precisa.');
   }
-  for (const reason of [...codes, status]) {
-    const message = reason && Object.hasOwn(OUTAGES, reason) ? OUTAGES[reason] : undefined;
-    if (reason && message) {
-      const quota = reason === 'PROVIDER_QUOTA_HARD_LIMIT';
-      return blocked('PROVIDER_UNAVAILABLE', reason, 'Proveedor no disponible', message,
-        quota ? 'REVIEW' : 'RETRY', quota ? 'Solicita revisar la cuota antes de volver a cotizar.'
-          : 'Reintenta la cotización más tarde; no asumas una tarifa.', !quota);
-    }
-  }
   if ((!input?.pricingStatus && !input?.reasonCode) || status === 'PENDING') {
     return blocked('PENDING', 'QUOTE_PENDING', 'Pendiente', 'Completa la dirección y solicita una cotización.',
       'CORRECT_ADDRESS', 'Completa los datos de entrega.');
@@ -127,4 +134,16 @@ export function getDeliveryAvailability(input?: DeliveryAvailabilityInput | null
   return blocked('REVIEW_REQUIRED', 'QUOTE_NOT_APPROVED', 'Cotización pendiente de revisión',
     'No hay una cotización automática aprobada para este domicilio.', 'REVIEW',
     'Revisa el estado con un responsable antes de cobrar.');
+}
+
+/** Only fixed, operator-safe copy; never display raw upstream response data. */
+export function getDeliverySearchIssue(rawWarnings: unknown, failed = false): string | null {
+  const codes = warnings(rawWarnings);
+  for (const reason of codes) {
+    if (Object.hasOwn(SETUP, reason)) return SETUP[reason]![0];
+  }
+  for (const reason of codes) {
+    if (Object.hasOwn(OUTAGES, reason)) return OUTAGES[reason]!;
+  }
+  return failed ? 'La búsqueda de direcciones no está disponible. Reintenta antes de cotizar.' : null;
 }

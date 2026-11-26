@@ -56,4 +56,16 @@ describe('ORS suggestion to verified selection', () => {
     expect((await service().search({ query: address })).warnings).toContain('EXTERNAL_PROVIDERS_DISABLED');
     expect(global.fetch).not.toHaveBeenCalled();
   });
+  it('reports a missing ORS credential without issuing HTTP', async () => {
+    delete process.env.OPENROUTESERVICE_API_KEY;
+    global.fetch = jest.fn();
+    expect((await service().search({ query: address })).warnings).toContain('PROVIDER_API_KEY_MISSING');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+  it.each([[403, 'PROVIDER_ACCESS_DENIED'], [429, 'PROVIDER_RATE_LIMITED'], [503, 'GEOCODING_UNAVAILABLE']])(
+    'reports the specific provider outage category for HTTP %s', async (status, warning) => {
+      global.fetch = jest.fn().mockResolvedValue(new Response('{}', { status: Number(status) }));
+      expect(await service().search({ query: address })).toEqual({ suggestions: [], warnings: [warning] });
+    });
+
 });

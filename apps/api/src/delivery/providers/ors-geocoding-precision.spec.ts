@@ -52,4 +52,21 @@ describe('ORS address precision regression', () => {
     global.fetch = jest.fn().mockResolvedValue(response({layer:'address',street:'Carrera 22',housenumber,label:`Carrera 22 ${housenumber}, Jamundí`,confidence:0.99}));
     expect((await new OpenRouteServiceGeocodingProvider(3000,'synthetic-key').geocodeAddress({addressText:'Carrera 22 # 8-04'})).latitude).toBeNull();
   });
+  it.each(['Calle 11 # 2A-167', 'Calle 11 2A-167', 'Cl 11 2A 167', 'Calle 11 # 2A 167', 'Calle 11 2A-167 Jamundí'])('recognizes equivalent explicit Colombian number components: %s', async addressText => {
+    const fetch = jest.fn().mockResolvedValue(response({layer:'address',street:'Calle 11',housenumber:'2A-167',label:'Calle 11 2A-167, Jamundí',confidence:0.99}));
+    global.fetch = fetch;
+    const result = await new OpenRouteServiceGeocodingProvider(3000,'synthetic-key').geocodeAddress({addressText});
+    expect(result).toMatchObject({matchQuality:'EXACT',latitude:3.25,longitude:-76.55});
+    expect(new URL(fetch.mock.calls[0]![0]).searchParams.get('text')).toMatch(/# 2A-167/i);
+  });
+  it.each(['Calle 11', 'Calle 11 2A167', 'Calle 11 2A-176', 'Calle 12 2A-167', 'Jamundí', 'Calle 11 # 2A-167 99'])('does not guess a building or accept a different address: %s', async addressText => {
+    global.fetch = jest.fn().mockResolvedValue(response({layer:'address',street:'Calle 11',housenumber:'2A-167',label:'Calle 11 2A-167, Jamundí',confidence:0.99}));
+    expect((await new OpenRouteServiceGeocodingProvider(3000,'synthetic-key').geocodeAddress({addressText})).latitude).toBeNull();
+  });
+  it('preserves the literal suffix in an address such as 2AS 167', async () => {
+    global.fetch = jest.fn().mockResolvedValue(response({layer:'address',street:'Calle 11',housenumber:'2AS-167',label:'Calle 11 2AS-167, Jamundí',confidence:0.99}));
+    expect((await new OpenRouteServiceGeocodingProvider(3000,'synthetic-key').geocodeAddress({addressText:'calle 11 2as 167'})).matchQuality).toBe('EXACT');
+    expect((await new OpenRouteServiceGeocodingProvider(3000,'synthetic-key').geocodeAddress({addressText:'calle 11 2a 167'})).latitude).toBeNull();
+  });
+
 });

@@ -24,14 +24,18 @@ export function preciseOrsResult(feature: OrsGeocodeFeature, request: GeocodeReq
       p.match_type === 'fallback' || !p.label?.trim() || p.label.length > 500 ||
       !Number.isFinite(p.confidence) || p.confidence! < 0.65) return null;
 
-  // An exact match to a city/street is not evidence of the requested building.
-  const houseText = request.addressText.split('#')[1]?.trim();
-  const house = houseText?.match(/^\d+[a-z]?(?:\s+(?:sur|norte|este|oeste))?\s*-\s*\d+[a-z]?/i)?.[0];
-  if (houseText && !house) return null;
-  if (house && (!p.housenumber || normalizeHouse(house) !== normalizeHouse(p.housenumber))) return null;
-  const street = request.addressText.split('#')[0]!.split(',')[0]!;
-  const streetWords = streetTokens(street);
-  if (/\d/.test(street) && (!p.street || streetWords.join(' ') !== streetTokens(p.street).join(' '))) return null;
+  // A precise street/house match is required; formatting is not a confidence signal.
+  const parsed = parseNumberedAddress(request.addressText);
+  if (parsed) {
+    if (!p.housenumber || normalizeHouse(parsed.house) !== normalizeHouse(p.housenumber) ||
+        !p.street || streetTokens(parsed.street).join(' ') !== streetTokens(p.street).join(' ')) return null;
+  } else {
+    const firstPart = request.addressText.split(',')[0]!.trim();
+    const isGeneric = [request.city || 'Jamundí', request.state || 'Valle del Cauca', request.country || 'Colombia']
+      .some(part => normalize(part) === normalize(firstPart));
+    // A city, malformed numbered address or street without a house cannot select an arbitrary building.
+    if (isGeneric || firstPart.includes('#') || /\d/.test(firstPart) || p.layer !== 'venue') return null;
+  }
   const words = request.addressText.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
     .match(/[a-z0-9]+/g)?.filter(word => word.length >= 3 || /^\d+$/.test(word)) ?? [];
   const label = normalize(p.label);
@@ -52,8 +56,45 @@ function streetTokens(text: string) {
     .replace(/\b(?:diagonal|dg)\b/g, 'dg').match(/[a-z0-9]+/g) ?? [];
 }
 
+// Accept two explicit number components, with or without the Colombian # separator.
+const numberedStreet = /^(?:calle|cl|carrera|cra|kr|avenida|av|transversal|tv|diagonal|dg)\s+\d+[a-z]{0,2}(?:\s+(?:bis|sur|norte|este|oeste))*$/i;
+const housePattern = /^(\d+[a-z]{0,2}(?:\s+(?:sur|norte|este|oeste))?)(?:\s*-\s*|\s+)(\d+[a-z]{0,2})(?=\s|$)/i;
+function parseNumberedAddress(text: string): { street: string; house: string; trailing: string } | null {
+  const firstPart = text.split(',')[0]!.trim();
+  const parse = (street: string, rawHouse: string) => {
+    const house = rawHouse.match(housePattern);
+    if (!street || !house) return null;
+    const trailing = rawHouse.slice(house[0].length);
+    if (/\d|#/.test(trailing)) return null;
+    return { street, house: house[1]! + '-' + house[2]!, trailing };
+  };
+  if (firstPart.includes('#')) {
+    const [street, rawHouse, extra] = firstPart.split('#');
+    if (extra !== undefined) return null;
+    return parse(street?.trim() ?? '', rawHouse?.trim() ?? '');
+  }
+  // Do not guess how to split an unseparated number such as 804.
+  const words = firstPart.split(/\s+/);
+  for (let i = 2; i < words.length; i++) {
+    const street = words.slice(0, i).join(' ');
+    if (!numberedStreet.test(street)) continue;
+    const parsed = parse(street, words.slice(i).join(' '));
+    if (parsed) return parsed;
+  }
+  return null;
+}
+
+export function normalizeOrsAddress(text: string): string {
+  const parsed = parseNumberedAddress(text);
+  if (!parsed) return text;
+  const firstPart = text.split(',')[0]!;
+  return parsed.street + ' # ' + parsed.house + parsed.trailing + text.slice(firstPart.length);
+}
+
 function normalizeHouse(text: string) {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '');
+  const match = text.trim().match(housePattern);
+  if (!match || match[0].length !== text.trim().length) return '';
+  return match[1]!.toLowerCase().replace(/\s+/g, '') + '-' + match[2]!.toLowerCase();
 }
 
 export function chooseOrsResult(features: OrsGeocodeFeature[], request: GeocodeRequest): GeocodeResult {

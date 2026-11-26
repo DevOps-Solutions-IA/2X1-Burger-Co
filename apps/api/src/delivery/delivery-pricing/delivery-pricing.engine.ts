@@ -166,18 +166,36 @@ export class DeliveryPricingEngine {
     }
 
     if (context.destination.latitude == null || context.destination.longitude == null) {
-      warnings.add('DESTINATION_MISSING');
-      const providerUnavailable = warnings.has('EXTERNAL_PROVIDERS_DISABLED') || warnings.has('GEOCODING_UNAVAILABLE');
+      // Missing coordinates are a consequence, not evidence that the customer omitted an address.
+      const providerReason = ['EXTERNAL_PROVIDERS_DISABLED', 'PROVIDER_API_KEY_MISSING', 'PROVIDER_ACCESS_DENIED',
+        'PROVIDER_QUOTA_HARD_LIMIT', 'PROVIDER_RATE_LIMITED', 'PROVIDER_CIRCUIT_OPEN',
+        'PROVIDER_USAGE_UNAVAILABLE', 'PROVIDER_TIMEOUT', 'GEOCODING_UNAVAILABLE', 'CACHE_UNAVAILABLE']
+        .find(reason => warnings.has(reason));
+      const providerUnavailable = Boolean(providerReason);
+      if (!providerUnavailable) warnings.add('DESTINATION_MISSING');
       return this.blockedResult({
         request,
         warnings,
         context,
         localZoneMatch,
         status: providerUnavailable ? 'PROVIDER_UNAVAILABLE' : 'NEEDS_ADDRESS_CORRECTION',
-        reasonCode: providerUnavailable ? 'GEOCODING_UNAVAILABLE' : 'DESTINATION_COORDINATES_MISSING',
+        reasonCode: providerReason ?? 'DESTINATION_COORDINATES_MISSING',
         humanMessage: providerUnavailable
           ? 'El proveedor de geocodificación no está disponible. Intenta de nuevo o revisa configuración.'
           : 'La dirección no tiene coordenadas confiables. Corrige la dirección para calcular el domicilio.',
+      });
+    }
+
+    if (context.route.attempted && (context.route.distanceKm == null || context.route.durationMinutes == null)) {
+      const routeReason = ['PROVIDER_ACCESS_DENIED', 'PROVIDER_API_KEY_MISSING', 'PROVIDER_QUOTA_HARD_LIMIT',
+        'PROVIDER_RATE_LIMITED', 'PROVIDER_CIRCUIT_OPEN', 'PROVIDER_USAGE_UNAVAILABLE', 'PROVIDER_TIMEOUT',
+        'EXTERNAL_PROVIDERS_DISABLED'].find(reason => warnings.has(reason)) ?? 'ROUTING_UNAVAILABLE';
+      warnings.add('ROUTING_UNAVAILABLE');
+      return this.blockedResult({
+        request, warnings, context, localZoneMatch,
+        status: 'PROVIDER_UNAVAILABLE',
+        reasonCode: routeReason,
+        humanMessage: 'No fue posible calcular la ruta automática del domicilio.',
       });
     }
 

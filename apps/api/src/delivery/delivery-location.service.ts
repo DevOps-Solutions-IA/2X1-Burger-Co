@@ -64,6 +64,12 @@ export class DeliveryLocationService {
     // An enabled ORS geocoder must not override an explicitly selected Google search.
     if (process.env.DELIVERY_PLACES_PROVIDER !== 'google' && this.orsEnabled()) return this.searchOrs(input);
 
+    if (process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
+      process.env.DELIVERY_PLACES_PROVIDER !== 'google' &&
+      process.env.DELIVERY_GEOCODING_PROVIDER === 'openrouteservice' && !process.env.OPENROUTESERVICE_API_KEY) {
+      return { suggestions: [], warnings: ['PROVIDER_API_KEY_MISSING'] };
+    }
+
     if (!this.googlePlacesEnabled()) {
       if (process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
         process.env.DELIVERY_PLACES_PROVIDER === 'google' &&

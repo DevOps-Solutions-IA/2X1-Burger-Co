@@ -578,6 +578,26 @@ describe('DeliveryPricingEngine enterprise pricing', () => {
     expect(result.finalFee).toBeNull();
   });
 
+  it.each(['GEOCODING_UNAVAILABLE', 'PROVIDER_ACCESS_DENIED', 'PROVIDER_RATE_LIMITED', 'PROVIDER_TIMEOUT',
+    'PROVIDER_CIRCUIT_OPEN', 'PROVIDER_QUOTA_HARD_LIMIT', 'PROVIDER_USAGE_UNAVAILABLE'])(
+    'reports %s instead of an incomplete destination when input is present', warning => {
+      const result = engine.quote({ addressText: 'Calle de prueba', context: context({
+        destination: { ...context().destination, latitude: null, longitude: null, confidence: 'LOW' },
+        geocoding: { attempted: true, result: null },
+        route: { attempted: false, distanceKm: null, durationMinutes: null, result: null, haversineReferenceKm: null },
+        requiresManualQuote: true, confidence: 'LOW', warnings: [warning],
+      }) });
+      expect(result).toMatchObject({ pricingStatus: 'PROVIDER_UNAVAILABLE', reasonCode: warning, finalFee: null, canCheckout: false });
+      expect(result.warnings).not.toContain('DESTINATION_MISSING');
+    });
+  it('reports a real route outage even when the context requires manual review', () => {
+    const result = engine.quote({ context: context({
+      route: { ...context().route, distanceKm: null, durationMinutes: null, result: null },
+      requiresManualQuote: true, confidence: 'LOW', warnings: ['PROVIDER_RATE_LIMITED', 'ROUTING_UNAVAILABLE'],
+    }) });
+    expect(result).toMatchObject({ pricingStatus: 'PROVIDER_UNAVAILABLE', reasonCode: 'PROVIDER_RATE_LIMITED', finalFee: null, canCheckout: false });
+  });
+
   it('blocks automated checkout without origin or destination', () => {
     expect(engine.quote({ context: context({ origin: { ...context().origin, configured: false } }) }).pricingStatus).toBe('PROVIDER_UNAVAILABLE');
     expect(engine.quote({ addressText: '' }).pricingStatus).toBe('NEEDS_ADDRESS_CORRECTION');
