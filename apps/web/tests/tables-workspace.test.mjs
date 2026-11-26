@@ -117,6 +117,19 @@ test('tables layout fits mobile, tablet and desktop content widths with real com
         const bounds = await browserPage.locator(target).boundingBox();
         assert.ok(bounds.width > 0 && bounds.x >= 0 && bounds.x + bounds.width <= width, `${target} exceeds ${width}px`);
       }
+      const toolbar = browserPage.getByTestId('group-admin-toolbar');
+      const editor = browserPage.getByTestId('admin-edit-table-group');
+      const direct = browserPage.getByTestId('admin-direct-table-assignment');
+      assert.equal(await toolbar.getByRole('button', { name: 'Nuevo grupo' }).getAttribute('aria-expanded'), 'false');
+      assert.equal(await browserPage.getByPlaceholder('Salón, Exterior, Auxiliar').isVisible(), false);
+      assert.equal(await toolbar.getByRole('button', { name: 'Guardar cambios del grupo' }).evaluate(button => button.form?.id), 'table-group-edit-form');
+      const tb = await toolbar.boundingBox(), ed = await editor.boundingBox(), dr = await direct.boundingBox();
+      assert.ok(ed.y >= tb.y + tb.height && ed.y - tb.y - tb.height < 32, 'editor must immediately follow toolbar');
+      if (width >= 1024) {
+        assert.ok(Math.abs(ed.y - dr.y) < 2 && dr.x >= ed.x + ed.width, 'desktop columns must align at top');
+      } else {
+        assert.ok(dr.y >= ed.y + ed.height, 'mobile columns must stack');
+      }
       const action = await browserPage.getByRole('link', { name: 'Retomar comanda de Mesa con nombre largo de prueba' }).boundingBox();
       assert.ok(action.height >= 44, `service action too small at ${width}px`);
     }

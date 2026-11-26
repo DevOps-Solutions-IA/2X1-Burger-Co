@@ -16,20 +16,28 @@ test('admin saves shared table groups independently and removes a direct overrid
   await expect(page.getByTestId('admin-table-groups')).toBeVisible();
   const prefix = 'QA Grupos Compartidos';
   const editor = page.getByTestId('admin-edit-table-group');
+  const toolbar = page.getByTestId('group-admin-toolbar');
+  const newGroup = toolbar.getByRole('button', { name: 'Nuevo grupo' });
+  await expect(newGroup).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByPlaceholder('Salón, Exterior, Auxiliar')).toBeHidden();
   const group = (n: number) => page.getByTestId(`table-group-qa-grupos-compartidos-${n}`);
   const options = page.getByTestId('group-table-options');
   const save = async () => {
     const response = page.waitForResponse(res => /\/table-groups\/[^/]+$/.test(new URL(res.url()).pathname) && res.request().method() === 'PATCH');
-    await editor.getByRole('button', { name: 'Guardar cambios del grupo' }).click();
+    await toolbar.getByRole('button', { name: 'Guardar cambios del grupo' }).click();
     expect((await response).status()).toBe(200);
-    await expect(editor.getByRole('button', { name: 'Guardar cambios del grupo' })).toBeEnabled();
+    await expect(toolbar.getByRole('button', { name: 'Guardar cambios del grupo' })).toBeEnabled();
   };
   for (const n of [1, 3]) {
+    await newGroup.click();
+    await expect(newGroup).toHaveAttribute('aria-expanded', 'true');
     await page.getByPlaceholder('Salón, Exterior, Auxiliar').fill(`${prefix} ${n}`);
     const response = page.waitForResponse(res => new URL(res.url()).pathname.endsWith('/table-groups') && res.request().method() === 'POST');
     await page.getByRole('button', { name: 'Crear grupo de mesas' }).click();
     expect((await response).status()).toBe(201);
     await expect(group(n)).toBeVisible();
+    await expect(newGroup).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByPlaceholder('Salón, Exterior, Auxiliar')).toBeHidden();
     await group(n).click();
     await expect(editor.getByRole('textbox', { name: /Nombre del grupo/ })).toHaveValue(`${prefix} ${n}`);
     await options.getByRole('checkbox', { name: 'Mesa 1', exact: true }).check();
@@ -37,7 +45,7 @@ test('admin saves shared table groups independently and removes a direct overrid
     await save();
     await expect(group(n)).toContainText('Mesa 1');
   }
-  await group(1).click();
+  await toolbar.getByRole('combobox', { name: 'Grupo seleccionado' }).selectOption({ label: `${prefix} 1` });
   await expect(options.getByRole('checkbox', { name: 'Mesa 1', exact: true })).toBeChecked();
   await options.getByRole('checkbox', { name: 'Mesa 1', exact: true }).uncheck();
   await save();
@@ -63,7 +71,7 @@ test('admin saves shared table groups independently and removes a direct overrid
   for (const n of [1, 3]) {
     await group(n).click();
     page.once('dialog', dialog => dialog.accept());
-    await editor.getByTestId('table-group-delete-button').click();
+    await toolbar.getByTestId('table-group-delete-button').click();
     await expect(group(n)).toHaveCount(0);
   }
 });

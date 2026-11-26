@@ -137,6 +137,7 @@ export default function TablesPage() {
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [form, setForm] = useState<TableForm>(defaultForm);
   const [groupForm, setGroupForm] = useState(defaultGroupForm);
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [newGroupWaiterIds, setNewGroupWaiterIds] = useState<string[]>([]);
   const [editGroupWaiterIds, setEditGroupWaiterIds] = useState<string[]>([]);
   const [groupEditForm, setGroupEditForm] = useState(defaultGroupEditForm);
@@ -367,6 +368,7 @@ export default function TablesPage() {
       toast.success('Grupo de mesas creado correctamente');
       setGroupForm((current) => ({ ...current, name: '', area: '', description: '' }));
       setNewGroupWaiterIds([]);
+      setShowCreateGroup(false);
       setSelectedGroupId(group.id);
       await invalidateTableAssignmentData();
     },
@@ -829,280 +831,308 @@ export default function TablesPage() {
             </div>
           </div>
 
-          <div className="grid items-start gap-4 p-3 sm:p-4 lg:grid-cols-2" data-testid="admin-assign-waiter-to-group">
-            <div className="lg:col-span-2">
+          <div className="space-y-3 p-3 sm:p-4" data-testid="admin-assign-waiter-to-group">
+            <div>
               <h3 className="text-base font-semibold text-ink">Administrar grupos y responsables</h3>
-              <p className="mt-1 text-sm leading-5 text-stone-600">
+              <p className="mt-1 text-xs leading-5 text-stone-600">
                 Admin configura. Mesero opera solo sus mesas cuando hay asignaciones activas.
               </p>
             </div>
-
-            <form
-              className="min-w-0 space-y-3 rounded-2xl border border-stone-200 p-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                createGroup.mutate();
-              }}
-            >
-              <h4 className="text-sm font-bold text-ink">Crear grupo</h4>
-              <Field label="Nombre del grupo" required>
-                <Input
-                  value={groupForm.name}
-                  onChange={(event) => setGroupForm((current) => ({ ...current, name: event.target.value }))}
-                  placeholder="Salón, Exterior, Auxiliar"
-                />
-              </Field>
-              <Field label="Área">
-                <Input
-                  value={groupForm.area}
-                  onChange={(event) => setGroupForm((current) => ({ ...current, area: event.target.value }))}
-                  placeholder="Salón principal"
-                />
-              </Field>
-              <Field label="Descripción">
-                <Textarea
-                  value={groupForm.description}
-                  onChange={(event) => setGroupForm((current) => ({ ...current, description: event.target.value }))}
-                  className="min-h-20"
-                />
-              </Field>
-              <div className="space-y-2 rounded-xl border border-stone-200 p-3" data-testid="new-group-participants">
-                <p className="text-sm font-semibold text-ink">Meseros participantes</p>
-                <label className="flex gap-2 text-sm">
-                  <input type="checkbox" checked={waiters.length > 0 && waiters.every((waiter) => newGroupWaiterIds.includes(waiter.id))}
-                    onChange={(event) => setNewGroupWaiterIds(event.target.checked ? waiters.map((waiter) => waiter.id) : [])} />
-                  Todos los meseros activos
-                </label>
-                {waiters.map((waiter) => <label key={waiter.id} className="flex gap-2 text-sm">
-                  <input type="checkbox" checked={newGroupWaiterIds.includes(waiter.id)}
-                    onChange={(event) => setNewGroupWaiterIds((current) => event.target.checked ? [...new Set([...current, waiter.id])] : current.filter((id) => id !== waiter.id))} />
-                  {waiter.fullName}
-                </label>)}
-              </div>
-              <Button type="submit" className="w-full" disabled={!groupForm.name.trim() || createGroup.isPending}>
-                {createGroup.isPending ? 'Creando grupo...' : 'Crear grupo de mesas'}
-              </Button>
-            </form>
-
-            <div className="min-w-0 space-y-3 rounded-2xl border border-stone-200 p-4">
-              <h4 className="text-sm font-bold text-ink">Agregar mesero participante al grupo</h4>
-              <Field label="Grupo">
-                <Select value={selectedGroup?.id ?? ''} onChange={(event) => setSelectedGroupId(event.target.value)}>
-                  {activeGroups.map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Asignar mesero">
-                <Select
-                  value={groupForm.waiterId}
-                  onChange={(event) => setGroupForm((current) => ({ ...current, waiterId: event.target.value }))}
-                >
-                  <option value="">Selecciona responsable</option>
-                  {waiters.map((waiter) => (
-                    <option key={waiter.id} value={waiter.id}>
-                      {waiter.fullName}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Button
-                type="button"
-                variant="secondary"
-                className="w-full"
-                disabled={!selectedGroup?.isActive || !groupForm.waiterId || assignWaiterToGroup.isPending}
-                onClick={() => assignWaiterToGroup.mutate()}
-              >
-                {assignWaiterToGroup.isPending ? 'Asignando...' : 'Asignar mesero'}
-              </Button>
-            </div>
-
-            {selectedGroup ? (
-              <form
-                className="min-w-0 space-y-3 rounded-2xl border border-brand-200 bg-brand-50/20 p-4"
-                data-testid="admin-edit-table-group"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  updateSelectedGroup.mutate();
-                }}
-              >
-                <div>
-                  <h3 className="text-base font-semibold text-ink">Editar grupo seleccionado</h3>
-                  <p className="mt-1 text-sm leading-5 text-stone-600">
-                    Cambia nombre, mesas y responsable sin crear duplicados.
-                  </p>
-                </div>
-
-                <Field label="Nombre del grupo" required>
-                  <Input
-                    value={groupEditForm.name}
-                    onChange={(event) => setGroupEditForm((current) => ({ ...current, name: event.target.value }))}
-                  />
-                </Field>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <Field label="Área">
-                    <Input
-                      value={groupEditForm.area}
-                      onChange={(event) => setGroupEditForm((current) => ({ ...current, area: event.target.value }))}
-                    />
-                  </Field>
-                  <Field label="Color">
-                    <Input
-                      value={groupEditForm.color}
-                      onChange={(event) => setGroupEditForm((current) => ({ ...current, color: event.target.value }))}
-                      placeholder="#F59E0B"
-                    />
-                  </Field>
-                </div>
-                <Field label="Descripción">
-                  <Textarea
-                    value={groupEditForm.description}
-                    onChange={(event) => setGroupEditForm((current) => ({ ...current, description: event.target.value }))}
-                    className="min-h-20"
-                  />
-                </Field>
-                <div className="space-y-2 rounded-xl border border-stone-200 bg-white p-3" data-testid="edit-group-participants">
-                  <p className="text-sm font-semibold text-ink">Meseros participantes del grupo</p>
-                  <p className="text-xs text-stone-600">Cada participante puede atender mesas del grupo. Las comandas mantienen su mesero asignado.</p>
-                  <label className="flex gap-2 text-sm">
-                    <input type="checkbox" checked={waiters.length > 0 && waiters.every((waiter) => editGroupWaiterIds.includes(waiter.id))}
-                      onChange={(event) => setEditGroupWaiterIds(event.target.checked ? waiters.map((waiter) => waiter.id) : [])} />
-                    Todos los meseros activos
-                  </label>
-                  {waiters.map((waiter) => <label key={waiter.id} className="flex gap-2 text-sm">
-                    <input type="checkbox" checked={editGroupWaiterIds.includes(waiter.id)}
-                      onChange={(event) => setEditGroupWaiterIds((current) => event.target.checked ? [...new Set([...current, waiter.id])] : current.filter((id) => id !== waiter.id))} />
-                    {waiter.fullName}
-                  </label>)}
-                </div>
-
-                <div className="rounded-[1.25rem] border border-stone-200 bg-stone-50/70 p-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold text-ink">Mesas del grupo</p>
-                    <Badge tone="neutral">{groupEditTableIds.length} seleccionadas</Badge>
-                  </div>
-                  <p className="mt-2 text-xs text-stone-600">Una mesa puede pertenecer a varios grupos. Los cambios solo afectan al grupo seleccionado.</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Button type="button" variant="secondary" size="sm" onClick={() => setGroupEditTableIds((current) => [...new Set([...current, ...activeTables.map((table) => table.id)])])}>Seleccionar todas</Button>
-                    <Button type="button" variant="secondary" size="sm" onClick={() => setGroupEditTableIds([])}>Limpiar selección</Button>
-                  </div>
-                  <div data-testid="group-table-options" className="mt-3 max-h-72 grid gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-                    {orderedTables.filter((table) => activeTables.some((entry) => entry.id === table.id) || groupEditTableIds.includes(table.id) || selectedGroup.tables.some((entry) => entry.id === table.id)).map((table) => {
-                      const checked = groupEditTableIds.includes(table.id);
-                      const directAssignment = activeDirectAssignmentsByTableId.get(table.id);
-                      return (
-                        <label
-                          key={table.id}
-                          className="flex items-start gap-3 rounded-xl border border-white bg-white px-3 py-2 text-sm shadow-sm"
-                        >
-                          <input
-                            type="checkbox"
-                            className="mt-1 h-4 w-4 rounded border-stone-300 text-brand-600"
-                            aria-label={table.label}
-                            disabled={!checked && (!table.isActive || table.status === 'OUT_OF_SERVICE')}
-                            checked={checked}
-                            onChange={(event) =>
-                              setGroupEditTableIds((current) =>
-                                event.target.checked
-                                  ? [...new Set([...current, table.id])]
-                                  : current.filter((tableId) => tableId !== table.id),
-                              )
-                            }
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block font-semibold text-ink">{table.label}</span>
-                            <span className="block text-[12px] text-stone-500">
-                              {table.area ?? 'Sin área'}
-                              {(tableGroups.data ?? []).filter((group) => group.id !== selectedGroup.id && group.tables.some((entry) => entry.id === table.id)).map((group) => ` · ${group.name}`).join('')}
-                              {directAssignment ? ` · Asignación directa: ${directAssignment.waiter.fullName}` : ''}
-                            </span>
-                          </span>
-                          {directAssignment ? <Badge tone="info">Prioridad directa</Badge> : null}
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <Field label="Estado del grupo">
-                  <Select
-                    value={groupEditForm.isActive ? 'active' : 'inactive'}
-                    onChange={(event) =>
-                      setGroupEditForm((current) => ({ ...current, isActive: event.target.value === 'active' }))
-                    }
-                  >
-                    <option value="active">Activo</option>
-                    <option value="inactive">Inactivo</option>
+            <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/50 p-3" data-testid="group-admin-toolbar">
+              <div className="w-full min-w-0 sm:w-[min(100%,18rem)]">
+                <Field label="Grupo seleccionado">
+                  <Select aria-label="Grupo seleccionado" className="h-10" value={selectedGroup?.id ?? ''} onChange={(event) => setSelectedGroupId(event.target.value)} disabled={!tableGroups.data?.length || updateSelectedGroup.isPending || deleteSelectedGroup.isPending}>
+                    {!tableGroups.data?.length ? <option value="">Sin grupos</option> : null}
+                    {(tableGroups.data ?? []).map((group) => <option key={group.id} value={group.id}>{group.name}{group.isActive ? '' : ' (Inactivo)'}</option>)}
                   </Select>
                 </Field>
-
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="secondary" size="sm" className="min-w-0" aria-expanded={showCreateGroup} aria-controls="create-table-group-form" onClick={() => setShowCreateGroup(current => !current)}>
+                  <Plus className="h-4 w-4" /> Nuevo grupo
+                </Button>
                 <Button
                   type="submit"
-                  className="w-full"
-                  disabled={!groupEditForm.name.trim() || updateSelectedGroup.isPending}
+                  form="table-group-edit-form"
+                  size="sm"
+                  className="min-w-0"
+                  disabled={!selectedGroup || !groupEditForm.name.trim() || updateSelectedGroup.isPending || deleteSelectedGroup.isPending}
                 >
                   {updateSelectedGroup.isPending ? 'Guardando cambios...' : 'Guardar cambios del grupo'}
                 </Button>
                 <Button
                   type="button"
                   variant="secondary"
-                  className="w-full border-red-200 text-red-700 hover:bg-red-50"
-                  disabled={deleteSelectedGroup.isPending}
+                  size="sm"
+                  className="min-w-0 ring-red-200 text-red-700 hover:bg-red-50"
+                  disabled={!selectedGroup || deleteSelectedGroup.isPending || updateSelectedGroup.isPending}
                   onClick={() => deleteSelectedGroup.mutate()}
                   data-testid="table-group-delete-button"
                 >
                   <Trash2 className="h-4 w-4" />
                   {deleteSelectedGroup.isPending ? 'Eliminando...' : 'Eliminar grupo'}
                 </Button>
-              </form>
-            ) : null}
-
-            {activeTables.length > 0 ? (
-              <div className="min-w-0 space-y-3 rounded-2xl border border-stone-200 p-4" data-testid="admin-direct-table-assignment">
-                <div>
-                  <h3 className="text-base font-semibold text-ink">Asignación directa</h3>
-                  <p className="mt-1 text-sm leading-5 text-stone-600">
-                    Excepción global por mesa. Tiene prioridad sobre todos sus grupos; selecciona Usar grupos para retirarla.
-                  </p>
-                </div>
-                <Input aria-label="Buscar mesa para asignación directa" placeholder="Buscar mesa…" value={directSearch} onChange={(event) => setDirectSearch(event.target.value)} />
-                <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-                  {activeTables.filter((table) => matchesTableFilters(table, directSearch, 'ALL')).map((table) => {
-                    const directAssignment = activeDirectAssignmentsByTableId.get(table.id);
-                    return (
-                      <div key={table.id} className="grid items-center gap-2 rounded-xl border border-stone-200 bg-white p-3 sm:grid-cols-2">
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-ink">{table.label}</p>
-                            <p className="mt-0.5 truncate text-[12px] text-stone-500">
-                              {directAssignment ? `Directa: ${directAssignment.waiter.fullName}` : ((tableGroups.data ?? []).filter((group) => group.isActive && group.tables.some((entry) => entry.id === table.id)).map((group) => group.name).join(', ') || 'Sin grupo asignado')}
-                            </p>
-                          </div>
-                          {directAssignment ? <Badge tone="info">Directa</Badge> : <Badge tone="neutral">Grupo</Badge>}
-                        </div>
-                        <Select
-                          disabled={assignTableDirectly.isPending}
-                          aria-label={`Asignar mesero a ${table.label}`}
-                          value={directAssignment?.waiterId ?? ''}
-                          onChange={(event) => {
-                            assignTableDirectly.mutate({ tableId: table.id, waiterId: event.target.value });
-                          }}
-                        >
-                          <option value="">Usar grupos</option>
-                          {waiters.map((waiter) => (
-                            <option key={waiter.id} value={waiter.id}>
-                              {waiter.fullName}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-                    );
-                  })}
-                </div>
               </div>
-            ) : null}
+            </div>
+            <div hidden={!showCreateGroup}>
+              <form
+                id="create-table-group-form"
+                className="min-w-0 space-y-3 rounded-xl border border-stone-200 bg-stone-50/50 p-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  createGroup.mutate();
+                }}
+              >
+                <h4 className="text-sm font-bold text-ink">Crear grupo</h4>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Nombre del grupo" required>
+                    <Input
+                      value={groupForm.name}
+                      onChange={(event) => setGroupForm((current) => ({ ...current, name: event.target.value }))}
+                      placeholder="Salón, Exterior, Auxiliar"
+                    />
+                  </Field>
+                  <Field label="Área">
+                    <Input
+                      value={groupForm.area}
+                      onChange={(event) => setGroupForm((current) => ({ ...current, area: event.target.value }))}
+                      placeholder="Salón principal"
+                    />
+                  </Field>
+                </div>
+                <Field label="Descripción">
+                  <Textarea
+                    value={groupForm.description}
+                    onChange={(event) => setGroupForm((current) => ({ ...current, description: event.target.value }))}
+                    className="min-h-16 py-2"
+                  />
+                </Field>
+                <div className="rounded-xl border border-stone-200 bg-white p-3" data-testid="new-group-participants">
+                  <p className="text-sm font-semibold text-ink">Meseros participantes</p>
+                  <div className="mt-2 grid gap-1 sm:grid-cols-2">
+                      <label className="flex min-h-9 items-center gap-2 text-sm sm:col-span-2">
+                        <input type="checkbox" checked={waiters.length > 0 && waiters.every((waiter) => newGroupWaiterIds.includes(waiter.id))}
+                          onChange={(event) => setNewGroupWaiterIds(event.target.checked ? waiters.map((waiter) => waiter.id) : [])} />
+                        Todos los meseros activos
+                      </label>
+                      {waiters.map((waiter) => <label key={waiter.id} className="flex min-h-9 items-center gap-2 text-sm">
+                        <input type="checkbox" checked={newGroupWaiterIds.includes(waiter.id)}
+                          onChange={(event) => setNewGroupWaiterIds((current) => event.target.checked ? [...new Set([...current, waiter.id])] : current.filter((id) => id !== waiter.id))} />
+                        {waiter.fullName}
+                      </label>)}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setShowCreateGroup(false)}>Cancelar</Button>
+                    <Button type="submit" size="sm" className="min-w-0" disabled={!groupForm.name.trim() || createGroup.isPending}>
+                      {createGroup.isPending ? 'Creando grupo...' : 'Crear grupo de mesas'}
+                    </Button>
+                  </div>
+                </form>
+              </div>
+              <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+                {selectedGroup ? (
+                  <form
+                    id="table-group-edit-form"
+                    className="min-w-0 space-y-3 rounded-xl border border-brand-200 bg-brand-50/20 p-3 sm:p-4"
+                    data-testid="admin-edit-table-group"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      updateSelectedGroup.mutate();
+                    }}
+                  >
+                    <div>
+                      <h3 className="text-base font-semibold text-ink">Editar grupo seleccionado</h3>
+                      <p className="mt-1 text-sm leading-5 text-stone-600">
+                        Cambia nombre, mesas y responsable sin crear duplicados.
+                      </p>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                    <Field label="Nombre del grupo" required>
+                        <Input
+                          value={groupEditForm.name}
+                          onChange={(event) => setGroupEditForm((current) => ({ ...current, name: event.target.value }))}
+                        />
+                      </Field>
+                    <Field label="Estado del grupo">
+                      <Select
+                        value={groupEditForm.isActive ? 'active' : 'inactive'}
+                        onChange={(event) =>
+                          setGroupEditForm((current) => ({ ...current, isActive: event.target.value === 'active' }))
+                        }
+                      >
+                        <option value="active">Activo</option>
+                        <option value="inactive">Inactivo</option>
+                      </Select>
+                    </Field>
+                  </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="Área">
+                        <Input
+                          value={groupEditForm.area}
+                          onChange={(event) => setGroupEditForm((current) => ({ ...current, area: event.target.value }))}
+                        />
+                      </Field>
+                      <Field label="Color">
+                        <Input
+                          value={groupEditForm.color}
+                          onChange={(event) => setGroupEditForm((current) => ({ ...current, color: event.target.value }))}
+                          placeholder="#F59E0B"
+                        />
+                      </Field>
+                    </div>
+                    <Field label="Descripción">
+                      <Textarea
+                        value={groupEditForm.description}
+                        onChange={(event) => setGroupEditForm((current) => ({ ...current, description: event.target.value }))}
+                        className="min-h-16 py-2"
+                      />
+                    </Field>
+                    <div className="rounded-xl border border-stone-200 bg-white p-3" data-testid="edit-group-participants">
+                      <p className="text-sm font-semibold text-ink">Meseros participantes del grupo</p>
+                      <p className="text-xs text-stone-600">Cada participante puede atender mesas del grupo. Las comandas mantienen su mesero asignado.</p>
+                      <div className="mt-2 grid gap-x-3 gap-y-0.5 sm:grid-cols-2">
+                      <label className="flex min-h-9 items-center gap-2 text-sm sm:col-span-2">
+                        <input type="checkbox" checked={waiters.length > 0 && waiters.every((waiter) => editGroupWaiterIds.includes(waiter.id))}
+                          onChange={(event) => setEditGroupWaiterIds(event.target.checked ? waiters.map((waiter) => waiter.id) : [])} />
+                        Todos los meseros activos
+                      </label>
+                      {waiters.map((waiter) => <label key={waiter.id} className="flex min-h-9 items-center gap-2 text-sm">
+                        <input type="checkbox" checked={editGroupWaiterIds.includes(waiter.id)}
+                          onChange={(event) => setEditGroupWaiterIds((current) => event.target.checked ? [...new Set([...current, waiter.id])] : current.filter((id) => id !== waiter.id))} />
+                        {waiter.fullName}
+                      </label>)}
+                    </div>
+                    <details className="mt-2 border-t border-stone-100 pt-2">
+                      <summary className="cursor-pointer text-xs font-semibold text-stone-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">Agregar mesero participante al grupo</summary>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                        <Field label="Asignar mesero">
+                          <Select
+                            className="h-10"
+                            value={groupForm.waiterId}
+                            onChange={(event) => setGroupForm((current) => ({ ...current, waiterId: event.target.value }))}
+                          >
+                            <option value="">Selecciona responsable</option>
+                            {waiters.map((waiter) => (
+                              <option key={waiter.id} value={waiter.id}>
+                                {waiter.fullName}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="min-w-0 self-end"
+                          disabled={!selectedGroup?.isActive || !groupForm.waiterId || assignWaiterToGroup.isPending}
+                          onClick={() => assignWaiterToGroup.mutate()}
+                        >
+                          {assignWaiterToGroup.isPending ? 'Asignando...' : 'Asignar mesero'}
+                        </Button>
+                      </div>
+                    </details>
+                  </div>
+
+                  <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3">
+                    <div className="flex min-w-0 items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-ink">Mesas del grupo</p>
+                      <Badge tone="neutral">{groupEditTableIds.length} seleccionadas</Badge>
+                    </div>
+                    <p className="mt-2 text-xs text-stone-600">Una mesa puede pertenecer a varios grupos. Los cambios solo afectan al grupo seleccionado.</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button type="button" variant="secondary" size="sm" onClick={() => setGroupEditTableIds((current) => [...new Set([...current, ...activeTables.map((table) => table.id)])])}>Seleccionar todas</Button>
+                      <Button type="button" variant="secondary" size="sm" onClick={() => setGroupEditTableIds([])}>Limpiar selección</Button>
+                    </div>
+                    <div data-testid="group-table-options" className="mt-2 grid max-h-[28rem] gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                      {orderedTables.filter((table) => activeTables.some((entry) => entry.id === table.id) || groupEditTableIds.includes(table.id) || selectedGroup.tables.some((entry) => entry.id === table.id)).map((table) => {
+                        const checked = groupEditTableIds.includes(table.id);
+                        const directAssignment = activeDirectAssignmentsByTableId.get(table.id);
+                        return (
+                          <label
+                            key={table.id}
+                            className="flex min-w-0 items-center gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-sm has-[:checked]:border-brand-300 has-[:checked]:bg-brand-50/40"
+                          >
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 shrink-0 rounded border-stone-300 text-brand-600"
+                              aria-label={table.label}
+                              disabled={!checked && (!table.isActive || table.status === 'OUT_OF_SERVICE')}
+                              checked={checked}
+                              onChange={(event) =>
+                                setGroupEditTableIds((current) =>
+                                  event.target.checked
+                                    ? [...new Set([...current, table.id])]
+                                    : current.filter((tableId) => tableId !== table.id),
+                                )
+                              }
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block break-words font-semibold text-ink">{table.label}</span>
+                              <span className="block break-words text-[11px] leading-4 text-stone-500">
+                                {table.area ?? 'Sin área'}
+                                {(tableGroups.data ?? []).filter((group) => group.id !== selectedGroup.id && group.tables.some((entry) => entry.id === table.id)).map((group) => ` · ${group.name}`).join('')}
+                                {directAssignment ? ` · Asignación directa: ${directAssignment.waiter.fullName}` : ''}
+                              </span>
+                            </span>
+                            {directAssignment ? <Badge tone="info" className="max-w-[40%] whitespace-normal text-center">Prioridad directa</Badge> : null}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+
+                </form>
+              ) : null}
+
+              {activeTables.length > 0 ? (
+                <div className="min-w-0 space-y-3 rounded-xl border border-stone-200 p-3 sm:p-4" data-testid="admin-direct-table-assignment">
+                  <div>
+                    <h3 className="text-base font-semibold text-ink">Asignación directa</h3>
+                    <p className="mt-1 text-sm leading-5 text-stone-600">
+                      Excepción global por mesa. Tiene prioridad sobre todos sus grupos; selecciona Usar grupos para retirarla.
+                    </p>
+                  </div>
+                  <Input aria-label="Buscar mesa para asignación directa" placeholder="Buscar mesa…" value={directSearch} onChange={(event) => setDirectSearch(event.target.value)} />
+                  <div className="max-h-[42rem] divide-y divide-stone-100 overflow-y-auto pr-1">
+                    {activeTables.filter((table) => matchesTableFilters(table, directSearch, 'ALL')).map((table) => {
+                      const directAssignment = activeDirectAssignmentsByTableId.get(table.id);
+                      return (
+                        <div key={table.id} className="grid min-w-0 items-center gap-1.5 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                          <div className="flex min-w-0 items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-ink">{table.label}</p>
+                              <p className="mt-0.5 break-words text-[11px] leading-4 text-stone-500">
+                                {directAssignment ? `Directa: ${directAssignment.waiter.fullName}` : ((tableGroups.data ?? []).filter((group) => group.isActive && group.tables.some((entry) => entry.id === table.id)).map((group) => group.name).join(', ') || 'Sin grupo asignado')}
+                              </p>
+                            </div>
+                            {directAssignment ? <Badge tone="info">Directa</Badge> : <Badge tone="neutral">Grupo</Badge>}
+                          </div>
+                          <Select
+                            className="h-10 min-w-0 px-3 pr-8"
+                            disabled={assignTableDirectly.isPending}
+                            aria-label={`Asignar mesero a ${table.label}`}
+                            value={directAssignment?.waiterId ?? ''}
+                            onChange={(event) => {
+                              assignTableDirectly.mutate({ tableId: table.id, waiterId: event.target.value });
+                            }}
+                          >
+                            <option value="">Usar grupos</option>
+                            {waiters.map((waiter) => (
+                              <option key={waiter.id} value={waiter.id}>
+                                {waiter.fullName}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       </Card>
