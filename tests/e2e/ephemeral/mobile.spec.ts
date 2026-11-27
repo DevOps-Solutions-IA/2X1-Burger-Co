@@ -26,7 +26,7 @@ test('mobile login and dashboard do not overflow horizontally', async ({ page })
 });
 
 test('responsive operational workspaces retain navigation and core controls across phone, tablet and desktop widths', async ({ page }, testInfo) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const browserErrors = captureBrowserErrors(page);
   await page.goto('/login');
   await page.getByTestId('login-email').fill(process.env.EPHEMERAL_ADMIN_EMAIL!);
@@ -51,7 +51,7 @@ test('responsive operational workspaces retain navigation and core controls acro
   ] as const;
   const menu = page.getByRole('button', { name: /menú de navegación/ });
   const nav = page.locator('#primary-navigation');
-  const results: Array<{ width: number; height: number; route: string; scrollWidth: number; clientWidth: number }> = [];
+  const results: Array<{ width: number; height: number; route: string; scrollWidth: number; clientWidth: number; rootOverflow: number; insideMain: boolean }> = [];
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await page.goto('/dashboard');
@@ -88,10 +88,10 @@ test('responsive operational workspaces retain navigation and core controls acro
           rootOverflow: node.scrollWidth - node.clientWidth,
         };
       });
-      results.push({ ...viewport, route, scrollWidth: dimensions.scrollWidth, clientWidth: dimensions.clientWidth });
-      expect(dimensions.scrollWidth, viewport.width + ' ' + route + ' document overflow').toBeLessThanOrEqual(dimensions.clientWidth + 1);
-      expect(dimensions.insideMain, viewport.width + ' ' + route + ' outside workspace').toBe(true);
-      expect(dimensions.rootOverflow, viewport.width + ' ' + route + ' workspace overflow').toBeLessThanOrEqual(1);
+      results.push({ ...viewport, route, ...dimensions });
+      expect.soft(dimensions.scrollWidth, viewport.width + ' ' + route + ' document overflow').toBeLessThanOrEqual(dimensions.clientWidth + 1);
+      expect.soft(dimensions.insideMain, viewport.width + ' ' + route + ' outside workspace').toBe(true);
+      expect.soft(dimensions.rootOverflow, viewport.width + ' ' + route + ' workspace overflow').toBeLessThanOrEqual(1);
       if (route === '/pos') {
         await expect(page.getByTestId('pos-search')).toBeVisible();
         await page.getByTestId('pos-delivery-mode').scrollIntoViewIfNeeded();

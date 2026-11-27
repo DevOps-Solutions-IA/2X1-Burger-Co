@@ -314,7 +314,7 @@ export default function InventoryPage() {
         />
       ) : null}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <MetricCard compact label="Ítems con stock" value={formatNumber(stock.data?.metrics.totalItems ?? 0)} hint="Productos e insumos activos" icon={<Boxes className="h-5 w-5" />} />
         <MetricCard compact label="Productos" value={formatNumber(stock.data?.metrics.productsCount ?? 0)} hint="Venta directa con inventario" icon={<PackagePlus className="h-5 w-5" />} accent="ink" />
         <MetricCard compact label="Insumos" value={formatNumber(stock.data?.metrics.ingredientsCount ?? 0)} hint="Materia prima y consumibles" icon={<Boxes className="h-5 w-5" />} accent="brand" />
@@ -323,8 +323,8 @@ export default function InventoryPage() {
         <MetricCard compact label="Ajustes hoy" value={formatNumber(stock.data?.metrics.adjustmentsToday ?? 0)} hint="Movimientos manuales" icon={<ClipboardCheck className="h-5 w-5" />} accent="ink" />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[0.7fr_0.3fr]">
-        <Card>
+      <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,0.7fr)_minmax(0,0.3fr)]">
+        <Card className="min-w-0">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold lg:text-[1.12rem]">Ajuste rápido</h2>
@@ -332,7 +332,7 @@ export default function InventoryPage() {
             </div>
             <Badge tone="default">{selectedAdjustmentItem ? 'Ítem listo' : 'Sin seleccionar'}</Badge>
           </div>
-          <div className="mt-5 grid gap-4 xl:grid-cols-[0.72fr_1.18fr_0.68fr_0.9fr]">
+          <div className="mt-5 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-[minmax(0,0.72fr)_minmax(0,1.18fr)_minmax(0,0.68fr)_minmax(0,0.9fr)]">
             <Field label="Tipo de ítem">
               <Select aria-label="Tipo de ítem para ajustar" value={adjustmentItemType} onChange={(event) => setAdjustmentItemType(event.target.value as InventoryItemType)}>
                 <option value="INGREDIENT">Insumo</option>
@@ -372,7 +372,7 @@ export default function InventoryPage() {
               <span className="font-semibold text-ink">{selectedAdjustmentItem.stockMin ?? 'N/A'}</span>
             </div>
           ) : null}
-          <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="mt-4 flex min-w-0 flex-col gap-3 2xl:flex-row 2xl:flex-wrap 2xl:items-center 2xl:justify-between">
             <div className="flex flex-wrap gap-2">
               {quickAdjustments.map((quick) => (
                 <Button
@@ -393,7 +393,7 @@ export default function InventoryPage() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <h2 className="text-lg font-semibold lg:text-[1.12rem]">¡Atención! Stock crítico</h2>
           <div className="mt-4 space-y-2">
             {criticalAlerts.length ? criticalAlerts.map((item) => (
@@ -423,13 +423,13 @@ export default function InventoryPage() {
         </Card>
       </div>
 
-      <Card>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <Card className="min-w-0">
+        <div className="flex min-w-0 flex-col gap-4 2xl:flex-row 2xl:items-end 2xl:justify-between">
           <div>
             <h2 className="text-lg font-semibold lg:text-[1.12rem]">Resumen de stock</h2>
             <p className="mt-1 text-[13px] leading-6 text-stone-500">Click en cualquier ítem para ir directo a ajustarlo.</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
             <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar ítem" />
             <Select aria-label="Filtrar resumen por tipo de ítem" value={itemType} onChange={(event) => setItemType(event.target.value as typeof itemType)}>
               <option value="ALL">Todos</option>
@@ -445,7 +445,7 @@ export default function InventoryPage() {
           </div>
         </div>
         <div className="mt-5 overflow-hidden rounded-[1.35rem] border border-stone-200">
-          <div className="hidden border-b border-stone-200 bg-stone-50 px-4 py-3 text-[12px] font-semibold uppercase tracking-[0.16em] text-stone-500 md:grid md:grid-cols-[1.2fr_0.8fr_0.6fr_0.6fr_0.6fr] md:gap-3">
+          <div className="hidden border-b border-stone-200 bg-stone-50 px-4 py-3 text-[12px] font-semibold uppercase tracking-[0.16em] text-stone-500 md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.6fr)_minmax(0,0.6fr)_minmax(0,0.6fr)] md:gap-3">
             <span>Ítem</span>
             <span>Tipo</span>
             <span className="text-right">Stock</span>
@@ -473,14 +473,14 @@ export default function InventoryPage() {
                     </div>
                     <Badge tone={item.status === 'OUT_OF_STOCK' ? 'danger' : item.status === 'CRITICAL' ? 'warning' : 'neutral'}>{translateStockStatus(item.status)}</Badge>
                   </div>
-                  <div className="flex items-center gap-4 text-[13px]">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
                     <span className="text-stone-500">{item.itemType === 'PRODUCT' ? 'Producto' : 'Insumo'}</span>
                     <span className="font-medium text-ink">Stock: {item.currentStock}</span>
                     <span className="text-stone-500">Mín: {item.stockMin ?? '—'}</span>
                   </div>
                 </div>
                 {/* Desktop: grid layout */}
-                <div className="hidden md:grid md:grid-cols-[1.2fr_0.8fr_0.6fr_0.6fr_0.6fr] md:gap-3 md:items-center">
+                <div className="hidden md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.6fr)_minmax(0,0.6fr)_minmax(0,0.6fr)] md:gap-3 md:items-center">
                   <div>
                     <p className="font-medium text-ink">{item.name}</p>
                     <p className="text-[12px] text-stone-500">{item.code} · {item.categoryName}</p>
@@ -496,9 +496,9 @@ export default function InventoryPage() {
         </div>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card>
-          <div className="flex items-center justify-between gap-4">
+      <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
+        <Card className="min-w-0">
+          <div className="flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-semibold lg:text-[1.12rem]">Conteo rápido</h2>
               <p className="mt-1 text-[13px] leading-6 text-stone-500">Contá y ajustá el stock real contra el sistema.</p>
@@ -518,7 +518,7 @@ export default function InventoryPage() {
           <div className="hide-scrollbar list-scroll-5-cards mt-4 space-y-3 pr-1">
             {stockCountPreview.isLoading ? Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-20 rounded-2xl" />) : null}
             {(stockCountPreview.data?.items ?? []).map((item) => (
-              <div key={item.id} className="grid gap-3 rounded-[1.35rem] border border-stone-200 bg-stone-50 px-4 py-4 md:grid-cols-[1fr_0.5fr_0.5fr]">
+              <div key={item.id} className="grid gap-3 rounded-[1.35rem] border border-stone-200 bg-stone-50 px-4 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)]">
                 <div>
                   <p className="font-medium text-ink">{item.name}</p>
                   <p className="text-[12px] text-stone-500">{item.code} · esperado {item.expectedStock} {item.unitCode}</p>
@@ -542,7 +542,7 @@ export default function InventoryPage() {
           </div>
         </Card>
 
-        <Card className="h-full overflow-hidden p-0">
+        <Card className="h-full min-w-0 overflow-hidden p-0">
           <div className="border-b border-stone-100 px-5 py-4">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -571,8 +571,8 @@ export default function InventoryPage() {
         </Card>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card>
+      <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
+        <Card className="min-w-0">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold lg:text-[1.12rem]">Movimientos</h2>
@@ -580,7 +580,7 @@ export default function InventoryPage() {
             </div>
             <Badge tone="default">{movements.data?.length ?? 0}</Badge>
           </div>
-          <div className="mt-4 grid gap-3 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
             <Input value={movementSearch} onChange={(event) => setMovementSearch(event.target.value)} placeholder="Buscar movimiento" />
             <Select aria-label="Filtrar movimientos por tipo" value={movementType} onChange={(event) => setMovementType(event.target.value)}>
               <option value="ALL">Todos</option>
@@ -593,12 +593,12 @@ export default function InventoryPage() {
             </Select>
           </div>
           <div
-            className="hide-scrollbar list-scroll-5-rows mt-4 overflow-auto rounded-[1.35rem] border border-stone-200"
+            className="list-scroll-5-rows mt-4 min-w-0 max-w-full overflow-auto rounded-[1.35rem] border border-stone-200"
             role="region"
             aria-label="Movimientos de inventario"
             tabIndex={0}
           >
-            <div className="hidden min-w-[760px] grid-cols-[1.2fr_0.7fr_0.7fr_0.8fr] gap-4 border-b border-stone-100 bg-stone-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500 md:grid">
+            <div className="hidden min-w-0 grid-cols-[minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,0.7fr)_minmax(0,0.8fr)] gap-2 break-words border-b border-stone-100 bg-stone-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500 md:grid">
               <span>Item</span>
               <span>Cantidad / saldo</span>
               <span>Responsable</span>
@@ -633,12 +633,12 @@ export default function InventoryPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="hidden grid-cols-[1.2fr_0.7fr_0.7fr_0.8fr] gap-4 md:grid">
+                  <div className="hidden min-w-0 grid-cols-[minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,0.7fr)_minmax(0,0.8fr)] gap-2 break-words md:grid">
                     <div>
                       <p className="font-medium text-ink">{movement.product?.name ?? movement.ingredient?.name}</p>
                       <p className="text-[12px] text-stone-500">{movement.referenceType || movement.type}</p>
                     </div>
-                    <div><Badge tone={movementTone.tone}>{Number(movement.quantity)} / saldo {movement.balanceAfter ?? '—'}</Badge></div>
+                    <div className="min-w-0"><Badge className="max-w-full whitespace-normal break-words leading-tight" tone={movementTone.tone}>{Number(movement.quantity)} / saldo {movement.balanceAfter ?? '—'}</Badge></div>
                     <div className="text-stone-600">{movement.performedBy?.fullName ?? 'Sistema'}</div>
                     <div className="text-right text-stone-500">{formatDateTime(movement.occurredAt)}</div>
                   </div>
@@ -654,7 +654,7 @@ export default function InventoryPage() {
           </div>
         </Card>
 
-        <Card className="h-full overflow-hidden p-0">
+        <Card className="h-full min-w-0 overflow-hidden p-0">
           <div className="border-b border-stone-100 px-5 py-4">
             <div className="flex items-start justify-between gap-3">
               <div>
