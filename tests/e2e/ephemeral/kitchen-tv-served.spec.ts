@@ -330,7 +330,7 @@ async function openTv(page: Page) {
 }
 
 async function createOrder(operator: Session, admin: Session, type: OrderType, paid: boolean,
-  content?: { notes: string; itemNotes: string[] }) {
+  content?: { notes: string; itemNotes: string[]; customerName?: string }) {
   const catalog = await admin.get<Product[]>('/products/sellable');
   const product = catalog.find(product => product.code === 'HAMB-2X1');
   if (!product) throw new Error('Seeded HAMB-2X1 product is missing.');
@@ -350,7 +350,7 @@ async function createOrder(operator: Session, admin: Session, type: OrderType, p
   const notes = content?.notes ?? `Kitchen acceptance ${marker}`;
   const itemNotes = content?.itemNotes ?? [`Sin cebolla ${marker}`];
   const created = await operator.post<Order>('/orders', {
-    type, tableId: table?.id, customerName: `Synthetic kitchen ${marker}`, notes,
+    type, tableId: table?.id, customerName: content?.customerName ?? `Synthetic kitchen ${marker}`, notes,
     ...(type === 'DELIVERY' ? {
       customerPhone: '573000002355',
       // The real engine recognizes this local alias without external providers.
@@ -1331,7 +1331,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       const capture = (label: string) => tv.screenshot({ fullPage: false,
         path: path.join(requiredEnv('EPHEMERAL_EVIDENCE_DIR'), evidence + '-' + label + '.png') });
       const add = async () => fixtures.push(await createOrder(admin, admin, 'COUNTER', false, {
-        notes: 'Cocinar sin sal.', itemNotes: ['Salsa aparte.'],
+        customerName: 'Cliente de prueba', notes: 'Cocinar sin sal.', itemNotes: ['Salsa aparte.'],
       }));
       try {
         await add();
@@ -1494,6 +1494,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       const fixtures: Order[] = [];
       try {
         const long = await createOrder(admin, admin, 'TAKEAWAY', false, {
+          customerName: 'Cliente de prueba con un nombre compuesto y varios apellidos excepcionalmente largos para comprobar la lectura',
           notes: Array.from({ length: 10 }, (_, index) =>
             'Paso ' + String.fromCharCode(65 + index) + ': cocinar sin sal y separar la salsa; conservar esta instruccion completa.').join('\n'),
           itemNotes: Array.from({ length: 3 }, (_, index) =>

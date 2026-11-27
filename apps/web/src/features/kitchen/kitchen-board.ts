@@ -41,3 +41,22 @@ export function kitchenBoardGeometry(count: number, width: number, height: numbe
     cardWidth: (width - (columns - 1) * gap) / columns,
     cardHeight: (height - (rows - 1) * gap) / rows };
 }
+
+/** Try the approved arrangement first; another shape may fit the same FIFO prefix. */
+export function kitchenBoardAlternatives(preferred: KitchenBoardGeometry, width: number, height: number, scale: number) {
+  const { capacity, gap } = preferred;
+  if (capacity <= 2 || (width <= 1300 && height <= 720)) return [preferred];
+  const variants: KitchenBoardGeometry[] = [];
+  for (let columns = 1; columns <= capacity; columns++) {
+    const rows = Math.ceil(capacity / columns);
+    if (rows === preferred.rows && columns === preferred.columns) continue;
+    const cardWidth = (width - (columns - 1) * gap) / columns;
+    const cardHeight = (height - (rows - 1) * gap) / rows;
+    if (cardWidth >= 320 * scale && cardHeight >= 260 * scale) {
+      variants.push({ columns, rows, capacity, cardWidth, cardHeight, gap });
+    }
+  }
+  variants.sort((a, b) => a.columns * a.rows - b.columns * b.rows ||
+    Math.abs(a.columns - preferred.columns) - Math.abs(b.columns - preferred.columns) || b.columns - a.columns);
+  return [preferred, ...variants];
+}

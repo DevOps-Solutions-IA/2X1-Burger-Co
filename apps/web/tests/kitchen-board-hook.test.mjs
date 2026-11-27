@@ -238,6 +238,38 @@ test('real customer titles wrap without clipping or leaking contacts and remain 
   }
 });
 
+test('real board fits standard tickets and retains complete FIFO cards with unusually long customer titles', async t => {
+  const titleFromRun = id => 'Synthetic kitchen ' +
+    id.replace(/\d/g, digit => String.fromCharCode(97 + Number(digit))) + ' COUNTER unpaid';
+  const names = ['Cliente de prueba', titleFromRun('kds-51c06fe-051fb3'),
+    titleFromRun('run-inventory-retry-51c06fe-20261127054054')];
+  for (const [width, height, motion] of [[1920, 1080, 'no-preference'], [3840, 2160, 'no-preference'], [1920, 1080, 'reduce']]) {
+    const scenarios = [];
+    for (const customerName of names) {
+      const orders = Array.from({ length: 12 }, (_, i) => ({
+        ...order(String(i)), type: 'COUNTER', customerName, notes: 'Cocinar sin sal.',
+        items: [{ ...order(String(i)).items[0], quantity: 2, notes: 'Salsa aparte.' }],
+      }));
+      const page = await realDisplay(t, width, height, orders, motion);
+      const board = page.getByTestId('kitchen-page');
+      const cards = await board.getByTestId('kitchen-ticket').evaluateAll(nodes => nodes.map(node => {
+        const title = node.querySelector('h2');
+        const body = node.querySelector('[data-testid="kitchen-ticket-content"]');
+        return { id: node.dataset.orderId, title: title.textContent, top: node.offsetTop,
+          header: node.querySelector('header').getBoundingClientRect().height,
+          clipped: body.scrollHeight > body.clientHeight + 1 };
+      }));
+      assert.ok(cards.length > 0);
+      assert.deepEqual(cards.map(card => card.id), orders.slice(0, cards.length).map(item => item.id));
+      assert.ok(cards.every(card => card.title === customerName && !card.clipped));
+      scenarios.push({ capacity: cards.length, rows: new Set(cards.map(card => card.top)).size, header: cards[0].header });
+    }
+    t.diagnostic(JSON.stringify({ width, height, motion, scenarios }));
+    assert.ok(scenarios[0].rows > 1, 'standard content must fit more than one row');
+    assert.ok(scenarios[2].capacity > 3, 'try wider/shorter arrangements before discarding a complete FIFO ticket');
+  }
+});
+
 test('real component/CSS fits whole cards at 1080p and 4K, labels packing and preserves FIFO on service', async t => {
   for (const [width, height] of [[1920, 1080], [3840, 2160]]) {
     const orders = Array.from({ length: 12 }, (_, i) => ({ ...order(String(i)), type: i % 3 === 0 ? 'DINE_IN' : i % 3 === 1 ? 'TAKEAWAY' : 'DELIVERY',
