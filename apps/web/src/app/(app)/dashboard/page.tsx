@@ -134,7 +134,8 @@ const inventoryMovementSchema = z.object({
 type DashboardReplenishment = z.infer<typeof replenishmentSchema>;
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, loggingOut } = useAuth();
+  const dashboardReadsEnabled = Boolean(user) && !loggingOut;
   const [attentionFilter, setAttentionFilter] = useState<AttentionFilter>('ALL');
   const greeting = getGreeting();
   const today = getTodayLabel();
@@ -143,15 +144,18 @@ export default function DashboardPage() {
 
   const dailyReport = useQuery({
     queryKey: ['reports-operational'],
-    queryFn: async () => dashboardReportSchema.parse(await apiFetch<unknown>('/reports/operational')),
+    enabled: dashboardReadsEnabled,
+    queryFn: async ({ signal }) => dashboardReportSchema.parse(await apiFetch<unknown>('/reports/operational', { signal })),
   });
   const currentCash = useQuery({
     queryKey: ['current-cash'],
-    queryFn: async () => currentCashSchema.parse(await apiFetch<unknown>('/cash-register/current')),
+    enabled: dashboardReadsEnabled,
+    queryFn: async ({ signal }) => currentCashSchema.parse(await apiFetch<unknown>('/cash-register/current', { signal })),
   });
   const inventoryMovements = useQuery({
     queryKey: ['inventory-movements'],
-    queryFn: async () => z.array(inventoryMovementSchema).parse(await apiFetch<unknown>('/inventory/movements')),
+    enabled: dashboardReadsEnabled,
+    queryFn: async ({ signal }) => z.array(inventoryMovementSchema).parse(await apiFetch<unknown>('/inventory/movements', { signal })),
   });
 
   const journeyClosed = dailyReport.data?.journey?.status === 'CERRADA';
@@ -207,7 +211,7 @@ export default function DashboardPage() {
         <StatusBanner tone="warning" title="Abrí la caja para empezar a operar" description="Puedes revisar el tablero, pero las ventas y gastos requieren caja abierta." />
       ) : null}
 {/* ── KPIs principales ── */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="Ventas hoy"
           value={formatCurrency(dailyReport.data?.sales?.total)}
@@ -238,10 +242,10 @@ export default function DashboardPage() {
       </div>
 
       {/* ── Estado del día + Atención requerida ── */}
-      <div className="grid gap-5 xl:grid-cols-2">
-        <Card className="flex flex-col">
+      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
+        <Card className="flex min-w-0 flex-col">
           <h2 className="text-[15px] font-extrabold text-ink">Estado del dia</h2>
-          <div className="mt-4 grid flex-1 gap-2.5 sm:grid-cols-2">
+          <div className="mt-4 grid min-w-0 flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className={`flex flex-col justify-center rounded-xl border border-l-[3px] px-4 py-4 ${cashOpen ? 'border-l-emerald-500 bg-emerald-50/60' : journeyClosed ? 'border-l-amber-500 bg-amber-50/60' : 'border-l-red-500 bg-red-50/60'}`}>
               <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-stone-500">Caja</p>
               <p className="mt-2 text-[1.3rem] font-extrabold leading-none text-ink">{journeyClosed ? 'Cerrada' : cashOpen ? 'Operativa' : 'Pendiente'}</p>
@@ -265,12 +269,12 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <div className="flex items-center justify-between gap-3 mb-3">
             <h2 className="text-[15px] font-extrabold text-ink">Atencion requerida</h2>
             <Badge tone={alertCount ? 'danger' : 'success'}>{alertCount}</Badge>
           </div>
-          <div className="mb-3 flex gap-1.5" data-testid="attention-tabs">
+          <div className="mb-3 flex min-w-0 flex-wrap gap-1.5" data-testid="attention-tabs">
             <AttentionTab label="Todos" count={alertCount} active={attentionFilter === 'ALL'} onClick={() => setAttentionFilter('ALL')} testId="attention-tab-all" />
             <AttentionTab label="Productos" count={productAlertCount} active={attentionFilter === 'PRODUCTS'} onClick={() => setAttentionFilter('PRODUCTS')} testId="attention-tab-products" />
             <AttentionTab label="Insumos" count={ingredientAlertCount} active={attentionFilter === 'INGREDIENTS'} onClick={() => setAttentionFilter('INGREDIENTS')} testId="attention-tab-ingredients" />
@@ -315,8 +319,8 @@ export default function DashboardPage() {
       </div>
 
       {/* ── Lo más vendido + Última actividad ── */}
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card className="flex flex-col">
+      <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
+        <Card className="flex min-w-0 flex-col">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold lg:text-[1.12rem]">Lo más vendido</h2>
@@ -362,7 +366,7 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        <Card className="flex flex-col">
+        <Card className="flex min-w-0 flex-col">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold lg:text-[1.12rem]">Última actividad</h2>
@@ -386,17 +390,17 @@ export default function DashboardPage() {
 
             {!inventoryMovements.isLoading &&
               inventoryMovements.data?.map((movement) => (
-                <div key={movement.id} className="rounded-[1.35rem] border border-stone-200/80 bg-stone-50/80 px-4 py-3.5 transition hover:shadow-soft">
-                  <div className="flex items-center justify-between gap-4">
+                <div key={movement.id} className="rounded-[1.35rem] border border-stone-200/80 bg-stone-50/80 px-3 py-3.5 transition hover:shadow-soft sm:px-4">
+                  <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-ink">
                         {movement.product?.name ?? movement.ingredient?.name ?? 'Movimiento'}
                       </p>
                       <p className="mt-1 text-[13px] text-stone-600">{translateMovementType(movement.type)}</p>
                     </div>
-                    <div className="shrink-0 text-right text-[13px] text-stone-600">
+                    <div className="min-w-0 text-left text-[13px] text-stone-600 sm:shrink-0 sm:text-right">
                       <p className="numeric-tabular font-semibold text-ink">{movement.quantity}</p>
-                      <p className="mt-1 whitespace-nowrap">{formatDateTime(movement.occurredAt)}</p>
+                      <p className="mt-1 break-words sm:whitespace-nowrap">{formatDateTime(movement.occurredAt)}</p>
                     </div>
                   </div>
                 </div>

@@ -125,11 +125,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return result.user;
       },
       logout: async () => {
-        // Abort only the read-only topbar polling request before revoking the
-        // token; preserve every financial mutation and the awaited logout POST.
+        // Cancel dashboard and topbar reads before revoking the token.
+        // Preserve financial mutations and the awaited logout POST.
         setLoggingOut(true);
         try {
-          await queryClient.cancelQueries({ queryKey: ['sale-counters'], exact: true });
+          await Promise.all([
+            'sale-counters',
+            'reports-operational',
+            'current-cash',
+            'inventory-movements',
+          ].map(key =>
+            queryClient.cancelQueries({
+              queryKey: [key],
+              exact: true,
+            })
+          ));
         } catch (cancelError) {
           // A read-only cancellation error must never skip server-side revocation.
           console.warn('No se pudo cancelar la consulta de ventas al salir:', cancelError);
