@@ -42,7 +42,7 @@ export function PosOrderMetadataPanel({
   onOrderNotesChange,
 }: PosOrderMetadataPanelProps) {
   return (
-    <div className="mt-6 space-y-5 rounded-[1.6rem] border border-stone-200 bg-stone-50/80 p-5" data-testid="pos-order-metadata-panel">
+    <div className="mt-4 min-w-0 space-y-4 rounded-[1.6rem] border border-stone-200 bg-stone-50/80 p-3 sm:mt-6 sm:space-y-5 sm:p-5" data-testid="pos-order-metadata-panel">
       <div className="border-b border-stone-200 pb-4">
         <p className="font-semibold text-ink">Datos de la comanda</p>
         <p className="mt-1 text-[13px] leading-6 text-stone-500">

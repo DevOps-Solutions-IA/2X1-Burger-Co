@@ -542,7 +542,7 @@ export default function CashPage() {
   }, [currentCash.data?.id]);
 
   return (
-    <div data-testid="cash-page" className="space-y-6 p-6 lg:p-8">
+    <div data-testid="cash-page" className="min-w-0 space-y-4 p-3 sm:space-y-6 sm:p-6 lg:p-8">
       <SectionTitle
         eyebrow="Caja"
         title="Caja — Jornada en vivo"

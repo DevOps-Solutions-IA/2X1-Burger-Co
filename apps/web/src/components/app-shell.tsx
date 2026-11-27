@@ -95,6 +95,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMobileNavOpen(false);
   }, [pathname]);
 
+  // A tablet can rotate while the drawer is open. Restore the desktop layout
+  // and release scroll locking when crossing the persistent-sidebar breakpoint.
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1280px)');
+    const closeOnDesktop = () => { if (desktop.matches) setMobileNavOpen(false); };
+    desktop.addEventListener('change', closeOnDesktop);
+    closeOnDesktop();
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
+
   // Cerrar navegación móvil con ESC
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -141,10 +151,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Botón hamburger para móvil */}
       <button
         type="button"
-        className="fixed left-3 top-3 z-[60] flex h-11 w-11 items-center justify-center rounded-2xl border border-stone-200 bg-white text-ink shadow-soft transition active:scale-95 lg:hidden"
+        className="fixed left-3 top-3 z-[60] flex h-11 w-11 items-center justify-center rounded-2xl border border-stone-200 bg-white text-ink shadow-soft transition active:scale-95 xl:hidden"
         onClick={() => setMobileNavOpen((v) => !v)}
         aria-label={mobileNavOpen ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
         aria-expanded={mobileNavOpen}
+        aria-controls="primary-navigation"
       >
         {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
       </button>
@@ -152,22 +163,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Backdrop overlay para móvil */}
       {mobileNavOpen ? (
         <div
-          className="fixed inset-0 z-[55] bg-black/30 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-[55] bg-black/30 backdrop-blur-sm xl:hidden"
           onClick={closeMobileNav}
           aria-hidden="true"
         />
       ) : null}
 
-      <div className="mx-auto min-h-screen w-full max-w-[1600px] px-4 py-4 lg:h-screen lg:overflow-hidden lg:px-6">
+      <div className="mx-auto min-h-screen w-full max-w-[1600px] px-2 py-3 sm:px-4 sm:py-4 lg:h-screen lg:overflow-hidden xl:px-6">
         {/* Sidebar: overlay en móvil, fijo en desktop */}
         <aside
+          id="primary-navigation"
           role="navigation"
           aria-label="Navegación principal"
           className={cn(
             'rounded-[2rem] border border-white/[0.06] bg-black px-5 py-5 text-stone-100 shadow-2xl transition-transform duration-200',
-            'lg:fixed lg:bottom-4 lg:top-4 lg:flex lg:w-[280px] lg:flex-col lg:[left:max(1.5rem,calc((100vw-1600px)/2+1.5rem))]',
-            'fixed inset-4 z-[55] overflow-y-auto',
-            mobileNavOpen ? 'translate-x-0' : '-translate-x-[calc(100%+2rem)] lg:translate-x-0',
+            'xl:fixed xl:bottom-4 xl:top-4 xl:flex xl:w-[280px] xl:flex-col xl:[left:max(1.5rem,calc((100vw-1600px)/2+1.5rem))]',
+            'fixed inset-y-4 left-4 right-4 z-[55] max-w-[24rem] overflow-y-auto xl:max-w-none',
+            mobileNavOpen ? 'visible translate-x-0' : 'invisible -translate-x-[calc(100%+2rem)] xl:visible xl:translate-x-0',
           )}
         >
           <div className="flex flex-1 flex-col">
@@ -204,7 +216,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           href={item.href}
                           data-testid={`nav-${item.href.replace('/', '') || 'home'}`}
                           className={cn(
-                            'group flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-medium transition-all duration-200',
+                            'group flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-medium xl:min-h-0 transition-all duration-200',
                             active
                               ? 'bg-brand-500 text-ink shadow-[0_6px_16px_rgba(255,159,28,0.25)]'
                               : 'text-stone-300 hover:bg-white/[0.06] hover:text-white',
@@ -241,7 +253,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     await logout();
                     router.push('/login');
                   }}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-stone-400 transition hover:bg-white/[0.08] hover:text-white"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-stone-400 xl:h-8 xl:w-8 transition hover:bg-white/[0.08] hover:text-white"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -250,13 +262,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
 
-        <div className="min-h-0 lg:ml-[296px] lg:h-[calc(100vh-2rem)]">
-          <div className="min-h-0 lg:h-full lg:overflow-y-auto lg:pr-1">
+        <div className="min-h-0 min-w-0 lg:h-[calc(100vh-2rem)] xl:ml-[296px]">
+          <div className="min-h-0 min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1">
             <div className="sticky top-0 z-30 pb-4 pt-0">
               <div className="absolute inset-x-0 inset-y-0 rounded-[2rem] bg-gradient-to-b from-surface via-surface/95 to-surface/70 backdrop-blur-sm" />
               <div className="relative rounded-[2rem] border border-white/[0.08] bg-black px-6 py-3 shadow-2xl">
                 <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                  <div className="flex min-w-0 shrink-0 items-center gap-3 pl-8 lg:pl-0">
+                  <div className="flex min-w-0 shrink-0 items-center gap-3 pl-8 xl:pl-0">
                     <p className="text-[12px] font-semibold capitalize text-white whitespace-nowrap">{today}</p>
                     <span className="hidden sm:inline-flex h-4 w-px bg-white/15" />
                     <p className="hidden sm:block text-[11px] font-medium text-stone-400 truncate">Jornada actual</p>

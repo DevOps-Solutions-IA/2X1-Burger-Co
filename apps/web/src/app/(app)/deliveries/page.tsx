@@ -641,7 +641,7 @@ export default function DeliveriesPage() {
   if (!canRead) return <StatusBanner tone="warning" title="Acceso restringido" description="Necesitas un rol autorizado y permisos de lectura de pedidos y domicilios." />;
 
   return (
-    <div className="min-w-0 space-y-6 p-6 lg:p-8" data-testid="deliveries-workspace">
+    <div className="min-w-0 space-y-4 p-3 sm:space-y-6 sm:p-6 lg:p-8" data-testid="deliveries-workspace">
       <SectionTitle
         eyebrow="Operación de reparto"
         title="Domicilios"

@@ -174,7 +174,7 @@ export default function DashboardPage() {
   });
 
   return (
-    <div className="space-y-6 p-6 lg:p-8" data-testid="dashboard-page">
+    <div className="min-w-0 space-y-4 p-3 sm:space-y-6 sm:p-6 lg:p-8" data-testid="dashboard-page">
       {/* ── Header operativo ── */}
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl">

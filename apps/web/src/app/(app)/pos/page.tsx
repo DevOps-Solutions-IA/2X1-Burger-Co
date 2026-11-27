@@ -1341,7 +1341,7 @@ export default function PosPage() {
     storedServiceOrder.status !== 'SERVED' && storedServiceOrder.status !== 'CANCELLED';
 
   return (
-    <fieldset disabled={workspacePending} aria-busy={workspacePending} className="min-w-0 space-y-6 border-0 p-6 lg:p-8" data-testid="pos-page">
+    <fieldset disabled={workspacePending} aria-busy={workspacePending} className="min-w-0 space-y-4 border-0 p-3 sm:space-y-6 sm:p-6 lg:p-8" data-testid="pos-page">
       <PosPageHeader
         hasActiveOrder={Boolean(activeOrderId)}
         hasDraft={Boolean(cart.length)}

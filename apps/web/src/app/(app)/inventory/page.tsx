@@ -286,7 +286,7 @@ export default function InventoryPage() {
   }, [editItemId, editItemType, stock.data?.items]);
 
   return (
-    <div className="space-y-6 p-6 lg:p-8" data-testid="inventory-page">
+    <div className="min-w-0 space-y-4 p-3 sm:space-y-6 sm:p-6 lg:p-8" data-testid="inventory-page">
       <SectionTitle
         eyebrow="Inventario"
         title="Inventario — Lo que entra y sale"

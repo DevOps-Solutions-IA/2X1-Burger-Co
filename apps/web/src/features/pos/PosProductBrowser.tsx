@@ -37,7 +37,7 @@ export function PosProductBrowser({
 }: PosProductBrowserProps) {
   return (
     <Card className="overflow-hidden p-0">
-      <div className="space-y-4 border-b border-stone-100 px-5 py-4">
+      <div className="space-y-3 border-b border-stone-100 px-3 py-3 sm:space-y-4 sm:px-5 sm:py-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h2 className="text-lg font-semibold lg:text-[1.12rem]">Carta</h2>

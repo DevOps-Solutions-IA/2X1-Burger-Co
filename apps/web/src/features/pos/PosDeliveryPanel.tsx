@@ -135,7 +135,7 @@ export function PosDeliveryPanel({
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-4 gap-1.5">
+          <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             <div className="rounded-xl bg-stone-50 px-2.5 py-2 text-center" data-testid="pos-delivery-distance">
               <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-stone-400">{deliveryDistanceLabel}</p>
               <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-stone-400">km</p>

@@ -163,6 +163,9 @@ test('existing brand identity and shared responsive navigation are preserved', (
   assert.ok(html.includes('/brand/sidebar-logo.png'));
   assert.ok(html.includes('alt="2X1 Burger Co."'));
   assert.equal((html.match(/aria-label="Navegación principal"/g) ?? []).length, 1);
-  assert.ok(html.includes('lg:translate-x-0'));
+  assert.ok(html.includes('xl:translate-x-0'));
+  assert.ok(html.includes('invisible -translate-x-'));
+  assert.ok(html.includes('aria-controls="primary-navigation"'));
+  assert.ok(html.includes('min-h-11'));
   assert.ok(html.includes('Abrir menú de navegación'));
 });
