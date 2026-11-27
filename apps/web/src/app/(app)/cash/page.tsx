@@ -21,6 +21,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { MetricCard } from '@/components/ui/metric-card';
+import { StatStrip } from '@/components/ui/stat-strip';
 import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -572,7 +573,17 @@ export default function CashPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <StatStrip
+        className="md:hidden"
+        label="Resumen de caja"
+        items={[
+          { label: 'Total recaudado', value: formatCurrency(totalRevenue), tone: 'brand' },
+          { label: 'Caja física esperada', value: formatCurrency(expectedAmount), tone: 'success' },
+          { label: 'Efectivo contado', value: formatCurrency(closingAmount), tone: 'neutral' },
+          { label: 'Diferencia efectivo', value: formatCurrency(difference), tone: difference === 0 ? 'success' : 'danger' },
+        ]}
+      />
+      <div className="hidden gap-4 md:grid md:grid-cols-2 xl:grid-cols-4">
         <MetricCard compact label="Total recaudado" value={formatCurrency(totalRevenue)} hint="Efectivo + recaudo digital" icon={<CircleDollarSign className="h-5 w-5" />} />
         <MetricCard compact label="Caja física esperada" value={formatCurrency(expectedAmount)} hint="Solo efectivo del cajón" icon={<Wallet className="h-5 w-5" />} accent="success" />
         <MetricCard compact label="Efectivo contado" value={formatCurrency(closingAmount)} hint="Conteo físico por denominación" icon={<ShieldAlert className="h-5 w-5" />} accent="ink" />
@@ -595,8 +606,8 @@ export default function CashPage() {
             <Card data-testid="cash-current-status" className="h-full overflow-hidden">
               <div className="space-y-5">
                 <div>
-                  <h2 className="text-lg font-semibold lg:text-[1.12rem]">Abrir caja — Empezá tu jornada</h2>
-                  <p className="mt-1 text-[13px] leading-6 text-stone-500">Registra el monto inicial y, si aplica, una composición básica del efectivo recibido.</p>
+                  <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Abrir caja — Empezá tu jornada</h2>
+                  <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">Registra el monto inicial y, si aplica, una composición básica del efectivo recibido.</p>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
                   <Field label="Caja inicial (COP)" required>
@@ -643,7 +654,7 @@ export default function CashPage() {
                 <div className="rounded-[1.55rem] border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-brand-50/60 p-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h2 className="text-lg font-semibold lg:text-[1.12rem]">Caja operativa</h2>
+                    <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Caja operativa</h2>
                     <p className="mt-1 text-[13px] leading-6 text-stone-500">
                       Abierta {formatDateTime(currentCash.data.openedAt)} · por {currentCash.data.openedBy?.fullName ?? 'Sin responsable'}
                     </p>
@@ -652,7 +663,7 @@ export default function CashPage() {
                 </div>
 
                 <div className="mt-5 rounded-[1.35rem] border border-white/80 bg-white/85 p-4 shadow-sm">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-700">Caja física esperada</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] break-words text-emerald-700">Caja física esperada</p>
                   <p className="numeric-tabular mt-2 text-[2rem] font-black leading-none tracking-tight text-ink">
                     {formatCurrency(expectedAmount)}
                   </p>
@@ -670,8 +681,8 @@ export default function CashPage() {
 
               <Card className="overflow-hidden">
                 <div>
-                  <h2 className="text-lg font-semibold lg:text-[1.12rem]">Arqueo — Contá tu caja</h2>
-                  <p className="mt-1 text-[13px] leading-6 text-stone-500">
+                  <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Arqueo — Contá tu caja</h2>
+                  <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">
                     Cuenta el efectivo, compara contra la caja esperada y registra el cierre de la jornada.
                   </p>
                 </div>
@@ -693,7 +704,7 @@ export default function CashPage() {
                 <div className={`mt-4 rounded-[1.45rem] border px-4 py-4 ${difference === 0 ? 'border-emerald-100 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em]">Resultado del arqueo</p>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] break-words">Resultado del arqueo</p>
                       <p className="mt-1.5 numeric-tabular text-[1.35rem] font-bold leading-none">{formatCurrency(difference)}</p>
                     </div>
                     <Badge tone={difference === 0 ? 'success' : 'warning'}>{difference === 0 ? 'Cuadrado' : 'Revisar'}</Badge>
@@ -710,8 +721,8 @@ export default function CashPage() {
                 <div className="mt-4 rounded-[1.45rem] border border-stone-200 bg-white p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-500">Checklist de cierre</p>
-                      <p className="mt-1 text-[13px] leading-6 text-stone-600">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] break-words text-stone-500">Checklist de cierre</p>
+                      <p className="mt-1 hidden text-[13px] leading-6 text-stone-600 sm:block">
                         Verificación automática antes de cerrar. Corrige lo bloqueante y confirma la lectura final.
                       </p>
                     </div>
@@ -876,8 +887,8 @@ export default function CashPage() {
               <div className="flex items-center gap-3">
                 <History className="h-5 w-5 text-brand-700" />
                 <div>
-                  <h2 className="text-lg font-semibold lg:text-[1.12rem]">Historial de caja</h2>
-                  <p className="mt-1 text-sm text-stone-500">Aperturas, cierres y reaperturas controladas recientes.</p>
+                  <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Historial de caja</h2>
+                  <p className="mt-1 hidden text-sm text-stone-500 sm:block">Aperturas, cierres y reaperturas controladas recientes.</p>
                 </div>
               </div>
             </div>
@@ -891,7 +902,7 @@ export default function CashPage() {
                 <div key={index} className="px-5 py-4"><Skeleton className="h-16 rounded-2xl" /></div>
               )) : null}
               {!history.isLoading && history.data?.length ? history.data.map((session) => (
-                <div key={session.id} className="grid gap-4 px-5 py-4 md:grid-cols-[0.95fr_0.7fr_0.7fr_0.7fr]">
+                <div key={session.id} className="grid gap-4 px-5 py-4 md:grid-cols-[minmax(0,0.95fr)_minmax(0,0.7fr)_minmax(0,0.7fr)_minmax(0,0.7fr)]">
                   <div>
                     <p className="font-medium text-ink">{formatDate(session.openedAt)}</p>
                     <p className="text-sm text-stone-500">{translateSessionStatus(session.status)}{session.reopenedFromSessionId ? ' · Reapertura' : ''}</p>
@@ -918,8 +929,8 @@ export default function CashPage() {
           <Card data-testid="cash-daily-summary-card" className="min-h-[220px]">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold lg:text-[1.12rem]">El día hasta ahora</h2>
-                <p className="mt-1 text-[13px] leading-6 text-stone-500">Ventas, compras, gastos y recaudo por medio de pago.</p>
+                <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">El día hasta ahora</h2>
+                <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">Ventas, compras, gastos y recaudo por medio de pago.</p>
               </div>
               <Badge tone="default">{paymentBreakdown.length} medios</Badge>
             </div>
@@ -967,7 +978,7 @@ export default function CashPage() {
                 <Wallet className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold lg:text-[1.12rem]">Movimiento manual</h2>
+                <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Movimiento manual</h2>
                 <p className="text-[13px] leading-6 text-stone-500">Registra retiros, ingresos extraordinarios o correcciones con clasificación explícita.</p>
               </div>
             </div>
@@ -1040,8 +1051,8 @@ export default function CashPage() {
               <div className="border-b border-stone-100 px-5 py-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-lg font-semibold lg:text-[1.12rem]">Ventas de la jornada</h2>
-                    <p className="mt-1 text-sm text-stone-500">
+                    <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Ventas de la jornada</h2>
+                    <p className="mt-1 hidden text-sm text-stone-500 sm:block">
                       Revisa lo vendido, abre el comprobante y consulta su trazabilidad.
                     </p>
                   </div>
@@ -1107,7 +1118,7 @@ export default function CashPage() {
                               variant="secondary"
                               title="Ver detalle de la venta"
                               aria-label="Ver detalle de la venta"
-                              className="h-9 w-9 min-w-0 rounded-full p-0"
+                              className="h-10 w-10 min-w-0 rounded-full p-0"
                               onClick={() => selectSaleForRecovery(sale)}
                             >
                               <Eye className="h-4.5 w-4.5" />
@@ -1117,7 +1128,7 @@ export default function CashPage() {
                               variant="secondary"
                               title="Abrir comprobante"
                               aria-label="Abrir comprobante"
-                              className="h-9 w-9 min-w-0 rounded-full p-0"
+                              className="h-10 w-10 min-w-0 rounded-full p-0"
                               onClick={() => openReceiptPdf(sale.id)}
                             >
                               <FileDown className="h-4.5 w-4.5" />
@@ -1176,8 +1187,8 @@ export default function CashPage() {
             <div className="flex items-center gap-3">
               <ScrollText className="h-5 w-5 text-brand-700" />
               <div>
-                <h2 className="text-lg font-semibold lg:text-[1.12rem]">Bitácora operativa del día</h2>
-                <p className="mt-1 text-sm text-stone-500">Caja, compras, gastos, inventario y cierres ordenados por hora.</p>
+                <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Bitácora operativa del día</h2>
+                <p className="mt-1 hidden text-sm text-stone-500 sm:block">Caja, compras, gastos, inventario y cierres ordenados por hora.</p>
               </div>
             </div>
           </div>
@@ -1234,7 +1245,7 @@ export default function CashPage() {
                 </div>
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500">Venta cerrada</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] break-words text-stone-500">Venta cerrada</p>
                     <h2 className="mt-1 text-[1rem] font-semibold text-ink">{formatReceiptNumber(selectedSale.number)}</h2>
                     <p className="mt-1 text-[12px] text-stone-500">{formatDateTime(selectedSale.soldAt)}</p>
                   </div>
@@ -1279,7 +1290,7 @@ export default function CashPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-ink">Recuperar comanda</p>
-                      <p className="mt-1 text-[13px] leading-6 text-stone-500">
+                      <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">
                         Reabre la comanda cobrada para continuar la atención. Solo las ventas históricas sin comanda necesitan convertirse.
                       </p>
                     </div>
@@ -1446,7 +1457,7 @@ function DenominationGrid({
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {denominations.map((value) => (
           <label key={value} className="rounded-2xl border border-stone-200 bg-white px-3 py-3 shadow-sm transition focus-within:border-brand-300 focus-within:shadow-soft">
-            <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-stone-500">
+            <span className="text-[12px] font-semibold uppercase tracking-[0.12em] break-words text-stone-500">
               {formatCurrency(value)}
             </span>
             <Input
@@ -1490,7 +1501,7 @@ function SummaryItem({
 
   return (
     <div className={`rounded-[1.35rem] border px-4 py-3.5 ${palette[tone]} ${emphasis ? 'shadow-soft' : ''}`}>
-      <p className={`text-[11px] font-semibold uppercase tracking-[0.18em] ${tone === 'ink' ? 'text-white/70' : ''}`}>{label}</p>
+      <p className={`text-[11px] font-semibold uppercase tracking-[0.12em] break-words ${tone === 'ink' ? 'text-white/70' : ''}`}>{label}</p>
       <p className={`numeric-tabular mt-2 font-bold leading-none ${emphasis ? 'text-[1.25rem]' : 'text-[1rem]'} ${tone === 'ink' ? 'text-white' : 'text-ink'}`}>{value}</p>
     </div>
   );
@@ -1551,7 +1562,7 @@ function ChecklistChip({
 
   return (
     <div className={`rounded-[1.15rem] border px-3.5 py-3 ${palette}`}>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em]">{label}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] break-words">{label}</p>
       <p className="numeric-tabular mt-1 text-[1.05rem] font-bold leading-none">{value}</p>
       <p className="mt-1.5 text-[12px] leading-5 opacity-80">{description}</p>
     </div>

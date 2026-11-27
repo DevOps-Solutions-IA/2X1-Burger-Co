@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { MetricCard } from '@/components/ui/metric-card';
+import { StatStrip } from '@/components/ui/stat-strip';
 import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -314,7 +315,19 @@ export default function InventoryPage() {
         />
       ) : null}
 
-      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <StatStrip
+        className="sm:hidden"
+        label="Resumen de inventario"
+        items={[
+          { label: 'Ítems con stock', value: formatNumber(stock.data?.metrics.totalItems ?? 0), tone: 'neutral' },
+          { label: 'Productos', value: formatNumber(stock.data?.metrics.productsCount ?? 0), tone: 'brand' },
+          { label: 'Insumos', value: formatNumber(stock.data?.metrics.ingredientsCount ?? 0), tone: 'neutral' },
+          { label: 'Bajo stock', value: formatNumber(stock.data?.metrics.lowStockCount ?? 0), tone: 'warning' },
+          { label: 'Críticos', value: formatNumber(stock.data?.metrics.criticalStockCount ?? 0), tone: 'danger' },
+          { label: 'Ajustes hoy', value: formatNumber(stock.data?.metrics.adjustmentsToday ?? 0), tone: 'ink' },
+        ]}
+      />
+      <div className="hidden min-w-0 grid-cols-1 gap-3 sm:grid sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <MetricCard compact label="Ítems con stock" value={formatNumber(stock.data?.metrics.totalItems ?? 0)} hint="Productos e insumos activos" icon={<Boxes className="h-5 w-5" />} />
         <MetricCard compact label="Productos" value={formatNumber(stock.data?.metrics.productsCount ?? 0)} hint="Venta directa con inventario" icon={<PackagePlus className="h-5 w-5" />} accent="ink" />
         <MetricCard compact label="Insumos" value={formatNumber(stock.data?.metrics.ingredientsCount ?? 0)} hint="Materia prima y consumibles" icon={<Boxes className="h-5 w-5" />} accent="brand" />
@@ -327,8 +340,8 @@ export default function InventoryPage() {
         <Card className="min-w-0">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold lg:text-[1.12rem]">Ajuste rápido</h2>
-              <p className="mt-1 text-[13px] leading-6 text-stone-500">Registra conteos, mermas, daños o regularizaciones con trazabilidad completa.</p>
+              <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Ajuste rápido</h2>
+              <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">Registra conteos, mermas, daños o regularizaciones con trazabilidad completa.</p>
             </div>
             <Badge tone="default">{selectedAdjustmentItem ? 'Ítem listo' : 'Sin seleccionar'}</Badge>
           </div>
@@ -394,7 +407,7 @@ export default function InventoryPage() {
         </Card>
 
         <Card className="min-w-0">
-          <h2 className="text-lg font-semibold lg:text-[1.12rem]">¡Atención! Stock crítico</h2>
+          <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">¡Atención! Stock crítico</h2>
           <div className="mt-4 space-y-2">
             {criticalAlerts.length ? criticalAlerts.map((item) => (
               <Link
@@ -426,8 +439,8 @@ export default function InventoryPage() {
       <Card className="min-w-0">
         <div className="flex min-w-0 flex-col gap-4 2xl:flex-row 2xl:items-end 2xl:justify-between">
           <div>
-            <h2 className="text-lg font-semibold lg:text-[1.12rem]">Resumen de stock</h2>
-            <p className="mt-1 text-[13px] leading-6 text-stone-500">Click en cualquier ítem para ir directo a ajustarlo.</p>
+            <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Resumen de stock</h2>
+            <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">Click en cualquier ítem para ir directo a ajustarlo.</p>
           </div>
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
             <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar ítem" />
@@ -500,8 +513,8 @@ export default function InventoryPage() {
         <Card className="min-w-0">
           <div className="flex min-w-0 flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-lg font-semibold lg:text-[1.12rem]">Conteo rápido</h2>
-              <p className="mt-1 text-[13px] leading-6 text-stone-500">Contá y ajustá el stock real contra el sistema.</p>
+              <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Conteo rápido</h2>
+              <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">Contá y ajustá el stock real contra el sistema.</p>
             </div>
             <Select aria-label="Alcance del conteo de inventario" value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
               <option value="CRITICAL">Críticos</option>
@@ -546,8 +559,8 @@ export default function InventoryPage() {
           <div className="border-b border-stone-100 px-5 py-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold lg:text-[1.12rem]">Historial</h2>
-                <p className="mt-1 text-[13px] leading-6 text-stone-500">Conteos anteriores y sus resultados.</p>
+                <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Historial</h2>
+                <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">Conteos anteriores y sus resultados.</p>
               </div>
               <Badge tone="default">{stockCounts.data?.length ?? 0}</Badge>
             </div>
@@ -575,8 +588,8 @@ export default function InventoryPage() {
         <Card className="min-w-0">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold lg:text-[1.12rem]">Movimientos</h2>
-              <p className="mt-1 text-[13px] leading-6 text-stone-500">Entradas, salidas y ajustes del día con trazabilidad de responsable y saldo.</p>
+              <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Movimientos</h2>
+              <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">Entradas, salidas y ajustes del día con trazabilidad de responsable y saldo.</p>
             </div>
             <Badge tone="default">{movements.data?.length ?? 0}</Badge>
           </div>
@@ -658,8 +671,8 @@ export default function InventoryPage() {
           <div className="border-b border-stone-100 px-5 py-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold lg:text-[1.12rem]">Compra sugerida</h2>
-                <p className="mt-1 text-[13px] leading-6 text-stone-500">Basado en tu consumo real. Lo que necesitás reponer.</p>
+                <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Compra sugerida</h2>
+                <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">Basado en tu consumo real. Lo que necesitás reponer.</p>
               </div>
               <Badge tone="default">{reorderSuggestions.data?.alerts?.length ?? 0}</Badge>
             </div>

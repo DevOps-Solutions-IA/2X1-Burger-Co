@@ -13,9 +13,11 @@ const buttonVariants = cva(
         ghost: 'bg-transparent text-stone-600 hover:bg-stone-100 hover:text-ink disabled:bg-stone-50 disabled:text-stone-600',
       },
       size: {
-        default: 'h-11 min-w-[8.75rem] px-5',
-        sm: 'h-10 min-w-[7.25rem] px-4 text-[13px]',
-        lg: 'h-12 min-w-[10rem] px-6 text-base',
+        // Mobile: content-sized and discreet. From sm up the original
+        // minimum widths return so desktop rhythm stays unchanged.
+        default: 'h-11 min-w-0 px-4 sm:min-w-[8.75rem] sm:px-5',
+        sm: 'h-10 min-w-0 px-3 text-[12px] sm:h-10 sm:min-w-[7.25rem] sm:px-4 sm:text-[13px]',
+        lg: 'h-12 min-w-0 px-5 text-[15px] sm:min-w-[10rem] sm:px-6 sm:text-base',
       },
     },
     defaultVariants: {

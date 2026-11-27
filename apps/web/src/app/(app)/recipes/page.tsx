@@ -196,7 +196,7 @@ export default function RecipesPage() {
   };
 
   return (
-    <div className="space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="space-y-6 p-3 sm:p-6 lg:p-8">
       <SectionTitle
         eyebrow="Producción"
         title="Recetas"
@@ -344,7 +344,7 @@ export default function RecipesPage() {
         </Card>
 
         <Card>
-          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold lg:text-[1.12rem]">Ficha guardada</h2>{ready ? <Badge>{recipe.data ? recipe.data.isActive ? 'Activa' : 'Archivada' : 'Sin receta'}</Badge> : null}</div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Ficha guardada</h2>{ready ? <Badge>{recipe.data ? recipe.data.isActive ? 'Activa' : 'Archivada' : 'Sin receta'}</Badge> : null}</div>
           <p className="mt-1 text-sm text-stone-500">{ready && recipe.data ? `Cantidades para ${Number(recipe.data.yieldQuantity).toLocaleString('es-CO')} unidades de producto.` : 'Consulta la composición registrada del producto.'}</p>
 
           <div className="mt-6 space-y-3">

@@ -81,7 +81,7 @@ export function PosWhatsappReceiptModal({
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-ink">Cliente destino</p>
-                  <p className="mt-1 text-[13px] leading-6 text-stone-500">
+                  <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">
                     Confirma el teléfono registrado en la venta. Debe coincidir con el destinatario canónico; solicitar no significa enviar.
                   </p>
                 </div>

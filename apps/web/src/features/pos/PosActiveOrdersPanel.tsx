@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
+import { SectionHeader } from '@/components/ui/section-header';
 import { Search } from 'lucide-react';
 import { formatDateTime } from '@/lib/format';
 import { formatMoney as formatCurrency } from '@/lib/money-format';
@@ -73,31 +74,27 @@ export function PosActiveOrdersPanel({
   const count = visibleOrders.length + paidOrders.length;
   return (
     <Card data-testid="pos-open-orders">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold lg:text-[1.12rem]">Pedidos abiertos</h2>
-          <p className="mt-1 text-[13px] leading-6 text-stone-500">
-            {count > 10
-              ? 'Las comandas siguen disponibles con scroll interno.'
-              : 'Retoma o cobra una comanda sin perder el contexto del POS.'}
-          </p>
-        </div>
-        <Badge tone="default">{count}</Badge>
-      </div>
-      <div className="mt-4 space-y-2">
-        <label htmlFor="pos-order-search" className="text-[12px] font-bold text-ink">Buscar comanda</label>
+      <SectionHeader
+        title="Pedidos abiertos"
+        description={count > 10
+          ? 'Las comandas siguen disponibles con scroll interno.'
+          : 'Retoma o cobra una comanda sin perder el contexto del POS.'}
+        badge={<Badge tone="default">{count}</Badge>}
+      />
+      <div className="mt-3">
+        <label htmlFor="pos-order-search" className="sr-only">Buscar comanda</label>
         <div className="relative">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
           <Input id="pos-order-search" data-testid="pos-order-search" type="search" autoComplete="off"
-            placeholder="Mesa, cliente o numero de comanda" value={search}
-            onChange={event => onSearchChange?.(event.target.value)} className="h-12 pl-10" />
+            placeholder="Mesa, cliente o comanda" value={search}
+            onChange={event => onSearchChange?.(event.target.value)} className="h-10 pl-9 text-[13px] sm:h-11 sm:pl-10 sm:text-sm" />
         </div>
       </div>
       {serviceQueueUnavailable ? <p role="alert" className="mt-3 text-sm font-semibold text-danger">
         No se pudo actualizar el estado de entrega de las comandas pagadas. Verifica la comanda antes de servir.
       </p> : null}
 
-      <div className="hide-scrollbar mt-6 max-h-[54rem] overflow-y-auto pr-1">
+      <div className="hide-scrollbar mt-4 max-h-none overflow-visible pr-0 lg:mt-6 lg:max-h-[54rem] lg:overflow-y-auto lg:pr-1">
         <div className="grid gap-3 lg:grid-cols-2">
           {isLoading
             ? Array.from({ length: 4 }).map((_, index) => (
@@ -123,7 +120,7 @@ export function PosActiveOrdersPanel({
             <div key={order.id} className="relative min-w-0">
             <button
               type="button"
-              className={`flex min-h-[9.5rem] w-full min-w-0 flex-col rounded-[1.5rem] border p-4 text-left transition  ${
+              className={`flex w-full min-w-0 flex-col rounded-2xl border p-3 text-left transition sm:min-h-[9.5rem] sm:rounded-[1.5rem] sm:p-4 ${
                 activeOrderId === order.id
                   ? isSofiaOrder
                     ? 'border-violet-400 bg-violet-50 shadow-[0_8px_24px_rgba(124,58,237,0.12)]'
@@ -135,34 +132,18 @@ export function PosActiveOrdersPanel({
               onClick={() => onSelectOrder(order)}
               data-testid={`order-card-${order.number.toLowerCase()}`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={getOrderTypeVisual(order.type).pillClass}>
-                      {getOrderTypeVisual(order.type).label}
-                    </span>
-                    {isSofiaOrder ? (
-                      <span
-                        className="rounded-full border border-violet-200 bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-violet-800"
-                        data-testid="pos-sofia-order-chip"
-                      >
-                        Sofía
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 truncate text-[13px] font-bold text-ink">
-                    {order.type === 'DINE_IN'
-                      ? (order.customerName ? `${order.table?.label ?? 'Mesa'} · ${order.customerName}` : order.table?.label ?? 'Mesa sin asignar')
-                      : getPosOrderCustomerLine(order)}
-                  </p>
-                  <p className="mt-1 truncate text-[11px] font-semibold text-stone-500">
-                    {getPosOrderOperatorPresentation(order).text}
-                  </p>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span className={getOrderTypeVisual(order.type).pillClass}>
+                    {getOrderTypeVisual(order.type).label}
+                  </span>
                   {isSofiaOrder ? (
-                    <p className="mt-1 truncate text-[11px] font-semibold text-violet-700" data-testid="pos-sofia-order-origin">
-                      Origen: Sofía · {sofiaPaymentSummary(order)}
-                      {order.whatsappDeliveryOrder?.orderReference ? ` · ${order.whatsappDeliveryOrder.orderReference}` : ''}
-                    </p>
+                    <span
+                      className="rounded-full border border-violet-200 bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-violet-800"
+                      data-testid="pos-sofia-order-chip"
+                    >
+                      Sofía
+                    </span>
                   ) : null}
                 </div>
                 <Badge tone={order.status === 'PAYMENT_PENDING' ? 'success' : 'neutral'} className="shrink-0">
@@ -171,9 +152,23 @@ export function PosActiveOrdersPanel({
                     : orderStatusLabels[order.status as OrderStatus] ?? order.status}
                 </Badge>
               </div>
-              <div className="mt-auto grid gap-2 pt-4 text-[12px] text-stone-500 sm:grid-cols-[1fr_auto] sm:items-end">
-                <span className="min-w-0 truncate">{formatDateTime(order.updatedAt)}</span>
-                <span className="numeric-tabular text-[15px] font-bold text-ink">{formatCurrency(order.subtotal)}</span>
+              <p className="mt-2 truncate text-[14px] font-bold leading-tight text-ink sm:text-[13px]">
+                {order.type === 'DINE_IN'
+                  ? (order.customerName ? `${order.table?.label ?? 'Mesa'} · ${order.customerName}` : order.table?.label ?? 'Mesa sin asignar')
+                  : getPosOrderCustomerLine(order)}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] font-medium text-stone-500">
+                {getPosOrderOperatorPresentation(order).text}
+              </p>
+              {isSofiaOrder ? (
+                <p className="mt-0.5 truncate text-[10.5px] font-semibold text-violet-700" data-testid="pos-sofia-order-origin">
+                  Sofía · {sofiaPaymentSummary(order)}
+                  {order.whatsappDeliveryOrder?.orderReference ? ` · ${order.whatsappDeliveryOrder.orderReference}` : ''}
+                </p>
+              ) : null}
+              <div className="mt-2.5 flex items-end justify-between gap-2 border-t border-stone-100 pt-2 sm:mt-auto sm:pt-4">
+                <span className="min-w-0 truncate text-[10.5px] text-stone-500 sm:text-[12px]">{formatDateTime(order.updatedAt)}</span>
+                <span className="numeric-tabular shrink-0 text-[15px] font-extrabold text-ink">{formatCurrency(order.subtotal)}</span>
               </div>
             </button>
 
@@ -187,28 +182,28 @@ export function PosActiveOrdersPanel({
               disabled={!onSelectPaidOrder}
               data-testid={`order-card-${order.number.toLowerCase()}`}
               aria-pressed={activeOrderId === order.id}
-              className={`flex min-h-[9.5rem] w-full min-w-0 flex-col rounded-[1.5rem] border p-4 text-left transition  ${
+              className={`flex w-full min-w-0 flex-col rounded-2xl border p-3 text-left transition sm:min-h-[9.5rem] sm:rounded-[1.5rem] sm:p-4 ${
                 activeOrderId === order.id
                   ? 'border-brand-400 bg-brand-50 shadow-[0_8px_24px_rgba(255,159,28,0.12)]'
                   : 'border-stone-200 bg-white hover:border-brand-300 hover:shadow-soft'
               }`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                   <span className={getOrderTypeVisual(order.type).pillClass}>{getOrderTypeVisual(order.type).label}</span>
-                  {order.table ? <p className="mt-1 text-[13px] font-bold text-ink">{order.table.label}</p> : null}
-                  <p className="mt-1 truncate text-[13px] font-bold text-ink">{getPosOrderCustomerLine(order)}</p>
-                  <p className="mt-1 truncate text-[11px] font-semibold text-stone-500">{getPosOrderOperatorPresentation(order).text}</p>
-                  {order.items.length > 0 ? (
-                    <p className="mt-2 line-clamp-2 text-[12px] text-stone-600">
-                      {order.items.map(item => `${item.quantity} × ${item.product.name}`).join(' · ')}
-                    </p>
-                  ) : null}
+                  {order.table ? <span className="text-[11px] font-semibold text-stone-500">{order.table.label}</span> : null}
                 </div>
-                <Badge tone="success">Pagada</Badge>
+                <Badge tone="success" className="shrink-0">Pagada</Badge>
               </div>
-              <div className="mt-auto space-y-1 pt-4 text-[12px] text-stone-500">
-                <p>{formatDateTime(order.updatedAt)}</p>
-                <p>Pendiente de servir</p>
+              <p className="mt-2 truncate text-[14px] font-bold leading-tight text-ink sm:text-[13px]">{getPosOrderCustomerLine(order)}</p>
+              <p className="mt-0.5 truncate text-[11px] font-medium text-stone-500">{getPosOrderOperatorPresentation(order).text}</p>
+              {order.items.length > 0 ? (
+                <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-4 text-stone-600">
+                  {order.items.map(item => `${item.quantity} × ${item.product.name}`).join(' · ')}
+                </p>
+              ) : null}
+              <div className="mt-2.5 flex items-end justify-between gap-2 border-t border-stone-100 pt-2 sm:mt-auto sm:pt-4">
+                <span className="min-w-0 truncate text-[10.5px] text-stone-500 sm:text-[12px]">{formatDateTime(order.updatedAt)}</span>
+                <span className="shrink-0 text-[10.5px] font-semibold text-emerald-700 sm:text-[12px]">Pendiente de servir</span>
               </div>
             </button>
 

@@ -1319,6 +1319,11 @@ export default function PosPage() {
   });
 
   const workspacePending = saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending || reloadPending;
+  const cartHeading = useRef<HTMLHeadingElement>(null);
+  const focusDraft = () => {
+    cartHeading.current?.focus({ preventScroll: true });
+    cartHeading.current?.scrollIntoView({ block: 'start', inline: 'nearest' });
+  };
   // Only the matching checkout sale owns this recipient, never the editable draft or business profile.
   const canonicalReceiptPhone = lastReceipt && checkoutOrder.data?.sale?.id === lastReceipt.saleId &&
     typeof checkoutOrder.data.sale.customerPhone === 'string'
@@ -1343,6 +1348,11 @@ export default function PosPage() {
   return (
     <fieldset disabled={workspacePending} aria-busy={workspacePending} className="min-w-0 space-y-4 border-0 p-3 sm:space-y-6 sm:p-6 lg:p-8" data-testid="pos-page">
       <PosPageHeader
+        mobileCartAction={!selectedPaidOrderId ? (
+          <Button type="button" variant="secondary" className="sm:hidden" aria-controls="pos-draft-heading" onClick={focusDraft}>
+            Ver carrito{cart.length > 0 ? ` (${cart.length})` : ''}
+          </Button>
+        ) : null}
         hasActiveOrder={Boolean(activeOrderId)}
         hasDraft={Boolean(cart.length)}
         onNewOrder={() => {
@@ -1369,9 +1379,21 @@ export default function PosPage() {
         />
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.08fr)_minmax(380px,0.92fr)]">
-        <div className="space-y-6">
+      <div className="grid gap-4 min-[1000px]:grid-cols-[minmax(0,1.08fr)_minmax(340px,0.92fr)] xl:grid-cols-[minmax(0,1.08fr)_minmax(380px,0.92fr)] xl:gap-6">
+        <div className="min-w-0 space-y-4 xl:space-y-6">
           <fieldset disabled={Boolean(selectedPaidOrderId)} className="min-w-0 border-0 p-0">
+          {!selectedPaidOrderId ? (
+            <div className="mb-2 hidden justify-end sm:flex xl:hidden">
+              <Button
+                type="button"
+                variant="secondary"
+                aria-controls="pos-draft-heading"
+                onClick={focusDraft}
+              >
+                Ver carrito{cart.length > 0 ? ` (${cart.length})` : ''}
+              </Button>
+            </div>
+          ) : null}
           <PosProductBrowser
             search={search}
             categoryFilter={categoryFilter}
@@ -1430,7 +1452,7 @@ export default function PosPage() {
             onClose={() => setSelectedPaidOrderId(null)} /> : <Card className="flex min-w-0 flex-col xl:sticky xl:top-24 xl:self-start">
           <div className="flex items-center justify-between gap-4">
             <div>
-                <h2 className="text-lg font-semibold lg:text-[1.12rem]">
+                <h2 id="pos-draft-heading" ref={cartHeading} tabIndex={-1} className="text-lg font-semibold max-xl:scroll-mt-32 lg:text-[1.12rem]">
                 {activeOrderId ? 'Editar pedido' : 'Nuevo pedido'}
               </h2>
             </div>

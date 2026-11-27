@@ -35,24 +35,54 @@ body {
   display: none;
 }
 
-.list-scroll-5-cards {
-  max-height: 26rem;
-  overflow-y: auto;
-}
-
-.list-scroll-4-cards {
-  max-height: 21rem;
-  overflow-y: auto;
-}
-
-.list-scroll-5-rows {
-  max-height: 22rem;
-  overflow-y: auto;
-}
-
+/* Lists scroll internally only from tablet up. On phones the page itself
+   scrolls, so content is never trapped in a nested scroll area. */
+.list-scroll-5-cards,
+.list-scroll-4-cards,
+.list-scroll-5-rows,
 .list-scroll-5-compact {
-  max-height: 18rem;
-  overflow-y: auto;
+  max-height: none;
+  overflow-y: visible;
+}
+
+@media (min-width: 768px) {
+  .list-scroll-5-cards {
+    max-height: 26rem;
+    overflow-y: auto;
+  }
+
+  .list-scroll-4-cards {
+    max-height: 21rem;
+    overflow-y: auto;
+  }
+
+  .list-scroll-5-rows {
+    max-height: 22rem;
+    overflow-y: auto;
+  }
+
+  .list-scroll-5-compact {
+    max-height: 18rem;
+    overflow-y: auto;
+  }
+}
+
+/* Long unbreakable strings (codes, emails, references) wrap instead of
+   escaping their card. */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  li,
+  dt,
+  dd,
+  td,
+  th,
+  label {
+    overflow-wrap: break-word;
+  }
 }
 
 @media (min-width: 1024px) {

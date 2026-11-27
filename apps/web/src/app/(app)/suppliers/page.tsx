@@ -126,7 +126,7 @@ export default function SuppliersPage() {
   });
 
   return (
-    <div className="space-y-6 p-6 lg:p-8">
+    <div className="space-y-6 p-3 sm:p-6 lg:p-8">
       <SectionTitle
         eyebrow="Abastecimiento"
         title="Proveedores"
@@ -155,15 +155,15 @@ export default function SuppliersPage() {
 
           <div className="hide-scrollbar max-h-[28rem] overflow-y-auto divide-y divide-stone-100">
             {filteredSuppliers.map((supplier) => (
-              <div key={supplier.id} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-stone-50/50 transition" data-testid="supplier-card">
+              <div key={supplier.id} className="flex flex-col gap-2 px-3 py-3 transition hover:bg-stone-50/50 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5" data-testid="supplier-card">
                 <button
                   type="button"
-                  className="text-left flex-1 min-w-0"
+                  className="w-full text-left sm:min-w-0 sm:flex-1"
                   onClick={() => setDetailSupplier(supplier)}
                   data-testid="supplier-detail-button"
                 >
                   <div className="flex items-center gap-2">
-                    <p className="text-[14px] font-extrabold text-ink truncate">{supplier.name}</p>
+                    <p className="min-w-0 flex-1 truncate text-[14px] font-extrabold text-ink">{supplier.name}</p>
                     <span className={`text-[10px] font-bold uppercase tracking-[0.06em] ${supplier.isActive ? 'text-emerald-600' : 'text-stone-400'}`} data-testid="supplier-status-badge">
                       {supplier.isActive ? 'Activo' : 'Inactivo'}
                     </span>
@@ -172,7 +172,7 @@ export default function SuppliersPage() {
                     {supplier.contactName || 'Sin contacto'} &middot; {supplier.phone || 'Sin teléfono'}
                   </p>
                 </button>
-                <Button type="button" variant="secondary" size="sm" className="shrink-0"
+                <Button type="button" variant="secondary" size="sm" className="shrink-0 self-end sm:self-auto"
                   onClick={() => setConfirmAction({ supplier, action: 'toggle' })}
                   data-testid={supplier.isActive ? 'supplier-deactivate-button' : 'supplier-activate-button'}>
                   {supplier.isActive ? 'Desactivar' : 'Activar'}

@@ -80,7 +80,7 @@ function WhatsAppControls({ scope }: { scope: string }) {
           {whatsappUsageKeys.map(usage => {
             const state = current.effective[usage];
             return <div key={usage} className="space-y-2"><div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-4" data-testid={`whatsapp-usage-${usage}`}>
-              <div className="min-w-0 flex-1"><h3 className="text-sm font-bold text-ink">{USAGES[usage]}</h3>
+              <div className="min-w-0 basis-full sm:basis-0 sm:flex-1"><h3 className="text-sm font-bold text-ink">{USAGES[usage]}</h3>
                 <p className="mt-1 text-xs leading-5 text-stone-600">{state.state === 'DISABLED' ? 'Uso no solicitado.' : reason(state.blockers)}</p>
               </div>
               <div className="flex items-center gap-4"><Badge tone={state.state === 'READY' ? 'success' : state.state === 'DISABLED' ? 'neutral' : 'warning'}>{state.state === 'READY' ? 'Autorizado' : state.state === 'DISABLED' ? 'Desactivado' : 'Pendiente de habilitación'}</Badge>

@@ -129,7 +129,7 @@ test('search, category and creator filters compose; aggregates preserve stored c
 
 const utils = load('apps/web/src/lib/utils.ts');
 const ui = {};
-for (const component of ['badge', 'button', 'card', 'empty-state', 'field', 'input', 'section-title', 'select', 'skeleton', 'textarea', 'metric-card']) {
+for (const component of ['badge', 'button', 'card', 'empty-state', 'field', 'input', 'section-title', 'select', 'skeleton', 'textarea', 'metric-card', 'stat-strip']) {
   ui[`@/components/ui/${component}`] = load(`apps/web/src/components/ui/${component}.tsx`, {
     '@/lib/utils': utils, './card': ui['@/components/ui/card'],
   });

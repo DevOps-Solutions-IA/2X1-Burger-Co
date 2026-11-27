@@ -91,7 +91,7 @@ export default function CategoriesPage() {
   });
 
   return (
-    <div className="space-y-6 p-6 lg:p-8">
+    <div className="space-y-6 p-3 sm:p-6 lg:p-8">
       <SectionTitle
         eyebrow="Catálogo"
         title="Categorías"
@@ -115,7 +115,7 @@ export default function CategoriesPage() {
         <Card className="overflow-hidden p-0">
           <div className="flex flex-col gap-3.5 border-b border-stone-100 px-5 py-4 md:flex-row md:items-center md:justify-between">
             <div>
-              <h2 className="text-lg font-semibold lg:text-[1.12rem]">Categorías registradas</h2>
+              <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Categorías registradas</h2>
               <p className="mt-1 text-[13px] leading-5 text-stone-500">Activa o depura la estructura del catálogo sin perder historial.</p>
             </div>
             <div className="relative w-full md:w-72">
@@ -189,10 +189,10 @@ export default function CategoriesPage() {
               <Tags className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold lg:text-[1.12rem]">
+              <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">
                 {selectedCategory ? 'Editar categoría' : 'Nueva categoría'}
               </h2>
-              <p className="mt-1 text-sm text-stone-500">
+              <p className="mt-1 hidden text-sm text-stone-500 sm:block">
                 Define nombre visible, descripción y estado de uso en el sistema.
               </p>
             </div>

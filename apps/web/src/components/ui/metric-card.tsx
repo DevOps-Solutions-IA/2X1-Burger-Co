@@ -24,7 +24,7 @@ export function MetricCard({
       <div className={cn('flex h-full items-start justify-between', compact ? 'gap-3' : 'gap-4')}>
         <div className={cn('flex min-h-full min-w-0 flex-1 flex-col justify-between', compact ? 'gap-2' : 'gap-3')}>
           <div>
-            <p className={cn('truncate font-semibold uppercase text-stone-500', compact ? 'text-[9px] tracking-[0.12em]' : 'text-[10px] tracking-[0.16em]')}>
+            <p className={cn('line-clamp-2 font-semibold uppercase leading-tight text-stone-500', compact ? 'text-[9px] tracking-[0.12em]' : 'text-[10px] tracking-[0.16em]')}>
               {label}
             </p>
             <p
@@ -37,7 +37,7 @@ export function MetricCard({
             </p>
           </div>
           {hint ? (
-            <p className={cn('min-w-0 break-words text-stone-500', compact ? 'text-[11px] leading-4.5' : 'text-[12.5px] leading-5')}>
+            <p className={cn('min-w-0 break-words text-stone-500', compact ? 'hidden text-[11px] leading-4.5 sm:block' : 'text-[12.5px] leading-5')}>
               {hint}
             </p>
           ) : null}

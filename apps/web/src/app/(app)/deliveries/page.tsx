@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { MetricCard } from '@/components/ui/metric-card';
+import { StatStrip } from '@/components/ui/stat-strip';
 import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -663,7 +664,17 @@ export default function DeliveriesPage() {
       {!canAssign && !canUpdate ? <StatusBanner tone="info" title="Acceso de consulta" description="Puedes revisar pedidos, cuentas e historial. Las acciones requieren los permisos de asignación o actualización de domicilios." /> : null}
 
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen operativo">
+      <StatStrip
+        className="sm:hidden"
+        label="Resumen operativo de domicilios"
+        items={[
+          { label: 'Pendientes', value: String(summary.pending), tone: 'warning' },
+          { label: 'Asignados', value: String(summary.assigned), tone: 'neutral' },
+          { label: 'En camino', value: String(summary.inTransit), tone: 'success' },
+          { label: 'Revisar', value: String(pendingInboxCount + openAlertCount), tone: criticalAlertCount > 0 ? 'danger' : pendingInboxCount + openAlertCount > 0 ? 'warning' : 'neutral' },
+        ]}
+      />
+      <div className="hidden gap-3 sm:grid sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen operativo">
         <MetricCard compact label="Pendientes" value={String(summary.pending)} hint="Sin repartidor" icon={<Clock3 className="h-5 w-5" />} accent="warning" />
         <MetricCard compact label="Asignados" value={String(summary.assigned)} hint="Con responsable" icon={<UserRound className="h-5 w-5" />} />
         <MetricCard compact label="En camino" value={String(summary.inTransit)} hint="Repartos activos" icon={<Navigation className="h-5 w-5" />} accent="success" />
@@ -772,7 +783,7 @@ export default function DeliveriesPage() {
             <button type="button" aria-expanded={showAlerts} onClick={() => setShowAlerts(!showAlerts)}
               className="flex min-h-11 w-full items-start justify-between gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100">
               <div>
-                <h2 className="text-lg font-semibold lg:text-[1.12rem]">Revisión operativa</h2>
+                <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Revisión operativa</h2>
                 <p className="mt-1 text-[13px] leading-6 text-stone-500">{openAlertCount} alertas · {pendingInboxCount} ubicaciones por confirmar</p>
               </div>
               <Badge tone={criticalAlertCount > 0 ? 'warning' : 'neutral'}>{showAlerts ? 'Ocultar' : 'Ver pendientes'}</Badge>

@@ -52,33 +52,33 @@ export function PosCartPanel({
               </div>
               <button
                 type="button"
-                className="shrink-0 rounded-xl p-1.5 text-stone-300 transition hover:bg-red-50 hover:text-red-500"
+                className="shrink-0 rounded-xl p-1.5 text-stone-300 transition hover:bg-red-50 hover:text-red-500 max-xl:grid max-xl:h-11 max-xl:w-11 max-xl:place-items-center max-xl:text-stone-500"
                 onClick={() => onUpdateQuantity(item.productId, 0)}
                 aria-label={`Quitar ${item.name}`}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="mt-2.5 flex items-end justify-between gap-3">
-              <div className="inline-flex h-9 items-center rounded-xl border border-stone-200 bg-stone-50 p-0.5">
-                <button type="button" className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 transition hover:bg-white hover:text-ink" onClick={() => onUpdateQuantity(item.productId, item.quantity - 1)}>
+            <div className="mt-2.5 flex items-end justify-between gap-3 max-xl:flex-wrap">
+              <div className="inline-flex h-9 items-center rounded-xl border border-stone-200 bg-stone-50 p-0.5 max-xl:h-auto">
+                <button type="button" aria-label={`Reducir cantidad de ${item.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 transition hover:bg-white hover:text-ink max-xl:h-11 max-xl:w-11" onClick={() => onUpdateQuantity(item.productId, item.quantity - 1)}>
                   <Minus className="h-3.5 w-3.5" />
                 </button>
                 <span className="min-w-8 text-center text-[13px] font-bold tabular-nums text-ink" data-testid={`pos-cart-qty-${item.code.toLowerCase()}`}>
                   {item.quantity}
                 </span>
-                <button type="button" className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 transition hover:bg-white hover:text-ink" onClick={() => onUpdateQuantity(item.productId, item.quantity + 1)}>
+                <button type="button" aria-label={`Aumentar cantidad de ${item.name}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 transition hover:bg-white hover:text-ink max-xl:h-11 max-xl:w-11" onClick={() => onUpdateQuantity(item.productId, item.quantity + 1)}>
                   <Plus className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 max-xl:ml-auto max-xl:min-w-0 max-xl:flex-wrap max-xl:justify-end">
                 <div className="text-right">
                   <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-stone-400">Unitario</p>
                   <input
                     type="text"
                     inputMode="numeric"
                     aria-label={`Precio de ${item.name}`}
-                    className="mt-0.5 w-[5.5rem] rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-right text-[13px] font-semibold tabular-nums text-ink transition focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100/50"
+                    className="mt-0.5 w-[5.5rem] rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-right text-[13px] font-semibold tabular-nums text-ink transition focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-100/50 max-xl:h-11"
                     value={item.priceInput}
                     onChange={(event) => onUpdateItemPrice(item.productId, event.target.value)}
                     onBlur={() => onNormalizeItemPriceInput(item.productId)}
@@ -106,8 +106,8 @@ export function PosCartPanel({
       </div>
 
       <div className="mt-5 space-y-3">
-        <div className="rounded-2xl border border-brand-200/60 bg-brand-50/40 p-5">
-          <div className="grid grid-cols-3 gap-4 text-center">
+        <div className="rounded-2xl border border-brand-200/60 bg-brand-50/40 p-5 max-sm:p-3">
+          <div className="grid grid-cols-3 gap-4 text-center max-xl:gap-2 max-xl:[&_p]:[overflow-wrap:anywhere] max-sm:[&_p:first-child]:text-[10px] max-sm:[&_p:last-child]:text-sm">
             <div>
               <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-stone-500">Total</p>
               <p className="mt-2 text-[18px] font-extrabold tabular-nums text-brand-700">{formatCurrency(financialSummary.total)}</p>
@@ -143,7 +143,7 @@ export function PosCartPanel({
               type="text"
               inputMode="decimal"
               aria-label="Total final deseado"
-              className="h-9 flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3 text-right text-[13px] font-semibold tabular-nums text-ink placeholder:text-stone-400 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100/50"
+              className="h-9 flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3 text-right text-[13px] font-semibold tabular-nums text-ink placeholder:text-stone-400 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100/50 max-xl:h-11 max-xl:min-w-0"
               value={manualSaleTotal}
               onChange={(event) => {
                 const value = event.target.value;
@@ -154,7 +154,7 @@ export function PosCartPanel({
             {manualSaleTotal ? (
               <button
                 type="button"
-                className="shrink-0 text-[12px] font-medium text-stone-400 transition hover:text-ink"
+                className="shrink-0 text-[12px] font-medium text-stone-400 transition hover:text-ink max-xl:min-h-11 max-xl:px-2"
                 onClick={onResetManualSaleTotal}
               >
                 Restablecer

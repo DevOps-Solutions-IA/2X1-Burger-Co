@@ -36,28 +36,30 @@ export function PosProductBrowser({
   availabilityByProductId,
 }: PosProductBrowserProps) {
   return (
-    <Card className="overflow-hidden p-0">
-      <div className="space-y-3 border-b border-stone-100 px-3 py-3 sm:space-y-4 sm:px-5 sm:py-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold lg:text-[1.12rem]">Carta</h2>
-            <p className="mt-1 text-sm text-stone-500">
-              Busca por nombre o código, filtra por categoría y arma la venta o la comanda sin cortar el ritmo de atención.
+    <Card className="overflow-hidden p-0 md:max-xl:p-0">
+      <div className="space-y-3 border-b border-stone-100 px-3 py-3 max-sm:space-y-2 max-sm:py-2 sm:space-y-4 sm:px-5 sm:py-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 lg:flex lg:items-start lg:justify-between lg:gap-3">
+          <div className="max-lg:contents">
+            <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Carta</h2>
+            <p className="text-sm text-stone-500 max-sm:sr-only max-lg:col-span-2 max-lg:row-start-2 lg:mt-1">
+              <span className="xl:hidden">Busca por nombre o código, o filtra por categoría.</span>
+              <span className="hidden xl:inline">Busca por nombre o código, filtra por categoría y arma la venta o la comanda sin cortar el ritmo de atención.</span>
             </p>
           </div>
-          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-50 px-3.5 py-1.5 text-[11px] font-bold text-brand-900">
+          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-50 px-3.5 py-1.5 text-[11px] font-bold text-brand-900 max-lg:col-start-2 max-lg:row-start-1">
             {filteredProducts.length} listos
           </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-[1fr_220px]">
+        <div className="grid gap-3 max-sm:gap-2 min-[440px]:max-xl:grid-cols-[minmax(0,1fr)_minmax(13rem,40%)] xl:grid-cols-[1fr_220px]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
             <Input
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
+              aria-label="Buscar productos"
               placeholder="Busca por nombre, código o categoría"
-              className="pl-9"
+              className="h-11 pl-9"
               data-testid="pos-search"
             />
           </div>

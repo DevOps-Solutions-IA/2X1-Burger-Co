@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { MetricCard } from '@/components/ui/metric-card';
+import { StatStrip } from '@/components/ui/stat-strip';
 import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -158,7 +159,16 @@ export default function ExpensesPage() {
         status={<Badge>{dailySummary.data?.expenses?.count == null ? 'Resumen diario no disponible' : `${dailySummary.data.expenses.count} hoy`}</Badge>}
       />
 
-      <div className="grid gap-3 md:grid-cols-3">
+      <StatStrip
+        className="md:hidden"
+        label="Resumen de gastos"
+        items={[
+          { label: 'Gastos del día', value: reportMoney(dailySummary.data?.expenses?.total), tone: 'brand' },
+          { label: 'Registros de hoy', value: dailySummary.data?.expenses?.count == null ? 'No disponible' : String(dailySummary.data.expenses.count), tone: 'neutral' },
+          { label: 'Caja esperada', value: reportMoney(dailySummary.data?.cash?.expectedAmount), tone: 'ink', wide: true },
+        ]}
+      />
+      <div className="hidden gap-3 md:grid md:grid-cols-3">
         <MetricCard compact label="Gastos del día" value={reportMoney(dailySummary.data?.expenses?.total)} hint="Resumen del cierre diario" icon={<PiggyBank className="h-5 w-5" />} accent="brand" />
         <MetricCard compact label="Registros de hoy" value={dailySummary.data?.expenses?.count == null ? 'No disponible' : String(dailySummary.data.expenses.count)} hint="Egresos registrados" icon={<PiggyBank className="h-5 w-5" />} accent="ink" />
         <MetricCard compact label="Caja esperada" value={reportMoney(dailySummary.data?.cash?.expectedAmount)} hint="Según reporte operativo" icon={<PiggyBank className="h-5 w-5" />} accent="ink" />

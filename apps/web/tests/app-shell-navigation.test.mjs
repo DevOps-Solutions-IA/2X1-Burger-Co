@@ -47,7 +47,7 @@ const { roles } = evaluate(
 const accessFile = path.join(root, 'apps/web/src/features/auth/access-control.ts');
 const access = evaluate(readFileSync(accessFile, 'utf8'), accessFile);
 
-function renderNavigation(role, permissions = roles[role]) {
+function renderNavigation(role, permissions = roles[role], pathname = '/dashboard') {
   const user = role ? { fullName: 'Navigation Test', roles: Array.isArray(role) ? role : [role], permissions } : null;
   const filename = path.join(root, 'apps/web/src/components/app-shell.tsx');
   const { AppShell } = evaluate(readFileSync(filename, 'utf8'), filename, (dependency) => {
@@ -65,10 +65,15 @@ function renderNavigation(role, permissions = roles[role]) {
       const helper = path.join(root, 'apps/web/src/components/app-shell-navigation.ts');
       return evaluate(readFileSync(helper, 'utf8'), helper);
     }
+    if (dependency === './sale-counters') return {
+      SaleCounters: () => ((permissions ?? []).includes('reports.read')
+        ? React.createElement('div', null, 'Resumen de ventas de la jornada')
+        : null),
+    };
     if (dependency === '@/lib/utils') return { cn: (...classes) => classes.filter(Boolean).join(' ') };
     if (dependency === '@/lib/api') return { apiFetch() { throw new Error('No network allowed'); } };
     if (dependency === '@tanstack/react-query') return { useQuery: () => ({ data: undefined }) };
-    if (dependency === 'next/navigation') return { usePathname: () => '/dashboard', useRouter: () => ({}) };
+    if (dependency === 'next/navigation') return { usePathname: () => pathname, useRouter: () => ({}) };
     if (dependency === 'next/link') return { __esModule: true, default: 'a' };
     if (dependency === 'next/image') return { __esModule: true, default: (props) => {
       const imageProps = { ...props };
@@ -168,4 +173,19 @@ test('existing brand identity and shared responsive navigation are preserved', (
   assert.ok(html.includes('aria-controls="primary-navigation"'));
   assert.ok(html.includes('min-h-11'));
   assert.ok(html.includes('Abrir menú de navegación'));
+});
+
+test('mobile navigation uses one in-header menu action on every app route', () => {
+  for (const pathname of ['/dashboard', '/pos', '/tables', '/tables/qa', '/inventory']) {
+    const html = renderNavigation('admin', roles.admin, pathname);
+    const header = html.match(/<header[^>]*>([\s\S]*?)<\/header>/)?.[1];
+    assert.match(header ?? '', /aria-label="Abrir menú de navegación"/, pathname);
+    assert.equal((html.match(/aria-label="[^"]*menú de navegación"/gi) ?? []).length, 1, pathname);
+  }
+});
+
+test('sales summary is not an empty landmark without reports permission', () => {
+  const html = renderNavigation('cashier', ['sales.read']);
+  assert.ok(!html.includes('Resumen de ventas de la jornada'));
+  assert.ok(renderNavigation('cashier', ['reports.read']).includes('Resumen de ventas de la jornada'));
 });

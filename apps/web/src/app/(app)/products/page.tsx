@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { MetricCard } from '@/components/ui/metric-card';
+import { StatStrip } from '@/components/ui/stat-strip';
 import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -307,7 +308,7 @@ export default function ProductsPage() {
   }, [editProductId, products.data]);
 
   return (
-    <div className="space-y-6 p-6 lg:p-8">
+    <div className="space-y-6 p-3 sm:p-6 lg:p-8">
       <SectionTitle
         eyebrow="Catalogo"
         title="Productos"
@@ -320,7 +321,17 @@ export default function ProductsPage() {
         }
       />
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <StatStrip
+        className="md:hidden"
+        label="Resumen de productos"
+        items={[
+          { label: 'Activos', value: formatNumber(metrics.active), tone: 'brand' },
+          { label: 'Preparados', value: formatNumber(metrics.prepared), tone: 'neutral' },
+          { label: 'Stock directo', value: formatNumber(metrics.direct), tone: 'success' },
+          { label: 'Stock bajo', value: formatNumber(metrics.lowStock), tone: 'danger' },
+        ]}
+      />
+      <div className="hidden gap-3 md:grid md:grid-cols-2 xl:grid-cols-4">
         <MetricCard compact label="Activos" value={formatNumber(metrics.active)} hint="En catalogo" icon={<Package2 className="h-5 w-5" />} />
         <MetricCard compact label="Preparados" value={formatNumber(metrics.prepared)} hint="Por receta" icon={<Sparkles className="h-5 w-5" />} accent="ink" />
         <MetricCard compact label="Stock directo" value={formatNumber(metrics.direct)} hint="Stock propio" icon={<Boxes className="h-5 w-5" />} accent="success" />
@@ -383,7 +394,7 @@ export default function ProductsPage() {
               return (
                 <div
                   key={product.id}
-                  className={`grid gap-3 px-5 py-3.5 lg:grid-cols-[1fr_auto] ${isSelected ? 'bg-brand-50/60' : 'hover:bg-stone-50/70'}`}
+                  className={`grid gap-3 px-3 py-3.5 sm:px-5 lg:grid-cols-[minmax(0,1fr)_auto] ${isSelected ? 'bg-brand-50/60' : 'hover:bg-stone-50/70'}`}
                 >
                   <button
                     type="button"
@@ -391,11 +402,11 @@ export default function ProductsPage() {
                     onClick={() => { setSelectedProduct(product); setForm(mapProductToForm(product)); }}
                     data-testid="product-card"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[14px] font-extrabold text-ink truncate">{commercialProductName(product)}</p>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[10px] font-semibold text-stone-400">{getProductBrandLabel(productBrand)}</span>
-                        <span className={`text-[10px] font-bold uppercase tracking-[0.05em] ${product.kind === 'DIRECT_STOCK' ? 'text-sky-600' : 'text-stone-500'}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 flex-1 truncate text-[14px] font-extrabold text-ink">{commercialProductName(product)}</p>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="hidden text-[10px] font-semibold text-stone-400 sm:inline">{getProductBrandLabel(productBrand)}</span>
+                        <span className={`hidden text-[10px] font-bold uppercase tracking-[0.05em] sm:inline ${product.kind === 'DIRECT_STOCK' ? 'text-sky-600' : 'text-stone-500'}`}>
                           {product.kind === 'DIRECT_STOCK' ? 'Directo' : 'Preparado'}
                         </span>
                         <span className={`text-[10px] font-bold ${product.isActive ? 'text-emerald-600' : 'text-stone-400'}`}>
@@ -405,18 +416,18 @@ export default function ProductsPage() {
                       </div>
                     </div>
                     <p className="mt-0.5 text-[11px] text-stone-500">{product.code} &middot; {product.category.name}</p>
-                    <div className="mt-2 grid grid-cols-3 gap-1.5">
-                      <div className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-center">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">Venta</p>
-                        <p className="mt-0.5 text-[12px] font-extrabold text-ink tabular-nums">{formatCurrency(product.salePrice)}</p>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      <div className="min-w-[5rem] flex-1 rounded-lg bg-stone-50 px-2 py-1.5 text-center">
+                        <p className="line-clamp-2 text-[9px] font-bold uppercase leading-tight tracking-[0.1em] text-stone-400">Venta</p>
+                        <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-extrabold text-ink tabular-nums sm:text-[12px]">{formatCurrency(product.salePrice)}</p>
                       </div>
-                      <div className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-center">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">Costo</p>
-                        <p className="mt-0.5 text-[12px] font-extrabold text-ink tabular-nums">{formatCurrency(product.costPrice)}</p>
+                      <div className="min-w-[5rem] flex-1 rounded-lg bg-stone-50 px-2 py-1.5 text-center">
+                        <p className="line-clamp-2 text-[9px] font-bold uppercase leading-tight tracking-[0.1em] text-stone-400">Costo</p>
+                        <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-extrabold text-ink tabular-nums sm:text-[12px]">{formatCurrency(product.costPrice)}</p>
                       </div>
-                      <div className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-center">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">{product.kind === 'PREPARED' ? 'Catálogo / receta' : 'Stock'}</p>
-                        <p className={`mt-0.5 text-[12px] font-extrabold tabular-nums ${lowStock ? 'text-red-600' : 'text-ink'}`}>{approvedStockDisplay(product)}</p>
+                      <div className="min-w-[5rem] flex-1 rounded-lg bg-stone-50 px-2 py-1.5 text-center">
+                        <p className="line-clamp-2 text-[9px] font-bold uppercase leading-tight tracking-[0.1em] text-stone-400">{product.kind === 'PREPARED' ? 'Catálogo / receta' : 'Stock'}</p>
+                        <p className={`mt-0.5 whitespace-nowrap text-[10.5px] font-extrabold tabular-nums sm:text-[12px] ${lowStock ? 'text-red-600' : 'text-ink'}`}>{approvedStockDisplay(product)}</p>
                       </div>
                     </div>
                   </button>
@@ -428,10 +439,11 @@ export default function ProductsPage() {
                       >
                         {product.isActive ? 'Desactivar' : 'Activar'}
                       </Button>
-                      <button type="button" className="text-[11px] font-semibold text-stone-400 hover:text-red-600 transition"
+                      <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-stone-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                         onClick={() => setConfirmDelete({ id: product.id, name: product.name })}
-                        disabled={deleteProduct.isPending}>
-                        <Trash2 className="h-3.5 w-3.5" />
+                        disabled={deleteProduct.isPending}
+                        aria-label={`Eliminar ${product.name}`}>
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
@@ -458,7 +470,7 @@ export default function ProductsPage() {
               <h2 className="text-[15px] font-extrabold">
                 {selectedProduct ? 'Editar producto' : 'Nuevo producto'}
               </h2>
-              <p className="mt-1 text-sm text-stone-500">Configura precio, tipo, stock y categoria.</p>
+              <p className="mt-1 hidden text-sm text-stone-500 sm:block">Configura precio, tipo, stock y categoria.</p>
             </div>
           </div>
 

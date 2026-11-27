@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { MetricCard } from '@/components/ui/metric-card';
+import { StatStrip } from '@/components/ui/stat-strip';
 import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -209,7 +210,7 @@ export default function PurchasesPage() {
   };
 
   return (
-    <div className="space-y-6 p-6 lg:p-8">
+    <div className="space-y-6 p-3 sm:p-6 lg:p-8">
       <SectionTitle
         eyebrow="Abastecimiento"
         title="Compras"
@@ -217,7 +218,16 @@ export default function PurchasesPage() {
         status={<Badge tone="info">{purchases.data?.length ?? 0} registradas</Badge>}
       />
 
-      <div className="grid gap-3 md:grid-cols-3">
+      <StatStrip
+        className="md:hidden"
+        label="Resumen de compras"
+        items={[
+          { label: 'Registradas', value: String((purchases.data ?? []).length), tone: 'neutral' },
+          { label: 'En edición', value: String(items.length), tone: 'success' },
+          { label: 'Total', value: formatCurrency(computedTotal), tone: computedTotal > 0 ? 'warning' : 'ink', wide: true },
+        ]}
+      />
+      <div className="hidden gap-3 md:grid md:grid-cols-3">
         <MetricCard compact label="Registradas" value={String((purchases.data ?? []).length)} hint="Historial" icon={<Truck className="h-5 w-5" />} accent="ink" />
         <MetricCard compact label="En edicion" value={String(items.length)} hint="Lineas activas" icon={<Boxes className="h-5 w-5" />} accent="success" />
         <MetricCard compact label="Total" value={formatCurrency(computedTotal)} hint={supplierId || (useTempProvider && tempProviderName.trim()) ? 'Proveedor listo' : 'Falta proveedor'} icon={<Plus className="h-5 w-5" />} accent={computedTotal > 0 ? 'warning' : 'ink'} />
@@ -375,7 +385,7 @@ export default function PurchasesPage() {
 
               {/* Section D: Total + Save */}
               <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
-                <div className="flex items-end justify-between gap-4">
+                <div className="flex items-end justify-between gap-4 max-[360px]:flex-col max-[360px]:items-stretch">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-stone-500">Total proyectado</p>
                     <p className="mt-1 text-[1.5rem] font-black leading-none text-ink tabular-nums">{formatCurrency(computedTotal)}</p>

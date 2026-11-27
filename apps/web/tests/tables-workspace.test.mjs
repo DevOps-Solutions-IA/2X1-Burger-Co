@@ -108,9 +108,9 @@ test('tables layout fits mobile, tablet and desktop content widths with real com
   const browser = await chromium.launch({ headless: true });
   try {
     const browserPage = await browser.newPage({ reducedMotion: 'reduce' });
-    await browserPage.setContent(`<style>${css.css}</style>${markup}`);
-    for (const width of [375, 768, 1024, 1280, 1536]) {
-      await browserPage.setViewportSize({ width, height: 900 });
+    await browserPage.setContent(`<!doctype html><style>${css.css}</style>${markup}`);
+    for (const width of [360, 375, 768, 1024, 1280, 1536]) {
+      await browserPage.setViewportSize({ width, height: width === 360 ? 800 : 900 });
       const overflow = await browserPage.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       assert.equal(overflow, false, `horizontal page overflow at ${width}px`);
       for (const target of ['#tables-map', '#table-editor', '#table-groups']) {
@@ -132,6 +132,12 @@ test('tables layout fits mobile, tablet and desktop content widths with real com
       }
       const action = await browserPage.getByRole('link', { name: 'Retomar comanda de Mesa con nombre largo de prueba' }).boundingBox();
       assert.ok(action.height >= 44, `service action too small at ${width}px`);
+      if (width === 360) {
+        const firstCard = browserPage.getByTestId(/^table-card-/).first();
+        const box = await firstCard.boundingBox();
+        const sections = await firstCard.evaluate((card) => [...card.closest('[data-testid="tables-page"]').children].map(el => [el.tagName, el.offsetTop, el.offsetHeight]));
+        assert.ok(box.y + box.height <= 720, `first card ${JSON.stringify({ box, sections })} must leave 80px for the shared shell`);
+      }
     }
   } finally {
     await browser.close();

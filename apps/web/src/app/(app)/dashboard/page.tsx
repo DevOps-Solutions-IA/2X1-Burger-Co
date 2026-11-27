@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { MetricCard } from '@/components/ui/metric-card';
+import { StatStrip } from '@/components/ui/stat-strip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { apiFetch } from '@/lib/api';
@@ -185,10 +186,10 @@ export default function DashboardPage() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-700">
             {today} · {now}
           </p>
-          <h1 className="mt-2 text-[1.66rem] font-bold tracking-tight text-ink lg:text-[1.86rem]">
+          <h1 className="mt-1.5 text-[1.35rem] font-bold leading-tight tracking-tight text-ink sm:mt-2 sm:text-[1.66rem] lg:text-[1.86rem]">
             {greeting}{operatorName ? `, ${operatorName}` : ''}
           </h1>
-          <p className="mt-1.5 max-w-[62ch] text-[12.5px] leading-5.5 text-stone-600 lg:text-[13.5px] lg:leading-6">
+          <p className="mt-1 hidden max-w-[62ch] text-[12.5px] leading-5.5 text-stone-600 sm:block lg:text-[13.5px] lg:leading-6">
             Tu centro de operaciones. Sin perder un peso.
           </p>
         </div>
@@ -211,7 +212,17 @@ export default function DashboardPage() {
         <StatusBanner tone="warning" title="Abrí la caja para empezar a operar" description="Puedes revisar el tablero, pero las ventas y gastos requieren caja abierta." />
       ) : null}
 {/* ── KPIs principales ── */}
-      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StatStrip
+        className="sm:hidden"
+        label="Indicadores principales del día"
+        items={[
+          { label: 'Ventas hoy', value: formatCurrency(dailyReport.data?.sales?.total), tone: 'brand' },
+          { label: cashOpen ? 'Caja operativa' : 'Caja al cierre', value: formatCurrency(dailyReport.data?.cash?.expectedAmount), tone: cashOpen ? 'success' : 'neutral' },
+          { label: 'Gastos', value: formatCurrency(dailyReport.data?.expenses?.total), tone: 'danger' },
+          { label: 'Utilidad neta', value: formatCurrency(dailyReport.data?.metrics?.netProfit), tone: 'ink' },
+        ]}
+      />
+      <div className="hidden min-w-0 grid-cols-1 gap-4 sm:grid sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="Ventas hoy"
           value={formatCurrency(dailyReport.data?.sales?.total)}
@@ -323,8 +334,8 @@ export default function DashboardPage() {
         <Card className="flex min-w-0 flex-col">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold lg:text-[1.12rem]">Lo más vendido</h2>
-              <p className="mt-1 text-[13px] leading-6 text-stone-600">
+              <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Lo más vendido</h2>
+              <p className="mt-1 hidden text-[13px] leading-6 text-stone-600 sm:block">
                 Para que no te falte nada mañana.
               </p>
             </div>
@@ -369,8 +380,8 @@ export default function DashboardPage() {
         <Card className="flex min-w-0 flex-col">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold lg:text-[1.12rem]">Última actividad</h2>
-              <p className="mt-1 text-[13px] leading-6 text-stone-600">
+              <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Última actividad</h2>
+              <p className="mt-1 hidden text-[13px] leading-6 text-stone-600 sm:block">
                 Lo que entró y salió.
               </p>
             </div>
@@ -525,7 +536,7 @@ function AttentionTab({
       type="button"
       onClick={onClick}
       data-testid={testId}
-      className={`rounded-full border px-2.5 py-1.5 text-[11px] font-bold transition ${
+      className={`rounded-full border px-3 py-2 text-[11px] font-bold transition ${
         active
           ? 'border-red-300 bg-red-50 text-red-700 shadow-sm'
           : 'border-stone-200 bg-white text-stone-600 hover:border-brand-300 hover:text-ink'

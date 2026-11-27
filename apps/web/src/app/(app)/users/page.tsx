@@ -361,7 +361,7 @@ export default function UsersPage() {
   });
 
   return (
-    <div className="space-y-6 p-6 lg:p-8" data-testid="users-page">
+    <div className="space-y-6 p-3 sm:p-6 lg:p-8" data-testid="users-page">
       <SectionTitle
         eyebrow="Administracion"
         title="Equipo"
@@ -386,12 +386,12 @@ export default function UsersPage() {
             {systemUsers.map((user) => {
               const isSelected = selectedSystemUser?.id === user.id;
               return (
-              <div key={user.id} className={`flex items-center justify-between gap-3 px-5 py-3 border transition ${
+              <div key={user.id} className={`flex flex-col gap-2 px-3 py-3 border transition sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 ${
                 isSelected ? 'border-brand-300 bg-brand-50 ring-1 ring-brand-200 shadow-sm border-l-[3px] border-l-brand-400 shadow-[0_0_0_1px_rgba(0,0,0,0.03)]' : 'border-transparent hover:bg-stone-50/50'
               }`}>
                 <button
                   type="button"
-                  className="text-left flex-1 min-w-0"
+                  className="w-full text-left sm:min-w-0 sm:flex-1"
                   onClick={() => {
                     setSelectedSystemUser(user);
                     setSystemForm({
@@ -404,7 +404,7 @@ export default function UsersPage() {
                   }}
                 >
                   <div className="flex items-center gap-2">
-                    <p className="text-[14px] font-extrabold text-ink truncate">{user.fullName}</p>
+                    <p className="min-w-0 flex-1 truncate text-[14px] font-extrabold text-ink">{user.fullName}</p>
                     <span className={`text-[10px] font-bold shrink-0 ${user.isActive ? 'text-emerald-800' : 'text-stone-600'}`}>{user.isActive ? 'Activo' : 'Inactivo'}</span>
                   </div>
                   <p className="mt-0.5 text-[12px] text-stone-500 truncate">{user.email}</p>
@@ -417,12 +417,12 @@ export default function UsersPage() {
                   </div>
                 </button>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center justify-end gap-1.5 sm:shrink-0">
                   <Button type="button" variant="secondary" size="sm" className="text-[11px]"
                     onClick={() => toggleStatus.mutate({ id: user.id, isActive: !user.isActive })}>
                     {user.isActive ? 'Desactivar' : 'Activar'}
                   </Button>
-                  <button type="button" className="text-stone-500 hover:text-red-700 transition"
+                  <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-stone-500 transition hover:bg-red-50 hover:text-red-700"
                     aria-label={`Eliminar usuario ${user.fullName}`}
                     disabled={deleteUser.isPending}
                     onClick={() => setConfirmDelete({ id: user.id, name: user.fullName })}>
@@ -562,7 +562,7 @@ export default function UsersPage() {
           <div className="flex flex-col gap-4 border-b border-stone-100 px-5 py-4 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="text-[15px] font-extrabold text-ink">Meseros</h2>
-              <p className="mt-1 text-sm text-stone-500">Los meseros entran solo con su nombre y un código de acceso de turno.</p>
+              <p className="mt-1 hidden text-sm text-stone-500 sm:block">Los meseros entran solo con su nombre y un código de acceso de turno.</p>
             </div>
             <Button
               type="button"
@@ -583,19 +583,19 @@ export default function UsersPage() {
             {waiterUsers.map((user) => {
               const isSelected = selectedWaiter?.id === user.id;
               return (
-              <div key={user.id} className={`flex items-center justify-between gap-3 px-5 py-3 border transition ${
+              <div key={user.id} className={`flex flex-col gap-2 px-3 py-3 border transition sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 ${
                 isSelected ? 'border-brand-300 bg-brand-50 ring-1 ring-brand-200 shadow-sm border-l-[3px] border-l-brand-400' : 'border-transparent hover:bg-stone-50/50'
               }`}>
                 <button
                   type="button"
-                  className="text-left flex-1 min-w-0"
+                  className="w-full text-left sm:min-w-0 sm:flex-1"
                   onClick={() => { setSelectedWaiter(user); setWaiterForm({ fullName: user.fullName, accessCode: '' }); }}
                 >
                   <div className="flex items-center gap-2">
-                    <p className="text-[14px] font-extrabold text-ink truncate">{user.fullName}</p>
+                    <p className="min-w-0 flex-1 truncate text-[14px] font-extrabold text-ink">{user.fullName}</p>
                     <span className={`text-[10px] font-bold shrink-0 ${user.isActive ? 'text-emerald-800' : 'text-stone-600'}`}>{user.isActive ? 'Activo' : 'Inactivo'}</span>
                   </div>
-                  <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
                     <span className="text-stone-500">Acceso: <strong className="text-ink">{user.fullName}</strong></span>
                     <span className="text-stone-600">&middot;</span>
                     <span className="text-stone-500">Codigo: <strong className="text-ink">{user.hasAccessCode ? 'OK' : 'Pendiente'}</strong></span>
@@ -603,12 +603,12 @@ export default function UsersPage() {
                     <span className="text-stone-600">{formatDateTime(user.lastLoginAt)}</span>
                   </div>
                 </button>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center justify-end gap-1.5 sm:shrink-0">
                   <Button type="button" variant="secondary" size="sm" className="text-[11px]"
                     onClick={() => toggleStatus.mutate({ id: user.id, isActive: !user.isActive })}>
                     {user.isActive ? 'Desactivar' : 'Activar'}
                   </Button>
-                  <button type="button" className="text-stone-500 hover:text-red-700 transition"
+                  <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-stone-500 transition hover:bg-red-50 hover:text-red-700"
                     aria-label={`Eliminar mesero ${user.fullName}`}
                     disabled={deleteUser.isPending}
                     onClick={() => setConfirmDelete({ id: user.id, name: user.fullName })}>
@@ -637,7 +637,7 @@ export default function UsersPage() {
             </div>
             <div>
               <h2 className="text-[15px] font-extrabold text-ink">{selectedWaiter ? 'Editar mesero' : 'Nuevo mesero'}</h2>
-              <p className="mt-1 text-sm text-stone-500">Solo nombre y código de acceso para la app de meseros.</p>
+              <p className="mt-1 hidden text-sm text-stone-500 sm:block">Solo nombre y código de acceso para la app de meseros.</p>
             </div>
           </div>
 
@@ -711,7 +711,7 @@ export default function UsersPage() {
           <div className="flex flex-col gap-4 border-b border-stone-100 px-5 py-4 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="text-[15px] font-extrabold text-ink">Domiciliarios</h2>
-              <p className="mt-1 text-sm text-stone-500">Accesos móviles para entregar pedidos, ver ubicación y actualizar el reparto.</p>
+              <p className="mt-1 hidden text-sm text-stone-500 sm:block">Accesos móviles para entregar pedidos, ver ubicación y actualizar el reparto.</p>
             </div>
             <Button
               type="button"
@@ -732,19 +732,19 @@ export default function UsersPage() {
             {deliveryUsers.map((user) => {
               const isSelected = selectedDeliveryRider?.id === user.id;
               return (
-              <div key={user.id} className={`flex items-center justify-between gap-3 px-5 py-3 border transition ${
+              <div key={user.id} className={`flex flex-col gap-2 px-3 py-3 border transition sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 ${
                 isSelected ? 'border-brand-300 bg-brand-50 ring-1 ring-brand-200 shadow-sm border-l-[3px] border-l-brand-400' : 'border-transparent hover:bg-stone-50/50'
               }`}>
                 <button
                   type="button"
-                  className="text-left flex-1 min-w-0"
+                  className="w-full text-left sm:min-w-0 sm:flex-1"
                   onClick={() => { setSelectedDeliveryRider(user); setDeliveryForm({ fullName: user.fullName, accessCode: '' }); }}
                 >
                   <div className="flex items-center gap-2">
-                    <p className="text-[14px] font-extrabold text-ink truncate">{user.fullName}</p>
+                    <p className="min-w-0 flex-1 truncate text-[14px] font-extrabold text-ink">{user.fullName}</p>
                     <span className={`text-[10px] font-bold shrink-0 ${user.isActive ? 'text-emerald-800' : 'text-stone-600'}`}>{user.isActive ? 'Activo' : 'Inactivo'}</span>
                   </div>
-                  <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
                     <span className="text-stone-500">Acceso: <strong className="text-ink">{user.fullName}</strong></span>
                     <span className="text-stone-600">&middot;</span>
                     <span className="text-stone-500">Codigo: <strong className="text-ink">{user.hasAccessCode ? 'OK' : 'Pendiente'}</strong></span>
@@ -752,12 +752,12 @@ export default function UsersPage() {
                     <span className="text-stone-600">{formatDateTime(user.lastLoginAt)}</span>
                   </div>
                 </button>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center justify-end gap-1.5 sm:shrink-0">
                   <Button type="button" variant="secondary" size="sm" className="text-[11px]"
                     onClick={() => toggleStatus.mutate({ id: user.id, isActive: !user.isActive })}>
                     {user.isActive ? 'Desactivar' : 'Activar'}
                   </Button>
-                  <button type="button" className="text-stone-500 hover:text-red-700 transition"
+                  <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-stone-500 transition hover:bg-red-50 hover:text-red-700"
                     aria-label={`Eliminar domiciliario ${user.fullName}`}
                     disabled={deleteUser.isPending}
                     onClick={() => setConfirmDelete({ id: user.id, name: user.fullName })}>
@@ -786,7 +786,7 @@ export default function UsersPage() {
             </div>
             <div>
               <h2 className="text-[15px] font-extrabold text-ink">{selectedDeliveryRider ? 'Editar domiciliario' : 'Nuevo domiciliario'}</h2>
-              <p className="mt-1 text-sm text-stone-500">Solo nombre y código de acceso para el panel de entregas.</p>
+              <p className="mt-1 hidden text-sm text-stone-500 sm:block">Solo nombre y código de acceso para el panel de entregas.</p>
             </div>
           </div>
 

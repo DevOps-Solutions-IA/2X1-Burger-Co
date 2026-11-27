@@ -49,7 +49,8 @@ test('preserves Sencilla identity by canonical code even after a display-name ch
 });
 
 test('topbar consumes complete canonical byProduct instead of truncated bestSellers', () => {
-  const source = readFileSync(new URL('../src/components/app-shell.tsx', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../src/components/app-shell.tsx', import.meta.url), 'utf8')
+    + readFileSync(new URL('../src/components/sale-counters.tsx', import.meta.url), 'utf8');
   assert.match(source, /sales\.byProduct/);
   assert.doesNotMatch(source, /sales\.bestSellers/);
 });

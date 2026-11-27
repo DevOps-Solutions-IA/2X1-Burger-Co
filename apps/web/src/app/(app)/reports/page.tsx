@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { MetricCard } from '@/components/ui/metric-card';
+import { StatStrip } from '@/components/ui/stat-strip';
 import { SectionTitle } from '@/components/ui/section-title';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiFetch, getStoredAccessToken, resolveApiUrl } from '@/lib/api';
@@ -287,7 +288,7 @@ export default function ReportsPage() {
     : `Reporte del ${from} al ${to}. Puede no coincidir con la jornada actual.`;
 
   return (
-    <div className="space-y-6 p-6 lg:p-8">
+    <div className="space-y-6 p-3 sm:p-6 lg:p-8">
       <SectionTitle
         eyebrow={isCurrentSession ? 'Desde apertura de caja hasta ahora' : from === to ? `Reporte del ${from}` : `Reporte del ${from} al ${to}`}
         title="Reportes"
@@ -309,7 +310,17 @@ export default function ReportsPage() {
         }
       />
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <StatStrip
+        className="md:hidden"
+        label="Resumen del periodo"
+        items={[
+          { label: 'Ventas', value: formatCurrency(summary.data?.sales?.total), tone: 'brand' },
+          { label: 'Compras', value: formatCurrency(summary.data?.purchases?.total), tone: 'neutral' },
+          { label: 'Gastos', value: formatCurrency(summary.data?.expenses?.total), tone: 'danger' },
+          { label: 'Utilidad neta', value: formatCurrency(summary.data?.metrics?.netProfit), tone: 'ink' },
+        ]}
+      />
+      <div className="hidden gap-3 md:grid md:grid-cols-2 xl:grid-cols-4">
         <MetricCard compact label="Ventas" value={formatCurrency(summary.data?.sales?.total)} hint={`${summary.data?.sales?.count ?? 0} ventas`} icon={<TrendingUp className="h-5 w-5" />} accent="brand" />
         <MetricCard compact label="Compras" value={formatCurrency(summary.data?.purchases?.total)} hint={`${summary.data?.purchases?.count ?? 0} compras`} icon={<CalendarDays className="h-5 w-5" />} accent="ink" />
         <MetricCard compact label="Gastos" value={formatCurrency(summary.data?.expenses?.total)} hint={`${summary.data?.expenses?.count ?? 0} gastos`} icon={<TrendingUp className="h-5 w-5" />} accent="danger" />
@@ -381,7 +392,7 @@ export default function ReportsPage() {
 
           {/* Caja fisica — MIRROR CASH STYLE */}
           <div className="rounded-[1.45rem] border border-amber-200 bg-amber-50 p-5 mb-4">
-            <div className="flex items-start justify-between gap-4 mb-4">
+            <div className="flex flex-wrap items-start justify-between gap-4 mb-4 min-[361px]:flex-nowrap">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-700">Caja fisica esperada</p>
                 <p className="mt-2 text-[2rem] font-black leading-none tracking-tight text-ink tabular-nums">
@@ -393,7 +404,7 @@ export default function ReportsPage() {
                 <p className="mt-1 text-[1.2rem] font-extrabold text-ink tabular-nums">{formatCurrency(summary.data?.cash?.actualAmount)}</p>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3 pt-3 border-t border-amber-200/60">
+            <div className="grid grid-cols-3 gap-3 pt-3 border-t border-amber-200/60 max-[360px]:grid-cols-1">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-amber-600">Diferencia</p>
                 <p className={`mt-1 text-[1.1rem] font-extrabold tabular-nums ${Number(summary.data?.cash?.difference ?? 0) === 0 ? 'text-emerald-600' : Number(summary.data?.cash?.difference ?? 0) > 0 ? 'text-emerald-600' : 'text-red-600'}`}>{formatCurrency(summary.data?.cash?.difference)}</p>

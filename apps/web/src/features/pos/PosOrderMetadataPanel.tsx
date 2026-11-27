@@ -45,7 +45,7 @@ export function PosOrderMetadataPanel({
     <div className="mt-4 min-w-0 space-y-4 rounded-[1.6rem] border border-stone-200 bg-stone-50/80 p-3 sm:mt-6 sm:space-y-5 sm:p-5" data-testid="pos-order-metadata-panel">
       <div className="border-b border-stone-200 pb-4">
         <p className="font-semibold text-ink">Datos de la comanda</p>
-        <p className="mt-1 text-[13px] leading-6 text-stone-500">
+        <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">
           Define la atención, el cliente y los detalles del pedido antes de abrir o actualizar la comanda.
         </p>
       </div>
@@ -141,7 +141,7 @@ export function PosOrderMetadataPanel({
                 <button
                   key={snippet}
                   type="button"
-                  className={`rounded-full border px-3 py-1.5 text-[12px] font-medium transition ${isActive ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-stone-200 bg-white text-stone-600 hover:border-brand-200 hover:text-brand-700'}`}
+                  className={`rounded-full border px-3 py-2 text-[12px] font-medium transition ${isActive ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-stone-200 bg-white text-stone-600 hover:border-brand-200 hover:text-brand-700'}`}
                   onClick={() => onOrderNotesChange((current) => toggleNoteSnippet(current, snippet))}
                 >
                   {snippet}

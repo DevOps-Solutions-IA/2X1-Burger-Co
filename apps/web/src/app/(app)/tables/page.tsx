@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { MetricCard } from '@/components/ui/metric-card';
-import { SectionTitle } from '@/components/ui/section-title';
+import { StatStrip } from '@/components/ui/stat-strip';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBanner } from '@/components/ui/status-banner';
@@ -446,27 +446,33 @@ export default function TablesPage() {
   });
 
   return (
-    <div className="min-w-0 space-y-4 p-3 sm:p-5 lg:p-6" data-testid="tables-page">
-      <SectionTitle
-        eyebrow="Operacion"
-        title="Mesas"
-        description="Gestiona mesas, estado y servicio en tiempo real."
-        status={<Badge tone="default">{metrics.occupied} con servicio</Badge>}
-        actions={
-          <Button type="button" size="sm" className="h-11" onClick={() => { setSelectedTableId(null); setForm(defaultForm); focusEditor(); }}>
-            <Plus className="mr-2 h-4 w-4" />
+    <div className="min-w-0 space-y-2.5 p-3 sm:space-y-4 sm:p-6 lg:p-8" data-testid="tables-page">
+      <header className="flex flex-col gap-3 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-2 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 max-w-3xl">
+          <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-brand-900">Operación</p>
+            <Badge tone="default">{metrics.occupied} con servicio</Badge>
+          </div>
+          <h1 className="text-[1.35rem] font-bold leading-tight tracking-tight text-ink sm:mt-2 sm:text-[1.66rem] lg:text-[1.86rem]">Mesas</h1>
+          <p className="max-w-[62ch] text-[12.5px] leading-5.5 text-stone-600 max-sm:hidden sm:mt-1.5 lg:text-[13.5px] lg:leading-6">
+            Gestiona mesas, estado y servicio en tiempo real.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button type="button" size="sm" className="h-11 max-sm:min-w-0 max-sm:px-3" onClick={() => { setSelectedTableId(null); setForm(defaultForm); focusEditor(); }}>
+            <Plus className="h-4 w-4 sm:mr-2" aria-hidden="true" />
             Nueva mesa
           </Button>
-        }
-      />
+        </div>
+      </header>
 
-      <nav aria-label="Navegación de mesas" className="flex flex-wrap gap-2 rounded-2xl border border-stone-200 bg-white p-2">
+      <nav aria-label="Navegación de mesas" className="flex flex-wrap gap-2 rounded-2xl border border-stone-200 bg-white p-2 max-sm:grid max-sm:grid-cols-3 max-sm:gap-1 max-sm:p-1">
         {[
           ['#tables-map', 'Salón y servicio'],
           ['#table-editor', 'Configurar mesa'],
           ['#table-groups', 'Grupos y responsables'],
         ].map(([href, label]) => (
-          <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-xl px-3 text-[13px] font-semibold text-ink transition hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+          <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-xl px-3 text-[13px] font-semibold text-ink transition hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 max-sm:justify-center max-sm:px-1 max-sm:text-center max-sm:text-xs max-sm:leading-tight">
             {label}
           </a>
         ))}
@@ -487,7 +493,18 @@ export default function TablesPage() {
         />
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <StatStrip
+        className="sm:hidden"
+        label="Resumen del salón"
+        items={[
+          { label: 'Total', value: formatNumber(metrics.total), tone: 'neutral' },
+          { label: 'Disponibles', value: formatNumber(metrics.free), tone: 'success' },
+          { label: 'Ocupadas', value: formatNumber(metrics.occupied), tone: 'brand' },
+          { label: 'Fuera de servicio', value: formatNumber(metrics.unavailable), tone: 'danger' },
+        ]}
+      />
+
+      <div className="hidden grid-cols-2 gap-2 sm:grid lg:grid-cols-4">
         <MetricCard compact className="min-w-0 [&_p:first-child]:whitespace-normal" label="Total" value={formatNumber(metrics.total)} icon={<Armchair className="h-5 w-5" />} />
         <MetricCard compact className="min-w-0 [&_p:first-child]:whitespace-normal" label="Disponibles" value={formatNumber(metrics.free)} accent="success" icon={<CheckCircle2 className="h-5 w-5" />} />
         <MetricCard compact className="min-w-0 [&_p:first-child]:whitespace-normal" label="Ocupadas" value={formatNumber(metrics.occupied)} accent="brand" icon={<CircleDashed className="h-5 w-5" />} />
@@ -496,20 +513,20 @@ export default function TablesPage() {
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <Card id="tables-map" className="min-w-0 scroll-mt-24 overflow-hidden p-0 md:p-0">
-          <div className="border-b border-stone-200 bg-gradient-to-r from-brand-50/60 via-white to-white p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="border-b border-stone-200 bg-gradient-to-r from-brand-50/60 via-white to-white p-4 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-2 max-sm:p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 max-sm:col-start-1 max-sm:row-start-1">
               <div>
                 <h2 className="text-base font-extrabold text-ink">Salón y servicio</h2>
-                <p className="mt-1 text-[12px] text-stone-600">Estado, comanda y responsable de cada mesa.</p>
+                <p className="mt-1 text-[12px] text-stone-600 max-sm:hidden">Estado, comanda y responsable de cada mesa.</p>
               </div>
-              <Badge tone="neutral">{metrics.total} configuradas</Badge>
+              <Badge tone="neutral" className="max-sm:hidden">{metrics.total} configuradas</Badge>
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_190px]">
+            <div className="mt-3 grid gap-3 max-sm:col-span-2 max-sm:row-start-2 max-sm:mt-0 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] max-sm:gap-2 max-sm:[&_label]:space-y-1 sm:grid-cols-[minmax(0,1fr)_190px]">
               <Field label="Buscar mesa o zona">
-                <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nombre, área o grupo" />
+                <Input type="search" className="max-sm:px-2.5" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nombre, área o grupo" />
               </Field>
               <Field label="Estado de mesa">
-                <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as TableFilter)}>
+                <Select className="max-sm:pl-2 max-sm:pr-6 max-sm:text-xs" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as TableFilter)}>
                   <option value="ALL">Todos los estados</option>
                   <option value="FREE">Libres</option>
                   <option value="OCCUPIED">Ocupadas</option>
@@ -519,13 +536,13 @@ export default function TablesPage() {
                 </Select>
               </Field>
             </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className={`flex flex-wrap items-center gap-2 sm:mt-3 sm:justify-between ${search || statusFilter !== 'ALL' ? 'max-sm:col-span-2 max-sm:row-start-3 max-sm:justify-between' : 'max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-end'}`}>
               <p role="status" className="text-[12px] text-stone-600">{tables.isLoading ? 'Cargando mesas...' : `${visibleTables.length} de ${metrics.total} mesas`}</p>
               {search || statusFilter !== 'ALL' ? <Button type="button" variant="ghost" size="sm" className="h-11" onClick={() => { setSearch(''); setStatusFilter('ALL'); }}>Limpiar filtros</Button> : null}
             </div>
           </div>
 
-          <div className="grid items-start gap-3 p-3 sm:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid items-start gap-3 p-3 max-sm:p-2 sm:grid-cols-2 2xl:grid-cols-3">
             {tables.isLoading
               ? Array.from({ length: 4 }).map((_, index) => (
                   <Skeleton key={index} className="h-48 rounded-2xl" />
@@ -557,13 +574,13 @@ export default function TablesPage() {
                 >
                   <div className="h-1 w-full" style={{ backgroundColor: selectedTableId === table.id ? undefined : table.group?.color ?? (table.isActive ? '#e7e5e4' : '#fca5a5') }} />
                   {selectedTableId === table.id ? <div className="h-1 w-full bg-brand-500 -mt-1" /> : null}
-                  <div className="flex flex-1 flex-col p-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex flex-1 flex-col p-3 max-sm:p-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-1.5">
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 max-sm:gap-1">
                           <h3 className="break-words text-[1rem] font-bold leading-tight text-ink">{table.label}</h3>
-                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-600">
-                            <MapPinned className="h-3.5 w-3.5" />
+                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-600 max-sm:px-1.5 max-sm:py-0.5">
+                            <MapPinned className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             <span className="truncate">{(tableGroups.data ?? []).filter((group) => group.tables.some((entry) => entry.id === table.id)).map((group) => group.name).join(', ') || table.area || 'Sin zona'}</span>
                           </span>
                         </div>
@@ -571,12 +588,13 @@ export default function TablesPage() {
                           <p className="mt-1 break-words text-[12px] leading-4 text-stone-600">{compactNote}</p>
                         ) : null}
                       </div>
-                      <Badge tone={visual.tone} className="mt-0.5 shrink-0 self-start px-2.5 py-1 text-[10px]">
+                      <Badge tone={visual.tone} className="mt-0.5 shrink-0 self-start gap-1.5 px-2.5 py-1 text-[10px] max-sm:max-w-[6.5rem] max-sm:justify-self-end max-sm:px-1.5 max-sm:py-0.5">
+                        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${visual.dot}`} aria-hidden="true" />
                         {visual.label}
                       </Badge>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-2 gap-2 border-y border-stone-100 py-2">
+                    <div className="mt-3 grid grid-cols-2 gap-2 border-y border-stone-100 py-2 max-sm:mt-2 max-sm:py-1.5">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 text-stone-500">
                           <Users className="h-4 w-4" />
@@ -598,10 +616,10 @@ export default function TablesPage() {
                     </div>
 
                     {activeOrder ? (
-                      <div className="mt-3 flex flex-1 flex-col rounded-[1.1rem] border border-brand-100 bg-brand-50/30 p-3">
+                      <div className="mt-3 flex flex-1 flex-col rounded-[1.1rem] border border-brand-100 bg-brand-50/30 p-3 max-sm:mt-2 max-sm:p-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
                               <p className="truncate text-[12px] font-semibold text-ink">
                                 {getOperationalOrderDisplayCode(activeOrder.type)}
                               </p>
@@ -616,7 +634,7 @@ export default function TablesPage() {
                               Mesero: {waiterName ?? 'Sin asignar'}
                             </p>
                           </div>
-                          <Badge tone="info">Activa</Badge>
+                          <Badge tone="info" className="max-sm:hidden">Activa</Badge>
                         </div>
                         <div className="mt-2 flex-1 space-y-1.5">
                           {previewItems.map((item) => (
@@ -634,31 +652,28 @@ export default function TablesPage() {
                         <p className="numeric-tabular mt-2 whitespace-nowrap text-right text-[12px] font-semibold text-ink">{formatCurrency(activeOrder.subtotal)}</p>
                       </div>
                     ) : (
-                      <div className="mt-2 rounded-xl bg-stone-50 p-2.5 text-sm text-stone-500">
-                        <div className="flex items-center gap-2.5 text-left">
-                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-stone-400 shadow-sm">
-                            <UtensilsCrossed className="h-4.5 w-4.5" />
-                          </div>
-                          <div>
-                            <p className="text-[12px] font-semibold text-stone-700">Sin comanda activa</p>
-                            <p className="mt-0.5 text-[11px] leading-4 text-stone-500">{table.isActive && table.status !== 'OUT_OF_SERVICE' ? 'Lista para abrir servicio.' : 'No disponible para abrir servicio.'}</p>
-                          </div>
-                        </div>
+                      <div className="mt-2 flex items-center gap-2 rounded-xl bg-stone-50 px-2.5 py-2">
+                        <UtensilsCrossed className="h-4 w-4 shrink-0 text-stone-400" aria-hidden="true" />
+                        <p className="min-w-0 text-[11.5px] leading-4 text-stone-600">
+                          <span className="font-semibold text-stone-700">Sin comanda activa</span>
+                          {' · '}
+                          {table.isActive && table.status !== 'OUT_OF_SERVICE' ? 'Lista para abrir servicio.' : 'No disponible para abrir servicio.'}
+                        </p>
                       </div>
                     )}
 
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <Button type="button" variant="secondary" size="sm" aria-label={`Editar mesa ${table.label}`} onClick={() => startEdit(table)} className="h-11 w-full min-w-0 px-2">
+                    <div className="mt-3 grid grid-cols-2 gap-2 max-sm:mt-2">
+                      <Button type="button" variant="secondary" size="sm" aria-label={`Editar mesa ${table.label}`} onClick={() => startEdit(table)} className="h-11 w-full min-w-0 px-2 sm:h-11">
                         Editar
                       </Button>
                       {table.isActive && table.status !== 'OUT_OF_SERVICE' ? (
-                        <Button asChild type="button" size="sm" className="h-11 w-full min-w-0 whitespace-normal px-2 leading-4">
+                        <Button asChild type="button" size="sm" className="h-11 w-full min-w-0 whitespace-normal px-2 leading-4 sm:h-11">
                           <Link href={`/pos?tableId=${table.id}`} aria-label={`${activeOrder ? 'Retomar' : 'Abrir'} comanda de ${table.label}`}>
                             {activeOrder ? 'Retomar comanda' : 'Abrir comanda'}
                           </Link>
                         </Button>
                       ) : (
-                        <Button type="button" size="sm" className="h-11 w-full min-w-0 whitespace-normal px-2 leading-4" disabled>
+                        <Button type="button" size="sm" className="h-11 w-full min-w-0 whitespace-normal px-2 leading-4 sm:h-11" disabled>
                           {activeOrder ? 'Retomar comanda' : 'Abrir comanda'}
                         </Button>
                       )}
@@ -676,7 +691,7 @@ export default function TablesPage() {
             <h2 className="text-[15px] font-extrabold text-ink">
               {selectedTable ? `Editar ${selectedTable.label}` : 'Registrar nueva mesa'}
             </h2>
-            <p className="mt-1 text-sm leading-5 text-stone-600">
+            <p className="mt-1 hidden text-sm leading-5 text-stone-600 sm:block">
               Mantén el salón ordenado para que cada pedido abierto tenga una ubicación clara.
             </p>
           </div>
@@ -766,7 +781,7 @@ export default function TablesPage() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-[15px] font-extrabold text-ink">Grupos de mesas</h2>
-                <p className="mt-1 text-sm leading-5 text-stone-600">
+                <p className="mt-1 hidden text-sm leading-5 text-stone-600 sm:block">
                   Agrupa salón, exterior o auxiliares y asigna un responsable operativo.
                 </p>
               </div>
@@ -943,7 +958,7 @@ export default function TablesPage() {
                   >
                     <div>
                       <h3 className="text-base font-semibold text-ink">Editar grupo seleccionado</h3>
-                      <p className="mt-1 text-sm leading-5 text-stone-600">
+                      <p className="mt-1 hidden text-sm leading-5 text-stone-600 sm:block">
                         Cambia nombre, mesas y responsable sin crear duplicados.
                       </p>
                     </div>
@@ -1091,12 +1106,12 @@ export default function TablesPage() {
                 <div className="min-w-0 space-y-3 rounded-xl border border-stone-200 p-3 sm:p-4" data-testid="admin-direct-table-assignment">
                   <div>
                     <h3 className="text-base font-semibold text-ink">Asignación directa</h3>
-                    <p className="mt-1 text-sm leading-5 text-stone-600">
+                    <p className="mt-1 hidden text-sm leading-5 text-stone-600 sm:block">
                       Excepción global por mesa. Tiene prioridad sobre todos sus grupos; selecciona Usar grupos para retirarla.
                     </p>
                   </div>
                   <Input aria-label="Buscar mesa para asignación directa" placeholder="Buscar mesa…" value={directSearch} onChange={(event) => setDirectSearch(event.target.value)} />
-                  <div className="max-h-[42rem] divide-y divide-stone-100 overflow-y-auto pr-1">
+                  <div className="divide-y divide-stone-100 sm:max-h-[42rem] sm:overflow-y-auto sm:pr-1">
                     {activeTables.filter((table) => matchesTableFilters(table, directSearch, 'ALL')).map((table) => {
                       const directAssignment = activeDirectAssignmentsByTableId.get(table.id);
                       return (
@@ -1111,7 +1126,7 @@ export default function TablesPage() {
                             {directAssignment ? <Badge tone="info">Directa</Badge> : <Badge tone="neutral">Grupo</Badge>}
                           </div>
                           <Select
-                            className="h-10 min-w-0 px-3 pr-8"
+                            className="min-w-0 px-3 pr-8 sm:h-10"
                             disabled={assignTableDirectly.isPending}
                             aria-label={`Asignar mesero a ${table.label}`}
                             value={directAssignment?.waiterId ?? ''}
@@ -1170,22 +1185,22 @@ function getOrderTypeVisual(type: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY' | 'COUNTER
 
 function getTableVisual(status: TableStatus, isActive: boolean) {
   if (!isActive || status === 'OUT_OF_SERVICE') {
-    return { tone: 'danger' as const, label: 'Fuera de servicio' };
+    return { tone: 'danger' as const, label: 'Fuera de servicio', dot: 'bg-red-500' };
   }
 
   if (status === 'FREE') {
-    return { tone: 'success' as const, label: 'Libre' };
+    return { tone: 'success' as const, label: 'Libre', dot: 'bg-emerald-500' };
   }
 
   if (status === 'PAYMENT_PENDING') {
-    return { tone: 'info' as const, label: 'Pago pendiente' };
+    return { tone: 'info' as const, label: 'Pago pendiente', dot: 'bg-sky-500' };
   }
 
   if (status === 'RESERVED') {
-    return { tone: 'default' as const, label: 'Reservada' };
+    return { tone: 'default' as const, label: 'Reservada', dot: 'bg-amber-500' };
   }
 
-  return { tone: 'default' as const, label: 'Ocupada' };
+  return { tone: 'default' as const, label: 'Ocupada', dot: 'bg-brand-500' };
 }
 
 function translateOrderStatus(status: string) {

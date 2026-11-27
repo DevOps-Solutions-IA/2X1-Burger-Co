@@ -720,7 +720,7 @@ export default function SettingsPage() {
 
                 <div key={item.label} className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5">
                   <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">{item.label}</p>
-                  <p className="mt-0.5 text-[11px] font-bold text-ink truncate">{item.value}</p>
+                  <p className="mt-0.5 line-clamp-2 text-[11px] font-bold leading-tight text-ink">{item.value}</p>
                 </div>
               ))}
           </div>

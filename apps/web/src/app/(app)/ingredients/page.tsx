@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { MetricCard } from '@/components/ui/metric-card';
+import { StatStrip } from '@/components/ui/stat-strip';
 import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -194,7 +195,7 @@ export default function IngredientsPage() {
   }, [editIngredientId, ingredients.data]);
 
   return (
-    <div className="space-y-6 p-6 lg:p-8">
+    <div className="space-y-6 p-3 sm:p-6 lg:p-8">
       <SectionTitle
         eyebrow="Materia prima"
         title="Insumos"
@@ -207,7 +208,15 @@ export default function IngredientsPage() {
         }
       />
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <StatStrip
+        className="md:hidden"
+        label="Resumen de insumos"
+        items={[
+          { label: 'Activos', value: formatNumber(metrics.active), tone: 'brand' },
+          { label: 'Stock en alerta', value: formatNumber(metrics.low), tone: 'danger' },
+        ]}
+      />
+      <div className="hidden gap-3 md:grid md:grid-cols-2">
         <MetricCard compact label="Activos" value={formatNumber(metrics.active)} hint="Disponibles" icon={<ChefHat className="h-5 w-5" />} />
         <MetricCard compact label="Stock en alerta" value={formatNumber(metrics.low)} hint="Bajo el minimo" icon={<ShieldAlert className="h-5 w-5" />} accent="danger" />
       </div>
@@ -240,16 +249,16 @@ export default function IngredientsPage() {
               const isSelected = selectedIngredient?.id === ingredient.id;
 
               return (
-                <div key={ingredient.id} className={`flex items-center justify-between gap-3 px-5 py-3 ${isSelected ? 'bg-stone-50' : 'hover:bg-stone-50/50'}`}>
+                <div key={ingredient.id} className={`flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 ${isSelected ? 'bg-stone-50' : 'hover:bg-stone-50/50'}`}>
                   <button
                     type="button"
-                    className={`rounded-xl border px-3 py-2 text-left flex-1 min-w-0 transition ${isSelected ? 'border-brand-300 bg-brand-50 ring-1 ring-brand-200 shadow-sm border-l-[3px] border-l-brand-400' : 'border-transparent hover:bg-stone-50/50'}`}
+                    className={`w-full rounded-xl border px-3 py-2 text-left transition sm:min-w-0 sm:flex-1 ${isSelected ? 'border-brand-300 bg-brand-50 ring-1 ring-brand-200 shadow-sm border-l-[3px] border-l-brand-400' : 'border-transparent hover:bg-stone-50/50'}`}
                     onClick={() => { setSelectedIngredient(ingredient); setForm({ code: ingredient.code, name: ingredient.name, unitId: ingredient.unitId, description: ingredient.description ?? '', costPrice: String(Number(ingredient.costPrice ?? 0)), currentStock: String(Number(ingredient.currentStock)), stockMin: String(Number(ingredient.stockMin)), stockMax: String(Number(ingredient.stockMax ?? 0)), isActive: ingredient.isActive }); }}
                     data-testid="ingredient-card"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[14px] font-extrabold text-ink truncate">{ingredient.name}</p>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 flex-1 truncate text-[14px] font-extrabold text-ink">{ingredient.name}</p>
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <span className={`text-[10px] font-bold ${ingredient.isActive ? 'text-emerald-600' : 'text-stone-400'}`}>
                           {ingredient.isActive ? 'Activo' : 'Inactivo'}
                         </span>
@@ -257,31 +266,32 @@ export default function IngredientsPage() {
                       </div>
                     </div>
                     <p className="mt-0.5 text-[11px] text-stone-500">{ingredient.code} &middot; {ingredient.unit.abbreviation}</p>
-                    <div className="mt-2 grid grid-cols-3 gap-1.5">
-                      <div className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-center">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">Stock</p>
-                        <p className="mt-0.5 text-[12px] font-extrabold text-ink tabular-nums">{formatNumber(ingredient.currentStock)}</p>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      <div className="min-w-[5rem] flex-1 rounded-lg bg-stone-50 px-2 py-1.5 text-center">
+                        <p className="truncate text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">Stock</p>
+                        <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-extrabold text-ink tabular-nums sm:text-[12px]">{formatNumber(ingredient.currentStock)}</p>
                       </div>
-                      <div className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-center">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">Minimo</p>
-                        <p className="mt-0.5 text-[12px] font-extrabold text-ink tabular-nums">{formatNumber(ingredient.stockMin)}</p>
+                      <div className="min-w-[5rem] flex-1 rounded-lg bg-stone-50 px-2 py-1.5 text-center">
+                        <p className="truncate text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">Minimo</p>
+                        <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-extrabold text-ink tabular-nums sm:text-[12px]">{formatNumber(ingredient.stockMin)}</p>
                       </div>
-                      <div className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-center">
-                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">Costo</p>
-                        <p className="mt-0.5 text-[12px] font-extrabold text-ink tabular-nums">{formatCurrency(ingredient.costPrice)}</p>
+                      <div className="min-w-[5rem] flex-1 rounded-lg bg-stone-50 px-2 py-1.5 text-center">
+                        <p className="truncate text-[9px] font-bold uppercase tracking-[0.1em] text-stone-400">Costo</p>
+                        <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-extrabold text-ink tabular-nums sm:text-[12px]">{formatCurrency(ingredient.costPrice)}</p>
                       </div>
                     </div>
                   </button>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center justify-end gap-1.5 sm:shrink-0">
                     <Button type="button" variant="secondary" size="sm" className="text-[11px]"
                       onClick={() => toggleIngredientStatus.mutate({ id: ingredient.id, isActive: !ingredient.isActive })}>
                       {ingredient.isActive ? 'Desactivar' : 'Activar'}
                     </Button>
-                    <button type="button" className="text-stone-400 hover:text-red-600 transition"
+                    <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-stone-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                       disabled={deleteIngredient.isPending}
-                      onClick={() => setConfirmDelete({ id: ingredient.id, name: ingredient.name })}>
-                      <Trash2 className="h-3.5 w-3.5" />
+                      onClick={() => setConfirmDelete({ id: ingredient.id, name: ingredient.name })}
+                      aria-label={`Eliminar ${ingredient.name}`}>
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>

@@ -1,11 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
-import { z } from 'zod';
-import { apiFetch } from '@/lib/api';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
@@ -31,7 +28,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/auth-provider';
 import { hasPermission } from '@/features/auth/access-control';
 import { canShowSofiaNavigation } from './app-shell-navigation';
-import { jornadaProductCounters } from '@/lib/jornada-product-counters';
+import { SaleCounters } from './sale-counters';
 
 const navSections = [
   {
@@ -73,22 +70,18 @@ const navSections = [
   },
 ];
 
-const saleCountersSchema = z.object({
-  sales: z.object({
-    byProduct: z.array(z.object({
-      productName: z.string(),
-      productCode: z.string().nullable().optional(),
-      quantity: z.union([z.number(), z.string()]),
-    }).passthrough()),
-    itemsSold: z.union([z.number(), z.string()]),
-  }).passthrough(),
-}).passthrough();
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout, loggingOut } = useAuth();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const drawerClose = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLElement>(null);
+  const closeMobileNav = useCallback(() => {
+    setMobileNavOpen(false);
+    requestAnimationFrame(() => menuButton.current?.focus({ preventScroll: true }));
+  }, []);
 
   // Cerrar navegación móvil al navegar
   useEffect(() => {
@@ -105,27 +98,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => desktop.removeEventListener('change', closeOnDesktop);
   }, []);
 
-  // Cerrar navegación móvil con ESC
   useEffect(() => {
     if (!mobileNavOpen) return;
+    drawerClose.current?.focus();
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileNavOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeMobileNav();
+      } else if (e.key === 'Tab') {
+        const controls = drawer.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)');
+        const first = controls?.[0];
+        const last = controls?.[controls.length - 1];
+        const boundary = e.shiftKey ? first : last;
+        if (boundary && document.activeElement === boundary) {
+          e.preventDefault();
+          (e.shiftKey ? last : first)?.focus();
+        }
+      }
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [mobileNavOpen]);
+  }, [closeMobileNav, mobileNavOpen]);
 
   // Bloquear scroll del body cuando el drawer móvil está abierto
   useEffect(() => {
-    if (mobileNavOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => { document.body.style.overflow = ''; };
+    if (!mobileNavOpen) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = overflow; };
   }, [mobileNavOpen]);
 
-  const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
   const visibleNavSections = navSections
     .map((section) => ({
       ...section,
@@ -140,6 +142,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     day: 'numeric',
     month: 'long',
   });
+  const shortToday = new Date().toLocaleDateString('es-CO', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
   const primaryRole = user?.roles[0]
     ? user.roles[0]
         .replace(/_/g, ' ')
@@ -148,18 +155,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-surface text-ink">
-      {/* Botón hamburger para móvil */}
-      <button
-        type="button"
-        className="fixed left-3 top-3 z-[60] flex h-11 w-11 items-center justify-center rounded-2xl border border-stone-200 bg-white text-ink shadow-soft transition active:scale-95 xl:hidden"
-        onClick={() => setMobileNavOpen((v) => !v)}
-        aria-label={mobileNavOpen ? 'Cerrar menú de navegación' : 'Abrir menú de navegación'}
-        aria-expanded={mobileNavOpen}
-        aria-controls="primary-navigation"
-      >
-        {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-      </button>
-
       {/* Backdrop overlay para móvil */}
       {mobileNavOpen ? (
         <div
@@ -172,19 +167,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="mx-auto min-h-screen w-full max-w-[1600px] px-2 py-3 sm:px-4 sm:py-4 lg:h-screen lg:overflow-hidden xl:px-6">
         {/* Sidebar: overlay en móvil, fijo en desktop */}
         <aside
+          ref={drawer}
           id="primary-navigation"
-          role="navigation"
-          aria-label="Navegación principal"
+          role={mobileNavOpen ? 'dialog' : 'navigation'}
+          aria-modal={mobileNavOpen || undefined}
+          aria-label={mobileNavOpen ? 'Panel de navegación' : 'Navegación principal'}
           className={cn(
             'rounded-[2rem] border border-white/[0.06] bg-black px-5 py-5 text-stone-100 shadow-2xl transition-transform duration-200',
             'xl:fixed xl:bottom-4 xl:top-4 xl:flex xl:w-[280px] xl:flex-col xl:[left:max(1.5rem,calc((100vw-1600px)/2+1.5rem))]',
             'fixed inset-y-4 left-4 right-4 z-[55] max-w-[24rem] overflow-y-auto xl:max-w-none',
+            'max-xl:overscroll-contain max-xl:px-3 max-xl:py-3 motion-reduce:transition-none',
             mobileNavOpen ? 'visible translate-x-0' : 'invisible -translate-x-[calc(100%+2rem)] xl:visible xl:translate-x-0',
           )}
         >
           <div className="flex flex-1 flex-col">
             {/* Logo */}
-            <div className="flex justify-center py-4 shrink-0">
+            <div className="flex shrink-0 justify-center py-4 max-xl:relative max-xl:py-2 max-xl:pr-11">
               <div className="relative w-full max-w-[200px]">
                 <Image
                   src="/brand/sidebar-logo.png"
@@ -195,10 +193,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className="h-auto w-full object-contain object-center"
                 />
               </div>
+              <button
+                ref={drawerClose}
+                type="button"
+                onClick={closeMobileNav}
+                aria-label="Cerrar panel de navegación"
+                className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-brand-400 xl:hidden"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
             </div>
 
             {/* Navegación */}
-            <nav className="flex flex-1 flex-col gap-4 px-1 overflow-hidden">
+            <p className="hidden px-4 pb-3 text-xs capitalize text-stone-400 max-sm:block">{today}</p>
+            <nav className="flex flex-1 flex-col gap-4 overflow-hidden px-1 max-xl:gap-2.5 max-xl:overflow-visible">
               {visibleNavSections.map((section) => (
                 <div key={section.title}>
                   <h2 className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-stone-400">
@@ -214,6 +222,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Link
                           key={item.href}
                           href={item.href}
+                          aria-current={active ? 'page' : undefined}
+                          onClick={mobileNavOpen ? closeMobileNav : undefined}
                           data-testid={`nav-${item.href.replace('/', '') || 'home'}`}
                           className={cn(
                             'group flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-medium xl:min-h-0 transition-all duration-200',
@@ -262,33 +272,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
 
-        <div className="min-h-0 min-w-0 lg:h-[calc(100vh-2rem)] xl:ml-[296px]">
+        <div className="min-h-0 min-w-0 lg:h-[calc(100vh-2rem)] xl:ml-[296px]" inert={mobileNavOpen}>
           <div className="min-h-0 min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1">
-            <div className="sticky top-0 z-30 pb-4 pt-0">
-              <div className="absolute inset-x-0 inset-y-0 rounded-[2rem] bg-gradient-to-b from-surface via-surface/95 to-surface/70 backdrop-blur-sm" />
-              <div className="relative rounded-[2rem] border border-white/[0.08] bg-black px-6 py-3 shadow-2xl">
-                <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                  <div className="flex min-w-0 shrink-0 items-center gap-3 pl-8 xl:pl-0">
-                    <p className="text-[12px] font-semibold capitalize text-white whitespace-nowrap">{today}</p>
-                    <span className="hidden sm:inline-flex h-4 w-px bg-white/15" />
-                    <p className="hidden sm:block text-[11px] font-medium text-stone-400 truncate">Jornada actual</p>
-                  </div>
-                  <div
-                    className="flex min-w-0 items-center gap-1.5 overflow-x-auto hide-scrollbar sm:flex-1"
-                    role="region"
-                    aria-label="Resumen de ventas de la jornada"
-                    tabIndex={0}
-                  >
-                    <SaleCounters />
-                  </div>
+            <header className="sticky top-0 z-30 pb-3 max-xl:pb-2">
+              <div className="absolute inset-x-0 inset-y-0 rounded-[2rem] bg-surface" />
+              <div className="relative flex items-center gap-2 rounded-[1.6rem] border border-white/[0.08] bg-black px-2.5 py-2 shadow-2xl sm:gap-3 sm:px-4 sm:py-2.5 xl:rounded-[2rem] xl:px-6 xl:py-3">
+                <button
+                  ref={menuButton}
+                  type="button"
+                  onClick={() => setMobileNavOpen(true)}
+                  aria-label="Abrir menú de navegación"
+                  aria-expanded={mobileNavOpen}
+                  aria-controls="primary-navigation"
+                  aria-haspopup="dialog"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.08] text-white hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-brand-400 xl:hidden"
+                >
+                  <Menu className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <div className="min-w-0 flex-1 xl:flex-none">
+                  <p className="truncate text-[11px] font-semibold capitalize leading-tight text-white max-sm:hidden">{today}</p>
+                  <p className="truncate text-[10px] font-medium uppercase leading-tight tracking-[0.16em] text-stone-400 max-sm:hidden">Jornada actual</p>
+                  <p className="truncate text-[11px] font-semibold capitalize leading-tight text-white sm:hidden">{shortToday}</p>
                 </div>
+                <SaleCounters />
               </div>
-            </div>
+            </header>
 
             <main
               id="main-content"
               data-testid="app-main"
-              className="overflow-hidden rounded-[2rem] border border-stone-200 bg-white shadow-soft"
+              className="min-w-0 overflow-hidden rounded-[1.25rem] border border-stone-200 bg-white shadow-soft sm:rounded-[2rem]"
               tabIndex={-1}
             >
               {children}
@@ -297,50 +310,5 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
     </div>
-  );
-}
-
-function SaleCounters() {
-  const { user, loggingOut } = useAuth();
-  const canReadCounters = hasPermission(user?.permissions, 'reports.read');
-  const { data, isError } = useQuery({
-    queryKey: ['sale-counters'],
-    enabled: canReadCounters && !loggingOut,
-    // React Query cancels this GET on explicit logout; mutations are unaffected.
-    queryFn: async ({ signal }) =>
-      saleCountersSchema.parse(await apiFetch<unknown>('/reports/operational', { signal })),
-    refetchInterval: 3000,
-  });
-
-  const sellers = data?.sales.byProduct ?? [];
-  const itemsSold = Number(data?.sales.itemsSold ?? 0);
-
-  const counters = jornadaProductCounters(sellers);
-
-  if (!canReadCounters) return null;
-  if (!data) {
-    return <span role="status" className="text-xs text-stone-300">
-      {isError ? 'Ventas no disponibles' : 'Cargando ventas…'}
-    </span>;
-  }
-
-  return (
-    <>
-      <span
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-[12px] font-bold text-white shadow-sm"
-        data-testid="topbar-items-sold"
-      >
-        <span className="text-brand-400">{itemsSold}</span> unidades vendidas hoy
-      </span>
-      {counters.map((c) => (
-        <span
-          key={c.label}
-          className="inline-flex shrink-0 items-center gap-2 rounded-full border border-brand-500/40 bg-brand-500/15 px-4 py-2 text-[12px] font-bold shadow-sm backdrop-blur-sm transition hover:border-brand-400 hover:bg-brand-500/25"
-        >
-          <span className="text-brand-300">{c.label}</span>
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[11px] font-extrabold text-black">{c.qty}</span>
-        </span>
-      ))}
-    </>
   );
 }

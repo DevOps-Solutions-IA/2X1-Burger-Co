@@ -35,6 +35,7 @@ const { PosActiveOrdersPanel } = load('features/pos/PosActiveOrdersPanel.tsx', {
   '@/components/ui/badge': { Badge: 'span' }, '@/components/ui/card': { Card: 'section' },
   '@/components/ui/input': { Input: 'input' },
   '@/components/ui/empty-state': { EmptyState: () => null }, '@/components/ui/skeleton': { Skeleton: () => null },
+  '@/components/ui/section-header': { SectionHeader: ({ title, description, actions }) => React.createElement('div', null, title, description, actions) },
   '@/lib/format': { formatDateTime: value => value }, '@/lib/money-format': { formatMoney: value => `COP ${value}` },
   '@/lib/order-display': { getOperationalOrderDisplayCode: () => 'Comanda' },
   './pos.helpers': { getOrderTypeVisual: type => ({ label: type, pillClass: '' }), orderStatusLabels: { OPEN: 'Abierta' } },
