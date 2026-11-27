@@ -1,3 +1,4 @@
+import { createStableCandidateGuard } from './owner-parity.phase13-stable-candidate-20261127.mjs';
 // Run from any directory: node --test <checkout>/infra/testing/owner-parity.test.mjs
 // Node built-ins only. This checks source integrity, not runtime/DB/provider health.
 import assert from 'node:assert/strict';
@@ -59,7 +60,7 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
 const supplementCount = Object.keys(reviewPolicy.supplements).length;
 
-function readCurrentRepository(path) {
+function readActualRepository(path) {
   const target = resolve(root, path);
   if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
   const inside = relative(root, realpathSync(target));
@@ -68,6 +69,28 @@ function readCurrentRepository(path) {
   }
   return readFileSync(target);
 }
+
+const stableCandidateGuard = createStableCandidateGuard(
+  root, readActualRepository
+);
+
+function readCurrentRepository(path) {
+  return stableCandidateGuard.readLegacy(path);
+}
+
+test('phase13 pins every changed candidate file and rejects mutation or deletion', () => {
+  assert.equal(stableCandidateGuard.verifyAll(), 67);
+
+  for (const path of stableCandidateGuard.paths) {
+    assert.throws(() => stableCandidateGuard.verifyPath(
+      path, () => Buffer.from('UNREVIEWED_MUTATION')
+    ), /PHASE13_SOURCE_INVALID/);
+
+    assert.throws(() => stableCandidateGuard.verifyPath(
+      path, () => { throw new Error('MISSING_SOURCE'); }
+    ), /MISSING_SOURCE/);
+  }
+});
 
 // Phase 11 is an append-only, exactly pinned approval of six business files.
 // Historical owner guards still inspect their original bytes, but never before
@@ -266,7 +289,7 @@ test('phase10 WCAG disabled-button remediation preserves immutable owner scope a
     status: 'PASS', sourceCommit: '0a2422fc431517c8bb828c7ea756b0bc0bc0608f',
     parentApprovalSha256: sha256(phase9ApprovalBytes), reviewedPaths: 2,
   });
-  const button = readCurrentRepository('apps/web/src/components/ui/button.tsx').toString('utf8');
+  const button = readActualRepository('apps/web/src/components/ui/button.tsx').toString('utf8');
   assert.doesNotMatch(button, /disabled:opacity-/);
   assert.match(button, /disabled:pointer-events-none disabled:cursor-not-allowed/);
   assert.match(button, /default: '.*disabled:bg-stone-200 disabled:text-stone-700'/);
