@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, SaleChannel } from '@prisma/client';
-import { burgerConsumableCodes, burgerCountFromRecipe } from './burger-consumables';
+import { burgerConsumableCodes, burgerCountFromRecipe, isAutomaticBurgerConsumable } from './burger-consumables';
 import type { ProductAvailabilityService, RecipeAvailabilityService, RecipeAvailabilityDto } from '../../application/contracts/sofia-domain-contracts';
 import { IngredientsService } from '../ingredients/ingredients.service';
 import { ProductsService } from '../products/products.service';
@@ -59,17 +59,20 @@ export class DomainAvailabilityAdapter implements ProductAvailabilityService, Re
         if (!recipe?.isActive || !recipe.items.length || Number(recipe.yieldQuantity) <= 0) {
           analysis.reasonCode = 'RECIPE_UNAVAILABLE';
         } else {
-          analysis.recipeIngredients = recipe.items.map((entry) => ({
+          const burgerCount = burgerCountFromRecipe(recipe, new Prisma.Decimal(item.quantity));
+          const recipeItems = recipe.items.filter((entry) =>
+            !isAutomaticBurgerConsumable(entry.ingredient.code, burgerCount),
+          );
+          analysis.recipeIngredients = recipeItems.map((entry) => ({
             ingredientId: entry.ingredientId, name: entry.ingredient.name,
           }));
-          for (const entry of recipe.items) {
+          for (const entry of recipeItems) {
             const qty = new Prisma.Decimal(item.quantity).mul(entry.quantity).div(recipe.yieldQuantity)
               .mul(new Prisma.Decimal(1).add(new Prisma.Decimal(entry.wastePercent).div(100)))
               .toDecimalPlaces(3, Prisma.Decimal.ROUND_UP);
             analysis.needs.push({ key: 'INGREDIENT:' + entry.ingredientId,
               id: entry.ingredientId, type: 'INGREDIENT', name: entry.ingredient.name, quantity: qty });
           }
-          const burgerCount = burgerCountFromRecipe(recipe, new Prisma.Decimal(item.quantity));
           if (burgerCount.greaterThan(0)) {
             burgerSupplies ??= await this.ingredients.findAll();
             const neededCodes = burgerConsumableCodes(channel);

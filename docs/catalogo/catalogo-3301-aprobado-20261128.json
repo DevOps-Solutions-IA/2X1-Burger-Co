@@ -1,0 +1,1782 @@
+{
+  "recipes": [
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAPA-FRANCESA-PORCION"
+        }
+      ],
+      "active": true,
+      "productSku": "ACO-PORCION-DE-PAPAS-A-LA-FRANCESA-011",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        }
+      ],
+      "active": true,
+      "productSku": "ADI-ADICION-DE-CARNE-010",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        }
+      ],
+      "active": true,
+      "productSku": "ADI-ADICION-DE-QUESO-008",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        }
+      ],
+      "active": true,
+      "productSku": "ADI-ADICION-DE-TOCINETA-009",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PUL-001"
+        }
+      ],
+      "active": true,
+      "productSku": "BAT-PUL-001",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PUL-002"
+        }
+      ],
+      "active": true,
+      "productSku": "BAT-PUL-002",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PUL-003"
+        }
+      ],
+      "active": true,
+      "productSku": "BAT-PUL-003",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PUL-004"
+        }
+      ],
+      "active": true,
+      "productSku": "BAT-PUL-004",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "LMO"
+        }
+      ],
+      "active": true,
+      "productSku": "CER-CERVEZA-PREPARADA-MICHELADA-068",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAN-HAMB-1U"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "PALILLOS "
+        }
+      ],
+      "active": true,
+      "productSku": "CMB-COMBO-HAMBURGUESA-DOBLE-BEBIDA-005",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 6.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        },
+        {
+          "quantity": 6.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        },
+        {
+          "quantity": 6.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAN-HAMB-1U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAPA-FRANCESA-PORCION"
+        },
+        {
+          "quantity": 6.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        },
+        {
+          "quantity": 6.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "PALILLOS "
+        }
+      ],
+      "active": true,
+      "productSku": "CMB-COMBO-MAXY-FAMILY-007",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAN-HAMB-1U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAPA-FRANCESA-PORCION"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "PALILLOS "
+        }
+      ],
+      "active": true,
+      "productSku": "CMB-COMBO-NO-1-004",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 3.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        },
+        {
+          "quantity": 3.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAN-HAMB-1U"
+        },
+        {
+          "quantity": 3.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "PALILLOS "
+        }
+      ],
+      "active": true,
+      "productSku": "CMB-COMBO-TRIPLE-TODO-006",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAN-HAMB-1U"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        }
+      ],
+      "active": true,
+      "productSku": "CMB-DOBLE-TODO",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAN-HAMB-1U"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        }
+      ],
+      "active": true,
+      "productSku": "CMB-DOS-POR-UNO",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 6.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        },
+        {
+          "quantity": 6.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        },
+        {
+          "quantity": 6.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAN-HAMB-1U"
+        },
+        {
+          "quantity": 6.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        }
+      ],
+      "active": false,
+      "productSku": "CMB-MAXY-FAMILY",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAN-HAMB-1U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        }
+      ],
+      "active": false,
+      "productSku": "CMB-UNO-ZERO400",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "CAJA-HAMB"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAN-HAMB-1U"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        }
+      ],
+      "active": true,
+      "productSku": "HMB-HAMBURGUESA-2X1-003",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        },
+        {
+          "quantity": 2.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAN-HAMB-1U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "PALILLOS "
+        }
+      ],
+      "active": true,
+      "productSku": "HMB-HAMBURGUESA-DOBLE-002",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CENTURION-CHEDDAR-2270G-160U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PAN-HAMB-1U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-TOCINETA-AHUMADA-40U"
+        },
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "PALILLOS "
+        }
+      ],
+      "active": true,
+      "productSku": "HMB-HAMBURGUESA-SENCILLA-001",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PUL-003"
+        }
+      ],
+      "active": true,
+      "productSku": "JUG-AGU-003",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PUL-004"
+        }
+      ],
+      "active": true,
+      "productSku": "JUG-AGU-004",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PUL-001"
+        }
+      ],
+      "active": true,
+      "productSku": "JUG-LEC-001",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PUL-003"
+        }
+      ],
+      "active": true,
+      "productSku": "JUG-LEC-003",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PUL-004"
+        }
+      ],
+      "active": true,
+      "productSku": "JUG-LEC-004",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "LMO"
+        }
+      ],
+      "active": true,
+      "productSku": "LIM-001",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PUL-005"
+        }
+      ],
+      "active": true,
+      "productSku": "LIM-002",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-PUL-006"
+        }
+      ],
+      "active": true,
+      "productSku": "LIM-003",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "LMO"
+        }
+      ],
+      "active": true,
+      "productSku": "LIM-004",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "LMO"
+        }
+      ],
+      "active": true,
+      "productSku": "LIM-LIMONADA-NATURAL-EN-AGUA-052",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "INS-CARNE-HAMB-100G"
+        }
+      ],
+      "active": true,
+      "productSku": "PRD-ADICION-CARNE-100G",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": null,
+      "active": false,
+      "productSku": "PRD-PORCION-PAPAS-120G",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "LMO"
+        }
+      ],
+      "active": true,
+      "productSku": "SOD-SODA-MICHELADA-045",
+      "yieldQuantity": 1.0
+    }
+  ],
+  "products": [
+    {
+      "sku": "ACO-PORCION-DE-PAPAS-A-LA-FRANCESA-011",
+      "kind": "PREPARED",
+      "name": "Papas a la Francesa 🍟",
+      "active": true,
+      "category": "Acompañamientos",
+      "priceCop": 5000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "ADI-ADICION-DE-CARNE-010",
+      "kind": "PREPARED",
+      "name": "Adición de Carne",
+      "active": true,
+      "category": "Adiciones",
+      "priceCop": 8000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "ADI-ADICION-DE-QUESO-008",
+      "kind": "PREPARED",
+      "name": "Adición de Queso",
+      "active": true,
+      "category": "Adiciones",
+      "priceCop": 2000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "ADI-ADICION-DE-TOCINETA-009",
+      "kind": "PREPARED",
+      "name": "Adición de Tocineta",
+      "active": true,
+      "category": "Adiciones",
+      "priceCop": 3000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "AGS-AGUA-BLU-600-ML-070",
+      "kind": "DIRECT_STOCK",
+      "name": "Agua Blu – 600 ml",
+      "active": false,
+      "category": "Aguas y sodas",
+      "priceCop": 3500.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "AGS-AGUA-BRISA-074",
+      "kind": "DIRECT_STOCK",
+      "name": "Agua Brisa",
+      "active": false,
+      "category": "Aguas y sodas",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "AGS-AGUA-DE-MARACUYA-072",
+      "kind": "DIRECT_STOCK",
+      "name": "Agua de Maracuyá",
+      "active": false,
+      "category": "Aguas y sodas",
+      "priceCop": 3500.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "AGS-AGUA-GRANDE-075",
+      "kind": "DIRECT_STOCK",
+      "name": "Agua Grande",
+      "active": false,
+      "category": "Aguas y sodas",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "AGS-AGUA-INN-SABOR-LIMON-600-ML-071",
+      "kind": "DIRECT_STOCK",
+      "name": "Agua INN Sabor Limón – 600 ml",
+      "active": false,
+      "category": "Aguas y sodas",
+      "priceCop": 3500.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "AGS-AGUA-PEQUENA-069",
+      "kind": "DIRECT_STOCK",
+      "name": "Agua Pequeña",
+      "active": false,
+      "category": "Aguas y sodas",
+      "priceCop": 1500.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "AGS-AGUA-SABORIZADA-DE-MARACUYA-073",
+      "kind": "DIRECT_STOCK",
+      "name": "Agua Saborizada de Maracuyá",
+      "active": false,
+      "category": "Aguas y sodas",
+      "priceCop": 3500.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "AGS-SODA-TRADICIONAL-076",
+      "kind": "DIRECT_STOCK",
+      "name": "Soda Tradicional",
+      "active": false,
+      "category": "Aguas y sodas",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "AGU-AGUA-BLU-037",
+      "kind": "DIRECT_STOCK",
+      "name": "Agua Blu",
+      "active": true,
+      "category": "Aguas y aguas saborizadas",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "AGU-AGUA-SABORIZADA-DE-LIMON-038",
+      "kind": "DIRECT_STOCK",
+      "name": "Agua Saborizada de Limón",
+      "active": true,
+      "category": "Aguas y aguas saborizadas",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "AGU-AGUA-SABORIZADA-DE-MANZANA-039",
+      "kind": "DIRECT_STOCK",
+      "name": "Agua Saborizada de Manzana",
+      "active": true,
+      "category": "Aguas y aguas saborizadas",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "ALI-CHORIZO-TRADICIONAL-096",
+      "kind": "PREPARED",
+      "name": "Chorizo Tradicional",
+      "active": false,
+      "category": "Alimentos",
+      "priceCop": 13000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "BAT-PUL-001",
+      "kind": "PREPARED",
+      "name": "Batido de Mango",
+      "active": true,
+      "category": "Jugos naturales en leche – 16 oz",
+      "priceCop": 14000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "BAT-PUL-002",
+      "kind": "PREPARED",
+      "name": "Batido de  Maracuyá",
+      "active": true,
+      "category": "Jugos y bebidas",
+      "priceCop": 14000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "BAT-PUL-003",
+      "kind": "PREPARED",
+      "name": "\tBatido de Maracumango",
+      "active": true,
+      "category": "Jugos y bebidas",
+      "priceCop": 14000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "BAT-PUL-004",
+      "kind": "PREPARED",
+      "name": "Batido de Frutos Rojos",
+      "active": true,
+      "category": "Jugos y bebidas",
+      "priceCop": 14000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CER-CERVEZA-BUDWEISER-067",
+      "kind": "DIRECT_STOCK",
+      "name": "Cerveza Budweiser",
+      "active": true,
+      "category": "Cervezas, refajos y micheladas",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CER-CERVEZA-POKER-066",
+      "kind": "DIRECT_STOCK",
+      "name": "Cerveza Poker",
+      "active": true,
+      "category": "Cervezas, refajos y micheladas",
+      "priceCop": 7000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CER-CERVEZA-PREPARADA-MICHELADA-068",
+      "kind": "PREPARED",
+      "name": "Cerveza Michelada",
+      "active": true,
+      "category": "Cervezas, refajos y micheladas",
+      "priceCop": 10000.0,
+      "trackStock": false,
+      "requiresBundle": true
+    },
+    {
+      "sku": "CER-COLA-POLA-REFAJO-064",
+      "kind": "DIRECT_STOCK",
+      "name": "Cola & Pola – Refajo",
+      "active": true,
+      "category": "Cervezas, refajos y micheladas",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CER-MICHELADA-TRADICIONAL-065",
+      "kind": "PREPARED",
+      "name": "Michelada Tradicional",
+      "active": true,
+      "category": "Cervezas, refajos y micheladas",
+      "priceCop": 5000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CMB-COMBO-HAMBURGUESA-DOBLE-BEBIDA-005",
+      "kind": "PREPARED",
+      "name": "DOBLE TODO + Coca 400 ml ",
+      "active": true,
+      "category": "Combos",
+      "priceCop": 29000.0,
+      "trackStock": false,
+      "requiresBundle": true
+    },
+    {
+      "sku": "CMB-COMBO-MAXY-FAMILY-007",
+      "kind": "PREPARED",
+      "name": "MAXY FAMILY 🍔",
+      "active": true,
+      "category": "Combos",
+      "priceCop": 85000.0,
+      "trackStock": false,
+      "requiresBundle": true
+    },
+    {
+      "sku": "CMB-COMBO-NO-1-004",
+      "kind": "PREPARED",
+      "name": "COMBO #1 🍔",
+      "active": true,
+      "category": "Combos",
+      "priceCop": 24000.0,
+      "trackStock": false,
+      "requiresBundle": true
+    },
+    {
+      "sku": "CMB-COMBO-TRIPLE-TODO-006",
+      "kind": "PREPARED",
+      "name": "TRIPLE TODO 🍔",
+      "active": true,
+      "category": "Combos",
+      "priceCop": 47000.0,
+      "trackStock": false,
+      "requiresBundle": true
+    },
+    {
+      "sku": "CMB-DOBLE-TODO",
+      "kind": "PREPARED",
+      "name": "DOBLE TODO — doble carne, queso y tocineta",
+      "active": false,
+      "category": "Hamburguesas",
+      "priceCop": 23000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CMB-DOS-POR-UNO",
+      "kind": "PREPARED",
+      "name": "COMBO 2X1 — dos hamburguesas",
+      "active": false,
+      "category": "Hamburguesas",
+      "priceCop": 20000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CMB-MAXY-FAMILY",
+      "kind": "PREPARED",
+      "name": "MAXY FAMILY — 6 hamburguesas + papas 120 g + Pepsi 1,5 L",
+      "active": false,
+      "category": "Hamburguesas",
+      "priceCop": 85000.0,
+      "trackStock": false,
+      "requiresBundle": true
+    },
+    {
+      "sku": "CMB-UNO-ZERO400",
+      "kind": "PREPARED",
+      "name": "COMBO 1 + papas 120 g + Zero 400 ml",
+      "active": false,
+      "category": "Hamburguesas",
+      "priceCop": 24000.0,
+      "trackStock": false,
+      "requiresBundle": true
+    },
+    {
+      "sku": "COC-COCA-COLA-ORIGINAL-1-5-L-015",
+      "kind": "DIRECT_STOCK",
+      "name": "Coca-Cola Original – 1,5 L",
+      "active": true,
+      "category": "Coca-Cola",
+      "priceCop": 12000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "COC-COCA-COLA-ORIGINAL-1-L-014",
+      "kind": "DIRECT_STOCK",
+      "name": "Coca-Cola Original – 1 L",
+      "active": true,
+      "category": "Coca-Cola",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "COC-COCA-COLA-ORIGINAL-3-L-016",
+      "kind": "DIRECT_STOCK",
+      "name": "Coca-Cola Original – 3 L",
+      "active": true,
+      "category": "Coca-Cola",
+      "priceCop": 18000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "COC-COCA-COLA-ORIGINAL-400-ML-012",
+      "kind": "DIRECT_STOCK",
+      "name": "Coca-Cola Original – 400 ml",
+      "active": true,
+      "category": "Coca-Cola",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "COC-COCA-COLA-ZERO-400-ML-013",
+      "kind": "DIRECT_STOCK",
+      "name": "Coca-Cola Zero – 400 ml",
+      "active": true,
+      "category": "Coca-Cola",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CRF-CERVEZA-AGUILA-LIGHT-093",
+      "kind": "DIRECT_STOCK",
+      "name": "Cerveza Águila Light",
+      "active": false,
+      "category": "Cervezas y refajos",
+      "priceCop": 6000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CRF-CERVEZA-CLUB-COLOMBIA-269-ML-090",
+      "kind": "DIRECT_STOCK",
+      "name": "Cerveza Club Colombia – 269 ml",
+      "active": false,
+      "category": "Cervezas y refajos",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CRF-CERVEZA-CLUB-COLOMBIA-PRESENTACION-POR-095",
+      "kind": "DIRECT_STOCK",
+      "name": "Cerveza Club Colombia (Presentación por confirmar)",
+      "active": false,
+      "category": "Cervezas y refajos",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CRF-CERVEZA-KAUFMANN-VERDE-091",
+      "kind": "DIRECT_STOCK",
+      "name": "Cerveza Kaufmann Verde",
+      "active": false,
+      "category": "Cervezas y refajos",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CRF-CERVEZA-POKER-330-ML-092",
+      "kind": "DIRECT_STOCK",
+      "name": "Cerveza Poker – 330 ml",
+      "active": false,
+      "category": "Cervezas y refajos",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CRF-CERVEZA-TRADICIONAL-MARCA-SIN-ESPECIFI-089",
+      "kind": "DIRECT_STOCK",
+      "name": "Cerveza Tradicional (Marca sin especificar)",
+      "active": false,
+      "category": "Cervezas y refajos",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "CRF-COLA-POLA-330-ML-088",
+      "kind": "DIRECT_STOCK",
+      "name": "Cola & Pola – 330 ml",
+      "active": false,
+      "category": "Cervezas y refajos",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "DOBLE CARNE ",
+      "kind": "PREPARED",
+      "name": "DOBLE TODO",
+      "active": false,
+      "category": "Hamburguesas",
+      "priceCop": 23000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "GAS-BRETANA-034",
+      "kind": "DIRECT_STOCK",
+      "name": "Bretaña",
+      "active": true,
+      "category": "Otras gaseosas y refrescos",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "GAS-CANADA-DRY-035",
+      "kind": "DIRECT_STOCK",
+      "name": "Canada Dry",
+      "active": true,
+      "category": "Otras gaseosas y refrescos",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "GAS-PEPSI-1-5-L-036",
+      "kind": "DIRECT_STOCK",
+      "name": "Pepsi – 1,5 L",
+      "active": true,
+      "category": "Otras gaseosas y refrescos",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "GAS-REFRESCO-DE-MARACUYA-400-ML-033",
+      "kind": "DIRECT_STOCK",
+      "name": "Refresco de Maracuyá – 400 ml",
+      "active": true,
+      "category": "Otras gaseosas y refrescos",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "GRE-COCA-COLA-1-5-L-081",
+      "kind": "DIRECT_STOCK",
+      "name": "Coca-Cola – 1,5 L",
+      "active": false,
+      "category": "Gaseosas y refrescos",
+      "priceCop": 12000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "GRE-COCA-COLA-ORIGINAL-2-5-L-082",
+      "kind": "DIRECT_STOCK",
+      "name": "Coca-Cola Original – 2,5 L",
+      "active": false,
+      "category": "Gaseosas y refrescos",
+      "priceCop": 15000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "GRE-COCA-COLA-ORIGINAL-600-ML-079",
+      "kind": "DIRECT_STOCK",
+      "name": "Coca-Cola Original – 600 ml",
+      "active": false,
+      "category": "Gaseosas y refrescos",
+      "priceCop": 6000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "HAMB-2X1",
+      "kind": "PREPARED",
+      "name": "COMBO 2X1",
+      "active": false,
+      "category": "Hamburguesas",
+      "priceCop": 20000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "HAMB-2X1💈",
+      "kind": "PREPARED",
+      "name": "COMBO 2X1",
+      "active": false,
+      "category": "Hamburguesas",
+      "priceCop": 20000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "HAMBURGESA SAENCILLA",
+      "kind": "PREPARED",
+      "name": "Hamburguesa Sencilla",
+      "active": false,
+      "category": "Hamburguesas",
+      "priceCop": 15000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "HID-GATORADE-059",
+      "kind": "DIRECT_STOCK",
+      "name": "Gatorade",
+      "active": true,
+      "category": "Bebidas hidratantes y funcionales",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "HID-OMNILIFE-FX-MANZANA-355-ML-062",
+      "kind": "DIRECT_STOCK",
+      "name": "Omnilife FX Manzana – 355 ml",
+      "active": true,
+      "category": "Bebidas hidratantes y funcionales",
+      "priceCop": 7000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "HID-OMNILIFE-FX-NARANJA-355-ML-063",
+      "kind": "DIRECT_STOCK",
+      "name": "Omnilife FX Naranja – 355 ml",
+      "active": true,
+      "category": "Bebidas hidratantes y funcionales",
+      "priceCop": 7000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "HID-POWERADE-AZUL-060",
+      "kind": "DIRECT_STOCK",
+      "name": "Powerade Azul",
+      "active": true,
+      "category": "Bebidas hidratantes y funcionales",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "HID-POWERADE-ROJO-061",
+      "kind": "DIRECT_STOCK",
+      "name": "Powerade Rojo",
+      "active": true,
+      "category": "Bebidas hidratantes y funcionales",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "HMB-HAMBURGUESA-2X1-003",
+      "kind": "PREPARED",
+      "name": "Hamburguesa 2x1 🍔",
+      "active": true,
+      "category": "Hamburguesas",
+      "priceCop": 25000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "HMB-HAMBURGUESA-DOBLE-002",
+      "kind": "PREPARED",
+      "name": "DOBLE TODO 🍔",
+      "active": true,
+      "category": "Hamburguesas",
+      "priceCop": 23000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "HMB-HAMBURGUESA-SENCILLA-001",
+      "kind": "PREPARED",
+      "name": "Hamburguesa Sencilla 🍔",
+      "active": true,
+      "category": "Hamburguesas",
+      "priceCop": 15000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "JBE-BRETANA-MICHELADA-085",
+      "kind": "PREPARED",
+      "name": "Bretaña Michelada",
+      "active": false,
+      "category": "Jugos y bebidas",
+      "priceCop": 7000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "JBE-EGO-FRUTAS-355-ML-087",
+      "kind": "DIRECT_STOCK",
+      "name": "Ego Frutas – 355 ml",
+      "active": false,
+      "category": "Jugos y bebidas",
+      "priceCop": 17000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "JEN-EGO-FRUTAS-058",
+      "kind": "DIRECT_STOCK",
+      "name": "Ego Frutas",
+      "active": true,
+      "category": "Jugos envasados y bebidas de té",
+      "priceCop": 17000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "JEN-JUGO-DEL-VALLE-056",
+      "kind": "DIRECT_STOCK",
+      "name": "Jugo del Valle",
+      "active": true,
+      "category": "Jugos envasados y bebidas de té",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "JEN-JUGO-HIT-055",
+      "kind": "DIRECT_STOCK",
+      "name": "Jugo Hit",
+      "active": true,
+      "category": "Jugos envasados y bebidas de té",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "JEN-MR-TEA-057",
+      "kind": "DIRECT_STOCK",
+      "name": "Mr. Tea",
+      "active": true,
+      "category": "Jugos envasados y bebidas de té",
+      "priceCop": 6000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "JUG-AGU-003",
+      "kind": "PREPARED",
+      "name": "Jugo de Maracumango en Agua – 16 oz",
+      "active": true,
+      "category": "Jugos naturales en agua – 16 oz",
+      "priceCop": 8000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "JUG-AGU-004",
+      "kind": "PREPARED",
+      "name": "Jugo de Frutos Rojos en Agua – 16 oz",
+      "active": true,
+      "category": "Jugos naturales en agua – 16 oz",
+      "priceCop": 8000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "JUG-LEC-001",
+      "kind": "PREPARED",
+      "name": "Jugo de Mango en Leche – 16 oz",
+      "active": true,
+      "category": "Jugos naturales en leche – 16 oz",
+      "priceCop": 12000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "JUG-LEC-003",
+      "kind": "PREPARED",
+      "name": "Jugo de Maracumango en Leche – 16 oz",
+      "active": true,
+      "category": "Jugos naturales en leche – 16 oz",
+      "priceCop": 12000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "JUG-LEC-004",
+      "kind": "PREPARED",
+      "name": "Jugo de Frutos Rojos en Leche – 16 oz",
+      "active": true,
+      "category": "Jugos naturales en leche – 16 oz",
+      "priceCop": 12000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "LIM-001",
+      "kind": "PREPARED",
+      "name": "Limonada Natural",
+      "active": true,
+      "category": "Limonadas naturales",
+      "priceCop": 12000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "LIM-002",
+      "kind": "PREPARED",
+      "name": "Limonada Cerezada",
+      "active": true,
+      "category": "Limonadas naturales",
+      "priceCop": 13000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "LIM-003",
+      "kind": "PREPARED",
+      "name": "Limonada de Coco",
+      "active": true,
+      "category": "Limonadas naturales",
+      "priceCop": 13000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "LIM-004",
+      "kind": "PREPARED",
+      "name": "Jarra de Limonada Natural",
+      "active": true,
+      "category": "Limonadas naturales",
+      "priceCop": 15000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "LIM-LIMONADA-DE-COCO-EN-LECHE-054",
+      "kind": "PREPARED",
+      "name": "Limonada de Coco en Leche",
+      "active": false,
+      "category": "Limonadas naturales",
+      "priceCop": 13000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "LIM-LIMONADA-NATURAL-EN-AGUA-052",
+      "kind": "PREPARED",
+      "name": "Limonada Natural en Agua",
+      "active": false,
+      "category": "Limonadas naturales",
+      "priceCop": 12000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "MAXY",
+      "kind": "PREPARED",
+      "name": "MAXY FAMILY ",
+      "active": false,
+      "category": "Hamburguesas",
+      "priceCop": 85000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P15-COLOMBIANA-1-5-L-025",
+      "kind": "DIRECT_STOCK",
+      "name": "Colombiana – 1,5 L",
+      "active": true,
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P15-KOLA-POSTOBON-1-5-L-030",
+      "kind": "DIRECT_STOCK",
+      "name": "Kola Postobón – 1,5 L",
+      "active": true,
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P15-MANZANA-POSTOBON-1-5-L-026",
+      "kind": "DIRECT_STOCK",
+      "name": "Manzana Postobón – 1,5 L",
+      "active": true,
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P15-NARANJA-POSTOBON-1-5-L-027",
+      "kind": "DIRECT_STOCK",
+      "name": "Naranja Postobón – 1,5 L",
+      "active": true,
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P15-PINA-POSTOBON-1-5-L-031",
+      "kind": "DIRECT_STOCK",
+      "name": "Piña Postobón – 1,5 L",
+      "active": true,
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P15-PREMIO-1-5-L-032",
+      "kind": "DIRECT_STOCK",
+      "name": "Premio – 1,5 L",
+      "active": true,
+      "category": "Postobón – 1,5 L",
+      "priceCop": 10000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P15-TAMARINDO-POSTOBON-1-5-L-028",
+      "kind": "DIRECT_STOCK",
+      "name": "Tamarindo Postobón – 1,5 L",
+      "active": true,
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P15-UVA-POSTOBON-1-5-L-029",
+      "kind": "DIRECT_STOCK",
+      "name": "Uva Postobón – 1,5 L",
+      "active": true,
+      "category": "Postobón – 1,5 L",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P40-COLOMBIANA-400-ML-021",
+      "kind": "DIRECT_STOCK",
+      "name": "Colombiana – 400 ml",
+      "active": true,
+      "category": "Postobón – 400 ml",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P40-MANZANA-POSTOBON-400-ML-022",
+      "kind": "DIRECT_STOCK",
+      "name": "Manzana Postobón – 400 ml",
+      "active": true,
+      "category": "Postobón – 400 ml",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P40-PREMIO-400-ML-024",
+      "kind": "DIRECT_STOCK",
+      "name": "Premio – 400 ml",
+      "active": true,
+      "category": "Postobón – 400 ml",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "P40-UVA-POSTOBON-400-ML-023",
+      "kind": "DIRECT_STOCK",
+      "name": "Uva Postobón – 400 ml",
+      "active": true,
+      "category": "Postobón – 400 ml",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "PRD-ADICION-CARNE-100G",
+      "kind": "PREPARED",
+      "name": "Adición de carne 100 g",
+      "active": false,
+      "category": "Adiciones",
+      "priceCop": 8000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "PRD-COCA-ZERO-400ML",
+      "kind": "DIRECT_STOCK",
+      "name": "Coca-Cola Zero 400 ml",
+      "active": false,
+      "category": "Bebidas",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "PRD-PEPSI-1500ML",
+      "kind": "DIRECT_STOCK",
+      "name": "Pepsi 1,5 L",
+      "active": false,
+      "category": "Bebidas",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "PRD-PORCION-PAPAS-120G",
+      "kind": "PREPARED",
+      "name": "Porción de papas 120 g",
+      "active": false,
+      "category": "Adiciones",
+      "priceCop": 5000.0,
+      "trackStock": false,
+      "requiresBundle": false
+    },
+    {
+      "sku": "QUA-QUATRO-1-5-L-020",
+      "kind": "DIRECT_STOCK",
+      "name": "Quatro – 1,5 L",
+      "active": true,
+      "category": "Quatro",
+      "priceCop": 10000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "QUA-QUATRO-400-ML-019",
+      "kind": "DIRECT_STOCK",
+      "name": "Quatro – 400 ml",
+      "active": true,
+      "category": "Quatro",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "SOD-SODA-MICHELADA-045",
+      "kind": "PREPARED",
+      "name": "Soda Michelada",
+      "active": true,
+      "category": "Sodas saborizadas",
+      "priceCop": 10000.0,
+      "trackStock": false,
+      "requiresBundle": true
+    },
+    {
+      "sku": "SOD-SODA-SABORIZADA-DE-GRANADA-040",
+      "kind": "DIRECT_STOCK",
+      "name": "Soda Saborizada de Granada",
+      "active": true,
+      "category": "Sodas saborizadas",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "SOD-SODA-SABORIZADA-DE-KIWI-041",
+      "kind": "DIRECT_STOCK",
+      "name": "Soda Saborizada de Kiwi",
+      "active": true,
+      "category": "Sodas saborizadas",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "SOD-SODA-SABORIZADA-DE-MANGO-042",
+      "kind": "DIRECT_STOCK",
+      "name": "Soda Saborizada de Mango",
+      "active": true,
+      "category": "Sodas saborizadas",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "SOD-SODA-SABORIZADA-DE-MANZANA-043",
+      "kind": "DIRECT_STOCK",
+      "name": "Soda Saborizada de Manzana",
+      "active": true,
+      "category": "Sodas saborizadas",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "SOD-SODA-SABORIZADA-DE-MARACUYA-044",
+      "kind": "DIRECT_STOCK",
+      "name": "Soda Saborizada de Maracuyá",
+      "active": true,
+      "category": "Sodas saborizadas",
+      "priceCop": 4000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "SPR-SPRITE-ORIGINAL-1-5-L-018",
+      "kind": "DIRECT_STOCK",
+      "name": "Sprite Original – 1,5 L",
+      "active": true,
+      "category": "Sprite",
+      "priceCop": 8000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "SPR-SPRITE-ORIGINAL-400-ML-017",
+      "kind": "DIRECT_STOCK",
+      "name": "Sprite Original – 400 ml",
+      "active": true,
+      "category": "Sprite",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    },
+    {
+      "sku": "porción de papitas ",
+      "kind": "DIRECT_STOCK",
+      "name": "porción de papitas ",
+      "active": false,
+      "category": "Adiciones",
+      "priceCop": 5000.0,
+      "trackStock": true,
+      "requiresBundle": false
+    }
+  ],
+  "ingredients": [
+    {
+      "code": "CAJA-HAMB",
+      "name": "Empaque hamburguesa para llevar — unidad",
+      "unit": "unit",
+      "active": true
+    },
+    {
+      "code": "INS-CARNE-HAMB-100G",
+      "name": "Carne hamburguesa 100 g ",
+      "unit": "unit",
+      "active": true
+    },
+    {
+      "code": "INS-CENTURION-CHEDDAR-2270G-160U",
+      "name": "Centurion cheddar PriceSmart 2,27 kg — tajada",
+      "unit": "unit",
+      "active": true
+    },
+    {
+      "code": "INS-PAN-HAMB-1U",
+      "name": "Pan de hamburguesa — unidad",
+      "unit": "unit",
+      "active": true
+    },
+    {
+      "code": "INS-PAPA-FRANCESA-PORCION",
+      "name": "Papas a la Francesa — unidad",
+      "unit": "unit",
+      "active": true
+    },
+    {
+      "code": "INS-PUL-001",
+      "name": "Pulpa de Mango",
+      "unit": "gram",
+      "active": true
+    },
+    {
+      "code": "INS-PUL-002",
+      "name": "Pulpa de Maracuyá",
+      "unit": "gram",
+      "active": true
+    },
+    {
+      "code": "INS-PUL-003",
+      "name": "Pulpa de Maracumango",
+      "unit": "gram",
+      "active": true
+    },
+    {
+      "code": "INS-PUL-004",
+      "name": "Pulpa de Frutos Rojos",
+      "unit": "gram",
+      "active": true
+    },
+    {
+      "code": "INS-PUL-005",
+      "name": "Pulpa de Cereza",
+      "unit": "gram",
+      "active": true
+    },
+    {
+      "code": "INS-PUL-006",
+      "name": "Pulpa de Coco",
+      "unit": "gram",
+      "active": true
+    },
+    {
+      "code": "INS-TOCINETA-AHUMADA-40U",
+      "name": "Tocineta ahumada por tira",
+      "unit": "unit",
+      "active": true
+    },
+    {
+      "code": "LMO",
+      "name": "limon",
+      "unit": "unit",
+      "active": true
+    },
+    {
+      "code": "PALILLOS ",
+      "name": "Palillos para hamburguesa — unidad",
+      "unit": "unit",
+      "active": true
+    }
+  ]
+}

@@ -39,3 +39,18 @@ export function burgerConsumableCodes(channel: SaleChannel | undefined): string[
     ? [BURGER_PICK_INGREDIENT_CODE, BURGER_TAKEAWAY_PACK_INGREDIENT_CODE]
     : [BURGER_PICK_INGREDIENT_CODE];
 }
+
+
+/**
+ * Burger supplies are governed by the physical burger count.
+ * Explicit legacy recipe rows must not duplicate automatic
+ * deductions. Packaging remains conditional on fulfillment.
+ */
+export function isAutomaticBurgerConsumable(
+  code: string, burgers: Prisma.Decimal,
+): boolean {
+  return burgers.greaterThan(0) && (
+    code === BURGER_PICK_INGREDIENT_CODE ||
+    code === BURGER_TAKEAWAY_PACK_INGREDIENT_CODE
+  );
+}

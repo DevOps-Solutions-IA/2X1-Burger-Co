@@ -104,6 +104,24 @@ async function main(){
     name:'Proveedor de prueba Fase 3 (costos ilustrativos)',
     notes:'Los valores de este proveedor y las compras son costos de DEMOSTRACIÓN, NO precios reales.',
   }});
+
+  const picks=await ingredientService.create({
+    code:'PALILLOS ',name:'QA Palillos por unidad',
+    unitId:unit.id,currentStock:0,stockMin:0,
+  },actor.id);
+
+  const wraps=await ingredientService.create({
+    code:'CAJA-HAMB',name:'QA Empaque por unidad',
+    unitId:unit.id,currentStock:0,stockMin:0,
+  },actor.id);
+
+  await ingredientService.upsertPackageConversion(
+    picks.id,'PACK100',{unitsPerPackage:100,isVerified:true},actor.id);
+  await ingredientService.upsertPackageConversion(
+    picks.id,'CAJA1000',{unitsPerPackage:1000,isVerified:true},actor.id);
+  await ingredientService.upsertPackageConversion(
+    wraps.id,'PACK100',{unitsPerPackage:100,isVerified:true},actor.id);
+
   const purchase=await purchaseService.create({
     supplierId:supplier.id,
     notes:'DEMO - COSTOS FICTICIOS. Se validan 160 tajadas por bloque Centurion y 40 tiras por paquete de tocino.',
@@ -114,7 +132,9 @@ async function main(){
       {ingredientId:bread.id,quantity:120,unitCost:1200},
       {ingredientId:fries.id,quantity:4000,unitCost:5},
       {productId:zero.id,quantity:24,unitCost:2000},
-      {productId:pepsi.id,quantity:20,unitCost:3000},
+       {productId:pepsi.id,quantity:20,unitCost:3000},
+      {ingredientId:picks.id,presentationCode:'CAJA1000',quantity:1,unitCost:1000},
+      {ingredientId:wraps.id,presentationCode:'PACK100',quantity:1,unitCost:1000},
     ],
   },actor.id);
   const menu=[
@@ -146,11 +166,11 @@ async function main(){
       'directBeverage',item.add.length);
   }
   assert.equal(await db.product.count(),7);
-  assert.equal(await db.ingredient.count(),5);
+  assert.equal(await db.ingredient.count(),7);
   assert.equal(await db.recipe.count(),5);
   assert.equal(await db.productBundleVersion.count(),2);
-  assert.equal(await db.ingredientPackageConversion.count(),2);
-  assert.equal(purchase.items.length,7);
+  assert.equal(await db.ingredientPackageConversion.count(),5);
+  assert.equal(purchase.items.length,9);
   assert.equal((await db.ingredient.findUniqueOrThrow({where:{id:cheddar.id}})).currentStock.toString(),'160');
   assert.equal((await db.ingredient.findUniqueOrThrow({where:{id:bacon.id}})).currentStock.toString(),'80');
   assert.equal((await db.product.findUniqueOrThrow({where:{id:zero.id}})).currentStock.toString(),'24');
@@ -158,7 +178,7 @@ async function main(){
   const verify=await db.ingredientPackageConversion.findFirstOrThrow({where:{ingredientId:cheddar.id}});
   assert.equal(verify.unitsPerPackage.toString(),'160');
   assert.equal(verify.isVerified,true);
-  console.log('PHASE3_NEW_CATALOG_PASS products=7 ingredients=5 recipes=5 bundle_versions=2 conversions=2');
+  console.log('PHASE3_NEW_CATALOG_PASS products=7 ingredients=7 recipes=5 bundle_versions=2 conversions=5');
 }
 main().catch(e=>{console.error('PHASE3_NEW_CATALOG_FAIL',e);process.exitCode=1;})
   .finally(()=>db.$disconnect());

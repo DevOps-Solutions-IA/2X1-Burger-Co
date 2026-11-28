@@ -10,6 +10,8 @@ const SKUS={
   meat:'INS-CARNE-HAMB-100G',
   bread:'INS-PAN-HAMB-1U',
   fries:'INS-PAPAS-GRAMO',
+  picks:'PALILLOS ',
+  wraps:'CAJA-HAMB',
   portion:'PRD-PORCION-PAPAS-120G',
   zero:'PRD-COCA-ZERO-400ML',
   pepsi:'PRD-PEPSI-1500ML',
@@ -36,6 +38,8 @@ describe('Fase 3 end-to-end: catálogo nuevo, POS, cocina, caja, devolución',()
   [SKUS.meat]:'108',
   [SKUS.bread]:'109',
   [SKUS.fries]:'3640',
+  [SKUS.picks]:'989',
+  [SKUS.wraps]:'100',
   [SKUS.zero]:'22',
   [SKUS.pepsi]:'19',
  };
@@ -47,7 +51,7 @@ describe('Fase 3 end-to-end: catálogo nuevo, POS, cocina, caja, devolución',()
  }
  async function verifyStocks(expected:Record<string,string>){
   for(const [code,stock] of Object.entries(expected)){
-   const actual=code.startsWith('INS-')?await ingredientStock(code):await productStock(code);
+   const actual=(code.startsWith('INS-')||code===SKUS.picks||code===SKUS.wraps)?await ingredientStock(code):await productStock(code);
    expect(actual).toBe(stock);
   }
  }
@@ -75,17 +79,17 @@ describe('Fase 3 end-to-end: catálogo nuevo, POS, cocina, caja, devolución',()
  },30000);
  afterAll(async()=>closeTestApp(app));
 
- it('seeds only 7 NEW products and 5 NEW ingredients; validated source and conversions',async()=>{
+ it('seeds 7 synthetic products and 7 ingredients including consumables; validated source and conversions',async()=>{
   const [allProducts,allIngredients]=await Promise.all([
    db.product.findMany(),db.ingredient.findMany(),
   ]);
   expect(allProducts).toHaveLength(7);
-  expect(allIngredients).toHaveLength(5);
+  expect(allIngredients).toHaveLength(7);
   for(const p of allProducts)products.set(p.code,p.id);
   for(const i of allIngredients)ingredients.set(i.code,i.id);
   for(const code of [SKUS.combo1,SKUS.two,SKUS.double,SKUS.maxy,SKUS.portion,SKUS.zero,SKUS.pepsi])
     expect(products.has(code)).toBe(true);
-  for(const code of [SKUS.cheddar,SKUS.bacon,SKUS.meat,SKUS.bread,SKUS.fries])
+  for(const code of [SKUS.cheddar,SKUS.bacon,SKUS.meat,SKUS.bread,SKUS.fries,SKUS.picks,SKUS.wraps])
     expect(ingredients.has(code)).toBe(true);
   combo1Id=products.get(SKUS.combo1)!;
   maxyId=products.get(SKUS.maxy)!;
@@ -94,7 +98,19 @@ describe('Fase 3 end-to-end: catálogo nuevo, POS, cocina, caja, devolución',()
   for(const entry of versions)expect(entry.components).toHaveLength(1);
   expect(await db.recipe.count()).toBe(5);
   const conversions=await db.ingredientPackageConversion.findMany();
-  expect(conversions).toHaveLength(2);
+  expect(conversions).toHaveLength(5);
+  for(const [code,presentation,quantity] of [
+    [SKUS.picks,'PACK100',100],
+    [SKUS.picks,'CAJA1000',1000],
+    [SKUS.wraps,'PACK100',100],
+  ] as const){
+    const conversion=conversions.find(c=>
+      c.ingredientId===ingredients.get(code)&&c.presentationCode===presentation);
+    expect(conversion?.isVerified).toBe(true);
+    expect(conversion?.unitsPerPackage.toNumber()).toBe(quantity);
+  }
+  expect(await ingredientStock(SKUS.picks)).toBe('1000');
+  expect(await ingredientStock(SKUS.wraps)).toBe('100');
   expect(conversions.find(c=>c.ingredientId===ingredients.get(SKUS.cheddar))).toMatchObject({
    presentationCode:'BLOQUE160',isVerified:true,
   });
@@ -132,7 +148,7 @@ describe('Fase 3 end-to-end: catálogo nuevo, POS, cocina, caja, devolución',()
   const purchases=await get('/purchases');
   expect(purchases.status).toBe(200);
   expect(purchases.body).toHaveLength(1);
-  expect(purchases.body[0].items).toHaveLength(7);
+  expect(purchases.body[0].items).toHaveLength(9);
   console.log('PHASE3_AUTHENTICATED_CATALOG_INVENTORY_PURCHASE_READ_PASS');
  });
 
@@ -160,17 +176,20 @@ describe('Fase 3 end-to-end: catálogo nuevo, POS, cocina, caja, devolución',()
   expect(Number(created.body.total)).toBe(203000);
   const lines=await db.saleItem.findMany({where:{saleId},include:{inventoryDebits:true}});
   expect(lines).toHaveLength(4);
-  expect(lines.reduce((count,item)=>count+item.inventoryDebits.length,0)).toBe(20);
+  expect(lines.reduce((count,item)=>count+item.inventoryDebits.length,0)).toBe(24);
   const movements=await db.inventoryMovement.findMany({where:{referenceType:'sale',referenceId:saleId}});
-  expect(movements).toHaveLength(20);
+  expect(movements).toHaveLength(24);
   await verifyStocks(expectedAfterPos);
   const evidence=await db.saleInventoryDebit.findMany({where:{saleId}});
-  expect(evidence).toHaveLength(20);
+  expect(evidence).toHaveLength(24);
+  expect(evidence.filter(d=>d.ingredientId===ingredients.get(SKUS.picks))
+    .reduce((sum,d)=>sum+d.quantity.toNumber(),0)).toBe(11);
+  expect(evidence.filter(d=>d.ingredientId===ingredients.get(SKUS.wraps))).toHaveLength(0);
   expect(evidence.filter(d=>d.productId===products.get(SKUS.zero)).map(d=>d.quantity.toString())).toEqual(['2']);
   expect(evidence.filter(d=>d.ingredientId===ingredients.get(SKUS.fries)).map(d=>d.quantity.toString()).sort()).toEqual(['120','240']);
   const breakdown=await get('/cash-register/daily-summary');
   expect(breakdown.status).toBe(200);
-  console.log('PHASE3_POS_FOUR_COMBOS_STOCK_20_EVIDENCE_CASH_REPORT_PASS');
+  console.log('PHASE3_POS_FOUR_COMBOS_STOCK_24_EVIDENCE_CASH_REPORT_PASS');
  });
 
  it('order ticket appears in kitchen without charging or debiting stock before checkout',async()=>{
@@ -213,17 +232,21 @@ describe('Fase 3 end-to-end: catálogo nuevo, POS, cocina, caja, devolución',()
   const orderSale=await db.sale.findFirstOrThrow({where:{orderTicketId:orderId}});
   expect(Number(orderSale.total)).toBe(109000);
   const debits=await db.saleInventoryDebit.findMany({where:{saleId:orderSale.id}});
-  expect(debits).toHaveLength(12);
+  expect(debits).toHaveLength(14);
+  expect(debits.filter(d=>d.ingredientId===ingredients.get(SKUS.picks))
+    .reduce((sum,d)=>sum+d.quantity.toNumber(),0)).toBe(7);
+  expect(debits.filter(d=>d.ingredientId===ingredients.get(SKUS.wraps))).toHaveLength(0);
   await verifyStocks({
    [SKUS.cheddar]:'141',[SKUS.bacon]:'61',[SKUS.meat]:'101',
-   [SKUS.bread]:'102',[SKUS.fries]:'3400',[SKUS.zero]:'21',[SKUS.pepsi]:'18',
+   [SKUS.bread]:'102',[SKUS.fries]:'3400',
+   [SKUS.picks]:'982',[SKUS.wraps]:'100',[SKUS.zero]:'21',[SKUS.pepsi]:'18',
   });
   const reopen=await post('/orders/'+orderId+'/reopen',{
    reason:'Reapertura automatizada por validación Fase 3',expectedSaleId:orderSale.id,
   });
   expect(reopen.status).toBe(201);
   await verifyStocks(expectedAfterPos);
-  expect(await db.saleInventoryReversal.count({where:{debit:{saleId:orderSale.id}}})).toBe(12);
+  expect(await db.saleInventoryReversal.count({where:{debit:{saleId:orderSale.id}}})).toBe(14);
   const again=await post('/orders/'+orderId+'/reopen',{
    reason:'Reapertura repetida que no debe crear inventario',expectedSaleId:orderSale.id,
   });
@@ -260,6 +283,8 @@ describe('Fase 3 end-to-end: catálogo nuevo, POS, cocina, caja, devolución',()
    [SKUS.meat]:await ingredientStock(SKUS.meat),
    [SKUS.bread]:await ingredientStock(SKUS.bread),
    [SKUS.fries]:await ingredientStock(SKUS.fries),
+   [SKUS.picks]:await ingredientStock(SKUS.picks),
+   [SKUS.wraps]:await ingredientStock(SKUS.wraps),
    [SKUS.zero]:await productStock(SKUS.zero),
    [SKUS.pepsi]:await productStock(SKUS.pepsi),
   };

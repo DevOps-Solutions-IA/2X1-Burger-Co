@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { InventoryMovementType, Prisma, ProductKind, SaleChannel } from '@prisma/client';
-import { burgerConsumableCodes, burgerCountFromRecipe } from '../inventory/burger-consumables';
+import { burgerConsumableCodes, burgerCountFromRecipe, isAutomaticBurgerConsumable } from '../inventory/burger-consumables';
 
 type ProductWithRecipe = Prisma.ProductGetPayload<{
   include: { recipes: { include: { items: { include: { ingredient: true } } } } };
@@ -106,7 +106,9 @@ export async function consumeSaleItemStock(
     if (!recipe || !recipe.items.length || recipe.yieldQuantity.lessThanOrEqualTo(0)) {
       throw new BadRequestException(`El producto preparado ${product.name} no tiene una receta activa completa.`);
     }
+    const burgers = burgerCountFromRecipe(recipe, soldQuantity);
     for (const item of recipe.items) {
+      if (isAutomaticBurgerConsumable(item.ingredient.code, burgers)) continue;
       const exact = soldQuantity.mul(item.quantity).div(recipe.yieldQuantity)
         .mul(new Prisma.Decimal(1).add(item.wastePercent.div(100)));
       requirements.push({
@@ -118,7 +120,6 @@ export async function consumeSaleItemStock(
     }
     // Phase 6 — non-food supplies use the hamburger/bun count, not the number
     // of combos or meat patties. They are always recorded as immutable sale debits.
-    const burgers = burgerCountFromRecipe(recipe, soldQuantity);
     if (burgers.greaterThan(0)) {
       const codes = burgerConsumableCodes(channel);
       const supplies = await tx.ingredient.findMany({ where: { code: { in: codes } } });
