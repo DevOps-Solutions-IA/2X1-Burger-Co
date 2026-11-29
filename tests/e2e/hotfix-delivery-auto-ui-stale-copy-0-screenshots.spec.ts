@@ -42,8 +42,14 @@ test('HOTFIX delivery automatic copy screenshots', async ({ page }) => {
 
   await page.goto('/settings', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Ubicación base de domicilios' })).toBeVisible();
-  await expect(page.getByLabel('Latitud', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Longitud', { exact: true })).toBeVisible();
+  const latitude = page.getByRole('spinbutton', { name: /^Latitud Entre -90 y 90$/ });
+  const longitude = page.getByRole('spinbutton', { name: /^Longitud Entre -180 y 180$/ });
+  await expect(latitude).toBeVisible();
+  await expect(latitude).toHaveAttribute('min', '-90');
+  await expect(latitude).toHaveAttribute('max', '90');
+  await expect(longitude).toBeVisible();
+  await expect(longitude).toHaveAttribute('min', '-180');
+  await expect(longitude).toHaveAttribute('max', '180');
   await expect(page.getByText('Proveedores externos desactivados', { exact: true })).toBeVisible();
   await expect(page.locator('form').filter({ has: page.getByRole('heading', { name: 'Ubicación base de domicilios' }) })).not.toContainText('manualmente');
   await page.screenshot({
