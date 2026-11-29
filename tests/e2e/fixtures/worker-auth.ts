@@ -1,5 +1,6 @@
 /* eslint-disable no-empty-pattern, react-hooks/rules-of-hooks, security/detect-non-literal-fs-filename */
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { expect, request as playwrightRequest, test as base } from '@playwright/test';
 
@@ -10,9 +11,9 @@ type WorkerAuthState = {
 
 const authPromises = new Map<number, Promise<WorkerAuthState>>();
 
-async function createWorkerAuth(workerIndex: number): Promise<WorkerAuthState> {
+async function createWorkerAuth(workerIndex: number, sessionId?: string): Promise<WorkerAuthState> {
   const authDir = process.env.PLAYWRIGHT_AUTH_DIR ?? path.join('/tmp', 'playwright-auth', `${Date.now()}-${process.pid}`);
-  const file = path.join(authDir, `e2e-worker-${workerIndex}.json`);
+  const file = path.join(authDir, `e2e-worker-${workerIndex}${sessionId ? '-' + sessionId : ''}.json`);
   mkdirSync(authDir, { recursive: true });
   const credentials = {
     email: process.env.EPHEMERAL_ADMIN_EMAIL,
@@ -100,6 +101,33 @@ export const test = base.extend<
     },
     { auto: true },
   ],
+});
+
+// Opt-in for suites that traverse independent contexts and rotate sessions.
+// Each test obtains a fresh authenticated lineage using the existing QA login
+// contract. Do not carry a worker's bearer or rotated storage into another test.
+export const isolatedSessionTest = test.extend<{ isolatedAuthState: WorkerAuthState }>({
+  isolatedAuthState: async ({}, use, testInfo) => {
+    const state = await createWorkerAuth(testInfo.workerIndex, randomUUID());
+    try {
+      await use(state);
+    } finally {
+      rmSync(state.file, { force: true });
+    }
+  },
+  storageState: async ({ isolatedAuthState }, use) => {
+    await use(isolatedAuthState.file);
+  },
+  workerAccessToken: async ({ isolatedAuthState }, use) => {
+    await use(isolatedAuthState.accessToken);
+  },
+  workerAuthFile: async ({ isolatedAuthState }, use) => {
+    await use(isolatedAuthState.file);
+  },
+  // No state is reused by a subsequent test in this mode.
+  persistWorkerStorage: async ({}, use) => {
+    await use();
+  },
 });
 
 export { expect };

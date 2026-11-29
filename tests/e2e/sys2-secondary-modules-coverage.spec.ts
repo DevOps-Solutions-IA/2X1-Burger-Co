@@ -1,38 +1,14 @@
-import { expect, test } from './fixtures/worker-auth';
+import { expect, isolatedSessionTest as test } from './fixtures/worker-auth';
 import { assertRetiredCashReceipt, assertPosReceiptDegraded } from './fixtures/receipt-degraded';
 
 const protectedRoutes = ['/deliveries', '/settings', '/tables'];
 const publicStaffRoutes = ['/waiter/login', '/delivery/login'];
 
-async function ensureAuthenticated(page: import('@playwright/test').Page) {
-  if (!(await page.getByTestId('login-email').isVisible().catch(() => false))) {
-    return;
-  }
-
-  await page.getByTestId('login-email').fill('admin@2x1burger.co');
-  await page.getByTestId('login-password').fill('DevAdmin12345*');
-  await Promise.all([
-    page.waitForURL(/\/dashboard\/?$/, { timeout: 15000 }),
-    page.getByTestId('login-submit').click(),
-  ]);
-}
-
 async function gotoProtected(page: import('@playwright/test').Page, route: string) {
   await page.goto(route, { waitUntil: 'domcontentloaded' });
-  await Promise.race([
-    page.locator('main').first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined),
-    page.getByTestId('login-email').waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined),
-  ]);
-  await ensureAuthenticated(page);
-  if (!page.url().endsWith(route)) {
-    await page.goto(route, { waitUntil: 'domcontentloaded' });
-    await Promise.race([
-      page.locator('main').first().waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined),
-      page.getByTestId('login-email').waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined),
-    ]);
-    await ensureAuthenticated(page);
-  }
-  await expect(page, `${route} redirected to login`).not.toHaveURL(/\/login/);
+  await expect(page.getByTestId('app-main').getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 });
+  expect(new URL(page.url()).pathname).toBe(route);
+  await expect(page.getByTestId('login-email')).toHaveCount(0);
 }
 
 test.describe('SYS-2: secondary operational modules coverage', () => {
@@ -52,15 +28,17 @@ test.describe('SYS-2: secondary operational modules coverage', () => {
       await gotoProtected(page, route);
       await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(page, `${route} redirected to login after reload`).not.toHaveURL(/\/login/);
-      await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('app-main').getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 });
+      expect(new URL(page.url()).pathname).toBe(route);
+      await expect(page.getByTestId('login-email')).toHaveCount(0);
     }
 
     expect(failedRequests, `failed API requests:\n${failedRequests.join('\n')}`).toEqual([]);
   });
 
-  test('waiter and delivery login surfaces remain reachable without admin logout side effects', async ({ browser, baseURL }) => {
-    const context = await browser.newContext({ baseURL: baseURL ?? 'http://localhost' });
+  test('waiter and delivery login surfaces remain reachable without admin logout side effects', async ({ browser, baseURL, page: admin }) => {
+    await gotoProtected(admin, '/dashboard');
+    const context = await browser.newContext({ baseURL: baseURL ?? 'http://localhost', storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
     try {
       for (const route of publicStaffRoutes) {
@@ -71,6 +49,9 @@ test.describe('SYS-2: secondary operational modules coverage', () => {
     } finally {
       await context.close();
     }
+    await admin.reload({ waitUntil: 'domcontentloaded' });
+    await expect(admin.getByTestId('dashboard-page')).toBeVisible({ timeout: 15000 });
+    await expect(admin).toHaveURL(/\/dashboard\/?$/);
   });
 
   test('WhatsApp unavailable is treated as operational state, not auth failure', async ({ page, workerAccessToken }) => {
