@@ -12,7 +12,7 @@ function load(path, dependencies = {}) {
   return module.exports;
 }
 const catalog = load('../src/lib/catalog-product-order.ts');
-const { jornadaProductCounters } = load('../src/lib/jornada-product-counters.ts', {
+const { jornadaProductCounters, jornadaSoldProductCounters } = load('../src/lib/jornada-product-counters.ts', {
   './catalog-product-order': catalog,
 });
 
@@ -53,4 +53,37 @@ test('topbar consumes complete canonical byProduct instead of truncated bestSell
     + readFileSync(new URL('../src/components/sale-counters.tsx', import.meta.url), 'utf8');
   assert.match(source, /sales\.byProduct/);
   assert.doesNotMatch(source, /sales\.bestSellers/);
+});
+
+test('full paid-sale projection retains every actual SKU and reconciles the total', () => {
+  const rows = [
+    ['burger', 'Hamburguesa 2x1 🍔', 3], ['juice1', 'Batido de Maracumango', 2],
+    ['combo1', 'COMBO #1 🍔', 2], ['simple', 'Hamburguesa Sencilla 🍔', 2],
+    ['bacon', 'Adición de Tocineta', 1], ['juice2', 'Batido de Maracuyá', 1],
+    ['double', 'DOBLE TODO 🍔', 1], ['family', 'MAXY FAMILY 🍔', 1],
+  ].map(([productId, productName, quantity]) => ({ productId, productName, quantity }));
+  const result = jornadaSoldProductCounters(rows, 13);
+  assert.equal(result.itemsSold, 13);
+  assert.equal(result.counters.length, 8);
+  assert.deepEqual(result.counters.map(c => [c.id, c.qty]), rows.map(r => [r.productId, r.quantity]));
+  assert.deepEqual(result.counters.map(c => c.label), rows.map(r => r.productName));
+});
+test('future products and distinct IDs with identical names stay separate', () => {
+  const rows = Array.from({ length: 30 }, (_, i) => ({
+    productId: 'future-' + i, productName: 'Bebida', quantity: '0.1',
+  }));
+  const result = jornadaSoldProductCounters(rows, '3.000');
+  assert.equal(result.itemsSold, 3);
+  assert.equal(result.counters.length, 30);
+  assert.equal(new Set(result.counters.map(c => c.id)).size, 30);
+});
+test('empty, invalid, duplicate and inconsistent snapshots do not fabricate sales', () => {
+  assert.deepEqual(jornadaSoldProductCounters([], 0), { counters: [], itemsSold: 0 });
+  const row = { productId: 'a', productName: 'A', quantity: 2 };
+  assert.throws(() => jornadaSoldProductCounters([row], 3));
+  assert.throws(() => jornadaSoldProductCounters([row, row], 4));
+  for (const quantity of [NaN, Infinity, -1, '', '2x', 0.0001]) {
+    assert.throws(() => jornadaSoldProductCounters([{ ...row, quantity }], 2));
+  }
+  assert.throws(() => jornadaSoldProductCounters([], 1));
 });

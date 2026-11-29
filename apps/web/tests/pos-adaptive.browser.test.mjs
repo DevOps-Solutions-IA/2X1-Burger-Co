@@ -59,7 +59,7 @@ const fixtures = {
     sub: 'qa', email: 'qa@example.invalid', fullName: 'QA visual', roles: ['cashier'],
     permissions: ['sales.read', 'tables.read', 'reports.read', 'cash.read', 'orders.read'],
   },
-  '/reports/operational': { sales: { byProduct: [], itemsSold: 15 }, operations: { activeOrdersCount: 2, occupiedTablesCount: 1 } },
+  '/reports/operational': { sales: { byProduct: [{ productId: 'qa-product', productName: 'Hamburguesa de prueba', productCode: 'QA01', quantity: 15 }], itemsSold: 15 }, operations: { activeOrdersCount: 2, occupiedTablesCount: 1 } },
   '/cash-register/current': { id: 'qa-cash' },
   '/settings/thermal-printer': { enabled: false, paperWidthMm: 80 },
   '/products': products,

@@ -8,14 +8,15 @@ import { z } from 'zod';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-provider';
 import { hasPermission } from '@/features/auth/access-control';
-import { jornadaProductCounters } from '@/lib/jornada-product-counters';
+import { jornadaSoldProductCounters } from '@/lib/jornada-product-counters';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const saleCountersSchema = z.object({
   sales: z.object({
     byProduct: z.array(z.object({
-      productName: z.string(),
+      productId: z.string().min(1),
+      productName: z.string().min(1),
       productCode: z.string().nullable().optional(),
       quantity: z.union([z.number(), z.string()]),
     }).passthrough()),
@@ -36,9 +37,8 @@ function relativeAge(timestamp: number) {
 /**
  * Jornada sales summary.
  *
- * Desktop keeps the approved inline chips. Below xl the same data is presented
- * as a native-feeling surface: a bottom sheet on phones and a side panel on
- * tablets. Data source, permission and refresh cadence are unchanged.
+ * Desktop keeps inline chips with bounded horizontal scrolling. Every device
+ * can open the complete product detail. The paid-sales projection is canonical.
  */
 export function SaleCounters() {
   const { user, loggingOut } = useAuth();
@@ -54,8 +54,10 @@ export function SaleCounters() {
     queryKey: ['sale-counters'],
     enabled: canReadCounters && !loggingOut,
     // React Query cancels this GET on explicit logout; mutations are unaffected.
-    queryFn: async ({ signal }) =>
-      saleCountersSchema.parse(await apiFetch<unknown>('/reports/operational', { signal })),
+    queryFn: async ({ signal }) => {
+      const report = saleCountersSchema.parse(await apiFetch<unknown>('/reports/operational', { signal }));
+      return jornadaSoldProductCounters(report.sales.byProduct, report.sales.itemsSold);
+    },
     refetchInterval: 3000,
   });
 
@@ -98,10 +100,11 @@ export function SaleCounters() {
 
   if (!canReadCounters) return null;
 
-  const counters = jornadaProductCounters(data?.sales.byProduct ?? []);
-  const itemsSold = data ? Number(data.sales.itemsSold) : null;
+  const counters = data?.counters ?? [];
+  const itemsSold = data?.itemsSold ?? null;
   const maxQty = Math.max(1, ...counters.map((counter) => counter.qty));
   const today = new Date().toLocaleDateString('es-CO', {
+    timeZone: 'America/Bogota',
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -111,12 +114,14 @@ export function SaleCounters() {
 
   const chips = counters.map((counter) => (
     <span
-      key={counter.label}
+      key={counter.id}
+      data-testid={`sale-counter-chip-${counter.id}`}
+      title={counter.code}
       className="inline-flex shrink-0 items-center gap-2 rounded-full border border-brand-500/40 bg-brand-500/15 px-4 py-2 text-[12px] font-bold shadow-sm backdrop-blur-sm transition hover:border-brand-400 hover:bg-brand-500/25"
     >
       <span className="text-brand-300">{counter.label}</span>
       <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[11px] font-extrabold text-black">
-        {counter.qty}
+        {formatNumber(counter.qty)}
       </span>
     </span>
   ));
@@ -127,7 +132,7 @@ export function SaleCounters() {
 
   return (
     <>
-      {/* Desktop: approved inline presentation, unchanged. */}
+      {/* Desktop: complete paid-product counters in a bounded scroll strip. */}
       <div
         className="hidden min-w-0 flex-1 items-center gap-1.5 xl:flex"
         role="region"
@@ -145,12 +150,13 @@ export function SaleCounters() {
             >
               <span className="text-brand-400">{formatNumber(itemsSold)}</span> unidades vendidas hoy
             </span>
-            {chips}
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto" aria-label="Productos vendidos">{chips}</div>
+            {stale ? <span role="status" className="shrink-0 text-[10px] text-amber-300">Sin actualizar</span> : null}
           </>
         )}
       </div>
 
-      {/* Phone and tablet: compact trigger that opens the detail surface. */}
+      {/* Complete detail remains available at every viewport width. */}
       <button
         ref={triggerRef}
         type="button"
@@ -159,9 +165,9 @@ export function SaleCounters() {
         aria-expanded={open}
         aria-label="Ver detalle de ventas de la jornada"
         data-testid="sale-counters-trigger"
-        className="group flex h-11 shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] pl-3 pr-2 text-white transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 xl:hidden"
+        className="group flex h-11 shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] pl-3 pr-2 text-white transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
       >
-        <span className="flex min-w-0 flex-col items-start leading-none">
+        <span className="flex min-w-0 flex-col items-start leading-none xl:sr-only">
           <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-stone-400">Ventas</span>
           <span
             className={cn(
@@ -177,7 +183,7 @@ export function SaleCounters() {
 
       {mounted && open
         ? createPortal(
-            <div className="fixed inset-0 z-[70] xl:hidden">
+            <div className="fixed inset-0 z-[70]">
               <div
                 className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
                 onClick={close}
@@ -262,13 +268,15 @@ export function SaleCounters() {
                       </div>
 
                       <ul className="mt-3 space-y-1.5 px-5 pb-4" aria-label="Ventas por producto">
+                        {counters.length === 0 ? <li className="py-3 text-sm text-stone-500">Aún no hay productos cobrados en esta jornada.</li> : null}
                         {counters.map((counter) => (
                           <li
-                            key={counter.label}
+                            key={counter.id}
+                            data-testid={`sale-counter-row-${counter.id}`}
                             className="rounded-xl border border-stone-200 bg-white px-3 py-2.5"
                           >
                             <div className="flex items-center justify-between gap-3">
-                              <span className="min-w-0 truncate text-[13px] font-semibold text-ink">
+                              <span className="min-w-0 break-words text-[13px] font-semibold text-ink">
                                 {counter.label}
                               </span>
                               <span className="numeric-tabular shrink-0 text-[15px] font-extrabold text-ink">
@@ -291,7 +299,7 @@ export function SaleCounters() {
                 <div className="flex items-center justify-between gap-3 border-t border-stone-200 bg-white px-5 py-3">
                   <p className="min-w-0 truncate text-[11px] text-stone-500" role="status">
                     {isError
-                      ? 'Sin conexión · mostrando la última lectura'
+                      ? 'Consulta no disponible · mostrando la última lectura'
                       : isFetching && !data
                         ? 'Actualizando…'
                         : age

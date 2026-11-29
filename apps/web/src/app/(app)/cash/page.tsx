@@ -1595,6 +1595,7 @@ async function invalidateCash(queryClient: ReturnType<typeof useQueryClient>) {
     queryClient.invalidateQueries({ queryKey: ['cash-daily-summary'] }),
     queryClient.invalidateQueries({ queryKey: ['cash-operational-log'] }),
     queryClient.invalidateQueries({ queryKey: ['reports-operational'] }),
+    queryClient.invalidateQueries({ queryKey: ['sale-counters'] }),
     queryClient.invalidateQueries({ queryKey: ['daily-closures'] }),
   ]);
 }

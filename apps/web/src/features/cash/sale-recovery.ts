@@ -179,7 +179,7 @@ export async function recoverSale({
 }
 
 export const recoveryQueryKeys = [
-  'sales', 'tables', 'orders-active', 'orders', 'reports-operational', 'cash-current',
+  'sales', 'tables', 'orders-active', 'orders', 'reports-operational', 'sale-counters', 'cash-current',
   'cash-history', 'cash-daily-summary', 'cash-close-checklist', 'cash-operational-log',
   'inventory-stock', 'inventory-movements', 'inventory-summary', 'inventory-reorder-suggestions',
   'inventory-stock-count-preview', 'products', 'ingredients',

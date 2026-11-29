@@ -83,6 +83,15 @@ test('validates extracted cart, delivery and payment panels after refactor', asy
   await ensureCashOpen(page, workerAccessToken);
   const product = await chooseAvailableProduct(page, workerAccessToken);
   const productCode = product.code.toLowerCase();
+  const reportBeforeResponse = await page.request.get('/api/reports/operational', {
+    headers: { Authorization: `Bearer ${workerAccessToken}` },
+  });
+  expect(reportBeforeResponse.ok()).toBe(true);
+  const reportBefore = (await reportBeforeResponse.json()).sales as {
+    itemsSold: number;
+    byProduct: { productId: string; quantity: number; productName: string }[];
+  };
+  const beforeQuantity = Number(reportBefore.byProduct.find(row => row.productId === product.id)?.quantity ?? 0);
   // The global E2E order fixture belongs to a closed cash session and
   // must remain unchargeable. Create a real order in the current open cash.
   const created = await page.request.post('/api/orders', {
@@ -135,6 +144,24 @@ test('validates extracted cart, delivery and payment panels after refactor', asy
     const receipt = await result.json() as { sale: { id: string } };
     expect(receipt.sale.id).toBeTruthy();
     await expect(page.getByRole('button', { name: 'Imprimir' })).toBeVisible({ timeout: 20000 });
+    // The real paid checkout must reconcile the topbar and every SKU detail.
+    const expectedUnits = Number(reportBefore.itemsSold) + 1;
+    await expect(page.getByTestId('topbar-items-sold')).toContainText(
+      expectedUnits.toLocaleString('es-CO') + ' unidades vendidas hoy', { timeout: 15000 },
+    );
+    await page.getByTestId('sale-counters-trigger').click();
+    const panel = page.getByTestId('sale-counters-panel');
+    await expect(panel).toBeVisible();
+    const soldRow = panel.getByTestId('sale-counter-row-' + product.id);
+    await expect(soldRow.locator('.numeric-tabular')).toHaveText((beforeQuantity + 1).toLocaleString('es-CO'));
+    for (const previous of reportBefore.byProduct) {
+      if (previous.productId === product.id) continue;
+      await expect(panel.getByTestId('sale-counter-row-' + previous.productId).locator('.numeric-tabular'))
+        .toHaveText(Number(previous.quantity).toLocaleString('es-CO'));
+    }
+    const expectedProductCount = reportBefore.byProduct.length + (beforeQuantity === 0 ? 1 : 0);
+    await expect(panel.locator('[data-testid^="sale-counter-row-"]')).toHaveCount(expectedProductCount);
+    await panel.getByRole('button', { name: 'Cerrar detalle de ventas' }).click();
     await page.screenshot({ path: path.join(screenshotsDir, '06-pos-checkout-success-after.png'), fullPage: true });
     await page.screenshot({ path: path.join(screenshotsDir, '08-pos-receipt-after.png'), fullPage: true });
   }

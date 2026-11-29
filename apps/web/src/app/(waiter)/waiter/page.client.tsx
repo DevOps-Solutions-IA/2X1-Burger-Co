@@ -1144,6 +1144,7 @@ export default function WaiterClientPage() {
       queryClient.invalidateQueries({ queryKey: ['orders-active', 'waiter'] }),
       queryClient.invalidateQueries({ queryKey: ['operational-alerts', 'waiter'] }),
       queryClient.invalidateQueries({ queryKey: ['reports-operational'] }),
+      queryClient.invalidateQueries({ queryKey: ['sale-counters'] }),
       queryClient.invalidateQueries({ queryKey: ['cash-current'] }),
       queryClient.invalidateQueries({ queryKey: ['current-cash'] }),
       queryClient.invalidateQueries({ queryKey: ['daily-report'] }),

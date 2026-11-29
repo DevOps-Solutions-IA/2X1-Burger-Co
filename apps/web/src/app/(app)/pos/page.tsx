@@ -997,6 +997,7 @@ export default function PosPage() {
       queryClient.invalidateQueries({ queryKey: ['current-cash'] }),
       queryClient.invalidateQueries({ queryKey: ['daily-report'] }),
       queryClient.invalidateQueries({ queryKey: ['reports-operational'] }),
+      queryClient.invalidateQueries({ queryKey: ['sale-counters'] }),
       queryClient.invalidateQueries({ queryKey: ['inventory-summary'] }),
       queryClient.invalidateQueries({ queryKey: ['inventory-movements'] }),
       queryClient.invalidateQueries({ queryKey: ['daily-summary'] }),
