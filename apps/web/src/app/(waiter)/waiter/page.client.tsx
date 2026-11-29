@@ -428,7 +428,7 @@ export default function WaiterClientPage() {
   const [orderScope, setOrderScope] = useState<WaiterOrderScope>(initialViewPrefs.orderScope ?? 'MINE');
   const [tableScope, setTableScope] = useState<WaiterTableScope>(initialViewPrefs.tableScope ?? 'ALL');
   const [streamStatus, setStreamStatus] = useState<'connecting' | 'open' | 'closed'>('connecting');
-  const [isOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [browserOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   const [draftHydratedTableId, setDraftHydratedTableId] = useState<string | null>(null);
   const [, setSaveRetryPending] = useState(false);
   const [, setModalRetryPending] = useState(false);
@@ -440,6 +440,7 @@ export default function WaiterClientPage() {
 
   const tables = useQuery({
     queryKey: ['tables', 'waiter', user?.sub],
+    networkMode: 'always',
     enabled: Boolean(user?.sub),
     queryFn: () => apiFetch<DiningTable[]>('/tables/waiter'),
     refetchInterval: 30000,
@@ -449,6 +450,7 @@ export default function WaiterClientPage() {
   });
   const activeOrders = useQuery({
     queryKey: ['orders-active', 'waiter', user?.sub],
+    networkMode: 'always',
     enabled: Boolean(user?.sub),
     queryFn: () => apiFetch<ActiveOrder[]>('/orders/waiter-active'),
     refetchInterval: 30000,
@@ -458,6 +460,7 @@ export default function WaiterClientPage() {
   });
   const waiterAlerts = useQuery({
     queryKey: ['operational-alerts', 'waiter', user?.sub],
+    networkMode: 'always',
     enabled: Boolean(user?.sub),
     queryFn: () => apiFetch<WaiterOperationalAlert[]>('/orders/operational-alerts?module=waiters'),
     refetchInterval: 10000,
@@ -467,6 +470,7 @@ export default function WaiterClientPage() {
   });
   const products = useQuery({
     queryKey: ['products', 'sellable', 'waiter', user?.sub],
+    networkMode: 'always',
     enabled: Boolean(user?.sub),
     queryFn: () => apiFetch<Product[]>('/products/sellable', { cache: 'no-store' }),
     refetchInterval: 30000,
@@ -475,10 +479,17 @@ export default function WaiterClientPage() {
   });
   const currentCash = useQuery({
     queryKey: ['cash-current', 'waiter', user?.sub],
+    networkMode: 'always',
     enabled: Boolean(user?.sub),
     queryFn: () => apiFetch<CurrentCashSession | null>('/cash-register/current'),
     refetchInterval: 4000,
+    retry: false,
   });
+
+  // A local network can reach this authenticated backend even when the
+  // browser's Internet-connectivity hint is false. Require a fresh successful
+  // read in this mounted workspace; cached data alone is not proof.
+  const isOnline = browserOnline || (currentCash.isFetchedAfterMount && currentCash.isSuccess);
 
   const accessibleTables = useMemo(
     () => (tables.data ?? []).filter(table => canAccessWaiterTable(table, activeOrders.data ?? [], user?.sub)),
@@ -944,14 +955,14 @@ export default function WaiterClientPage() {
       return;
     }
 
-    if (!currentCash.isFetched || !hadOpenCashRef.current || !isOnline) {
+    if (!currentCash.isSuccess || !currentCash.isFetchedAfterMount || !hadOpenCashRef.current || !isOnline) {
       return;
     }
 
     hadOpenCashRef.current = false;
     expireCurrentSession('cash_closed');
     router.replace('/waiter/login');
-  }, [currentCash.data, currentCash.isFetched, isOnline, router]);
+  }, [currentCash.data, currentCash.isSuccess, currentCash.isFetchedAfterMount, isOnline, router]);
 
   useEffect(() => {
     if (!selectedTableId || viewMode !== 'compose' || !composerWorkspaceReady) {
@@ -1347,6 +1358,9 @@ export default function WaiterClientPage() {
   ].filter(Boolean) as string[];
 
   const saveOrder = useMutation({
+    // A manual save must either reach the server or enter our durable outbox.
+    // Do not let the query library pause it before that decision is made.
+    networkMode: 'always',
     onMutate: () => ({ workspace: composerContextRef.current.workspace }),
     mutationFn: async () => {
       if (composerOrderIsPaid) {
@@ -1452,6 +1466,7 @@ export default function WaiterClientPage() {
   });
 
   const _updateExistingOrder = useMutation({
+    networkMode: 'always',
     mutationFn: async () => {
       if (!modalOrder) {
         throw new Error('No encontramos la comanda activa.');

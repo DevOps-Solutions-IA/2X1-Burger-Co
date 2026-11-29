@@ -205,3 +205,52 @@ test('existing SERVIDA eligibility returns after backend reopens an unserved own
   context.selectedOrder.status = 'SERVED';
   assert.equal(declaration('canServeSelectedOrder', context), false);
 });
+
+test('waiter uses a successful authenticated cash read as reachability evidence on a local-only network', () => {
+  const connected = (browserOnline, currentCash) => declaration('isOnline', { browserOnline, currentCash });
+  assert.equal(connected(false, { isSuccess: true, isFetchedAfterMount: true }), true);
+  assert.equal(connected(false, { isSuccess: true, isFetchedAfterMount: false }), false);
+  assert.equal(connected(false, { isSuccess: false, isFetchedAfterMount: true }), false);
+  assert.equal(connected(true, { isSuccess: false, isFetchedAfterMount: false }), true);
+});
+
+test('waiter-scoped reads and manual durable mutations are not paused solely by the browser network hint', () => {
+  for (const name of ['tables', 'activeOrders', 'waiterAlerts', 'products', 'currentCash']) {
+    assert.match(declarations.get(name), /networkMode: 'always'/, name);
+  }
+  for (const name of ['saveOrder', '_updateExistingOrder']) {
+    assert.match(declarations.get(name), /networkMode: 'always'/, name);
+  }
+});
+
+test('reachable server permits real save; transport failure queues exactly once and authorization failure never queues', async () => {
+  class ApiError extends Error {
+    constructor(status) { super('QA simulated response'); this.status = status; }
+  }
+  const cart = hydrate().Cart;
+  let sent = 0;
+  const queued = [];
+  const context = mutationContext({ cart, isOnline: true, ApiError,
+    queueWaiterOperation: operation => queued.push(operation),
+    sendQueuedOperation: async () => { sent++; return order(); },
+  });
+  const online = await declaration('saveOrder', context).mutationFn();
+  assert.equal(online.queued, false);
+  assert.equal(sent, 1);
+  assert.equal(queued.length, 0);
+  const disconnected = await declaration('saveOrder', { ...context,
+    sendQueuedOperation: async () => { throw new ApiError(0); },
+  }).mutationFn();
+  assert.equal(disconnected.queued, true);
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].actorId, 'waiter-1');
+  assert.equal(queued[0].cashSessionId, 'cash-1');
+  assert.equal(queued[0].expectedRevision, 4);
+  assert.equal(queued[0].id, 'mutation-1');
+  for (const status of [401, 403, 409, 503]) {
+    await assert.rejects(declaration('saveOrder', { ...context,
+      sendQueuedOperation: async () => { throw new ApiError(status); },
+    }).mutationFn(), error => error.status === status);
+  }
+  assert.equal(queued.length, 1);
+});
