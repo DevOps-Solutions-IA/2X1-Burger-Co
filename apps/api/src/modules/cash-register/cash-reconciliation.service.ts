@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CashMovementType, Prisma, SaleChannel, SaleStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { toNumber } from '../../common/utils/decimal.util';
+import { toDecimal, toNumber } from '../../common/utils/decimal.util';
 
 type MethodBucket = 'cash' | 'nequi' | 'bold' | 'daviplata' | 'transfer' | 'card' | 'other';
 
@@ -12,6 +12,18 @@ type PaymentMethodLike = {
 };
 
 type AmountByMethod = Record<MethodBucket, number>;
+
+type ReconciliationMovement = {
+  type: CashMovementType;
+  amount: Prisma.Decimal;
+  referenceType: string | null;
+  paymentMethod: PaymentMethodLike | null;
+};
+
+type ReconciliationPayment = {
+  amount: Prisma.Decimal;
+  paymentMethod: PaymentMethodLike;
+};
 
 const METHOD_BUCKETS: MethodBucket[] = ['cash', 'nequi', 'bold', 'transfer', 'daviplata', 'card', 'other'];
 const DIGITAL_METHOD_BUCKETS = METHOD_BUCKETS.filter(method => method !== 'cash');
@@ -69,6 +81,39 @@ function addAmount(target: AmountByMethod, paymentMethod: PaymentMethodLike | nu
 
 function sumMethods(amounts: AmountByMethod, buckets: MethodBucket[] = METHOD_BUCKETS) {
   return roundMoney(buckets.reduce((sum, bucket) => sum + amounts[bucket], 0));
+}
+
+function toCents(amount: Prisma.Decimal) {
+  return BigInt(toDecimal(amount).mul(100).toFixed(0));
+}
+
+function allocateDeliveryFee(fee: bigint, payments: ReconciliationPayment[], totals: Map<MethodBucket, bigint>) {
+  const weights = new Map<MethodBucket, bigint>();
+  for (const payment of payments) {
+    const amount = toCents(payment.amount);
+    if (amount <= 0n) continue;
+    const method = normalizeMethodBucket(payment.paymentMethod);
+    weights.set(method, (weights.get(method) ?? 0n) + amount);
+  }
+  const totalWeight = [...weights.values()].reduce((sum, weight) => sum + weight, 0n);
+  if (totalWeight === 0n) {
+    totals.set('other', (totals.get('other') ?? 0n) + fee);
+    return;
+  }
+
+  // Allocate whole cents, then award leftover cents by largest remainder, with stable method order for ties.
+  const absoluteFee = fee < 0n ? -fee : fee;
+  const shares = METHOD_BUCKETS.filter((method) => weights.has(method)).map((method) => {
+    const weightedFee = absoluteFee * weights.get(method)!;
+    return { method, cents: weightedFee / totalWeight, remainder: weightedFee % totalWeight };
+  });
+  let remaining = absoluteFee - shares.reduce((sum, share) => sum + share.cents, 0n);
+  shares.sort((a, b) => a.remainder === b.remainder ? 0 : a.remainder > b.remainder ? -1 : 1);
+  for (const { method, cents } of shares) {
+    const share = cents + (remaining > 0n ? 1n : 0n);
+    if (remaining > 0n) remaining--;
+    totals.set(method, (totals.get(method) ?? 0n) + (fee < 0n ? -share : share));
+  }
 }
 
 @Injectable()
@@ -154,6 +199,7 @@ export class CashReconciliationService {
 
     return this.buildFromRecords({
       session,
+      movements: session.movements,
       sales,
       expenses,
       purchases,
@@ -166,7 +212,12 @@ export class CashReconciliationService {
       return this.buildForSession(options.sessionId, options.countedPhysicalCash);
     }
 
-    const [sales, expenses, purchases] = await Promise.all([
+    // Expense and purchase mirrors are EXPENSE movements and are already counted from their source records.
+    const manualOutflow = {
+      type: CashMovementType.OTHER_EXPENSE,
+      createdAt: { gte: start, lt: end },
+    };
+    const [sales, expenses, purchases, sessionsWithOutflows] = await Promise.all([
       this.prisma.sale.findMany({
         where: {
           soldAt: { gte: start, lt: end },
@@ -197,10 +248,25 @@ export class CashReconciliationService {
           paymentMethod: true,
         },
       }),
+      this.prisma.cashSession.findMany({
+        where: { movements: { some: manualOutflow } },
+        select: {
+          movements: {
+            where: manualOutflow,
+            select: {
+              type: true,
+              amount: true,
+              referenceType: true,
+              paymentMethod: { select: { code: true } },
+            },
+          },
+        },
+      }),
     ]);
 
     return this.buildFromRecords({
       session: null,
+      movements: sessionsWithOutflows.flatMap((session) => session.movements),
       sales,
       expenses,
       purchases,
@@ -220,23 +286,13 @@ export class CashReconciliationService {
       difference: Prisma.Decimal | null;
       openedBy?: { id: string; fullName: string; email: string } | null;
       closedBy?: { id: string; fullName: string; email: string } | null;
-      movements: Array<{
-        type: CashMovementType;
-        amount: Prisma.Decimal;
-        referenceType: string | null;
-        referenceId: string | null;
-        paymentMethod: PaymentMethodLike | null;
-      }>;
     } | null;
+    movements: ReconciliationMovement[];
     sales: Array<{
       id: string;
       channel: SaleChannel;
       deliveryFee: Prisma.Decimal;
-      total: Prisma.Decimal;
-      payments: Array<{
-        amount: Prisma.Decimal;
-        paymentMethod: PaymentMethodLike;
-      }>;
+      payments: ReconciliationPayment[];
     }>;
     expenses: Array<{
       id: string;
@@ -253,23 +309,19 @@ export class CashReconciliationService {
     const salesByMethod = emptyByMethod();
     const expensesByMethod = emptyByMethod();
     const purchasesByMethod = emptyByMethod();
-    const deliveryFeeByMethod = emptyByMethod();
+    const deliveryFeeCentsByMethod = new Map<MethodBucket, bigint>();
+    let deliveryFeeCents = 0n;
+    let deliveryCount = 0;
 
     for (const sale of input.sales) {
       for (const payment of sale.payments) {
         addAmount(salesByMethod, payment.paymentMethod, toNumber(payment.amount));
       }
 
-      if (sale.channel === SaleChannel.DOMICILIO && toNumber(sale.deliveryFee) > 0) {
-        const total = toNumber(sale.total);
-        const deliveryFee = toNumber(sale.deliveryFee);
-
-        for (const payment of sale.payments) {
-          const paymentAmount = toNumber(payment.amount);
-          const allocatedFee = total > 0 ? (deliveryFee * paymentAmount) / total : 0;
-          addAmount(deliveryFeeByMethod, payment.paymentMethod, allocatedFee);
-        }
-      }
+      if (sale.channel === SaleChannel.DOMICILIO) deliveryCount++;
+      const fee = toCents(sale.deliveryFee);
+      deliveryFeeCents += fee;
+      if (fee !== 0n) allocateDeliveryFee(fee, sale.payments, deliveryFeeCentsByMethod);
     }
 
     for (const expense of input.expenses) {
@@ -280,7 +332,7 @@ export class CashReconciliationService {
       addAmount(purchasesByMethod, purchase.paymentMethod, toNumber(purchase.total));
     }
 
-    const manualCash = this.calculateManualCash(input.session?.movements ?? []);
+    const manualCash = this.calculateManualCash(input.movements, expensesByMethod);
     const openingCash = toNumber(input.session?.openingAmount ?? 0);
     const cashRevenue = salesByMethod.cash;
     const digitalRevenue = sumMethods(salesByMethod, DIGITAL_METHOD_BUCKETS);
@@ -299,8 +351,10 @@ export class CashReconciliationService {
       countedPhysicalCash == null ? null : roundMoney(countedPhysicalCash - expectedPhysicalCash);
     const operationalResult = roundMoney(totalRevenue - totalExpenses);
 
-    const deliveryCount = input.sales.filter((sale) => sale.channel === SaleChannel.DOMICILIO).length;
-    const deliveryFeeTotal = roundMoney(input.sales.reduce((sum, sale) => sum + toNumber(sale.deliveryFee), 0));
+    const deliveryFeeByMethod = emptyByMethod();
+    for (const [method, cents] of deliveryFeeCentsByMethod) {
+      deliveryFeeByMethod[method] = Number(cents) / 100;
+    }
 
     return {
       session: input.session
@@ -329,7 +383,7 @@ export class CashReconciliationService {
       manualCash,
       delivery: {
         count: deliveryCount,
-        totalFee: deliveryFeeTotal,
+        totalFee: Number(deliveryFeeCents) / 100,
         feeByMethod: deliveryFeeByMethod,
       },
       methodLabels: {
@@ -353,22 +407,13 @@ export class CashReconciliationService {
   }
 
   private calculateManualCash(
-    movements: Array<{
-      type: CashMovementType;
-      amount: Prisma.Decimal;
-      referenceType: string | null;
-      referenceId: string | null;
-      paymentMethod: PaymentMethodLike | null;
-    }>,
+    movements: ReconciliationMovement[],
+    expensesByMethod: AmountByMethod,
   ) {
     return movements.reduce(
       (totals, movement) => {
-        const method = normalizeMethodBucket(movement.paymentMethod);
-        if (method !== 'cash') {
-          return totals;
-        }
-
         const amount = toNumber(movement.amount);
+        const method = normalizeMethodBucket(movement.paymentMethod);
         const isLinkedSale = movement.type === CashMovementType.SALE && movement.referenceType === 'sale';
         const isLinkedExpense = movement.type === CashMovementType.EXPENSE && movement.referenceType === 'expense';
         const isLinkedPurchase = movement.type === CashMovementType.EXPENSE && movement.referenceType === 'purchase';
@@ -384,12 +429,20 @@ export class CashReconciliationService {
           return totals;
         }
 
-        if (movement.type === CashMovementType.OTHER_INCOME) {
-          totals.otherIncome = roundMoney(totals.otherIncome + amount);
+        if (movement.type === CashMovementType.OTHER_EXPENSE) {
+          if (movement.referenceType === 'expense' || movement.referenceType === 'purchase') return totals;
+          if (method === 'cash') {
+            totals.otherExpense = roundMoney(totals.otherExpense + amount);
+          } else {
+            addAmount(expensesByMethod, movement.paymentMethod, amount);
+          }
+        }
+        if (method !== 'cash') {
+          return totals;
         }
 
-        if (movement.type === CashMovementType.OTHER_EXPENSE) {
-          totals.otherExpense = roundMoney(totals.otherExpense + amount);
+        if (movement.type === CashMovementType.OTHER_INCOME) {
+          totals.otherIncome = roundMoney(totals.otherIncome + amount);
         }
 
         if (movement.type === CashMovementType.ADJUSTMENT) {

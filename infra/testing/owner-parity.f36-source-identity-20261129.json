@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "baseCommit": "0505b34cd9c92366959b393fb1a8b7d980ec7831",
+  "scope": "F36_SOURCE_IDENTITY_ONLY",
+  "functionalCertification": "PENDING",
+  "changes": [
+    {
+      "path": "apps/api/src/modules/cash-register/cash-reconciliation.money.spec.ts",
+      "previousSha256": null,
+      "candidateSha256": "9859a30cdf2f00c451ac393be9dba88f74ec771982038fa0e35285e086908506",
+      "status": "A"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-reconciliation.service.ts",
+      "previousSha256": "f064c906b4e0568d77813f6956cde4da88147f989062c5e9f2c463d8a68f5feb",
+      "candidateSha256": "346a6e8cdab8ac82164eb41b7b3e3c7bfc130ff80667a77735a3159a31b2b40d",
+      "status": "M"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts",
+      "previousSha256": null,
+      "candidateSha256": "bd23d7a4e37fdcca6251f14c500379ea8ef999461965da116c33e3c5e337a768",
+      "status": "A"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.service.ts",
+      "previousSha256": "489ba598484934f2022a001a78a0077fe663c69fd4de6b4bed8f85ad1875124a",
+      "candidateSha256": "f9aaa019a5982d24a25bab212ca6ca578166347b29f567b10eb8164dba6214f3",
+      "status": "M"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/dto/cash-amount.dto.spec.ts",
+      "previousSha256": null,
+      "candidateSha256": "495db09b8583544c9528be7817ee1f75225fabd0bb90e0c03d1afee2451deab9",
+      "status": "A"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/dto/close-cash-session.dto.ts",
+      "previousSha256": "cb108e3c72e9641321bc946dc3401994f8e4eb343af015fab69bfe9c8ab225eb",
+      "candidateSha256": "d7c4740decb3788a9407f7bbb32387ead076c7b2a2d90bb1bb69f890055d15fb",
+      "status": "M"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/dto/create-manual-cash-movement.dto.ts",
+      "previousSha256": "b3278d1ffc040cf3d847f7007f68a17fb3233b2df0f9e57e011b79beaec55f31",
+      "candidateSha256": "f85df1c3135a3c9ab91d5ee5452ae8ce70ff5da9c05f2e0648f83a467f6f515d",
+      "status": "M"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/dto/is-cash-amount.ts",
+      "previousSha256": null,
+      "candidateSha256": "92b3b44597813128e97c3a3cb10ef932ab064b0dd13104c732494b65c95390f5",
+      "status": "A"
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/dto/open-cash-session.dto.ts",
+      "previousSha256": "0f48051d3918a75f20fc6df2c3d3a51e4b4437c75ccabbf35c93bb5205c3b234",
+      "candidateSha256": "f53f05c177cc534e0aadf06000d287a61aaafa64bb54ed17fdad9273c00720d8",
+      "status": "M"
+    },
+    {
+      "path": "apps/api/src/modules/ingredients/ingredients.service.ts",
+      "previousSha256": "dc710cd461f7a7be984e27e9b12d176dfc003ace2545486afe847ceabf3f7c10",
+      "candidateSha256": "abe600c61dbc1e6e0a77b2fdbaa67e8c4f943e42f2190e15c7e355361d8e6d05",
+      "status": "M"
+    },
+    {
+      "path": "apps/api/src/modules/ingredients/ingredients.stock-ledger.phase1.spec.ts",
+      "previousSha256": "e8622924f79ab414bcf8ce6d9194d909988ca11f585b2e70965288170441b8dd",
+      "candidateSha256": "bc534ca49639147476c2e681de61a9d806e9c3bc92d4d81c36527214f83937a9",
+      "status": "M"
+    },
+    {
+      "path": "apps/api/src/modules/inventory/inventory.reorder-thresholds.spec.ts",
+      "previousSha256": null,
+      "candidateSha256": "1eff0a36812cc182e72953b09b2c2532d997cc7a6d8997d03e27ef293d658965",
+      "status": "A"
+    },
+    {
+      "path": "apps/api/src/modules/inventory/inventory.service.ts",
+      "previousSha256": "30f42fd8e992426c960fd15ec5e83d132ad386ccd23a6a367af5807b69c756e8",
+      "candidateSha256": "255b9a4940c3ac8b63c28cf7b1b02f407c14ab3e172f4e2f5fb796262b8b1cb9",
+      "status": "M"
+    },
+    {
+      "path": "apps/api/src/modules/whatsapp-channel/whatsapp-transactional-runtime-gate.service.spec.ts",
+      "previousSha256": null,
+      "candidateSha256": "c2413d480a3eb85a5cd57c0fa98f8bbe57768cce471c2194a86ae1498db90a18",
+      "status": "A"
+    },
+    {
+      "path": "apps/api/src/modules/whatsapp-channel/whatsapp-transactional-runtime-gate.service.ts",
+      "previousSha256": "e433876044bf421b875a8717058548db3350dbe61f91d846c88b94854e8fb38d",
+      "candidateSha256": "efa594e171cb1c2b8e930a0a0592dd2099cc455acf48fbc221bbe627a1e071f7",
+      "status": "M"
+    }
+  ]
+}

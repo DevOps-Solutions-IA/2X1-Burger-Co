@@ -1,9 +1,10 @@
 import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsOptional, IsString, Min } from 'class-validator';
+import { IsCashAmount } from './is-cash-amount';
 
 export class OpenCashSessionDto {
   @Type(() => Number)
-  @IsNumber()
+  @IsCashAmount()
   @Min(0)
   openingAmount!: number;
 

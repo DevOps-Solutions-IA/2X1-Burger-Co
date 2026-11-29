@@ -104,6 +104,7 @@ export class IngredientsService {
   async create(dto: CreateIngredientDto, actorId: string) {
     const openingStock = toDecimal(dto.currentStock ?? 0);
     this.assertStockPrecision(openingStock);
+    this.assertStockThresholds(dto.stockMin != null ? toDecimal(dto.stockMin) : null, dto.stockMax != null ? toDecimal(dto.stockMax) : null);
     return this.prisma.$transaction(async (tx) => {
       const ingredient = await tx.ingredient.create({
         data: {
@@ -152,6 +153,13 @@ export class IngredientsService {
 
       const nextStock = dto.currentStock != null ? toDecimal(dto.currentStock) : existing.currentStock;
       this.assertStockPrecision(nextStock);
+      const stockMin = dto.stockMin != null ? toDecimal(dto.stockMin) : existing.stockMin;
+      const stockMax = dto.stockMax != null ? toDecimal(dto.stockMax) : existing.stockMax;
+      // Preserve unchanged legacy values, but reject newly introduced inverted bounds.
+      if ((dto.stockMin != null && !stockMin?.eq(existing.stockMin ?? 0))
+        || (dto.stockMax != null && !stockMax?.eq(existing.stockMax ?? 0))) {
+        this.assertStockThresholds(stockMin, stockMax);
+      }
       if (dto.unitId && dto.unitId !== existing.unitId) {
         const references = await tx.ingredient.findUnique({
           where: { id },
@@ -206,6 +214,12 @@ export class IngredientsService {
       }, tx);
       return ingredient;
     });
+  }
+
+  private assertStockThresholds(min?: Prisma.Decimal | null, max?: Prisma.Decimal | null) {
+    if (min && max?.gt(0) && min.gt(max)) {
+      throw new BadRequestException('El stock mínimo no puede superar el stock máximo.');
+    }
   }
 
   private assertStockPrecision(value: Prisma.Decimal) {

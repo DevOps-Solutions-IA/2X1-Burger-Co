@@ -18,7 +18,10 @@ export class WhatsappTransactionalRuntimeGate {
       const [gate, controls, evidence] = await Promise.all([
         this.channel.runtimeGate(), this.controls.getSettings(), this.authorization.inspect(usage),
       ]);
-      if (!gate.allowed || controls.requested[usage] !== true || evidence.allowed !== true) {
+      const effective = controls.effective?.[usage];
+      if (gate.allowed !== true || controls.requested?.[usage] !== true || evidence.allowed !== true ||
+          effective?.enabled !== true || effective.state !== 'READY' ||
+          !Array.isArray(effective.blockers) || effective.blockers.length !== 0) {
         throw new SecureCommandError('SOFIA_COMMAND_POLICY_BLOCKED');
       }
     } catch { throw new SecureCommandError('SOFIA_COMMAND_POLICY_BLOCKED'); }

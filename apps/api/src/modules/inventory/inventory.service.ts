@@ -618,10 +618,11 @@ export class InventoryService {
         const currentStock = toNumber(ingredient.currentStock);
         const stockMin = toNumber(ingredient.stockMin);
         const stockMax = toNumber(ingredient.stockMax);
+        const hasUsableMax = stockMax > 0 && stockMax >= stockMin;
         const avgDailyConsumption = (outboundByKey.get(`INGREDIENT:${ingredient.id}`) ?? 0) / 14;
         const daysOfCoverage = avgDailyConsumption > 0 ? currentStock / avgDailyConsumption : null;
         const suggestedQuantity = Math.max(
-          Math.ceil((stockMax > 0 ? stockMax : stockMin > 0 ? stockMin * 3 : avgDailyConsumption * 7 || 1) - currentStock),
+          Math.ceil((hasUsableMax ? stockMax : stockMin > 0 ? stockMin * 3 : avgDailyConsumption * 7 || 1) - currentStock),
           0,
         );
         const severity = this.resolveStockStatus(currentStock, ingredient.stockMin != null ? Number(ingredient.stockMin) : null);

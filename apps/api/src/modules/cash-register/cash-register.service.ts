@@ -19,6 +19,7 @@ import { getDayRange } from '../../common/utils/date-range.util';
 import { CashReconciliationService } from './cash-reconciliation.service';
 
 const CASH_LIFECYCLE_LOCK_ID = 2_025_001;
+const CASH_MISMATCH_TOLERANCE = toDecimal('0.01');
 
 @Injectable()
 export class CashRegisterService {
@@ -478,21 +479,19 @@ export class CashRegisterService {
       }),
     ]);
 
-    const paymentMismatches = paidSales
-      .map((sale) => {
-        const paymentTotal = sale.payments.reduce((sum, payment) => sum + toNumber(payment.amount), 0);
-        const total = toNumber(sale.total);
-        const difference = Math.abs(paymentTotal - total);
+    const paymentMismatches = paidSales.flatMap((sale) => {
+      const paymentTotal = sale.payments.reduce((sum, payment) => sum.add(payment.amount), toDecimal(0));
+      const difference = paymentTotal.sub(sale.total).abs();
+      if (!difference.gt(CASH_MISMATCH_TOLERANCE)) return [];
 
-        return {
-          id: sale.id,
-          number: sale.number,
-          total,
-          paymentTotal,
-          difference,
-        };
-      })
-      .filter((sale) => sale.difference > 0.01);
+      return [{
+        id: sale.id,
+        number: sale.number,
+        total: toNumber(sale.total),
+        paymentTotal: paymentTotal.toNumber(),
+        difference: difference.toNumber(),
+      }];
+    });
 
     const reconciliation = await this.cashReconciliationService.buildForSession(session.id, actualAmount ?? null);
     const expectedAmount = toDecimal(reconciliation.expectedPhysicalCash);
@@ -525,7 +524,7 @@ export class CashRegisterService {
         adjustedSalesCount > 0
           ? `Se detectaron ${adjustedSalesCount} venta${adjustedSalesCount === 1 ? '' : 's'} con ajuste manual.`
           : null,
-        difference != null && Math.abs(difference) > 0.01
+        difference != null && toDecimal(difference).abs().gt(CASH_MISMATCH_TOLERANCE)
           ? 'El arqueo todavía muestra diferencia contra la caja esperada.'
           : null,
       ].filter(Boolean),

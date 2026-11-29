@@ -1,12 +1,13 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsIn, IsOptional, IsString, Min } from 'class-validator';
+import { IsCashAmount } from './is-cash-amount';
 
 export class CreateManualCashMovementDto {
   @IsIn(['OTHER_INCOME', 'OTHER_EXPENSE'])
   type!: 'OTHER_INCOME' | 'OTHER_EXPENSE';
 
   @Type(() => Number)
-  @IsNumber()
+  @IsCashAmount()
   @Min(0.01)
   amount!: number;
 

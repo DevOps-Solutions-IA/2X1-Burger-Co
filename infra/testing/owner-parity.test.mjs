@@ -1,3 +1,4 @@
+import { createF36SourceGuard } from './owner-parity.f36-source-identity.mjs';
 import { createStableCandidateGuard } from './owner-parity.phase13-stable-candidate-20261127.mjs';
 // Run from any directory: node --test <checkout>/infra/testing/owner-parity.test.mjs
 // Node built-ins only. This checks source integrity, not runtime/DB/provider health.
@@ -70,8 +71,19 @@ function readActualRepository(path) {
   return readFileSync(target);
 }
 
+const f36SourceGuard = createF36SourceGuard(root, readActualRepository);
+
+test('F36 pins exact backend corrections and rejects mutation, deletion and unrelated approval', () => {
+  assert.equal(f36SourceGuard.verifyAll(), 15);
+  for (const path of f36SourceGuard.paths) {
+    assert.throws(() => f36SourceGuard.verifyPath(path, () => Buffer.from('UNREVIEWED_MUTATION')), /F36_SOURCE_INVALID/);
+    assert.throws(() => f36SourceGuard.verifyPath(path, () => { throw new Error('MISSING_SOURCE'); }), /MISSING_SOURCE/);
+  }
+  assert.throws(() => f36SourceGuard.verifyPath('apps/web/src/app/(app)/pos/page.tsx'), /F36_UNKNOWN_PATH/);
+});
+
 const stableCandidateGuard = createStableCandidateGuard(
-  root, readActualRepository
+  root, f36SourceGuard.readLegacy
 );
 
 function readCurrentRepository(path) {

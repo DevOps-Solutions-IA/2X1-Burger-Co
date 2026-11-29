@@ -4,7 +4,7 @@ import { IngredientsService } from './ingredients.service';
 const d = (value: number | string) => new Prisma.Decimal(value);
 function harness(currentStock: number | string = 40) {
   const existing = { id: 'bacon', code: 'TOCINETA', name: 'Tocineta', unitId: 'piece',
-    costPrice: d(12), currentStock: d(currentStock), unit: {} };
+    costPrice: d(12), currentStock: d(currentStock), stockMin: d(10), stockMax: d(12), unit: {} };
   const tx = {
     $queryRawUnsafe: jest.fn().mockResolvedValue([]),
     ingredient: {
@@ -81,4 +81,31 @@ describe('Ingredient stock ledger, phase 1 (isolated mocks)', () => {
     expect(h.tx.ingredient.delete).not.toHaveBeenCalled();
   });
 
+});
+
+describe('Ingredient threshold integrity', () => {
+  it('rejects an inverted positive maximum before creating an ingredient', async () => {
+    const h = harness();
+    await expect(h.service.create({ code: 'TEST', name: 'Test', unitId: 'piece', stockMin: 10, stockMax: 5 }, 'operator')).rejects.toMatchObject({ status: 400 });
+    expect(h.tx.ingredient.create).not.toHaveBeenCalled();
+  });
+  it.each([0, 10, 12])('accepts a valid or unset maximum %s', async (stockMax) => {
+    const h = harness();
+    await h.service.create({ code: 'TEST', name: 'Test', unitId: 'piece', stockMin: 10, stockMax }, 'operator');
+    expect(h.tx.ingredient.create).toHaveBeenCalledTimes(1);
+  });
+  it.each([{ stockMin: 13 }, { stockMax: 9 }])('rejects inverted partial updates %j', async (patch) => {
+    const h = harness();
+    await expect(h.service.update('bacon', patch, 'operator')).rejects.toMatchObject({ status: 400 });
+    expect(h.tx.ingredient.update).not.toHaveBeenCalled();
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+  });
+  it('allows unrelated edits to legacy inverted thresholds and allows repairing them', async () => {
+    const h = harness();
+    h.tx.ingredient.findUnique.mockResolvedValue({ ...await h.tx.ingredient.findUnique(), stockMax: d(5) });
+    await h.service.update('bacon', { name: 'Test edit' }, 'operator');
+    await h.service.update('bacon', { stockMax: 12 }, 'operator');
+    expect(h.tx.ingredient.update).toHaveBeenCalledTimes(2);
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+  });
 });
