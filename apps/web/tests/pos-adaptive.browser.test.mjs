@@ -53,13 +53,25 @@ const products = Array.from({ length: 72 }, (_, index) => index === 0 ? product 
   kind: index === 70 ? 'PREPARED' : product.kind,
   currentStock: index === 69 ? '0' : index === 68 ? '2' : product.currentStock,
 });
+// Multiple actual sold SKUs, including beverages and additions. The
+// global count is the sum of all paid units, never a fixed family list.
+const soldProducts = [
+  { productId: 'qa-product', productName: 'Hamburguesa de prueba', productCode: 'QA01', quantity: 4 },
+  { productId: 'qa-2x1', productName: 'Hamburguesa 2x1', productCode: 'QA02', quantity: 3 },
+  { productId: 'qa-double', productName: 'Doble Todo', productCode: 'QA03', quantity: 1 },
+  { productId: 'qa-simple', productName: 'Hamburguesa Sencilla', productCode: 'QA04', quantity: 2 },
+  { productId: 'qa-family', productName: 'Maxy Family', productCode: 'QA05', quantity: 1 },
+  { productId: 'qa-combo', productName: 'Combo #1', productCode: 'QA06', quantity: 1 },
+  { productId: 'qa-bacon', productName: 'Adición de Tocineta', productCode: 'QA07', quantity: 1 },
+  { productId: 'qa-drink', productName: longName, productCode: 'QA08', quantity: 2 },
+];
 const fixtures = {
   '/auth/refresh': { accessToken: 'fixture-only' },
   '/auth/me': {
     sub: 'qa', email: 'qa@example.invalid', fullName: 'QA visual', roles: ['cashier'],
     permissions: ['sales.read', 'tables.read', 'reports.read', 'cash.read', 'orders.read'],
   },
-  '/reports/operational': { sales: { byProduct: [{ productId: 'qa-product', productName: 'Hamburguesa de prueba', productCode: 'QA01', quantity: 15 }], itemsSold: 15 }, operations: { activeOrdersCount: 2, occupiedTablesCount: 1 } },
+  '/reports/operational': { sales: { byProduct: soldProducts, itemsSold: 15 }, operations: { activeOrdersCount: 2, occupiedTablesCount: 1 } },
   '/cash-register/current': { id: 'qa-cash' },
   '/settings/thermal-printer': { enabled: false, paperWidthMm: 80 },
   '/products': products,
@@ -249,9 +261,15 @@ test('a 360px POS keeps all sales categories accessible without horizontal scrol
   await expect(details).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(details.getByText('15', { exact: true })).toBeVisible();
-  for (const label of ['2X1', 'Doble todo', 'Sencilla', 'Maxy Family', 'Combo 1']) {
-    await expect(details.getByText(label, { exact: true })).toBeVisible();
+  const rows = details.locator('[data-testid^="sale-counter-row-"]');
+  await expect(rows).toHaveCount(soldProducts.length);
+  for (const item of soldProducts) {
+    const row = details.getByTestId('sale-counter-row-' + item.productId);
+    await expect(row.getByText(item.productName, { exact: true })).toBeVisible();
+    await expect(row.locator('.numeric-tabular')).toHaveText(String(item.quantity));
+    expect(await row.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   }
+  expect(soldProducts.reduce((sum, item) => sum + item.quantity, 0)).toBe(15);
   const overflow = await details.evaluate(node => node.scrollWidth - node.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
