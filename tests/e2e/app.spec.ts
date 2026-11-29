@@ -300,14 +300,27 @@ test.describe.serial('Operational flows', () => {
   test('purchase can be created from the frontend', async ({ page }) => {
     await login(page);
     await page.goto('/purchases');
-    await page.getByTestId('purchase-supplier').selectOption({ index: 1 });
-    await page.getByLabel('Factura / referencia').fill(`QA-${Date.now()}`);
-    await page.getByLabel('Ítem').selectOption({ index: 1 });
-    await page.getByLabel('Cantidad').fill('2');
-    await page.getByLabel('Costo unitario').fill('1500');
+    const invoice = `QA-${Date.now()}`;
+    await page.getByTestId('purchase-supplier').selectOption({ label: 'Distribuidora Central' });
+    await page.getByTestId('purchase-invoice').fill(invoice);
+    const line = page.getByTestId('purchase-line-card');
+    await expect(line).toHaveCount(1);
+    await line.getByRole('combobox', { name: 'Tipo', exact: true }).selectOption('ingredient');
+    await line.getByRole('combobox', { name: /^Item Obligatorio$/ }).selectOption({ label: 'Carne de hamburguesa' });
+    await expect(line.getByRole('combobox', { name: 'Presentación de compra', exact: true })).toHaveValue('');
+    await line.getByTestId('purchase-line-quantity-input').fill('2');
+    await line.getByTestId('purchase-line-unit-cost-input').fill('1500');
+    await expect(page.getByText('Total proyectado', { exact: true }).locator('..')).toContainText('COP 3.000');
+    const created = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/purchases');
     await page.getByTestId('purchase-submit').click();
-    await expect(page.getByRole('heading', { name: 'Detalle de compra' })).toBeVisible();
-    await expect(page.getByText('Total de la compra')).toBeVisible();
+    const response = await created;
+    expect(response.status()).toBe(201);
+    const purchase = await response.json() as { id: string; invoiceNumber: string };
+    expect(purchase.id).toBeTruthy();
+    expect(purchase.invoiceNumber).toBe(invoice);
+    await expect(page.getByRole('heading', { name: 'Detalle de compra', exact: true })).toBeVisible();
+    await expect(page.getByText('Total de la compra', { exact: true }).locator('..')).toContainText('COP 3.000');
+    await expect(page.getByText(invoice, { exact: true }).filter({ visible: true }).first()).toBeVisible();
   });
 
   test('dine-in order can be opened from tables and checked out later', async ({ page }) => {
