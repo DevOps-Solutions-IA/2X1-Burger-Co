@@ -289,10 +289,14 @@ test('PHASE-DELIVERY-AUTO-3 checkout, cash, audit and anti-injection gate', asyn
     customerPhone: `319${auditStamp}`,
     deliveryReference: 'Condados de la Alborada',
   });
+  // Keep the synthetic automatic pricing snapshot consistent with the
+  // actual catalog line and the persisted order total. Never bypass the
+  // server's financial integrity guard.
+  expect(Number(autoOrder.subtotal)).toBe(auth.productSalePrice + Number(autoOrder.deliveryFee));
   await prisma.orderTicket.update({
     where: { id: autoOrder.id },
     data: {
-      subtotal: 28500,
+      subtotal: auth.productSalePrice + 8500,
       deliveryFee: 8500,
       deliveryFeeSuggested: 8500,
       deliveryFeeEdited: false,

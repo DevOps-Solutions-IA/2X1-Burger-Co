@@ -41,12 +41,13 @@ async function ensureCashOpen(page: Page, accessToken: string) {
 }
 
 type SellableProduct = {
+  id: string;
   code: string;
   kind: string;
   currentStock: string | number;
 };
 
-async function chooseAvailableProductCode(page: Page, accessToken: string) {
+async function chooseAvailableProduct(page: Page, accessToken: string) {
   const response = await page.request.get('/api/products/sellable', {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
@@ -56,7 +57,7 @@ async function chooseAvailableProductCode(page: Page, accessToken: string) {
     (item) => item.kind === 'DIRECT_STOCK' && Number(item.currentStock) > 5 && item.code.trim().length > 0,
   );
   expect(product, 'No hay producto de stock directo suficiente para validar POS split 2.').toBeTruthy();
-  return product!.code.toLowerCase();
+  return product!;
 }
 
 async function assertNoTechnicalPlaceholders(page: Page) {
@@ -80,7 +81,16 @@ test('validates low-risk POS layout extraction after refactor', async ({ page, w
   }
 
   await ensureCashOpen(page, workerAccessToken);
-  const productCode = await chooseAvailableProductCode(page, workerAccessToken);
+  const product = await chooseAvailableProduct(page, workerAccessToken);
+  const productCode = product.code.toLowerCase();
+  // The global E2E order fixture belongs to a closed cash session and
+  // must remain unchargeable. Create a real order in the current open cash.
+  const created = await page.request.post('/api/orders', {
+    headers: { Authorization: `Bearer ${workerAccessToken}` },
+    data: { type: 'COUNTER', items: [{ productId: product.id, quantity: 1 }] },
+  });
+  expect(created.status(), 'real current-session order creation').toBe(201);
+  const order = await created.json() as { id: string; number: string };
 
   await openPos(page);
   await page.screenshot({ path: path.join(screenshotsDir, '02-pos-overview-after.png'), fullPage: true });
@@ -103,21 +113,26 @@ test('validates low-risk POS layout extraction after refactor', async ({ page, w
   await page.getByTestId('pos-delivery-panel').scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(screenshotsDir, '06-pos-cart-delivery-payment-still-ok.png'), fullPage: true });
 
-  const firstOpenOrder = page.locator('[data-testid^="order-card-"]').first();
+  const firstOpenOrder = page.getByTestId(`order-card-${order.number.toLowerCase()}`);
   await expect(firstOpenOrder).toBeVisible({ timeout: 15000 });
   await firstOpenOrder.click();
   await expect(page.getByTestId('pos-payment-panel')).toBeVisible({ timeout: 15000 });
   const checkoutButton = page.getByTestId('pos-checkout-order');
   await expect(checkoutButton).toBeVisible({ timeout: 15000 });
-  if (await checkoutButton.isEnabled().catch(() => false)) {
+  await expect(checkoutButton).toBeEnabled({ timeout: 15000 });
+  {
+    const completedCheckout = page.waitForResponse(response =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === `/api/orders/${order.id}/checkout`);
     await checkoutButton.click();
     await expect(page.getByRole('heading', { name: 'Cobrar y cerrar' })).toBeVisible({ timeout: 15000 });
     await page.screenshot({ path: path.join(screenshotsDir, '07-pos-checkout-modal-after.png'), fullPage: true });
     await page.getByRole('button', { name: 'Sí, cobrar y cerrar' }).click();
+    const result = await completedCheckout;
+    expect(result.status(), 'real checkout must succeed').toBe(201);
+    const receipt = await result.json() as { sale: { id: string } };
+    expect(receipt.sale.id).toBeTruthy();
     await expect(page.getByRole('button', { name: 'Imprimir' })).toBeVisible({ timeout: 20000 });
-    await page.screenshot({ path: path.join(screenshotsDir, '08-pos-receipt-after.png'), fullPage: true });
-  } else {
-    await page.screenshot({ path: path.join(screenshotsDir, '07-pos-checkout-modal-after.png'), fullPage: true });
     await page.screenshot({ path: path.join(screenshotsDir, '08-pos-receipt-after.png'), fullPage: true });
   }
 
