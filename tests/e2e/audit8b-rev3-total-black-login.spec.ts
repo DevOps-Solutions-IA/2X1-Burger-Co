@@ -19,7 +19,7 @@ async function loginAdminFromUi(page: Page) {
 
     try {
       await expect(page).toHaveURL(/\/dashboard\/?$/, { timeout: 15000 });
-      await expect(page.getByRole('heading', { name: 'Panel de operación' })).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('dashboard-page').getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 });
       return;
     } catch (error) {
       if (attempt === 1) {
@@ -63,11 +63,14 @@ test.describe('AUDIT-8B-REV3 total black login brand restructure', () => {
     expect(shellBackground).toMatch(/rgb\(5,\s*4,\s*3\)|rgb\(0,\s*0,\s*0\)/);
 
     await expect(page.getByTestId('login-brand-panel')).toBeVisible();
-    await expect(page.getByTestId('login-brand-logo')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'El control detrás del mejor ritmo de 2X1 Burger Co.' })).toBeVisible();
-    await expect(page.getByText('Ventas, caja e inventario alineados para que cada turno fluya con precisión.')).toBeVisible();
-    await expect(page.getByText('Turno bajo control')).toBeVisible();
-    await expect(page.getByTestId('login-burger-accent').first()).toBeVisible();
+    await expect(page.getByTestId('login-brand-panel').getByRole('img', { name: '2X1 Burger Co.', exact: true })).toBeVisible();
+    const brand = page.getByTestId('login-brand-panel');
+    const logo = brand.getByRole('img', { name: '2X1 Burger Co.', exact: true });
+    await expect(brand.getByRole('img')).toHaveCount(1);
+    await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    await expect(page.getByText('El control detrás del mejor ritmo de 2X1 Burger Co.')).toHaveCount(0);
+    await expect(page.getByText('Turno bajo control')).toHaveCount(0);
+    await expect(page.getByTestId('login-burger-accent')).toHaveCount(0);
 
     await expect(page.getByText('Control real para una operación que no se detiene.')).toHaveCount(0);
     await expect(page.getByText('Operación rápida')).toHaveCount(0);
@@ -76,9 +79,9 @@ test.describe('AUDIT-8B-REV3 total black login brand restructure', () => {
     await expect(page.getByText('Caja viva')).toHaveCount(0);
     await expect(page.getByText('Lectura inmediata')).toHaveCount(0);
 
-    await expect(page.getByText('Acceso seguro')).toBeVisible();
+    await expect(page.getByText('Acceso', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
-    await expect(page.getByText('Entra al panel que mueve cada venta, cada caja y cada turno de 2X1 Burger Co.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Entrar al sistema' })).toBeVisible();
     await expect(page.getByTestId('login-email')).toBeVisible();
     await expect(page.getByTestId('login-password')).toBeVisible();
     await expect(page.getByTestId('login-submit')).toBeVisible();
@@ -120,7 +123,7 @@ test.describe('AUDIT-8B-REV3 total black login brand restructure', () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto('/login');
     await expect(page.getByTestId('login-total-black-shell')).toBeVisible();
-    await expect(page.getByTestId('login-brand-logo')).toBeVisible();
+    await expect(page.getByTestId('login-brand-panel').getByRole('img', { name: '2X1 Burger Co.', exact: true })).toBeVisible();
     await expect(page.getByTestId('login-email')).toBeVisible();
     await page.screenshot({
       path: path.join(screenshotRoot, 'tablet', 'login-total-black-tablet-1024x768.png'),
@@ -129,7 +132,7 @@ test.describe('AUDIT-8B-REV3 total black login brand restructure', () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/login');
-    await expect(page.getByTestId('login-brand-logo')).toBeVisible();
+    await expect(page.getByTestId('login-brand-panel').getByRole('img', { name: '2X1 Burger Co.', exact: true })).toBeVisible();
     await expect(page.getByTestId('login-email')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Acceso para meseros' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Acceso para domiciliarios' })).toBeVisible();

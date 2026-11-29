@@ -13,7 +13,7 @@ test.describe('AUDIT-8C: Dashboard Enterprise Fix', () => {
     await page.fill('[data-testid="login-password"]', 'DevAdmin12345*');
     await page.click('[data-testid="login-submit"]');
     await page.waitForURL('**/dashboard', { timeout: 15000 });
-    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('dashboard-page')).toBeVisible({ timeout: 15000 });
 
     // Screenshots at 3 viewports
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -32,9 +32,10 @@ test.describe('AUDIT-8C: Dashboard Enterprise Fix', () => {
     await expect(page.getByText('Actividad reciente')).toHaveCount(0);
 
     // Verify NEW copy is present
-    await expect(page.getByText('Tu jornada en vivo')).toBeVisible();
-    await expect(page.getByText('Accesos rápidos')).toBeVisible();
-    await expect(page.getByText('Estado del día')).toBeVisible();
+    await expect(page.getByTestId('dashboard-page')).toBeVisible();
+    await expect(page.getByTestId('attention-tabs')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Estado del dia' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
     await expect(page.getByText('Lo más vendido')).toBeVisible();
     await expect(page.getByText('Última actividad')).toBeVisible();
 
@@ -42,14 +43,15 @@ test.describe('AUDIT-8C: Dashboard Enterprise Fix', () => {
     const greeting = page.getByText(/Buenos días|Buenas tardes|Buenas noches/);
     await expect(greeting.first()).toBeVisible();
 
-    // Verify QuickActions are separate section
-    await expect(page.getByText('Abrir POS')).toBeVisible();
-    await expect(page.getByText('Ir a caja')).toBeVisible();
-    await expect(page.getByText('Ver inventario')).toBeVisible();
+    // Navigation is now consolidated in the approved sidebar.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByTestId('nav-pos')).toHaveAttribute('href', '/pos');
+    await expect(page.getByTestId('nav-cash')).toHaveAttribute('href', '/cash');
+    await expect(page.getByTestId('nav-inventory')).toHaveAttribute('href', '/inventory');
 
     // Verify KPIs
-    await expect(page.getByText('Ventas hoy')).toBeVisible();
-    await expect(page.getByText('Gastos')).toBeVisible();
-    await expect(page.getByText('Utilidad neta')).toBeVisible();
+    await expect(page.getByText('Ventas hoy', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('Gastos', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('Utilidad neta', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   });
 });

@@ -174,9 +174,9 @@ test.describe.serial('Operational flows', () => {
     await page.getByTestId('nav-products').click();
     await expect(page.getByRole('heading', { name: 'Productos' })).toBeVisible();
     await page.getByTestId('nav-tables').click();
-    await expect(page.getByRole('heading', { name: 'Mesas y ocupación' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mesas', exact: true })).toBeVisible();
     await page.getByTestId('nav-reports').click();
-    await expect(page.getByRole('heading', { name: 'Cierre, históricos y lectura ejecutiva' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Reportes', exact: true })).toBeVisible();
   });
 
   test('cash can be opened from the frontend', async ({ page }) => {
@@ -244,7 +244,7 @@ test.describe.serial('Operational flows', () => {
   test('daily report page is available and PDF opens', async ({ page }) => {
     await login(page);
     await page.goto('/reports');
-    await expect(page.getByRole('heading', { name: 'Cierre, históricos y lectura ejecutiva' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Reportes', exact: true })).toBeVisible();
     const popupPromise = page.waitForEvent('popup');
     await page.getByTestId('reports-open-pdf').click();
     const popup = await popupPromise;

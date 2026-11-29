@@ -47,7 +47,7 @@ test.describe('UI-CONSISTENCY-CASH-INVOICE-0 visual evidence', () => {
     const openOrders = page.getByTestId('pos-open-orders');
     await expect(openOrders).toBeVisible();
     const openOrdersOverflow = await openOrders.evaluate((node) => {
-      const scrollable = node.querySelector('.overflow-y-auto');
+      const scrollable = node.querySelector('[class~="lg:overflow-y-auto"]');
       if (!scrollable) return 'missing';
       return getComputedStyle(scrollable).overflowY;
     });

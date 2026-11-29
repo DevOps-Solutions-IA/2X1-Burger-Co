@@ -76,7 +76,15 @@ test('AUDIT-6C critical screens are responsive and capture after screenshots', a
       consoleErrors.push(message.text());
     }
   });
+  page.on('response', response => {
+    if (response.status() >= 500 && response.url().includes('/api/')) {
+      failedRequests.push(response.request().method() + ' ' + response.url() + ' HTTP ' + response.status());
+    }
+  });
   page.on('requestfailed', (request) => {
+    // Route changes cancel in-flight reads and realtime subscriptions.
+    // Never suppress a failed write or a non-cancellation transport error.
+    if (request.method() === 'GET' && request.failure()?.errorText === 'net::ERR_ABORTED') return;
     if (/\/api\/|\/inventory|\/products|\/users|\/recipes|\/reports|\/cash|\/pos/.test(request.url())) {
       failedRequests.push(`${request.method()} ${request.url()} ${request.failure()?.errorText ?? ''}`.trim());
     }
