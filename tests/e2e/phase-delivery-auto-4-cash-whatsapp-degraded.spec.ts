@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/worker-auth';
+import { assertRetiredCashReceipt, assertPosReceiptDegraded } from './fixtures/receipt-degraded';
 import path from 'node:path';
 
 const adminEmail = 'admin@2x1burger.co';
@@ -107,7 +108,7 @@ test.describe('PHASE-DELIVERY-AUTO-4: cash and WhatsApp degraded states', () => 
     await expect(page.getByTestId('cash-operational-log-error')).toBeVisible();
   });
 
-  test('WhatsApp 503 is local and delivery fee remains visible', async ({ page }) => {
+  test('WhatsApp 503 is local and delivery fee remains visible', async ({ page, workerAccessToken }) => {
     await page.route('**/api/sales**', async (route) => {
       await route.fulfill({
         status: 200,
@@ -126,10 +127,8 @@ test.describe('PHASE-DELIVERY-AUTO-4: cash and WhatsApp degraded states', () => 
     await gotoCash(page);
     await expect(page.getByTestId('cash-page')).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId(`cash-sale-delivery-fee-${fakeDeliverySale.id}`)).toContainText('COP 8.500');
-    await page.getByRole('button', { name: 'Enviar o reenviar por WhatsApp' }).click();
-    await expect(page.getByTestId('cash-global-error')).toHaveCount(0);
-    await expect(page.getByTestId('cash-whatsapp-card')).toBeVisible();
-    await expect(page.getByTestId('cash-whatsapp-warning')).toBeVisible();
+    await assertRetiredCashReceipt(page);
+    await assertPosReceiptDegraded(page, workerAccessToken, 503);
   });
 
   test('current cash 503 shows global operational error without logout', async ({ page }) => {

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/worker-auth';
+import { assertRetiredCashReceipt, assertPosReceiptDegraded } from './fixtures/receipt-degraded';
 
 const screenshotRoot = path.join(
   process.cwd(),
@@ -45,7 +46,7 @@ test.describe('SYS-2: screenshot evidence', () => {
     mkdirSync(screenshotRoot, { recursive: true });
   });
 
-  test('captures global stability evidence screens', async ({ page }) => {
+  test('captures global stability evidence screens', async ({ page, workerAccessToken }) => {
     await gotoProtected(page, '/dashboard');
     await page.screenshot({ path: path.join(screenshotRoot, '01-dashboard-stable.png'), fullPage: true });
 
@@ -111,12 +112,9 @@ test.describe('SYS-2: screenshot evidence', () => {
       });
     });
     await gotoProtected(page, '/cash');
-    await page.getByRole('button', { name: 'Enviar o reenviar por WhatsApp' }).click();
-    await expect(page.getByTestId('cash-whatsapp-card')).toBeVisible({ timeout: 15000 });
-    await page.screenshot({
-      path: path.join(screenshotRoot, '05-cash-whatsapp-degraded-local-warning.png'),
-      fullPage: true,
-    });
+    await assertRetiredCashReceipt(page);
+    await page.screenshot({ path: path.join(screenshotRoot, '05-cash-whatsapp-degraded-local-warning.png'), fullPage: true });
+    await assertPosReceiptDegraded(page, workerAccessToken, 503);
 
     await gotoProtected(page, '/settings');
     await page.screenshot({ path: path.join(screenshotRoot, '07-settings-stable.png'), fullPage: true });

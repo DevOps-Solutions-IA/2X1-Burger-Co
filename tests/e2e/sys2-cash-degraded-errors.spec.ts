@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/worker-auth';
+import { assertRetiredCashReceipt, assertPosReceiptDegraded } from './fixtures/receipt-degraded';
 
 const AUTH_FILE = process.env.PLAYWRIGHT_AUTH_FILE;
 
@@ -94,7 +95,7 @@ test.describe('SYS-2: cash degraded secondary errors', () => {
     await expect(page.getByTestId('cash-operational-log-error')).toBeVisible();
   });
 
-  test('whatsapp session failure is local to receipt modal and does not break cash', async ({ page }) => {
+  test('whatsapp session failure is local to receipt modal and does not break cash', async ({ page, workerAccessToken }) => {
     await page.route('**/api/sales**', async (route) => {
       await route.fulfill({
         status: 200,
@@ -112,10 +113,8 @@ test.describe('SYS-2: cash degraded secondary errors', () => {
 
     await gotoProtected(page, '/cash');
     await expect(page.getByTestId('cash-page')).toBeVisible({ timeout: 15000 });
-    await page.getByRole('button', { name: 'Enviar o reenviar por WhatsApp' }).click();
-    await expect(page.getByTestId('cash-global-error')).toHaveCount(0);
-    await expect(page.getByTestId('cash-whatsapp-card')).toBeVisible();
-    await expect(page.getByTestId('cash-whatsapp-warning')).toBeVisible();
+    await assertRetiredCashReceipt(page);
+    await assertPosReceiptDegraded(page, workerAccessToken, 503);
   });
 
   test('current cash failure remains a global operational error without logging out', async ({ page }) => {

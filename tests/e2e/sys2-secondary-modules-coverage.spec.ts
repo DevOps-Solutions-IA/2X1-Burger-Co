@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/worker-auth';
+import { assertRetiredCashReceipt, assertPosReceiptDegraded } from './fixtures/receipt-degraded';
 
 const protectedRoutes = ['/deliveries', '/settings', '/tables'];
 const publicStaffRoutes = ['/waiter/login', '/delivery/login'];
@@ -72,7 +73,7 @@ test.describe('SYS-2: secondary operational modules coverage', () => {
     }
   });
 
-  test('WhatsApp unavailable is treated as operational state, not auth failure', async ({ page }) => {
+  test('WhatsApp unavailable is treated as operational state, not auth failure', async ({ page, workerAccessToken }) => {
     await page.route('**/api/sales**', async (route) => {
       await route.fulfill({
         status: 200,
@@ -113,8 +114,7 @@ test.describe('SYS-2: secondary operational modules coverage', () => {
     });
 
     await gotoProtected(page, '/cash');
-    await page.getByRole('button', { name: 'Enviar o reenviar por WhatsApp' }).click();
-    await expect(page.getByTestId('cash-global-error')).toHaveCount(0);
-    await expect(page.getByTestId('cash-whatsapp-card')).toBeVisible();
+    await assertRetiredCashReceipt(page);
+    await assertPosReceiptDegraded(page, workerAccessToken, 409);
   });
 });
