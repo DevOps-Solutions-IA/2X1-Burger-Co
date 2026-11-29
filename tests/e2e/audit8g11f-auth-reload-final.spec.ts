@@ -16,7 +16,7 @@ test.describe('AUDIT-8G.1.1F: Auth Reload Final', () => {
     await page.waitForTimeout(2000);
 
     // Verify cookie exists
-    const cookies = await page.context().cookies('http://localhost');
+    const cookies = await page.context().cookies('http://localhost/api/auth/refresh');
     const refreshCookie = cookies.find((c) => c.name === 'refresh_token');
     expect(refreshCookie).toBeDefined();
     expect(refreshCookie!.httpOnly).toBe(true);

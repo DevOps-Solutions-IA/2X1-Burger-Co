@@ -1,11 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures/worker-auth';
 
 test.describe('AUDIT-8G.1.1C: Auth + Cash Final', () => {
   test.setTimeout(60000);
 
   test('cash page loads without global error banner', async ({ page }) => {
-    // Already authenticated via storageState from auth.setup.ts
-    await page.goto('/cash', { waitUntil: 'networkidle', timeout: 20000 });
+    // Authenticated by the isolated worker fixture.
+    await page.goto('/cash', { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await expect(page.getByTestId('cash-page')).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(3000);
 
     // Critical: NO global error banner
@@ -23,10 +24,12 @@ test.describe('AUDIT-8G.1.1C: Auth + Cash Final', () => {
   });
 
   test('session persists after page refresh', async ({ page }) => {
-    await page.goto('/cash', { waitUntil: 'networkidle', timeout: 20000 });
+    await page.goto('/cash', { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await expect(page.getByTestId('cash-page')).toBeVisible({ timeout: 15000 });
 
     // Refresh the page
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('app-main').getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(2000);
 
     // Should still be on cash, not redirected to login
@@ -35,7 +38,8 @@ test.describe('AUDIT-8G.1.1C: Auth + Cash Final', () => {
   });
 
   test('POS page loads correctly', async ({ page }) => {
-    await page.goto('/pos', { waitUntil: 'networkidle', timeout: 20000 });
+    await page.goto('/pos', { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(2000);
 
     await expect(page.locator('h2:has-text("Carta")')).toBeVisible({ timeout: 5000 });
