@@ -105,8 +105,10 @@ test('AUDIT-6C critical screens are responsive and capture after screenshots', a
   const menuButton = page.getByRole('button', { name: 'Abrir menú de navegación' });
   await expect(menuButton).toBeVisible();
   await menuButton.click();
-  await expect(page.getByRole('button', { name: 'Cerrar menú de navegación' })).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('button', { name: 'Cerrar menú de navegación' }).click();
+  await expect(page.locator('#primary-navigation')).toHaveAttribute('role', 'dialog');
+  await expect(page.locator('#primary-navigation')).toHaveAttribute('aria-modal', 'true');
+  await expect(page.getByRole('button', { name: 'Cerrar panel de navegación' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar panel de navegación' }).click();
   await expect(page.getByRole('button', { name: 'Abrir menú de navegación' })).toHaveAttribute('aria-expanded', 'false');
 
   await page.goto('/cash');
@@ -160,7 +162,7 @@ test('AUDIT-6C forms expose client-side validation in products, users and recipe
     await page.getByLabel('Cantidad').first().fill('0');
     await expect(page.getByLabel('Cantidad').first()).toHaveValue('0');
     await page.getByRole('button', { name: 'Guardar receta' }).click();
-    await expect(page.getByText('La cantidad debe ser mayor a 0.')).toBeVisible();
+    await expect(page.getByText('Cantidad mínima 0.001 y máximo 3 decimales. No se redondea.', { exact: true })).toBeVisible();
   } else {
     await expect(page.getByText('Selecciona producto')).toBeVisible();
   }

@@ -49,8 +49,13 @@ test.describe('reports current session vs custom range', () => {
     await expect.poll(() => operationalPdfSeen, { message: 'operational PDF endpoint was not requested' }).toBe(true);
     await page.screenshot({ path: path.join(screenshotsDir, '09-reports-pdf-button-still-working.png'), fullPage: true });
 
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    await page.getByTestId('reports-date-from').fill(yesterday);
+    // Use the date displayed by the Bogotá business calendar, not the UTC day.
+    const from = page.getByTestId('reports-date-from');
+    const originalDate = await from.inputValue();
+    const yesterday = new Date(Date.parse(originalDate + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
+    expect(yesterday).not.toBe(originalDate);
+    await from.fill(yesterday);
+    await expect(from).toHaveValue(yesterday);
     await expect(page.getByTestId('reports-mode-badge')).toContainText('Rango personalizado');
     await expect(page.getByTestId('reports-range-label')).toContainText(yesterday);
     await expect(page.getByTestId('reports-mode-description')).toContainText('Puede no coincidir con la jornada actual');

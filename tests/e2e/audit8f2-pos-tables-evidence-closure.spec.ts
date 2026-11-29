@@ -13,6 +13,15 @@ test.describe('AUDIT-8F.2: POS + Tables Evidence', () => {
     await page.click('[data-testid="login-submit"]');
     await page.waitForURL('**/dashboard', { timeout: 15000 });
 
+    // Establish an open cash session through the real UI before saving.
+    await page.goto('/cash', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('cash-page')).toBeVisible();
+    await expect(page.getByText(/Caja abierta|Caja cerrada/).first()).toBeVisible();
+    if (await page.getByTestId('cash-open-submit').isVisible()) {
+      await page.getByTestId('cash-open-amount').fill('100000');
+      await page.getByTestId('cash-open-submit').click();
+    }
+    await expect(page.getByText('Caja abierta', { exact: true }).filter({ visible: true }).first()).toBeVisible();
     // Go to POS
     await page.goto(`${BASE}/pos`, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
@@ -23,23 +32,27 @@ test.describe('AUDIT-8F.2: POS + Tables Evidence', () => {
     await expect(page.locator('h2:has-text("Carta")')).toBeVisible({ timeout: 5000 });
 
     // Click first product to add to cart
-    const firstProduct = page.locator('[data-testid^="pos-product-"]').first();
-    if (await firstProduct.isVisible().catch(() => false)) {
-      await firstProduct.click();
-      await page.waitForTimeout(500);
-    }
+    await page.getByTestId('pos-delivery-mode').selectOption('COUNTER');
+    const firstProduct = page.locator('button[data-testid^="pos-product-"]:enabled').first();
+    await expect(firstProduct).toBeVisible();
+    await firstProduct.click();
+    await expect(page.getByTestId('pos-cart-panel')).toBeVisible();
 
-    // Save order
-    const saveBtn = page.locator('button:has-text("Abrir pedido")').or(page.locator('button:has-text("Guardar")'));
-    if (await saveBtn.isVisible().catch(() => false)) {
-      await saveBtn.click();
-      await page.waitForTimeout(2000);
-    }
+    // Save a real order and confirm the resulting order card.
+    const saveBtn = page.getByTestId('pos-delivery-save');
+    await expect(saveBtn).toBeEnabled();
+    const responsePromise = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/orders');
+    await saveBtn.click();
+    const response = await responsePromise;
+    expect(response.status()).toBe(201);
+    const order = await response.json() as { number: string };
+    await expect(page.getByTestId('order-card-' + order.number.toLowerCase())).toBeVisible();
+    await expect(page.locator('[data-testid^="pos-cart-qty-"]')).toHaveCount(0);
 
     await page.screenshot({ path: `${DIR}/02-pos-after-save-clean.png`, fullPage: true });
 
     // Check open orders section
-    const openOrders = page.locator('h2:has-text("Pedidos abiertos")');
+    const openOrders = page.getByTestId('pos-open-orders').getByRole('heading', { name: 'Pedidos abiertos', exact: true });
     await expect(openOrders).toBeVisible({ timeout: 5000 });
     await page.screenshot({ path: `${DIR}/03-pos-open-orders-after-save.png`, fullPage: true });
   });

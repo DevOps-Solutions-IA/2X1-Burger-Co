@@ -40,7 +40,7 @@ test.describe('AUDIT-8E: POS Compact Order + Payment', () => {
 
     // Verify key elements exist
     await expect(page.locator('h2:has-text("Carta")')).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('h2:has-text("Pedidos abiertos")')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId('pos-open-orders').getByRole('heading', { name: 'Pedidos abiertos', exact: true })).toBeVisible({ timeout: 5000 });
 
     // Verify Editar pedido section
     const editSection = page.locator('h2:has-text("Nuevo pedido")').or(page.locator('h2:has-text("Editar pedido")'));
