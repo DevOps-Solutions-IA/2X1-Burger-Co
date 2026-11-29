@@ -320,7 +320,13 @@ test.describe.serial('Operational flows', () => {
     expect(purchase.invoiceNumber).toBe(invoice);
     await expect(page.getByRole('heading', { name: 'Detalle de compra', exact: true })).toBeVisible();
     await expect(page.getByText('Total de la compra', { exact: true }).locator('..')).toContainText('COP 3.000');
-    await expect(page.getByText(invoice, { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    const entry = page.getByRole('button').filter({ hasText: invoice });
+    await expect(entry).toHaveCount(1);
+    await expect(entry).toContainText('Distribuidora Central');
+    await expect(entry).toContainText('COP 3.000');
+    await entry.click();
+    await expect(page.getByText('Carne de hamburguesa', { exact: true }).filter({ visible: true }).last()).toBeVisible();
+    await expect(page.getByText('2 x COP 1.500', { exact: true })).toBeVisible();
   });
 
   test('dine-in order can be opened from tables and checked out later', async ({ page }) => {
