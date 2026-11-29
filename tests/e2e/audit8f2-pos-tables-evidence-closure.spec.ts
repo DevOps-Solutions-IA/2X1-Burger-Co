@@ -14,14 +14,30 @@ test.describe('AUDIT-8F.2: POS + Tables Evidence', () => {
     await page.waitForURL('**/dashboard', { timeout: 15000 });
 
     // Establish an open cash session through the real UI before saving.
+    const cashRead = page.waitForResponse(r =>
+      r.request().method() === 'GET' &&
+      new URL(r.url()).pathname === '/api/cash-register/current' && r.status() === 200);
     await page.goto('/cash', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('cash-page')).toBeVisible();
-    await expect(page.getByText(/Caja abierta|Caja cerrada/).first()).toBeVisible();
-    if (await page.getByTestId('cash-open-submit').isVisible()) {
+    const current = await (await cashRead).json() as { id: string; status: string } | null;
+    if (current === null) {
+      const open = page.getByTestId('cash-open-submit');
+      await expect(open).toBeVisible();
       await page.getByTestId('cash-open-amount').fill('100000');
-      await page.getByTestId('cash-open-submit').click();
+      await expect(open).toBeEnabled();
+      const opening = page.waitForResponse(r =>
+        r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/cash-register/open');
+      await open.click();
+      const result = await opening;
+      expect(result.status()).toBe(201);
+      const session = await result.json() as { id: string; status: string };
+      expect(session.id).toBeTruthy();
+      expect(session.status).toBe('OPEN');
+    } else {
+      expect(current.id).toBeTruthy();
+      expect(current.status).toBe('OPEN');
     }
-    await expect(page.getByText('Caja abierta', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('Caja abierta', { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 15000 });
     // Go to POS
     await page.goto(`${BASE}/pos`, { waitUntil: 'domcontentloaded', timeout: 20000 });
     await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
