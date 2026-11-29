@@ -216,3 +216,18 @@ test('suggestions expose safe, distinct provider reasons instead of generic advi
   assert.equal(searchIssue(['unknown raw secret text']), null);
   assert.match(searchIssue([], true), /no está disponible/);
 });
+
+test('explicit ambiguous local address is not masked by incidental missing-origin warnings', () => {
+  const result = availability({
+    pricingStatus: 'NEEDS_ADDRESS_CORRECTION',
+    reasonCode: 'LOCAL_ZONE_AMBIGUOUS',
+    canCheckout: false,
+    finalFee: null,
+    warnings: ['ORIGIN_COORDINATES_MISSING', 'LOCAL_ZONE_AMBIGUOUS'],
+  });
+  assert.equal(result.kind, 'ADDRESS_REQUIRED');
+  assert.equal(result.reasonCode, 'LOCAL_ZONE_AMBIGUOUS');
+  assert.equal(result.action, 'CORRECT_ADDRESS');
+  assert.equal(result.quoteAvailable, false);
+  assert.equal(result.retryable, false);
+});

@@ -99,6 +99,14 @@ export function getDeliveryAvailability(input?: DeliveryAvailabilityInput | null
       'Revisa la cobertura; no cobres una tarifa sin autorización.');
   }
 
+  // A definitive local-zone ambiguity is actionable independently of origin
+  // coordinates or external-provider setup. Preserve the server's block and
+  // show the actual address correction, rather than masking it with a warning.
+  if (status === 'NEEDS_ADDRESS_CORRECTION' && code(input?.reasonCode) === 'LOCAL_ZONE_AMBIGUOUS') {
+    return blocked('ADDRESS_REQUIRED', 'LOCAL_ZONE_AMBIGUOUS', 'Revisar dirección',
+      ADDRESSES.LOCAL_ZONE_AMBIGUOUS!, 'CORRECT_ADDRESS', 'Agrega ciudad, barrio y una referencia precisa.');
+  }
+
   // Setup evidence explains a generic outage; incidental warnings do not override an approved quote above.
   for (const reason of codes) {
     const setup = reason && Object.hasOwn(SETUP, reason) ? SETUP[reason] : undefined;
