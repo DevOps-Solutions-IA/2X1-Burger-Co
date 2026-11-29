@@ -164,6 +164,31 @@ async function clearActiveOrders(page: Page) {
   }
 }
 
+async function checkoutCashOrder(page: Page, orderId: string) {
+  const panel = page.getByTestId('pos-payment-panel');
+  await expect(panel).toBeVisible();
+  const method = panel.getByRole('combobox');
+  await expect(method).toHaveCount(1);
+  await method.selectOption({ label: 'Efectivo' });
+  await expect(method.locator('option:checked')).toHaveText('Efectivo');
+  const applied = panel.getByText('Aplicado', { exact: true }).locator('..').getByRole('textbox');
+  const amount = Number((await applied.inputValue()).replace(/\./g, '').replace(',', '.'));
+  expect(amount).toBeGreaterThan(0);
+  await expect(page.getByText('Diferencia', { exact: true }).locator('..')).toContainText('COP 0');
+  await expect(page.getByTestId('pos-checkout-order')).toBeEnabled();
+  const checkout = page.waitForResponse(response =>
+    response.request().method() === 'POST' &&
+    new URL(response.url()).pathname === '/api/orders/' + orderId + '/checkout');
+  await page.getByTestId('pos-checkout-order').click();
+  await page.getByRole('button', { name: 'Sí, cobrar y cerrar', exact: true }).click();
+  const response = await checkout;
+  expect(response.status()).toBe(201);
+  const receipt = await response.json() as { sale: { id: string } };
+  expect(receipt.sale.id).toBeTruthy();
+  await expect(page.getByRole('button', { name: 'Imprimir', exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByTestId('pos-cart-panel').locator('[data-testid^="pos-cart-qty-"]')).toHaveCount(0);
+}
+
 test.describe.serial('Operational flows', () => {
   test('admin can login and access protected dashboard', async ({ page }) => {
     await login(page);
@@ -226,14 +251,9 @@ test.describe.serial('Operational flows', () => {
     await page.getByTestId('pos-delivery-save').click();
     const result = await created;
     expect(result.status()).toBe(201);
-    const order = await result.json() as { number: string };
+    const order = await result.json() as { id: string; number: string };
     await page.getByTestId('order-card-' + order.number.toLowerCase()).click();
-    await page.getByLabel('Método de pago').selectOption({ label: 'Efectivo' });
-    await page.getByRole('button', { name: 'Usar total exacto' }).click();
-    await page.getByTestId('pos-checkout-order').click();
-    await page.getByRole('button', { name: 'Sí, cobrar y cerrar' }).click();
-    await expect(page.getByRole('button', { name: 'Imprimir', exact: true })).toBeVisible({ timeout: 20000 });
-    await expect(page.getByText('Sin productos cargados')).toBeVisible();
+    await checkoutCashOrder(page, order.id);
   });
 
   test('counter order can be opened and stay editable in POS', async ({ page }) => {
@@ -242,9 +262,17 @@ test.describe.serial('Operational flows', () => {
     await page.goto('/pos');
     await page.getByTestId('pos-product-hamb-2x1').click();
     await page.getByTestId('pos-delivery-mode').selectOption({ label: 'Venta directa' });
-    await page.getByRole('button', { name: 'Abrir pedido', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Editar pedido', exact: true })).toBeVisible({ timeout: 10000 });
-    await expect(page.getByRole('button', { name: 'Cobrar y cerrar', exact: true })).toBeVisible();
+    const created = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/orders');
+    await page.getByTestId('pos-delivery-save').click();
+    const response = await created;
+    expect(response.status()).toBe(201);
+    const order = await response.json() as { id: string; number: string; status: string };
+    expect(order.status).toBe('OPEN');
+    await page.getByTestId('order-card-' + order.number.toLowerCase()).click();
+    await expect(page.getByTestId('pos-payment-panel')).toBeVisible();
+    await expect(page.getByTestId('pos-cart-qty-hamb-2x1')).toHaveText('1');
+    await expect(page.getByTestId('pos-delivery-save')).toHaveText('Guardar');
+    await expect(page.getByTestId('pos-checkout-order')).toBeEnabled();
   });
 
   test('expense can be registered', async ({ page }) => {
@@ -254,7 +282,7 @@ test.describe.serial('Operational flows', () => {
     await page.getByTestId('expense-concept').fill(concept);
     await page.getByTestId('expense-classification').fill('Operación');
     await page.getByTestId('expense-amount').fill('3500');
-    await page.getByLabel('Método de pago').selectOption({ label: 'Efectivo' });
+    await page.getByTestId('expense-payment-method-select').selectOption({ label: 'Efectivo' });
     await page.getByTestId('expense-submit').click();
     await expect(page.getByText(concept)).toBeVisible();
   });
@@ -287,20 +315,20 @@ test.describe.serial('Operational flows', () => {
     await ensureCashOpen(page);
     await clearActiveOrders(page);
     await page.goto('/tables');
-    await page.getByRole('link', { name: 'Abrir comanda' }).first().click();
-    await expect(page.getByRole('heading', { name: 'POS', exact: true })).toBeVisible();
+    const table = page.getByTestId('table-card-mesa-1');
+    await table.getByRole('link', { name: 'Abrir comanda de Mesa 1', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'POS — 2X1 Burger Co', exact: true })).toBeVisible();
     await page.getByTestId('pos-product-hamb-2x1').click();
-    await page.getByRole('button', { name: /Abrir pedido|Guardar/ }).click();
-    await page.locator('[data-testid^="order-card-mesa-"]').first().click();
-    await expect(page.getByRole('button', { name: 'Cobrar y cerrar', exact: true })).toBeVisible();
-    await page.getByLabel('Método de pago').selectOption({ label: 'Efectivo' });
-    await page.getByRole('button', { name: 'Usar total exacto' }).click();
-    await expect(page.getByTestId('pos-checkout-order')).toBeEnabled();
-    await page.getByTestId('pos-checkout-order').click();
-    await page.getByRole('button', { name: 'Sí, cobrar y cerrar' }).click();
-    await expect(page.getByRole('button', { name: 'Imprimir', exact: true })).toBeVisible({ timeout: 20000 });
+    const created = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/orders');
+    await page.getByTestId('pos-delivery-save').click();
+    const response = await created;
+    expect(response.status()).toBe(201);
+    const order = await response.json() as { id: string; number: string; status: string };
+    expect(order.status).toBe('OPEN');
+    await page.getByTestId('order-card-' + order.number.toLowerCase()).click();
+    await checkoutCashOrder(page, order.id);
     await page.goto('/tables');
-    await expect(page.getByText('Sin comanda activa').first()).toBeVisible();
+    await expect(table).toContainText('Sin comanda activa');
   });
 
   test('cashier cannot access restricted admin modules', async ({ page }) => {
