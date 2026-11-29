@@ -176,7 +176,7 @@ test('RUNTIME-DELIVERY-GEO-ADDRESS-FIX-1 POS clean copy and fee display', async 
   await expect(page.getByTestId('pos-delivery-warning')).not.toContainText('DESTINATION_MISSING');
   await expect(page.getByTestId('pos-delivery-final-fee')).toContainText('—');
   await expect(page.getByTestId('pos-delivery-warning')).toContainText('No se pudo ubicar la dirección. Agrega más detalle.');
-  await expect(page.getByLabel('Notifications alt+T').getByText('No se pudo ubicar la dirección')).toBeVisible({ timeout: 5000 });
+  await expect(page.getByLabel('Notifications alt+T').getByText('Completa la dirección de entrega para calcular el domicilio.', { exact: true })).toBeVisible({ timeout: 5000 });
   await page.screenshot({ path: path.join(screenshotRoot, '01-destination-missing-no-raw-code-no-cop0.png'), fullPage: true });
   await page.screenshot({ path: path.join(screenshotRoot, '04-toast-clean-address-detail.png'), fullPage: true });
 

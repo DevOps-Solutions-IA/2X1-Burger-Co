@@ -17,11 +17,11 @@ test.setTimeout(90_000);
 async function ensureLoggedIn(page: import('@playwright/test').Page) {
   await page.goto('/settings', { waitUntil: 'domcontentloaded' });
   await Promise.race([
-    page.getByTestId('settings-delivery-reset-panel').waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined),
+    page.locator('form').filter({ has: page.getByRole('heading', { name: 'Ubicación base de domicilios' }) }).waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined),
     page.getByTestId('login-email').waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined),
   ]);
 
-  if (await page.getByTestId('settings-delivery-reset-panel').isVisible().catch(() => false)) {
+  if (await page.locator('form').filter({ has: page.getByRole('heading', { name: 'Ubicación base de domicilios' }) }).isVisible().catch(() => false)) {
     return;
   }
 
@@ -33,7 +33,7 @@ async function ensureLoggedIn(page: import('@playwright/test').Page) {
       page.getByTestId('login-submit').click(),
     ]);
     await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('settings-delivery-reset-panel')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('form').filter({ has: page.getByRole('heading', { name: 'Ubicación base de domicilios' }) })).toBeVisible({ timeout: 15000 });
   }
 }
 
@@ -41,8 +41,11 @@ test('HOTFIX delivery automatic copy screenshots', async ({ page }) => {
   await ensureLoggedIn(page);
 
   await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByTestId('settings-delivery-reset-panel')).toContainText('Cálculo automático activo');
-  await expect(page.getByTestId('settings-delivery-reset-panel')).not.toContainText('manualmente');
+  await expect(page.getByRole('heading', { name: 'Ubicación base de domicilios' })).toBeVisible();
+  await expect(page.getByLabel('Latitud', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Longitud', { exact: true })).toBeVisible();
+  await expect(page.getByText('Proveedores externos desactivados', { exact: true })).toBeVisible();
+  await expect(page.locator('form').filter({ has: page.getByRole('heading', { name: 'Ubicación base de domicilios' }) })).not.toContainText('manualmente');
   await page.screenshot({
     path: path.join(screenshotRoot, '01-settings-delivery-automatic-config.png'),
     fullPage: true,
@@ -69,7 +72,7 @@ test('HOTFIX delivery automatic copy screenshots', async ({ page }) => {
   });
 
   await page.getByTestId('pos-delivery-reference').fill('cerca de alborada');
-  await expect(page.getByTestId('pos-delivery-pricing-status')).toContainText('NEEDS_ADDRESS_CORRECTION', { timeout: 15000 });
+  await expect(page.getByTestId('pos-delivery-pricing-status')).toContainText('CORREGIR', { timeout: 15000 });
   await expect(page.getByTestId('pos-delivery-can-checkout')).toContainText('Checkout bloqueado');
   await page.screenshot({
     path: path.join(screenshotRoot, '04-pos-delivery-address-correction-clean-copy.png'),
@@ -77,7 +80,8 @@ test('HOTFIX delivery automatic copy screenshots', async ({ page }) => {
   });
 
   await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByTestId('settings-delivery-reset-panel')).toContainText('Automático');
+  await expect(page.getByRole('heading', { name: 'Ubicación base de domicilios' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Guardar ubicación base' })).toBeVisible();
   await page.screenshot({
     path: path.join(screenshotRoot, '05-final-grep-summary.png'),
     fullPage: true,

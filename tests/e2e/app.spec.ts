@@ -45,7 +45,7 @@ async function loginAsWaiter(
   name: string,
   accessCode: string,
   expectedPath = '/waiter',
-  expectedHeading = 'Toma de pedidos',
+  expectedHeading = name,
 ) {
   await page.goto('/waiter/login');
   await page.getByTestId('waiter-login-name').fill(name);
@@ -120,25 +120,25 @@ async function resetSession(page: Page) {
 
 async function ensureCashOpen(page: Page) {
   await page.goto('/cash');
-  await expect(page.getByRole('heading', { name: /Abrir caja|Sesión activa/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Abrir caja|Caja operativa/ })).toBeVisible();
 
   if (await page.getByTestId('cash-open-amount').isVisible({ timeout: 1500 }).catch(() => false)) {
     await page.getByTestId('cash-open-amount').fill('80000');
     await page.getByTestId('cash-open-submit').click();
-    await expect(page.getByRole('heading', { name: 'Sesión activa' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Caja operativa', exact: true })).toBeVisible({
       timeout: 10000,
     });
     return;
   }
 
-  await expect(page.getByRole('heading', { name: 'Sesión activa' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Caja operativa', exact: true })).toBeVisible();
 }
 
 async function clearActiveOrders(page: Page) {
   await page.goto('/pos');
-  await expect(page.getByRole('heading', { name: 'Comandas activas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pedidos abiertos', exact: true })).toBeVisible();
   const activeOrderCards = page.locator('[data-testid^="order-card-"]');
-  const emptyState = page.getByText('Sin comandas activas');
+  const emptyState = page.getByText('No hay pedidos abiertos ahora.', { exact: true });
 
   for (let attempt = 0; attempt < 6; attempt += 1) {
     if (await emptyState.isVisible().catch(() => false)) {
@@ -153,8 +153,9 @@ async function clearActiveOrders(page: Page) {
     }
 
     await activeOrderCards.first().click();
-    await expect(page.getByRole('button', { name: 'Cancelar comanda' })).toBeVisible();
-    await page.getByRole('button', { name: 'Cancelar comanda' }).click();
+    await expect(page.getByRole('button', { name: 'Cancelar pedido', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancelar pedido', exact: true }).click();
+    await page.getByRole('button', { name: 'Sí, cancelar comanda', exact: true }).click();
     await page.waitForTimeout(1000);
     await page.reload();
     await expect(activeOrderCards).toHaveCount(Math.max(0, currentCount - 1), {
@@ -191,12 +192,13 @@ test.describe.serial('Operational flows', () => {
     await loginAsWaiter(page, 'Mesero Principal', 'M124578');
     await page.goto('/waiter');
     await page.getByTestId('waiter-table-mesa-1').click();
-    await page.getByTestId('waiter-product-hamb-2x1').click();
+    await page.getByTestId('waiter-product-search').fill('2x1');
+    await page.locator('button[data-testid^="waiter-product-"]:enabled').first().click();
     await page.getByTestId('waiter-save-order').click();
     await expect(page.getByRole('heading', { name: 'Mesas' })).toBeVisible({
       timeout: 10000,
     });
-    await expect(page.getByRole('heading', { name: 'Comandas activas' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pedidos abiertos', exact: true })).toBeVisible();
     await expect(page.getByText('Mesa 1').first()).toBeVisible();
 
     await resetSession(page);
@@ -211,10 +213,18 @@ test.describe.serial('Operational flows', () => {
     await page.goto('/pos');
     await page.getByTestId('pos-product-hamb-2x1').click();
     await page.getByTestId('pos-product-cc-org-400').click();
-    await page.getByRole('button', { name: 'Abrir comanda' }).click();
+    await page.getByTestId('pos-delivery-mode').selectOption('COUNTER');
+    const created = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/orders');
+    await page.getByTestId('pos-delivery-save').click();
+    const result = await created;
+    expect(result.status()).toBe(201);
+    const order = await result.json() as { number: string };
+    await page.getByTestId('order-card-' + order.number.toLowerCase()).click();
     await page.getByLabel('Método de pago').selectOption({ label: 'Efectivo' });
     await page.getByRole('button', { name: 'Usar total exacto' }).click();
     await page.getByTestId('pos-checkout-order').click();
+    await page.getByRole('button', { name: 'Sí, cobrar y cerrar' }).click();
+    await expect(page.getByRole('button', { name: 'Imprimir', exact: true })).toBeVisible({ timeout: 20000 });
     await expect(page.getByText('Sin productos cargados')).toBeVisible();
   });
 
@@ -223,10 +233,10 @@ test.describe.serial('Operational flows', () => {
     await ensureCashOpen(page);
     await page.goto('/pos');
     await page.getByTestId('pos-product-hamb-2x1').click();
-    await page.getByLabel('Tipo de atención').selectOption({ label: 'Venta directa' });
-    await page.getByRole('button', { name: 'Abrir comanda' }).click();
-    await expect(page.getByText('Editar comanda')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByRole('button', { name: 'Cobrar y cerrar comanda' })).toBeVisible();
+    await page.getByTestId('pos-delivery-mode').selectOption({ label: 'Venta directa' });
+    await page.getByRole('button', { name: 'Abrir pedido', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Editar pedido', exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: 'Cobrar y cerrar', exact: true })).toBeVisible();
   });
 
   test('expense can be registered', async ({ page }) => {
@@ -270,15 +280,17 @@ test.describe.serial('Operational flows', () => {
     await clearActiveOrders(page);
     await page.goto('/tables');
     await page.getByRole('link', { name: 'Abrir comanda' }).first().click();
-    await expect(page.getByRole('heading', { name: /Punto de venta y comandas/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'POS', exact: true })).toBeVisible();
     await page.getByTestId('pos-product-hamb-2x1').click();
-    await page.getByRole('button', { name: /Abrir comanda|Guardar cambios de la comanda/ }).click();
+    await page.getByRole('button', { name: /Abrir pedido|Guardar/ }).click();
     await page.locator('[data-testid^="order-card-mesa-"]').first().click();
-    await expect(page.getByRole('button', { name: 'Cobrar y cerrar comanda' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cobrar y cerrar', exact: true })).toBeVisible();
     await page.getByLabel('Método de pago').selectOption({ label: 'Efectivo' });
     await page.getByRole('button', { name: 'Usar total exacto' }).click();
     await expect(page.getByTestId('pos-checkout-order')).toBeEnabled();
     await page.getByTestId('pos-checkout-order').click();
+    await page.getByRole('button', { name: 'Sí, cobrar y cerrar' }).click();
+    await expect(page.getByRole('button', { name: 'Imprimir', exact: true })).toBeVisible({ timeout: 20000 });
     await page.goto('/tables');
     await expect(page.getByText('Sin comanda activa').first()).toBeVisible();
   });
@@ -319,13 +331,13 @@ test.describe.serial('Operational flows', () => {
 
     await page.goto('/pos');
     await page.getByTestId('pos-product-hamb-2x1').click();
-    await page.getByLabel('Tipo de atención').selectOption({ label: 'Domicilio' });
+    await page.getByTestId('pos-delivery-mode').selectOption({ label: 'Domicilio' });
     await page.getByLabel('Cliente').fill(customerName);
     await page.getByLabel('Teléfono').fill(customerPhone);
     await page.getByLabel('Referencia o dirección').fill('Alfaguara Jamundí');
-    await page.getByRole('button', { name: 'Abrir comanda' }).click();
+    await page.getByRole('button', { name: 'Abrir pedido', exact: true }).click();
 
-    await expect(page.getByText('Editar comanda')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('heading', { name: 'Editar pedido', exact: true })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(customerName)).toBeVisible();
 
     await page.goto('/deliveries');
