@@ -107,7 +107,6 @@ for (const product of beverageCatalog) {
     description: product.description,
     salePrice: product.salePrice,
     costPrice: product.costPrice,
-    currentStock: product.currentStock,
     stockMin: product.stockMin,
     trackStock: true,
     isActive: true,
@@ -126,7 +125,7 @@ for (const product of beverageCatalog) {
     await apiFetch('/products', {
       method: 'POST',
       headers: authHeaders,
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, currentStock: product.currentStock }),
     });
     console.log(`created ${product.code}`);
   }
@@ -145,7 +144,6 @@ if (PRUNE_SYNC_CATALOG) {
       headers: authHeaders,
       body: JSON.stringify({
         isActive: false,
-        currentStock: 0,
       }),
     });
     console.log(`deactivated ${product.code}`);
