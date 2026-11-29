@@ -11,11 +11,11 @@ test.describe('cash revenue enterprise reconciliation', () => {
   test('cash page exposes physical cash, digital revenue and operating result separately', async ({ page }) => {
     await waitForCashReady(page);
 
-    await expect(page.getByText('Caja física esperada').first()).toBeVisible();
-    await expect(page.getByText('Recaudo digital').first()).toBeVisible();
-    await expect(page.getByText('Total recaudado').first()).toBeVisible();
-    await expect(page.getByText('Resultado operativo').first()).toBeVisible();
-    await expect(page.getByText('Diferencia efectivo').first()).toBeVisible();
+    await expect(page.getByText('Caja física esperada', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('Recaudo digital', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('Total recaudado', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('Resultado operativo', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('Diferencia efectivo', { exact: true }).filter({ visible: true }).first()).toBeVisible();
 
     await expect(page.getByText('No pudimos cargar toda la operación de caja')).toHaveCount(0);
   });

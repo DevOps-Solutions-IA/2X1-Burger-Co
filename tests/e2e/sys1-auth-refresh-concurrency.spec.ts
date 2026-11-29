@@ -57,6 +57,9 @@ test.describe('SYS-1: auth refresh single-flight', () => {
 
   test('deduplicates concurrent 401 responses into one refresh and keeps cash session active', async ({ page }) => {
     await warmAuthenticatedSession(page);
+    // Force an expired-access-token scenario outside the client's 1500ms
+    // recent-refresh reuse window (the warm-up refresh is not under test).
+    await page.waitForTimeout(1700);
 
     let refreshRequests = 0;
     let forced401Count = 0;
@@ -92,7 +95,14 @@ test.describe('SYS-1: auth refresh single-flight', () => {
 
     await expect.poll(() => forced401Count).toBeGreaterThanOrEqual(3);
     expect(forced401Count, 'test must force several protected 401s').toBeGreaterThanOrEqual(3);
-    expect(refreshRequests, 'single-flight refresh must issue exactly one refresh request').toBe(1);
+    await expect.poll(() => refreshRequests, {
+      message: 'single-flight refresh must issue exactly one refresh request',
+    }).toBe(1);
+    // Ensure the forced requests and the real refresh have completed before
+    // measuring the final count; otherwise a late duplicate may go unnoticed.
+    await expect(page.getByTestId('cash-page')).toBeVisible();
+    await expect(page.getByText('No pudimos cargar toda la operación de caja')).toHaveCount(0);
+    expect(refreshRequests, 'no duplicate refresh after recovery').toBe(1);
   });
 
   test('does not convert transient refresh failure into logout', async ({ page }) => {
