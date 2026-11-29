@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { InventoryMovementType, Prisma, ProductKind, SaleChannel } from '@prisma/client';
+import { exactBundleComponentQuantity } from '../inventory/bundle-component-quantity';
 import { burgerConsumableCodes, burgerCountFromRecipe, isAutomaticBurgerConsumable } from '../inventory/burger-consumables';
 
 type ProductWithRecipe = Prisma.ProductGetPayload<{
@@ -151,11 +152,9 @@ export async function consumeSaleItemStock(
         ) {
           throw new BadRequestException(`Componente del combo inválido: ${component.product.name}.`);
         }
-        const exact = soldQuantity.mul(component.quantity);
-        requirements.push({
-          resource: 'product', id: component.productId,
-          quantity: exact.toDecimalPlaces(3, Prisma.Decimal.ROUND_UP),
-        });
+        const exact = exactBundleComponentQuantity(soldQuantity, component.quantity);
+        if (!exact) throw new BadRequestException('La cantidad del componente del combo no se puede representar exactamente en inventario.');
+        requirements.push({ resource: 'product', id: component.productId, quantity: exact });
       }
     }
   }
@@ -220,7 +219,7 @@ export async function restoreSaleStockFromEvidence(
   await tx.$queryRawUnsafe('SELECT id FROM sales WHERE id = $1 FOR UPDATE', saleId);
   const debits = await tx.saleInventoryDebit.findMany({
     where: { saleId },
-    include: { reversal: true },
+    include: { reversal: true, movement: { select: { unitCost: true } } },
     orderBy: { id: 'asc' },
   });
   if (!debits.length) {
@@ -248,7 +247,7 @@ export async function restoreSaleStockFromEvidence(
       await tx.product.update({ where: { id: stock.id }, data: { currentStock: balanceAfter } });
       const movement = await tx.inventoryMovement.create({ data: {
         productId: stock.id, type: InventoryMovementType.RETURN, quantity: debit.quantity,
-        unitCost: stock.costPrice ?? undefined, balanceAfter, performedById: actorId,
+        unitCost: debit.movement.unitCost ?? undefined, balanceAfter, performedById: actorId,
         referenceType: reason, referenceId: saleId, notes: 'Reversión de débito original registrado',
       } });
       await tx.saleInventoryReversal.create({ data: {
@@ -263,7 +262,7 @@ export async function restoreSaleStockFromEvidence(
       await tx.ingredient.update({ where: { id: stock.id }, data: { currentStock: balanceAfter } });
       const movement = await tx.inventoryMovement.create({ data: {
         ingredientId: stock.id, type: InventoryMovementType.RETURN, quantity: debit.quantity,
-        unitCost: stock.costPrice ?? undefined, balanceAfter, performedById: actorId,
+        unitCost: debit.movement.unitCost ?? undefined, balanceAfter, performedById: actorId,
         referenceType: reason, referenceId: saleId, notes: 'Reversión de débito original registrado',
       } });
       await tx.saleInventoryReversal.create({ data: {

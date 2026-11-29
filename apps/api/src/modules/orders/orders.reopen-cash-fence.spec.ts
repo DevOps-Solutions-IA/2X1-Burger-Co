@@ -31,6 +31,7 @@ function harness(lockedStatus: CashSessionStatus) {
       findMany: jest.fn().mockResolvedValue([{
         id: 'original-debit', saleId: 'sale', productId: 'product',
         ingredientId: null, quantity: new Prisma.Decimal(1), reversal: null,
+        movement: { unitCost: new Prisma.Decimal(2) },
       }]),
     },
     saleInventoryReversal: { create: jest.fn() },

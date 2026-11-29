@@ -23,7 +23,7 @@ describe('owner sale conversion baseline and financial snapshots retained (no DB
       // than infer today's consumption from the product or recipe snapshot.
       saleInventoryDebit: { findMany: jest.fn().mockResolvedValue([{
         id: 'original-debit', saleId: 'sale', productId: 'product', ingredientId: null,
-        quantity: decimal('1.001'), reversal: null,
+        quantity: decimal('1.001'), reversal: null, movement: { unitCost: decimal('2') },
       }]) },
       saleInventoryReversal: { create: jest.fn().mockResolvedValue({ id: 'reversal' }) },
       product: { findUnique: jest.fn().mockResolvedValue(product), update: jest.fn() },
@@ -48,7 +48,7 @@ describe('owner sale conversion baseline and financial snapshots retained (no DB
         unitPrice: h.sale.items[0]!.unitPrice, totalPrice: h.sale.items[0]!.totalPrice, notes: 'Original' }] },
     }) }));
     expect(h.tx.saleInventoryDebit.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { saleId: 'sale' }, include: { reversal: true },
+      where: { saleId: 'sale' }, include: { reversal: true, movement: { select: { unitCost: true } } },
     }));
     expect(h.tx.saleInventoryReversal.create).toHaveBeenCalledWith({ data: expect.objectContaining({
       debitId: 'original-debit', inventoryMovementId: 'reversal-movement',

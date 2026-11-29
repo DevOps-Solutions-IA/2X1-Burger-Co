@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, SaleChannel } from '@prisma/client';
+import { exactBundleComponentQuantity } from './bundle-component-quantity';
 import { burgerConsumableCodes, burgerCountFromRecipe, isAutomaticBurgerConsumable } from './burger-consumables';
 import type { ProductAvailabilityService, RecipeAvailabilityService, RecipeAvailabilityDto } from '../../application/contracts/sofia-domain-contracts';
 import { IngredientsService } from '../ingredients/ingredients.service';
@@ -98,11 +99,14 @@ export class DomainAvailabilityAdapter implements ProductAvailabilityService, Re
                 analysis.reasonCode = 'BUNDLE_COMPONENT_INVALID';
                 continue;
               }
+              const exact = exactBundleComponentQuantity(new Prisma.Decimal(item.quantity), child.quantity);
+              if (!exact) {
+                analysis.reasonCode = 'QUANTITY_INVALID';
+                continue;
+              }
               analysis.needs.push({
                 key: 'PRODUCT:' + child.productId, id: child.productId,
-                type: 'PRODUCT', name: child.product.name,
-                quantity: new Prisma.Decimal(item.quantity).mul(child.quantity)
-                  .toDecimalPlaces(3, Prisma.Decimal.ROUND_UP),
+                type: 'PRODUCT', name: child.product.name, quantity: exact,
               });
             }
           }
