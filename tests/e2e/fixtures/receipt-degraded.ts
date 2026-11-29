@@ -65,7 +65,7 @@ export async function assertPosReceiptDegraded(page: Page, accessToken: string, 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('Conexión del canal no verificada', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Solicitar aprobación', exact: true })).toBeDisabled();
-  await expect(dialog.getByRole('status')).toContainText('No enviado.');
+  await expect(dialog.getByRole('status').filter({ hasText: 'No enviado.' })).toBeVisible();
   expect(sendAttempts).toBe(0);
   await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await expect(page.getByTestId('pos-page')).toBeVisible();
