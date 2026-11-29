@@ -194,17 +194,25 @@ test.describe.serial('Operational flows', () => {
     await page.getByTestId('waiter-table-mesa-1').click();
     await page.getByTestId('waiter-product-search').fill('2x1');
     await page.locator('button[data-testid^="waiter-product-"]:enabled').first().click();
+    const persisted = page.waitForResponse(r =>
+      r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/orders/waiter-sync');
     await page.getByTestId('waiter-save-order').click();
-    await expect(page.getByRole('heading', { name: 'Mesas' })).toBeVisible({
-      timeout: 10000,
-    });
-    await expect(page.getByRole('heading', { name: 'Pedidos abiertos', exact: true })).toBeVisible();
-    await expect(page.getByText('Mesa 1').first()).toBeVisible();
+    const result = await persisted;
+    expect(result.status()).toBe(201);
+    const order = await result.json() as { id: string; number: string; status: string };
+    expect(order.id).toBeTruthy();
+    expect(order.number).toBeTruthy();
+    expect(order.status).toBe('OPEN');
+    await expect(page.getByRole('heading', { name: 'Mesero Principal', exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('waiter-table-mesa-1')).toContainText('Con servicio');
+    await expect(page.getByTestId('waiter-table-mesa-1')).toContainText(/COP/);
 
     await resetSession(page);
     await login(page);
     await page.goto('/tables');
     await expect(page.getByTestId('table-card-mesa-1')).toContainText('Activa');
+    await page.goto('/pos');
+    await expect(page.getByTestId('order-card-' + order.number.toLowerCase())).toBeVisible();
   });
 
   test('sale can be created from POS', async ({ page }) => {
