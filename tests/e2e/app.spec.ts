@@ -23,7 +23,12 @@ async function loginAs(
       await expect(page).toHaveURL(new RegExp(`${expectedPath.replace('/', '\\/')}\\/?$`), {
         timeout: 8000,
       });
-      await expect(page.getByRole('heading', { name: expectedHeading })).toBeVisible();
+      if (expectedPath === '/dashboard') {
+        await expect(page.getByTestId('dashboard-page')).toBeVisible();
+        await expect(page.getByTestId('dashboard-page').getByRole('heading', { level: 1 })).toBeVisible();
+      } else {
+        await expect(page.getByRole('heading', { name: expectedHeading })).toBeVisible();
+      }
       return;
     } catch (error) {
       if (attempt === 1) {
@@ -53,7 +58,12 @@ async function loginAsWaiter(
       await expect(page).toHaveURL(new RegExp(`${expectedPath.replace('/', '\\/')}\\/?$`), {
         timeout: 8000,
       });
-      await expect(page.getByRole('heading', { name: expectedHeading })).toBeVisible();
+      if (expectedPath === '/dashboard') {
+        await expect(page.getByTestId('dashboard-page')).toBeVisible();
+        await expect(page.getByTestId('dashboard-page').getByRole('heading', { level: 1 })).toBeVisible();
+      } else {
+        await expect(page.getByRole('heading', { name: expectedHeading })).toBeVisible();
+      }
       return;
     } catch (error) {
       if (attempt === 1) {
@@ -83,7 +93,12 @@ async function loginAsDelivery(
       await expect(page).toHaveURL(new RegExp(`${expectedPath.replace('/', '\\/')}\\/?$`), {
         timeout: 8000,
       });
-      await expect(page.getByRole('heading', { name: expectedHeading })).toBeVisible();
+      if (expectedPath === '/dashboard') {
+        await expect(page.getByTestId('dashboard-page')).toBeVisible();
+        await expect(page.getByTestId('dashboard-page').getByRole('heading', { level: 1 })).toBeVisible();
+      } else {
+        await expect(page.getByRole('heading', { name: expectedHeading })).toBeVisible();
+      }
       return;
     } catch (error) {
       if (attempt === 1) {

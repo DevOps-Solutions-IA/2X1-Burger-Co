@@ -14,7 +14,8 @@ test.describe('AUDIT-8F.2: POS + Tables Evidence', () => {
     await page.waitForURL('**/dashboard', { timeout: 15000 });
 
     // Go to POS
-    await page.goto(`${BASE}/pos`, { waitUntil: 'networkidle', timeout: 20000 });
+    await page.goto(`${BASE}/pos`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${DIR}/01-pos-before-save.png`, fullPage: true });
 
@@ -67,10 +68,10 @@ test.describe('AUDIT-8F.2: POS + Tables Evidence', () => {
     // Back to desktop for content checks
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.reload();
-    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('tables-page')).toBeVisible({ timeout: 15000 });
 
     // Verify new copy
-    await expect(page.getByText('Salón — Atención en vivo')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId('tables-page').getByRole('heading', { name: 'Mesas', exact: true })).toBeVisible({ timeout: 5000 });
 
     // Verify old copy is gone
     await expect(page.getByText('Mesas y ocupación')).toHaveCount(0);
@@ -87,9 +88,12 @@ test.describe('AUDIT-8F.2: POS + Tables Evidence', () => {
     await page.waitForURL('**/dashboard', { timeout: 15000 });
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${BASE}/pos`, { waitUntil: 'networkidle', timeout: 20000 });
+    await page.goto(`${BASE}/pos`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${DIR}/08-pos-mobile-390x844.png`, fullPage: true });
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(2);
 
     // No critical errors
     const errors: string[] = [];

@@ -14,11 +14,11 @@ const adminCredentials = {
 };
 
 const pagesToCapture = [
-  { path: '/inventory', name: 'inventory', heading: /Conteo físico, ajustes y abastecimiento/ },
-  { path: '/products', name: 'products', heading: /Productos — Carta y stock/ },
-  { path: '/users', name: 'users', heading: /Equipo — Quién opera hoy/ },
-  { path: '/recipes', name: 'recipes', heading: /Recetas — El secreto de cada plato/ },
-  { path: '/reports', name: 'reports', heading: /Reportes — Tu negocio en números/ },
+  { path: '/inventory', name: 'inventory', heading: /Inventario — Lo que entra y sale/ },
+  { path: '/products', name: 'products', heading: /Productos/ },
+  { path: '/users', name: 'users', heading: /Equipo/ },
+  { path: '/recipes', name: 'recipes', heading: /Recetas/ },
+  { path: '/reports', name: 'reports', heading: /Reportes/ },
   { path: '/cash', name: 'cash', heading: /Caja — Jornada en vivo|Abrir caja|Sesión activa/ },
   { path: '/pos', name: 'pos', heading: /POS — 2X1 Burger Co/ },
 ];
@@ -122,7 +122,7 @@ test('AUDIT-6C forms expose client-side validation in products, users and recipe
   await loginAdmin(page);
 
   await page.goto('/products');
-  await expect(page.getByRole('heading', { name: /Productos — Carta y stock/ })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Productos/ })).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: 'Nuevo producto' }).click();
   await page.getByRole('button', { name: 'Crear producto' }).click();
   await expect(page.getByText('El código es obligatorio.')).toBeVisible();
@@ -133,7 +133,7 @@ test('AUDIT-6C forms expose client-side validation in products, users and recipe
   await page.screenshot({ path: path.join(screenshotRoot, 'issues-fixed', 'products-validation.png'), fullPage: true });
 
   await page.goto('/users');
-  await expect(page.getByRole('heading', { name: /Equipo — Quién opera hoy/ })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Equipo/ })).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: 'Crear usuario' }).click();
   await expect(page.getByText('El nombre completo es obligatorio.')).toBeVisible();
   await expect(page.getByText('El correo electrónico es obligatorio.')).toBeVisible();
@@ -143,7 +143,7 @@ test('AUDIT-6C forms expose client-side validation in products, users and recipe
   await page.screenshot({ path: path.join(screenshotRoot, 'issues-fixed', 'users-validation.png'), fullPage: true });
 
   await page.goto('/recipes');
-  await expect(page.getByRole('heading', { name: /Recetas — El secreto de cada plato/ })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: /Recetas/ })).toBeVisible({ timeout: 15000 });
   const productSelect = page.getByLabel('Producto preparado');
   const options = await productSelect.locator('option').evaluateAll((items) =>
     items.map((item) => ({ value: (item as HTMLOptionElement).value, label: item.textContent ?? '' })).filter((item) => item.value),

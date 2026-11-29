@@ -30,7 +30,7 @@ test.describe('UI-CONSISTENCY-CASH-INVOICE-0 visual evidence', () => {
     await screenshot(page, '01-admin-reference-visual.png');
 
     await gotoApp(page, '/dashboard');
-    await expect(page.getByText('Atención requerida')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Atenci[oó]n requerida/ })).toBeVisible();
     await screenshot(page, '02-home-atencion-requerida-stock-critical.png');
     await expect(page.getByText('Última actividad')).toBeVisible();
     await screenshot(page, '03-home-ultima-actividad-premium.png');

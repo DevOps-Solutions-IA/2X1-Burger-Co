@@ -22,11 +22,11 @@ const PAGES = [
 
 async function login(page: any) {
   await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
-  await page.fill('[data-testid="login-email"]', 'admin@2x1burgerco.local');
+  await page.fill('[data-testid="login-email"]', (process.env.ADMIN_EMAIL ?? 'admin@2x1burgerco.local'));
   await page.fill('[data-testid="login-password"]', 'DevAdmin12345*');
   await page.click('[data-testid="login-submit"]');
   await page.waitForURL('**/dashboard', { timeout: 15000 });
-  await page.waitForLoadState('networkidle');
+  await expect(page.getByTestId('dashboard-page')).toBeVisible({ timeout: 15000 });
 }
 
 test.describe('AUDIT-6A: Diagnostic Screenshots', () => {
@@ -49,7 +49,9 @@ test.describe('AUDIT-6A: Diagnostic Screenshots', () => {
     await login(page);
 
     for (const route of PAGES) {
-      await page.goto(`${BASE}/${route}`, { waitUntil: 'networkidle', timeout: 20000 });
+      await page.goto(`${BASE}/${route}`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      await expect(page).toHaveURL(new RegExp('/' + route + '/?$'));
+      await expect(page.getByTestId('app-main').getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 });
       await page.waitForTimeout(800);
       await page.screenshot({ path: `${DIR}/desktop/${route}_1440.png`, fullPage: false });
     }
@@ -62,7 +64,9 @@ test.describe('AUDIT-6A: Diagnostic Screenshots', () => {
     await login(page);
 
     for (const route of ['dashboard', 'cash', 'pos', 'tables', 'inventory', 'products', 'reports', 'users']) {
-      await page.goto(`${BASE}/${route}`, { waitUntil: 'networkidle', timeout: 20000 });
+      await page.goto(`${BASE}/${route}`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      await expect(page).toHaveURL(new RegExp('/' + route + '/?$'));
+      await expect(page.getByTestId('app-main').getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 });
       await page.waitForTimeout(800);
       await page.screenshot({ path: `${DIR}/tablet/${route}_1024.png`, fullPage: false });
     }
@@ -78,14 +82,16 @@ test.describe('AUDIT-6A: Diagnostic Screenshots', () => {
     await page.screenshot({ path: `${DIR}/mobile/login_390.png`, fullPage: false });
 
     // Login and test key pages
-    await page.fill('[data-testid="login-email"]', 'admin@2x1burgerco.local');
+    await page.fill('[data-testid="login-email"]', (process.env.ADMIN_EMAIL ?? 'admin@2x1burgerco.local'));
     await page.fill('[data-testid="login-password"]', 'DevAdmin12345*');
     await page.click('[data-testid="login-submit"]');
     await page.waitForURL('**/dashboard', { timeout: 15000 });
-    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('dashboard-page')).toBeVisible({ timeout: 15000 });
 
     for (const route of ['dashboard', 'cash', 'pos', 'tables', 'reports']) {
-      await page.goto(`${BASE}/${route}`, { waitUntil: 'networkidle', timeout: 20000 });
+      await page.goto(`${BASE}/${route}`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      await expect(page).toHaveURL(new RegExp('/' + route + '/?$'));
+      await expect(page.getByTestId('app-main').getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 });
       await page.waitForTimeout(800);
       await page.screenshot({ path: `${DIR}/mobile/${route}_390.png`, fullPage: false });
     }
@@ -96,7 +102,8 @@ test.describe('AUDIT-6A: Diagnostic Screenshots', () => {
     const ctx = await browser.newContext({ viewport: { width: 768, height: 1024 } });
     const page = await ctx.newPage();
     await login(page);
-    await page.goto(`${BASE}/pos`, { waitUntil: 'networkidle', timeout: 20000 });
+    await page.goto(`${BASE}/pos`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1000);
     await page.screenshot({ path: `${DIR}/tablet/pos_768x1024.png`, fullPage: false });
     await ctx.close();

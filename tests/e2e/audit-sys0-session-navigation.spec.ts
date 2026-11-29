@@ -57,7 +57,8 @@ test.describe('AUDIT-SYS-0: session navigation stability', () => {
     });
 
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-    await expect(page).not.toHaveURL(/\/login/);
+    await expect(page.getByTestId('dashboard-page')).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/\/dashboard\/?$/);
 
     const cookies = await context.cookies('http://localhost/api/auth/refresh');
     const refreshCookie = cookies.find((cookie) => cookie.name === 'refresh_token');
@@ -68,21 +69,26 @@ test.describe('AUDIT-SYS-0: session navigation stability', () => {
     for (const route of protectedRoutes) {
       await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 30000 });
       await expect(page, `${route} redirected to login on initial load`).not.toHaveURL(/\/login/);
-      await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('app-main').getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 });
+      expect(new URL(page.url()).pathname).toBe(route);
       routeResults.push({ route, stage: 'load', url: page.url() });
 
       await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
       await expect(page, `${route} redirected to login after reload`).not.toHaveURL(/\/login/);
-      await expect(page.locator('main')).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('app-main').getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15000 });
+      expect(new URL(page.url()).pathname).toBe(route);
       routeResults.push({ route, stage: 'reload', url: page.url() });
     }
 
     await page.goto('/pos', { waitUntil: 'domcontentloaded' });
-    await expect(page).not.toHaveURL(/\/login/);
+    await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/\/pos\/?$/);
     await page.goto('/cash', { waitUntil: 'domcontentloaded' });
-    await expect(page).not.toHaveURL(/\/login/);
+    await expect(page.getByTestId('cash-page')).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/\/cash\/?$/);
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-    await expect(page).not.toHaveURL(/\/login/);
+    await expect(page.getByTestId('dashboard-page')).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/\/dashboard\/?$/);
 
     await expect(page.getByText('No pudimos cargar toda la operación de caja')).toHaveCount(0);
 

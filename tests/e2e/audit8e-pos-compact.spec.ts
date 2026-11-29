@@ -14,7 +14,8 @@ test.describe('AUDIT-8E: POS Compact Order + Payment', () => {
     await page.waitForURL('**/dashboard', { timeout: 15000 });
 
     // Open POS
-    await page.goto(`${BASE}/pos`, { waitUntil: 'networkidle', timeout: 20000 });
+    await page.goto(`${BASE}/pos`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1500);
 
     // Desktop screenshot
@@ -32,7 +33,7 @@ test.describe('AUDIT-8E: POS Compact Order + Payment', () => {
     // Desktop again for detail screenshots
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.reload();
-    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
 
     // Capture payment section
     await page.screenshot({ path: `${DIR}/pos-payment-after-desktop.png`, fullPage: true });

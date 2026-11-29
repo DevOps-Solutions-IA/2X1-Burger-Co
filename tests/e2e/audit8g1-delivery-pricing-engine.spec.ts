@@ -15,7 +15,8 @@ test.describe.configure({ retries: 0 });
 test.setTimeout(60000);
 
 test('8G.1: POS loads', async ({ page }) => {
-  await page.goto('http://localhost/pos', { waitUntil: 'networkidle', timeout: 20000 });
+  await page.goto('http://localhost/pos', { waitUntil: 'domcontentloaded', timeout: 20000 });
+  await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(2000);
   await expect(page.getByTestId('pos-search')).toBeVisible({ timeout: 10000 });
   await page.screenshot({ path: `${screenshotRoot}/01-pos-delivery-local-free-condados.png`, fullPage: true });
@@ -43,7 +44,8 @@ test('8G.1: settings page loads', async ({ page }) => {
 
 test('8G.1: mobile responsive', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('http://localhost/pos', { waitUntil: 'networkidle', timeout: 20000 });
+  await page.goto('http://localhost/pos', { waitUntil: 'domcontentloaded', timeout: 20000 });
+  await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${screenshotRoot}/10-mobile-390x844.png`, fullPage: true });
 });

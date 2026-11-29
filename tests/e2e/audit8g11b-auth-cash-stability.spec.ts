@@ -13,14 +13,16 @@ test.describe('AUDIT-8G.1.1B: Auth + Cash Stability', () => {
     await page.waitForURL('**/dashboard', { timeout: 15000 });
 
     // Go to POS
-    await page.goto(`${BASE}/pos`, { waitUntil: 'networkidle', timeout: 20000 });
+    await page.goto(`${BASE}/pos`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1000);
     await expect(page.locator('h2:has-text("Carta")')).toBeVisible({ timeout: 5000 });
 
     // Refresh page
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(2000);
 
+    await expect(page.getByTestId('pos-page')).toBeVisible({ timeout: 15000 });
     // Should still be on POS, not redirected to login
     expect(page.url()).toContain('/pos');
 
@@ -29,11 +31,13 @@ test.describe('AUDIT-8G.1.1B: Auth + Cash Stability', () => {
     await page.waitForTimeout(2000);
 
     // Should be on cash, not login
+    await expect(page.getByTestId('cash-page')).toBeVisible({ timeout: 15000 });
     expect(page.url()).toContain('/cash');
 
     // Refresh cash
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(2000);
+    await expect(page.getByTestId('cash-page')).toBeVisible({ timeout: 15000 });
     expect(page.url()).toContain('/cash');
   });
 
@@ -81,7 +85,7 @@ test.describe('AUDIT-8G.1.1B: Auth + Cash Stability', () => {
     await expect(cashBadge).toBeVisible({ timeout: 5000 });
 
     // Key metrics should be visible
-    await expect(page.getByText('Ventas del día').or(page.getByText('Ventas hoy'))).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId('cash-daily-summary-card').getByText('Ventas efectivo', { exact: true })).toBeVisible({ timeout: 5000 });
 
     // No error banner
     const errorBanner = page.getByText('No pudimos cargar toda la operación de caja');
