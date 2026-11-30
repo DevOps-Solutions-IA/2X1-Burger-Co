@@ -4,6 +4,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import type { AuthUser } from '../../common/types/auth-user.type';
 import { CashRegisterService } from './cash-register.service';
 import { CloseCashSessionDto } from './dto/close-cash-session.dto';
 import { CreateManualCashMovementDto } from './dto/create-manual-cash-movement.dto';
@@ -17,9 +18,13 @@ export class CashRegisterController {
 
   @Get('current')
   @Roles('cash.read', 'waiter')
-  async getCurrent(@Res() response: Response) {
+  async getCurrent(@Res() response: Response, @CurrentUser() actor: AuthUser) {
     const session = await this.cashRegisterService.getCurrent();
-    return response.json(session);
+    if (!session) return response.json(null);
+    // A60: the waiter needs only the active cash-session identity, not its financial ledger.
+    const canReadLedger = actor?.permissions.includes('cash.read') ||
+      actor?.roles.some(role => ['admin', 'cashier', 'supervisor'].includes(role));
+    return response.json(canReadLedger ? session : { id: session.id, isOpen: true });
   }
 
   @Get('history')
