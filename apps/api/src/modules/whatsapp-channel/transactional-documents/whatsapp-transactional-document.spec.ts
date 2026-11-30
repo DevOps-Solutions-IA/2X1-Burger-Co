@@ -14,7 +14,7 @@ function setup() {
     auditLog: { count: jest.fn().mockResolvedValue(1) },
     notificationIntent: { findUnique: jest.fn() } };
   const renderer = { generateReceiptPdf: jest.fn().mockResolvedValue(Buffer.from('%PDF-test')),
-    generateCurrentDeliveryReceiptPdf: jest.fn().mockResolvedValue(Buffer.from('%PDF-delivery')) };
+    renderCanonicalDeliveryReceiptForIntent: jest.fn().mockResolvedValue(Buffer.from('%PDF-delivery')) };
   const modules = { get: jest.fn().mockReturnValue(renderer) };
   const service = new WhatsappTransactionalDocumentService(prisma as never, modules as never);
   async function intent(kind: 'SALE' | 'DELIVERY_ORDER' = 'SALE', eventType = 'SALE_RECEIPT') {
@@ -65,6 +65,7 @@ describe('private canonical transactional documents (no database)', () => {
   it('uses commercial delivery version and blocks PAYMENT_RECEIPT for unpaid account', async () => {
     const h = setup(); const input = await h.intent('DELIVERY_ORDER', 'INVOICE');
     expect(await h.service.generateForIntent(input)).toMatchObject({ fileName: 'delivery-order-1-v2.pdf' });
+    expect(h.renderer.renderCanonicalDeliveryReceiptForIntent).toHaveBeenCalledWith('order-1');
     const payment = await h.intent('DELIVERY_ORDER', 'PAYMENT_RECEIPT');
     await expect(h.service.generateForIntent(payment)).rejects.toThrow('DOCUMENT_EVENT_SOURCE_INVALID');
   });

@@ -281,7 +281,7 @@ export class WhatsappTransactionalDocumentService {
     // Dynamic imports + ModuleRef avoid constructor/module cycles with the financial authorities.
     const bytes = source.kind === 'SALE'
       ? await this.modules.get((await import('../../sales/sales.service')).SalesService, { strict: false }).generateReceiptPdf(source.id)
-      : await this.modules.get((await import('../../orders/orders.service')).OrdersService, { strict: false }).generateCurrentDeliveryReceiptPdf(source.id);
+      : await this.modules.get((await import('../../orders/orders.service')).OrdersService, { strict: false }).renderCanonicalDeliveryReceiptForIntent(source.id);
     this.assertBinding(await canonical(), envelope);
     if (!Buffer.isBuffer(bytes) || bytes.length === 0 || bytes.subarray(0, 5).toString() !== '%PDF-') {
       throw new Error('DOCUMENT_RENDER_RESULT_INVALID');

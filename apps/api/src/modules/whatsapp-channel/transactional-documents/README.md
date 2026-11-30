@@ -55,7 +55,7 @@ No existe modelo `OrderPaymentSale`: la relacion es `OrderTicket.sale`,
 
 Ambos metodos canonicos devuelven `Promise<Buffer>`. La resolucion es lazy mediante
 import dinamico y `ModuleRef.get(..., { strict: false })`, sin inyectar Sales/Orders
-en constructores. Se usa `generateCurrentDeliveryReceiptPdf`, cuyo `skipAudit: true`
+en constructores. Se usa `renderCanonicalDeliveryReceiptForIntent`, cuyo `skipAudit: true`
 evita registrar una nueva generacion historica al obtener el documento vigente.
 
 ## Invariantes
