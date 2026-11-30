@@ -375,9 +375,22 @@ test.describe.serial('Operational flows', () => {
     await clearActiveOrders(page);
     await page.goto('/tables');
     const table = page.getByTestId('table-card-mesa-1');
-    await table.getByRole('link', { name: 'Abrir comanda de Mesa 1', exact: true }).click();
+    const openTable = table.getByRole('link', { name: 'Abrir comanda de Mesa 1', exact: true });
+    const tableId = new URL((await openTable.getAttribute('href'))!, page.url()).searchParams.get('tableId');
+    expect(tableId).toBeTruthy();
+    await openTable.click();
     await expect(page.getByRole('heading', { name: 'POS — 2X1 Burger Co', exact: true })).toBeVisible();
+    await expect(page.getByTestId('pos-delivery-mode')).toHaveValue('DINE_IN');
+    await expect(page.getByTestId('order-table-select')).toHaveValue(tableId!);
+    const nextOrders = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.request().method() === 'GET' && url.pathname === '/api/orders' && url.searchParams.get('activeOnly') === 'true' && response.ok();
+    });
     await page.getByTestId('pos-product-hamb-2x1').click();
+    await expect(page.getByTestId('pos-cart-qty-hamb-2x1')).toHaveText('1');
+    await nextOrders;
+    await expect(page.getByTestId('pos-cart-qty-hamb-2x1')).toHaveText('1');
+    await expect(page.getByTestId('order-table-select')).toHaveValue(tableId!);
     const created = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/orders');
     await page.getByTestId('pos-delivery-save').click();
     const response = await created;
