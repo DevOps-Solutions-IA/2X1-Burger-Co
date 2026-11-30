@@ -502,9 +502,9 @@ export default function WaiterClientPage() {
   const reservedActiveOrders = useMemo(() => (activeOrders.data ?? []).filter(order => order.status !== 'PAID'
     && accessibleTables.some(table => table.id === order.tableId && table.status === 'RESERVED'
       && canAccessWaiterTable(table, [order], user?.sub, order.id))), [activeOrders.data, accessibleTables, user?.sub]);
+  const tableAccessReady = tables.data !== undefined && activeOrders.data !== undefined && !tables.isError && !activeOrders.isError;
   const tableAccessRef = useRef({ tables: tables.data, orders: activeOrders.data, actorId: user?.sub, ready: false });
-  tableAccessRef.current = { tables: tables.data, orders: activeOrders.data, actorId: user?.sub,
-    ready: tables.data !== undefined && activeOrders.data !== undefined && !tables.isError && !activeOrders.isError };
+  tableAccessRef.current = { tables: tables.data, orders: activeOrders.data, actorId: user?.sub, ready: tableAccessReady };
 
   const activeProducts = useMemo(() => (products.data ?? []).filter((product) => product.isActive), [products.data]);
 
@@ -1696,7 +1696,7 @@ export default function WaiterClientPage() {
               const activeOrder = tableOrderMap.get(table.id) ?? null;
               const tableStatus = getTableStatusMeta(activeOrder);
               return (
-                <button key={table.id} type="button" onClick={() => openComposer(table.id)}
+                <button key={table.id} type="button" disabled={!tableAccessReady} onClick={() => openComposer(table.id)}
                   data-testid={`waiter-table-${table.label.toLowerCase().replace(/\s+/g, '-')}`}
                   className={`group relative flex min-h-[6.5rem] flex-col overflow-hidden rounded-2xl border text-left transition-all ${table.id === selectedTableId ? 'border-brand-300 bg-brand-50/40 ring-1 ring-brand-200 shadow-sm' : 'border-stone-200 bg-white hover:border-stone-300 hover:shadow-sm'}`}>
                   <div className="h-1 w-full shrink-0" style={{ backgroundColor: activeOrder ? (table.group?.color ?? '#e7e5e4') : 'transparent' }} />
@@ -1717,7 +1717,7 @@ export default function WaiterClientPage() {
             <section aria-label="Comandas existentes en mesas reservadas" className="space-y-2">
               <h2 className="text-[13px] font-bold text-ink">Comandas existentes en mesas reservadas</h2>
               {reservedActiveOrders.map(order => (
-                <Button key={order.id} type="button" variant="secondary" className="h-auto min-h-11 whitespace-normal text-left"
+                <Button key={order.id} type="button" disabled={!tableAccessReady} variant="secondary" className="h-auto min-h-11 whitespace-normal text-left"
                   data-testid={`waiter-reserved-order-${order.id}`} onClick={() => openComposer(order.tableId!, order.id)}>
                   {accessibleTables.find(table => table.id === order.tableId)?.label} · Comanda {order.number} · Continuar servicio existente
                 </Button>

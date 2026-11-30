@@ -44,7 +44,7 @@ function textOf(node) {
 
 // Run the actual composer, hydration effects and UI handlers without network or storage.
 function workspace({ current = structuredClone(order), user = actor, pending = false, cash = null, home = false,
-  products = [], tableRows = [table], tableIdFromUrl = '' } = {}) {
+  products = [], tableRows = [table], tableIdFromUrl = '', ordersLoading = false } = {}) {
   let stateIndex = 0;
   let refIndex = 0;
   let hookIndex = 0;
@@ -87,7 +87,7 @@ function workspace({ current = structuredClone(order), user = actor, pending = f
     '@tanstack/react-query': {
       useQueryClient: () => queryClient,
       useQuery: ({ queryKey }) => ({ data: {
-        tables: tableRows, 'orders-active': Array.isArray(current) ? current : current ? [current] : [],
+        tables: tableRows, 'orders-active': ordersLoading ? undefined : Array.isArray(current) ? current : current ? [current] : [],
         'operational-alerts': [], products, 'cash-current': cash,
       }[queryKey[0]], isLoading: false }),
       useMutation: (options) => {
@@ -138,6 +138,15 @@ function workspace({ current = structuredClone(order), user = actor, pending = f
   }
   return { tree, render, calls, invalidations, mutations, setOrder(value) { current = value; }, setTables(value) { tableRows = value; } };
 }
+
+test('a visible table waits for authoritative active orders before accepting a tap', () => {
+  const { tree } = workspace({ home: true, ordersLoading: true });
+  const tile = elements(tree, (node) => node.props?.['data-testid'] === 'waiter-table-mesa-1')[0];
+  assert.equal(tile.props.disabled, true);
+  const ready = workspace({ home: true });
+  const synced = elements(ready.tree, (node) => node.props?.['data-testid'] === 'waiter-table-mesa-1')[0];
+  assert.equal(synced.props.disabled, false);
+});
 
 test('reserved empty tables and reserved deep links never expose the product composer', () => {
   for (const tableIdFromUrl of ['', table.id]) {
