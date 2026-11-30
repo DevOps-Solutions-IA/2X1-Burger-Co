@@ -60,6 +60,11 @@ export class UpdateProductDto {
   currentStock?: number;
 
   @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  expectedCurrentStock?: number;
+
+  @IsOptional()
   @IsNumber()
   @Min(0)
   stockMin?: number;

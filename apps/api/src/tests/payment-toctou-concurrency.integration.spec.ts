@@ -64,9 +64,13 @@ describe('SOFIA payment TOCTOU remediation -- PostgreSQL concurrency', () => {
     process.env.BOLD_WEBHOOK_SECRET = 'toctou-test-webhook-secret';
     process.env.BOLD_EXPECTED_ACCOUNT_ID = 'merchant-1';
 
+    const url = new URL(process.env.DATABASE_URL!);
+    if (url.hostname !== '127.0.0.1' || url.port !== '55469' || url.pathname !== '/pos_global_adjustment_r07_bold_test') throw new Error('Dedicated isolated Bold QA database required');
     const testApp = await createTestApp();
     app = testApp.app;
     prisma = testApp.prisma;
+    const [identity] = await prisma.$queryRaw<Array<{name:string}>>`SELECT current_database() AS name`;
+    expect(identity?.name).toBe('pos_global_adjustment_r07_bold_test');
     repository = app.get(PrismaOrderCheckoutRepository);
     app.get(Phase5RuntimeGate);
     checkouts = app.get(OrderCheckoutService);
@@ -79,6 +83,7 @@ describe('SOFIA payment TOCTOU remediation -- PostgreSQL concurrency', () => {
 
   beforeEach(async () => {
     jest.restoreAllMocks();
+    jest.spyOn(bold,'createPayment').mockRejectedValue(new Error('QA provider: no unconfigured call allowed'));
     await resetDatabase(prisma);
     await seedTestData(prisma);
     actorId = (await prisma.user.findUniqueOrThrow({ where: { email: 'admin@2x1burgerco.local' } })).id;
@@ -208,6 +213,32 @@ describe('SOFIA payment TOCTOU remediation -- PostgreSQL concurrency', () => {
       },
     });
   }
+
+  it('rejects fractional COP on locked checkout with no persisted payment attempt', async()=>{
+    const checkout=await onlineCheckout('r07-fractional');
+    await prisma.orderCheckout.update({where:{id:checkout.id},data:{total:new Prisma.Decimal('25000.50')}});
+    const before=await prisma.orderCheckout.findUniqueOrThrow({where:{id:checkout.id}});
+    const counts=await Promise.all([prisma.paymentIntent.count(),prisma.paymentLink.count(),prisma.paymentTransition.count()]);
+    await expect(payments.createOnlinePaymentLink({checkoutId:checkout.id,actorId,idempotencyKey:'r07-invalid'})).rejects.toMatchObject({status:400,response:{code:'BOLD_AMOUNT_INVALID'}});
+    expect(await prisma.orderCheckout.findUniqueOrThrow({where:{id:checkout.id}})).toEqual(before);
+    expect(await Promise.all([prisma.paymentIntent.count(),prisma.paymentLink.count(),prisma.paymentTransition.count()])).toEqual(counts);
+    expect(bold.createPayment).not.toHaveBeenCalled();
+  });
+
+  it('rejects fractional legacy intent without marking provider requested or unknown',async()=>{
+    const checkout=await onlineCheckout('r07-legacy');
+    const prepared=await payments.createOnlinePaymentLink({checkoutId:checkout.id,actorId,idempotencyKey:'r07-legacy'});
+    await prisma.orderCheckout.update({where:{id:checkout.id},data:{total:new Prisma.Decimal('25000.50')}});
+    await prisma.paymentIntent.update({where:{id:prepared.paymentIntent.id},data:{amount:new Prisma.Decimal('25000.50')}});
+    const before=await prisma.paymentIntent.findUniqueOrThrow({where:{id:prepared.paymentIntent.id}});
+    const transitions=await prisma.paymentTransition.count({where:{paymentIntentId:before.id}});
+    const links=await prisma.paymentLink.findMany({where:{paymentIntentId:before.id}});
+    await expect(payments.startBoldPayment(prepared.publicPath!.split('/').pop()!)).rejects.toMatchObject({status:400,response:{code:'BOLD_AMOUNT_INVALID'}});
+    expect(await prisma.paymentIntent.findUniqueOrThrow({where:{id:before.id}})).toEqual(before);
+    expect(await prisma.paymentTransition.count({where:{paymentIntentId:before.id}})).toBe(transitions);
+    expect(await prisma.paymentLink.findMany({where:{paymentIntentId:before.id}})).toEqual(links);
+    expect(bold.createPayment).not.toHaveBeenCalled();
+  });
 
   // --- Scenario: 2 concurrent callers, same checkout, same idempotencyKey -----------------------
   it('2 concurrent callers, same checkout, SAME idempotencyKey: both resolve to the exact same PaymentIntent', async () => {

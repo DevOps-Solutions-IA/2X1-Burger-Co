@@ -11,7 +11,7 @@ export class CreateAdjustmentDto {
   ingredientId?: string;
 
   @Type(() => Number)
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 3 })
   quantity!: number;
 
   @IsOptional()

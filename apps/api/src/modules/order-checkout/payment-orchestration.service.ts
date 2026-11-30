@@ -4,6 +4,7 @@ import {
   PaymentIntentProvider,
   PaymentIntentStatus,
   PaymentLinkStatus,
+  Prisma,
   SofiaPaymentPreference,
 } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
@@ -44,8 +45,10 @@ export class PaymentOrchestrationService {
     // before creating a new intent. There is no pre-transaction call here -- keeping one as a
     // "fast path" would reintroduce the same race for any caller whose stale read happens to
     // pass it.
-    const relinkPolicy: PaymentIntentRelinkPolicy = (lockedCheckout, currentPaymentIntents) =>
+    const relinkPolicy: PaymentIntentRelinkPolicy = (lockedCheckout, currentPaymentIntents) => {
       this.assertRelinkAllowed(lockedCheckout, currentPaymentIntents, input.idempotencyKey);
+      this.requireBoldAmount(lockedCheckout.total);
+    };
     const expiresAt = new Date(Date.now() + this.paymentTtlMinutes() * 60_000);
     const intent = await withBoundedTransactionRetry(() =>
       this.repository.createPaymentIntent({
@@ -110,6 +113,7 @@ export class PaymentOrchestrationService {
       return { paymentIntent: this.intentView(intent), checkoutUrl: null, replayed: true };
     }
     const checkout = intent.checkout;
+    const amount = this.requireBoldAmount(checkout.total);
     const customer = this.object(checkout.customerSnapshot);
     const providerReference = this.boldProviderReference(intent.id);
     const beginning = await this.repository.beginProviderPayment({
@@ -127,7 +131,7 @@ export class PaymentOrchestrationService {
     try {
       payment = await this.bold.createPayment({
         orderReference: providerReference,
-        amount: Number(checkout.total),
+        amount,
         currency: 'COP',
         customerName: typeof customer.name === 'string' ? customer.name : null,
         customerPhone: null,
@@ -273,6 +277,14 @@ export class PaymentOrchestrationService {
       if (blocked.includes(intent.status)) checkoutConflict('PAYMENT_RELINK_BLOCKED');
       // EXPIRED / FAILED / CANCELLED -> never blocks anything, continue checking the rest.
     }
+  }
+
+  private requireBoldAmount(total: Prisma.Decimal): number {
+    const amount = total.toNumber();
+    if (!total.isInteger() || !Number.isSafeInteger(amount) || amount <= 0) {
+      throw new BadRequestException({ code: 'BOLD_AMOUNT_INVALID' });
+    }
+    return amount;
   }
 
   private paymentTtlMinutes() {

@@ -1,12 +1,15 @@
-import { PaymentIntentProvider, PaymentIntentStatus, SofiaPaymentPreference } from '@prisma/client';
+import { OrderCheckoutStatus, PaymentIntentProvider, PaymentIntentStatus, Prisma, SofiaPaymentPreference } from '@prisma/client';
 import { PaymentOrchestrationService } from './payment-orchestration.service';
+import { PrismaOrderCheckoutRepository } from './persistence/prisma-order-checkout.repository';
 
 describe('PaymentOrchestrationService failure protocol', () => {
   const checkout = {
     id: 'checkout-1',
+    status: OrderCheckoutStatus.CONFIRMED,
+    expiresAt: null,
     fulfillment: 'TAKEAWAY',
     paymentPreference: SofiaPaymentPreference.ONLINE,
-    total: { toString: () => '25000' },
+    total: new Prisma.Decimal(25000),
     customerSnapshot: {},
   };
   const intent = {
@@ -28,9 +31,12 @@ describe('PaymentOrchestrationService failure protocol', () => {
     status?: PaymentIntentStatus;
     providerResult?: 'success' | 'timeout';
     unknownResolvedStatus?: PaymentIntentStatus;
+    total?: string;
+    lockedTotal?: string;
   } = {}) {
     const status = input.status ?? PaymentIntentStatus.LINK_READY;
-    const paymentIntent = { ...intent, status };
+    const total = new Prisma.Decimal(input.total ?? checkout.total);
+    const paymentIntent = { ...intent, status, amount: total, checkout: { ...checkout, total } };
     const providerReference = `checkout_${intent.id}`;
     const pendingIntent = {
       ...paymentIntent,
@@ -40,7 +46,20 @@ describe('PaymentOrchestrationService failure protocol', () => {
       version: 3,
     };
     const linkExpiry = new Date(Date.now() + 60_000);
+    const tx = {
+      $queryRaw: jest.fn(),
+      orderCheckout: {
+        findUnique: jest.fn().mockResolvedValue({ ...checkout, total: new Prisma.Decimal(input.lockedTotal ?? total) }),
+        updateMany: jest.fn(),
+      },
+      paymentIntent: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
+    };
+    const intents = new PrismaOrderCheckoutRepository({ $transaction: (run: (client: typeof tx) => unknown) => run(tx) } as never);
     const repository = {
+      requiredCheckout: jest.fn().mockResolvedValue(paymentIntent.checkout),
+      createPaymentIntent: intents.createPaymentIntent.bind(intents),
+      findActivePaymentLink: jest.fn(),
+      createPaymentLink: jest.fn(),
       findPaymentLinkById: jest.fn().mockResolvedValue({
         id: 'link-1',
         expiresAt: linkExpiry,
@@ -84,8 +103,52 @@ describe('PaymentOrchestrationService failure protocol', () => {
       { log: jest.fn() } as never,
       { verify: jest.fn().mockReturnValue({ linkId: 'link-1', expiresAt: linkExpiry }) } as never,
     );
-    return { service, repository, bold };
+    return { service, repository, bold, tx };
   }
+
+  it('rejects the fractional total read under lock before creating an intent or link', async () => {
+    const { service, repository, bold, tx } = harness({ lockedTotal: '25000.50' });
+    await expect(service.createOnlinePaymentLink({
+      checkoutId: checkout.id,
+      actorId: 'actor-1',
+      idempotencyKey: 'payment-1',
+    })).rejects.toMatchObject({ status: 400, response: { code: 'BOLD_AMOUNT_INVALID' } });
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.paymentIntent.create).not.toHaveBeenCalled();
+    expect(tx.orderCheckout.updateMany).not.toHaveBeenCalled();
+    expect(repository.findActivePaymentLink).not.toHaveBeenCalled();
+    expect(repository.createPaymentLink).not.toHaveBeenCalled();
+    expect(bold.createPayment).not.toHaveBeenCalled();
+  });
+
+  it('rejects a fractional total on an existing link without starting or marking the attempt unknown', async () => {
+    const { service, repository, bold } = harness({ total: '25000.50' });
+    await expect(service.startBoldPayment('public-token')).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'BOLD_AMOUNT_INVALID' },
+    });
+    expect(repository.beginProviderPayment).not.toHaveBeenCalled();
+    expect(bold.createPayment).not.toHaveBeenCalled();
+    expect(repository.markProviderPaymentUnknown).not.toHaveBeenCalled();
+    expect(repository.markPaymentLinkOpened).not.toHaveBeenCalled();
+  });
+
+  it.each(['0','-1','9007199254740992'])('rejects invalid locked COP amount %s before persistence', async lockedTotal => {
+    const {service,repository,bold,tx}=harness({lockedTotal});
+    await expect(service.createOnlinePaymentLink({checkoutId:checkout.id,actorId:'actor-1',idempotencyKey:'invalid-amount'}))
+      .rejects.toMatchObject({status:400,response:{code:'BOLD_AMOUNT_INVALID'}});
+    expect(tx.paymentIntent.create).not.toHaveBeenCalled();
+    expect(repository.createPaymentLink).not.toHaveBeenCalled();
+    expect(bold.createPayment).not.toHaveBeenCalled();
+  });
+
+  it.each(['0','-1','9007199254740992'])('rejects invalid existing COP amount %s before provider attempt',async total=>{
+    const {service,repository,bold}=harness({total});
+    await expect(service.startBoldPayment('public-token')).rejects.toMatchObject({status:400,response:{code:'BOLD_AMOUNT_INVALID'}});
+    expect(repository.beginProviderPayment).not.toHaveBeenCalled();
+    expect(repository.markProviderPaymentUnknown).not.toHaveBeenCalled();
+    expect(bold.createPayment).not.toHaveBeenCalled();
+  });
 
   it('persists UNKNOWN_RESULT after a provider timeout', async () => {
     const { service, repository, bold } = harness();
@@ -131,6 +194,7 @@ describe('PaymentOrchestrationService failure protocol', () => {
     });
     expect(bold.createPayment).toHaveBeenCalledWith(expect.objectContaining({
       orderReference: 'checkout_intent-1',
+      amount: 25000,
     }));
     expect(repository.bindProviderPaymentResult).toHaveBeenCalledWith({
       paymentIntentId: 'intent-1',

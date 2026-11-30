@@ -4,8 +4,8 @@ import { SalesService } from '../sales/sales.service';
 
 const decimal = (value: number) => new Prisma.Decimal(value);
 
-function harness(stock = 10) {
-  const ingredient = { id: 'ingredient', name: 'Carne', currentStock: decimal(stock), costPrice: decimal(2) };
+function harness(stock = 10, isActive = true) {
+  const ingredient = { id: 'ingredient', name: 'Carne', isActive, currentStock: decimal(stock), costPrice: decimal(2) };
   const recipe = { id: 'recipe', productId: 'product', isActive: true, yieldQuantity: decimal(2),
     items: [{ ingredientId: ingredient.id, quantity: decimal(3), wastePercent: decimal(10), ingredient }] };
   const product = { id: 'product', name: 'Burger', kind: ProductKind.PREPARED, isActive: true,
@@ -68,4 +68,13 @@ describe('Archive stock contract with canonical sales (no DB)', () => {
     await expect(h.sell()).rejects.toThrow('Stock insuficiente');
     expect(h.tx.sale.create).not.toHaveBeenCalled();
   });
+  it.each([false,true])('rejects inactive ingredient without a sale or movement (checkout=%s)',async fromCheckout=>{
+    const h=harness(10,false);
+    await expect(h.sell(fromCheckout)).rejects.toMatchObject({status:400});
+    expect(h.tx.ingredient.update).not.toHaveBeenCalled();
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+    expect(h.tx.sale.create).not.toHaveBeenCalled();
+    expect(h.tx.cashMovement.create).not.toHaveBeenCalled();
+  });
+
 });

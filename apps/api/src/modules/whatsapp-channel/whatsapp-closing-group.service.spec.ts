@@ -50,6 +50,27 @@ describe('Selector seguro del grupo para cierre de caja', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('redacta teléfonos de grupos activos y de selecciones históricas incluso sin conexión', async () => {
+    find.mockResolvedValue({ value: { ...selection, groupLabel: 'Cierre +1 (202) 555-0123' } });
+    connectedGroups.mockResolvedValue({ accountHash, groups: [{ jid, label: 'Cierre 300 123 4567' }] });
+    const result = await service.list();
+    expect(result.groups[0]?.label).toBe('Cierre [telefono-redactado]');
+    expect(result.selectedGroupLabel).toBe('Cierre [telefono-redactado]');
+    connectedGroups.mockResolvedValue(null);
+    expect((await service.list()).selectedGroupLabel).toBe('Cierre [telefono-redactado]');
+  });
+
+  it('persiste solo etiquetas redactadas y conserva el identificador opaco', async () => {
+    connectedGroups.mockResolvedValue({ accountHash, groups: [{ jid, label: 'Cierre 300 123 4567' }] });
+    create.mockImplementation(async (input: { data: { value: unknown } }) => {
+      find.mockResolvedValue({ value: input.data.value });
+      return {};
+    });
+    await service.select({ groupId: id, expectedRevision: 0 }, 'admin');
+    expect(create.mock.calls[0][0].data.value.groupLabel).toBe('Cierre [telefono-redactado]');
+    expect(create.mock.calls[0][0].data.value.groupHash).toBe(id);
+  });
+
   it('rechaza selección arbitraria, campos adicionales y estados sin socket', async () => {
     await expect(service.select({ groupId: '123', expectedRevision: 0 }, 'admin')).rejects.toThrow();
     await expect(service.select({ groupId: id, expectedRevision: 0, allowSend: true }, 'admin')).rejects.toThrow();

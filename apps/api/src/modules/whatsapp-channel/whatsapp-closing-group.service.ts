@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { safeWhatsappGroupLabel } from './whatsapp-group-label';
 import { SofiaWhatsappQrGatewayService } from '../sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.service';
 
 const KEY = 'WHATSAPP_CLOSING_GROUP_SELECTION_V1';
@@ -57,7 +58,7 @@ export class WhatsappClosingGroupService {
    */
   async list() {
     const [live, previous] = await Promise.all([this.channel.listConnectedGroupsReadOnly(), this.stored()]);
-    const options: Option[] = live?.groups.map(group => ({ id: hash(group.jid), label: group.label })) ?? [];
+    const options: Option[] = live?.groups.map(group => ({ id: hash(group.jid), label: safeWhatsappGroupLabel(group.label) || 'Grupo de WhatsApp' })) ?? [];
     const matches = Boolean(previous && live && previous.accountHash === live.accountHash
       && live.groups.some(group => group.jid === previous.groupJid));
     return {
@@ -66,7 +67,7 @@ export class WhatsappClosingGroupService {
       connected: live !== null,
       groups: options,
       selectedGroupId: matches ? previous!.groupHash : null,
-      selectedGroupLabel: previous?.groupLabel ?? null,
+      selectedGroupLabel: previous ? (safeWhatsappGroupLabel(previous.groupLabel) || 'Grupo de WhatsApp') : null,
       needsReverification: Boolean(previous && !matches),
       sendingAuthorized: false as const,
     };
@@ -94,7 +95,7 @@ export class WhatsappClosingGroupService {
         }
         const next: Stored = {
           schemaVersion: 1, revision: revision + 1, groupJid: selected.jid,
-          groupHash: hash(selected.jid), groupLabel: selected.label,
+          groupHash: hash(selected.jid), groupLabel: safeWhatsappGroupLabel(selected.label) || 'Grupo de WhatsApp',
           accountHash: live.accountHash, selectedAt: new Date().toISOString(),
         };
         const record = next as unknown as Prisma.InputJsonObject;

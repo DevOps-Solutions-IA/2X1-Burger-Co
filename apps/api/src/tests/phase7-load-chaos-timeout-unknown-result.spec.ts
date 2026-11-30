@@ -2,6 +2,7 @@ import {
   NotificationIntentStatus,
   PaymentIntentProvider,
   PaymentIntentStatus,
+  Prisma,
   SofiaCommandFailureClass,
   SofiaCommandStatus,
 } from '@prisma/client';
@@ -18,7 +19,7 @@ function paymentIntent(status: PaymentIntentStatus) {
     id: 'phase7-checkout-1',
     fulfillment: 'TAKEAWAY',
     paymentPreference: 'ONLINE',
-    total: { toString: () => '25000' },
+    total: new Prisma.Decimal(25000),
     customerSnapshot: {},
   };
   return {

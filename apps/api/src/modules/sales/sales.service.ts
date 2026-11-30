@@ -226,6 +226,12 @@ export class SalesService {
         throw new BadRequestException('La venta no tiene productos para pasar a comanda.');
       }
 
+      // A new operational order must not introduce an inactive catalog product.
+      // Historical debit restoration itself remains independent of current catalog status.
+      const inactive = sale.items.find(item => !item.product.isActive);
+      if (inactive) {
+        throw new BadRequestException(`El producto ${inactive.product.name} ya no está activo y no se puede pasar a comanda.`);
+      }
       await this.restoreSaleStockForConversion(tx, sale.items, actorId, id);
 
       await tx.sale.update({

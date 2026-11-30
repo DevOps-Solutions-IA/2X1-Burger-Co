@@ -290,6 +290,69 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
     };
   }
 
+  function discoveryFixture() {
+    const rows = [{ ...enabledChannel, value: { ...enabledChannel.value } }];
+    const { instance } = subject({}, rows);
+    authorizeLease(instance);
+    authorizeBinding(instance);
+    const socket = {
+      user: { id: '573001234567@s.whatsapp.net', lid: '123456789012345@lid' },
+      groupFetchAllParticipating: jest.fn().mockResolvedValue({
+        group: { id: '120363000111222@g.us', subject: 'Cierre 300 123 4567', participants: [{ id: '573009876543@s.whatsapp.net' }] },
+      }),
+      sendMessage: jest.fn(),
+    };
+    const internal = instance as unknown as {
+      real: { socket: typeof socket; connectionStatus: string };
+      ownership: { assertCurrent: jest.Mock };
+    };
+    internal.real.socket = socket;
+    internal.real.connectionStatus = 'CONNECTED';
+    internal.ownership.assertCurrent = jest.fn().mockResolvedValue(undefined);
+    return { instance, socket, rows, internal };
+  }
+
+  it('does not fetch groups when channel policy is paused before discovery', async () => {
+    const { instance, socket, rows } = discoveryFixture();
+    rows[0]!.value.paused = true;
+    await expect(instance.listConnectedGroupsReadOnly()).resolves.toBeNull();
+    expect(socket.groupFetchAllParticipating).not.toHaveBeenCalled();
+    expect(socket.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('discards groups if channel policy is paused during discovery', async () => {
+    const { instance, socket, rows } = discoveryFixture();
+    socket.groupFetchAllParticipating.mockImplementationOnce(async () => {
+      rows[0]!.value.paused = true;
+      return { group: { id: '120363000111222@g.us', subject: 'Cierre' } };
+    });
+    await expect(instance.listConnectedGroupsReadOnly()).resolves.toBeNull();
+    expect(socket.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('discards groups if live provider identity changes during discovery', async () => {
+    const { instance, socket } = discoveryFixture();
+    socket.groupFetchAllParticipating.mockImplementationOnce(async () => {
+      socket.user.id = '573009999999@s.whatsapp.net';
+      return { group: { id: '120363000111222@g.us', subject: 'Cierre' } };
+    });
+    await expect(instance.listConnectedGroupsReadOnly()).resolves.toBeNull();
+  });
+
+  it('discards groups when ownership is lost during discovery', async () => {
+    const { instance, internal } = discoveryFixture();
+    internal.ownership.assertCurrent.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('stale'));
+    await expect(instance.listConnectedGroupsReadOnly()).resolves.toBeNull();
+  });
+
+  it('redacts group phone labels and excludes participant data', async () => {
+    const { instance, socket } = discoveryFixture();
+    const result = await instance.listConnectedGroupsReadOnly();
+    expect(result?.groups).toEqual([{ jid: '120363000111222@g.us', label: 'Cierre [telefono-redactado]' }]);
+    expect(JSON.stringify(result)).not.toContain('573009876543');
+    expect(socket.sendMessage).not.toHaveBeenCalled();
+  });
+
   it('normalizes the Baileys device suffix before exact binding', () => {
     const { instance } = subject();
     const internal = instance as unknown as {

@@ -114,12 +114,12 @@ export function PosCartPanel({
             </div>
             <div>
               <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-stone-500">Pagado</p>
-              <p className="mt-2 text-[18px] font-extrabold tabular-nums text-ink">{formatCurrency(paymentTotal)}</p>
+              <p className="mt-2 text-[18px] font-extrabold tabular-nums text-ink">{Number.isFinite(paymentTotal) ? formatCurrency(paymentTotal) : '-'}</p>
             </div>
             <div>
               <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-stone-500">Diferencia</p>
               <p className={`mt-2 text-[18px] font-extrabold tabular-nums ${difference === 0 ? 'text-emerald-600' : difference > 0 ? 'text-brand-600' : 'text-red-600'}`}>
-                {formatCurrency(difference)}
+                {Number.isFinite(difference) ? formatCurrency(difference) : '-'}
               </p>
             </div>
           </div>

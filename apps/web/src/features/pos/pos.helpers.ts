@@ -1,5 +1,5 @@
 import type {
-  ActiveOrder, CartItem, OrderStatus, OrderType, PaymentRow, PosOrderMetadata,
+  ActiveOrder, CartItem, OrderStatus, OrderType, PaymentMethod, PaymentRow, PosOrderMetadata,
   PosOrderSaveState, Product, SaleChannel,
 } from './pos.types';
 import { formatMoney } from '../../lib/money-format';
@@ -59,12 +59,38 @@ export function formatPosCurrency(value: number | string) {
   return formatMoney(value);
 }
 
+function paymentCurrencyText(value: string) {
+  return value.trim().replace(/^COP\s+/i, '');
+}
+
+export function sanitizePaymentCurrencyInput(value: string) {
+  // Keep invalid or incomplete text editable instead of turning it into a different amount.
+  return Number.isFinite(parsePaymentAmount(value)) ? sanitizeCurrencyInput(paymentCurrencyText(value)) : value;
+}
+
 export function parsePaymentAmount(value: string) {
-  return parseCurrencyInput(value);
+  const text = paymentCurrencyText(value);
+  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(text)) return NaN;
+  const amount = parseCurrencyInput(text);
+  return isPosMoneyAmount(amount) ? amount : NaN;
 }
 
 export function parseReceivedAmount(value: string) {
-  return parseCurrencyInput(value);
+  if (!value.trim()) return 0;
+  const amount = parsePaymentAmount(value);
+  return amount > 0 ? amount : NaN;
+}
+
+export function hasInvalidPosPayments(payments: PaymentRow[], paymentMethodMap: Map<string, PaymentMethod>) {
+  return !payments.length || payments.some((payment) => {
+    const method = paymentMethodMap.get(payment.paymentMethodId);
+    const amount = parsePaymentAmount(payment.amount);
+    if (!method || !Number.isFinite(amount) || amount <= 0) return true;
+    if (method.code !== 'cash') return false;
+
+    const received = parseReceivedAmount(payment.receivedAmount);
+    return Boolean(payment.receivedAmount.trim()) && (!Number.isFinite(received) || received < amount);
+  });
 }
 
 export function buildOrderItemSnapshots(cart: CartItem[]) {

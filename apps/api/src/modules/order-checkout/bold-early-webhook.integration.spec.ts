@@ -1,4 +1,4 @@
-import { PaymentIntentProvider, PaymentIntentStatus, SofiaPaymentPreference } from '@prisma/client';
+import { PaymentIntentProvider, PaymentIntentStatus, Prisma, SofiaPaymentPreference } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { CanonicalPaymentWebhookService } from './canonical-payment-webhook.service';
 import { PaymentOrchestrationService } from './payment-orchestration.service';
@@ -19,7 +19,7 @@ describe('Bold create and canonical webhook integration', () => {
       status: 'PAYMENT_PENDING',
       fulfillment: 'TAKEAWAY',
       paymentPreference: SofiaPaymentPreference.ONLINE,
-      total: { toString: () => '25000' },
+      total: new Prisma.Decimal(25000),
       customerSnapshot: {},
     };
     let paymentIntent = {

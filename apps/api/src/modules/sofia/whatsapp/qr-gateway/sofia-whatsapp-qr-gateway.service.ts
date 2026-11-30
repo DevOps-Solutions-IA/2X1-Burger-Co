@@ -24,6 +24,7 @@ import type { AuthUser } from '../../../../common/types/auth-user.type';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { AuditService } from '../../../audit/audit.service';
 import { WhatsappInboundConsumer } from '../../../whatsapp-channel/whatsapp-inbound-consumer';
+import { safeWhatsappGroupLabel } from '../../../whatsapp-channel/whatsapp-group-label';
 import { assertTransactionalPermit, peekTransactionalPermit, type TransactionalSendPermit } from '../../../whatsapp-channel/transactional-authorization';
 import { assertTransactionalChannelRequested } from '../../../whatsapp-channel/transactional-send/transactional-send.gates';
 import { sha256, transactionalPayloadHash, type ApprovedWhatsappSendInput, type ApprovedWhatsappSendResult } from '../../../whatsapp-channel/transactional-send/transactional-send.types';
@@ -166,6 +167,8 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       const gate = await this.getQrRuntimeGate();
       if (!gate.allowed) return null;
       await this.ownership.assertCurrent(lease);
+      if (this.intentionalShutdown || this.real.socket !== socket || this.real.verifiedBinding !== verified
+        || this.real.connectionStatus !== 'CONNECTED' || this.activeLease?.fencingToken !== lease.fencingToken) return null;
       const current = this.connectedAccountBinding(socket, lease.fencingToken);
       if (!current.ok || !this.sameVerifiedTransactionalBinding(current.value, verified)) return null;
       // Fetch es solo lectura, con tiempo acotado. Nunca incluir participantes.
@@ -181,12 +184,16 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       } finally {
         if (timer) clearTimeout(timer);
       }
+      // A pause, policy change or provider identity change during the fetch invalidates the result.
+      if (!(await this.getQrRuntimeGate()).allowed) return null;
       await this.ownership.assertCurrent(lease);
       if (this.intentionalShutdown || this.real.socket !== socket || this.real.verifiedBinding !== verified
         || this.real.connectionStatus !== 'CONNECTED' || this.activeLease?.fencingToken !== lease.fencingToken) return null;
+      const after = this.connectedAccountBinding(socket, lease.fencingToken);
+      if (!after.ok || !this.sameVerifiedTransactionalBinding(after.value, verified)) return null;
       const groups = Object.values(data ?? {})
         .filter(group => /^[0-9]{5,40}(?:-[0-9]{1,20})?@g\.us$/.test(group.id))
-        .map(group => ({ jid: group.id, label: String(group.subject ?? '').replace(/\p{Cc}/gu, ' ').trim().slice(0, 100) }))
+        .map(group => ({ jid: group.id, label: safeWhatsappGroupLabel(String(group.subject ?? '')) }))
         .filter(group => group.label.length > 0)
         .sort((a, b) => a.label.localeCompare(b.label, 'es'))
         .slice(0, 100);

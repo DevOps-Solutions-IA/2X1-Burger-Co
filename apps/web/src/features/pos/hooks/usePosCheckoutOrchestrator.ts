@@ -4,6 +4,7 @@ import { apiFetch } from '@/lib/api';
 import type { ThermalReceiptData } from '@/lib/thermal-receipt';
 import {
   getPosPaymentTotal,
+  hasInvalidPosPayments,
   isPosMoneyAmount,
   parsePaymentAmount,
   parseReceivedAmount,
@@ -55,11 +56,13 @@ export function usePosCheckoutOrchestrator({
       if (orderType === 'DELIVERY' && !deliveryCanCheckout) {
         throw new Error('Calcula un domicilio válido antes de cobrar.');
       }
+      if (hasInvalidPosPayments(payments, paymentMethodMap)) {
+        throw new Error('Revisa el método y los montos de cada pago antes de cobrar.');
+      }
 
       const savedOrder = await persistOrder();
       const paymentTotal = getPosPaymentTotal(payments);
-      if (payments.some((payment) => !isPosMoneyAmount(parsePaymentAmount(payment.amount)) || parsePaymentAmount(payment.amount) <= 0) ||
-        savedOrder.id !== activeOrderId || !Number.isSafeInteger(savedOrder.revision) || !isPosMoneyAmount(Number(savedOrder.subtotal)) ||
+      if (savedOrder.id !== activeOrderId || !Number.isSafeInteger(savedOrder.revision) || !isPosMoneyAmount(Number(savedOrder.subtotal)) ||
         toPosMoneyCents(paymentTotal) !== toPosMoneyCents(Number(savedOrder.subtotal))) {
         throw new Error('El total guardado cambió. Revisa el pago antes de cobrar.');
       }
@@ -73,7 +76,7 @@ export function usePosCheckoutOrchestrator({
             amount: parsePaymentAmount(payment.amount),
             receivedAmount:
               paymentMethodMap.get(payment.paymentMethodId)?.code === 'cash'
-                ? parseReceivedAmount(payment.receivedAmount) || parsePaymentAmount(payment.amount)
+                ? payment.receivedAmount.trim() ? parseReceivedAmount(payment.receivedAmount) : parsePaymentAmount(payment.amount)
                 : undefined,
           })),
           notes: orderNotes || undefined,

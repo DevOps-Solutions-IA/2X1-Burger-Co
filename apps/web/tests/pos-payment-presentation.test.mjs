@@ -110,3 +110,51 @@ test('panel preserves selection callback ID and stays hidden without an active o
   assert.deepEqual(calls, [[0, 'persisted-bold']]);
   assert.equal(PosPaymentPanel({ ...props, activeOrderId: null }), null);
 });
+
+test('both payment inputs preserve invalid source text and normalize valid es-CO amounts', () => {
+  const { PosPaymentPanel } = load(path.join(root, 'features/pos/PosPaymentPanel.tsx'));
+  const helpers = load(path.join(root, 'features/pos/pos.helpers.ts'));
+  const captured = [];
+  const tree = PosPaymentPanel({
+    ...panelProps(),
+    onPaymentAmountChange: (_index, value) => captured.push(value),
+    onReceivedAmountChange: (_index, value) => captured.push(value),
+  });
+  function findInputs(node) {
+    if (!node || typeof node !== 'object') return [];
+    if (node.type === 'input') return [node];
+    return [node.props?.children].flat(Infinity).flatMap(findInputs);
+  }
+  const inputs = findInputs(tree);
+  assert.equal(inputs.length, 2);
+  for (const input of inputs) {
+    for (const value of ['10.50', '1.05.000', '10,5,0', '10,500', '10,', '-10,50', '1e3', '10000000000']) {
+      input.props.onChange({ target: { value } });
+      const calls = captured.length;
+      input.props.onBlur({ target: { value } });
+      assert.equal(captured.length, calls);
+      assert.equal(captured.at(-1), value);
+      assert.ok(Number.isNaN(helpers.parsePaymentAmount(captured.at(-1))), value);
+    }
+    for (const [source, display, amount] of [
+      ['10,50', '10,50', 10.5], ['10.500', '10.500', 10500],
+      ['COP\u00a012.345,67', '12.345,67', 12345.67], ['123456,6', '123.456,6', 123456.6],
+    ]) {
+      input.props.onChange({ target: { value: source } });
+      assert.equal(captured.at(-1), source);
+      input.props.onBlur({ target: { value: source } });
+      assert.equal(captured.at(-1), display);
+      assert.equal(helpers.parsePaymentAmount(captured.at(-1)), amount);
+    }
+  }
+});
+
+test('shared Caja and Reportes formatter preserves cents and the previous whole-peso presentation', () => {
+  const { formatCurrency } = load(path.join(root, 'lib/format.ts'));
+  for (const value of [0, 1050, 12345, -12345, '12345.00', null, undefined]) {
+    assert.equal(formatCurrency(value), `COP\u00a0${Number(value ?? 0).toLocaleString('es-CO')}`);
+  }
+  assert.equal(formatCurrency('12345.67'), 'COP\u00a012.345,67');
+  assert.equal(formatCurrency(-12345.01), 'COP\u00a0-12.345,01');
+  assert.equal(formatCurrency(0.1), 'COP\u00a00,1');
+});

@@ -1,5 +1,5 @@
 export function formatCurrency(value: number | string | null | undefined) {
-  return `COP\u00A0${Math.round(Number(value ?? 0)).toLocaleString('es-CO')}`;
+  return `COP\u00A0${Number(value ?? 0).toLocaleString('es-CO', { maximumFractionDigits: 2 })}`;
 }
 
 export function formatNumber(value: number | string | null | undefined) {

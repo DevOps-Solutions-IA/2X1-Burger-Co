@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InventoryMovementType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -153,6 +153,16 @@ export class IngredientsService {
 
       const nextStock = dto.currentStock != null ? toDecimal(dto.currentStock) : existing.currentStock;
       this.assertStockPrecision(nextStock);
+      // A changed absolute balance must be based on the balance the operator saw.
+      if (dto.expectedCurrentStock != null) {
+        const expected = toDecimal(dto.expectedCurrentStock);
+        this.assertStockPrecision(expected);
+        if (!expected.eq(existing.currentStock)) {
+          throw new ConflictException('El stock cambió desde que abriste el formulario. Recarga antes de ajustar.');
+        }
+      } else if (dto.currentStock != null && !nextStock.eq(existing.currentStock)) {
+        throw new ConflictException('Para ajustar el stock indica el saldo anterior verificado o utiliza Inventario.');
+      }
       const stockMin = dto.stockMin != null ? toDecimal(dto.stockMin) : existing.stockMin;
       const stockMax = dto.stockMax != null ? toDecimal(dto.stockMax) : existing.stockMax;
       // Preserve unchanged legacy values, but reject newly introduced inverted bounds.

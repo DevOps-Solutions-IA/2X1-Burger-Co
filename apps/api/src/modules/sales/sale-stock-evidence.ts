@@ -172,7 +172,7 @@ export async function consumeSaleItemStock(
     if (required.resource === 'product') {
       await tx.$queryRawUnsafe('SELECT id FROM products WHERE id = $1 FOR UPDATE', required.id);
       const current = await tx.product.findUnique({ where: { id: required.id } });
-      if (!current || current.kind !== ProductKind.DIRECT_STOCK || !current.trackStock) {
+      if (!current || !current.isActive || current.kind !== ProductKind.DIRECT_STOCK || !current.trackStock) {
         throw new BadRequestException('Producto de stock directo no disponible.');
       }
       if (current.currentStock.lessThan(required.quantity)) {
@@ -190,7 +190,7 @@ export async function consumeSaleItemStock(
     } else {
       await tx.$queryRawUnsafe('SELECT id FROM ingredients WHERE id = $1 FOR UPDATE', required.id);
       const current = await tx.ingredient.findUnique({ where: { id: required.id } });
-      if (!current) throw new BadRequestException('Insumo de la receta no disponible.');
+      if (!current || !current.isActive) throw new BadRequestException('Insumo de la receta no disponible o inactivo.');
       if (current.currentStock.lessThan(required.quantity)) {
         throw new BadRequestException(`Stock insuficiente para el insumo ${current.name}.`);
       }

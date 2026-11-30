@@ -4,6 +4,7 @@ import type {
   OrderTicketType,
   PaymentIntentProvider,
   PaymentIntentStatus,
+  Prisma,
   SofiaPaymentPreference,
 } from '@prisma/client';
 
@@ -79,7 +80,7 @@ export type CreateOnlinePaymentCommand = {
  * idempotencyKeys for the same checkout must never both succeed.
  */
 export type PaymentIntentRelinkPolicy = (
-  checkout: { status: OrderCheckoutStatus; expiresAt: Date | null },
+  checkout: { status: OrderCheckoutStatus; expiresAt: Date | null; total: Prisma.Decimal },
   paymentIntents: readonly {
     idempotencyKey: string;
     status: PaymentIntentStatus;

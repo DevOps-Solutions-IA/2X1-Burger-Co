@@ -1,5 +1,7 @@
 'use client';
 
+import { adjustmentDelta, stockCountPayload, type CountObservation } from '@/lib/inventory-write-contract';
+
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -147,7 +149,7 @@ export default function InventoryPage() {
   const [adjustmentQuantity, setAdjustmentQuantity] = useState('');
   const [adjustmentReason, setAdjustmentReason] = useState('Regularización');
   const [adjustmentNotes, setAdjustmentNotes] = useState('');
-  const [countValues, setCountValues] = useState<Record<string, string>>({});
+  const [countValues, setCountValues] = useState<Record<string, CountObservation>>({});
   const [confirmDialog, setConfirmDialog] = useState<{ movementType: string; label: string } | null>(null);
   const editItemId = searchParams?.get('edit') ?? null;
   const editItemType = searchParams?.get('itemType') as InventoryItemType | null;
@@ -203,7 +205,7 @@ export default function InventoryPage() {
     [adjustmentOptions, adjustmentItemId],
   );
   const adjustmentQuantityNum = Number(adjustmentQuantity);
-  const isAdjustmentQuantityValid = !Number.isNaN(adjustmentQuantityNum) && adjustmentQuantityNum > 0;
+  const isAdjustmentQuantityValid = Number.isFinite(adjustmentQuantityNum) && adjustmentQuantityNum > 0 && adjustmentQuantityNum <= 9999999.999 && Number(adjustmentQuantityNum.toFixed(3)) === adjustmentQuantityNum;
 
   const createAdjustment = useMutation<unknown, Error, string>({
     mutationFn: (movementTypeValue = 'ADJUSTMENT') =>
@@ -211,7 +213,7 @@ export default function InventoryPage() {
         method: 'POST',
         body: JSON.stringify({
           ...(adjustmentItemType === 'PRODUCT' ? { productId: adjustmentItemId } : { ingredientId: adjustmentItemId }),
-          quantity: Number(adjustmentQuantity),
+          quantity: adjustmentDelta(adjustmentQuantity, movementTypeValue),
           reason: adjustmentReason,
           notes: adjustmentNotes || undefined,
           movementType: movementTypeValue,
@@ -234,9 +236,7 @@ export default function InventoryPage() {
           scope,
           notes: countNotes || undefined,
           items: (stockCountPreview.data?.items ?? []).map((item) => ({
-            itemType: item.itemType,
-            itemId: item.id,
-            countedStock: Number(countValues[item.id] ?? item.expectedStock ?? 0),
+            ...stockCountPayload(item, countValues[item.itemType + ':' + item.id]),
             reason: 'Conteo',
           })),
         }),
@@ -391,7 +391,7 @@ export default function InventoryPage() {
                 <Button
                   key={quick.label}
                   variant="secondary"
-                  disabled={!adjustmentItemId || createAdjustment.isPending}
+                  disabled={!adjustmentItemId || !isAdjustmentQuantityValid || createAdjustment.isPending}
                   onClick={() => {
                     setConfirmDialog({ movementType: quick.movementType, label: quick.label });
                   }}
@@ -516,7 +516,7 @@ export default function InventoryPage() {
               <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Conteo rápido</h2>
               <p className="mt-1 hidden text-[13px] leading-6 text-stone-500 sm:block">Contá y ajustá el stock real contra el sistema.</p>
             </div>
-            <Select aria-label="Alcance del conteo de inventario" value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
+            <Select aria-label="Alcance del conteo de inventario" value={scope} onChange={(event) => { setScope(event.target.value as typeof scope); setCountValues({}); }}>
               <option value="CRITICAL">Críticos</option>
               <option value="ALL">Todo</option>
               <option value="PRODUCTS">Solo productos</option>
@@ -542,8 +542,14 @@ export default function InventoryPage() {
                 </div>
                 <Input
                   type="number"
-                  value={countValues[item.id] ?? String(item.expectedStock)}
-                  onChange={(event) => setCountValues((current) => ({ ...current, [item.id]: event.target.value }))}
+                  value={countValues[item.itemType + ':' + item.id]?.value ?? String(item.expectedStock)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    const key = item.itemType + ':' + item.id;
+                    setCountValues((current) => ({ ...current, [key]: {
+                      value, expectedStock: current[key]?.expectedStock ?? item.expectedStock,
+                    } }));
+                  }}
                 />
               </div>
             ))}

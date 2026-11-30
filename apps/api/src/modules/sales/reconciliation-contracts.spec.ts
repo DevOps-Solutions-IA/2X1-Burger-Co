@@ -38,7 +38,7 @@ describe('R04 direct bundle decimal arithmetic', () => {
   function setup(quantity:string) {
     return {$queryRawUnsafe:jest.fn(),
       productBundleVersion:{findFirst:jest.fn().mockResolvedValue({id:'version',components:[{productId:'drink',product:child,quantity:d(quantity)}]})},
-      ingredient:{findUnique:jest.fn().mockResolvedValue({id:'ingredient',currentStock:d(10),costPrice:d(1)}),update:jest.fn()},
+      ingredient:{findUnique:jest.fn().mockResolvedValue({id:'ingredient',isActive:true,currentStock:d(10),costPrice:d(1)}),update:jest.fn()},
       product:{findUnique:jest.fn().mockResolvedValue(child),update:jest.fn()},
       inventoryMovement:{create:jest.fn().mockResolvedValue({id:'movement'})}};
   }

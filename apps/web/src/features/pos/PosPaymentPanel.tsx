@@ -2,7 +2,7 @@
 
 import { Clock3 } from 'lucide-react';
 import { Select } from '@/components/ui/select';
-import { formatPosCurrency as formatCurrency, parsePaymentAmount, parseReceivedAmount, sanitizeCurrencyInput, toPosMoneyCents } from './pos.helpers';
+import { formatPosCurrency as formatCurrency, parsePaymentAmount, parseReceivedAmount, sanitizePaymentCurrencyInput, toPosMoneyCents } from './pos.helpers';
 import type { PaymentMethod, PaymentRow } from './pos.types';
 import { presentPaymentMethods } from './payment-method-presentation';
 
@@ -40,7 +40,7 @@ export function PosPaymentPanel({
           const paymentMethod = paymentMethodMap.get(payment.paymentMethodId);
           const isCashPayment = paymentMethod?.code === 'cash';
           const receivedAmount = parseReceivedAmount(payment.receivedAmount);
-          const changeAmount = Math.max(toPosMoneyCents(receivedAmount) - toPosMoneyCents(parsePaymentAmount(payment.amount)), 0) / 100;
+          const changeAmount = Math.max(toPosMoneyCents(receivedAmount ?? 0) - toPosMoneyCents(parsePaymentAmount(payment.amount)), 0) / 100;
 
           return (
             <div key={index} className="rounded-2xl border border-stone-200 bg-white p-3.5">
@@ -66,10 +66,15 @@ export function PosPaymentPanel({
                   </p>
                   <input
                     type="text"
-                    inputMode="numeric"
+                    inputMode="decimal"
                     className="h-10 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-right text-[14px] font-semibold tabular-nums text-ink focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100/50"
                     value={payment.amount}
-                    onChange={(event) => onPaymentAmountChange(index, sanitizeCurrencyInput(event.target.value))}
+                    onChange={(event) => onPaymentAmountChange(index, event.target.value)}
+                    onBlur={(event) => {
+                      const value = event.target.value;
+                      const normalized = sanitizePaymentCurrencyInput(value);
+                      if (normalized !== value) onPaymentAmountChange(index, normalized);
+                    }}
                   />
                 </div>
               </div>
@@ -79,16 +84,21 @@ export function PosPaymentPanel({
                     <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Recibido</p>
                     <input
                       type="text"
-                      inputMode="numeric"
+                      inputMode="decimal"
                       className="h-10 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-right text-[14px] font-semibold tabular-nums text-ink focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100/50"
                       value={payment.receivedAmount}
-                      onChange={(event) => onReceivedAmountChange(index, sanitizeCurrencyInput(event.target.value))}
+                      onChange={(event) => onReceivedAmountChange(index, event.target.value)}
+                      onBlur={(event) => {
+                        const value = event.target.value;
+                        const normalized = sanitizePaymentCurrencyInput(value);
+                        if (normalized !== value) onReceivedAmountChange(index, normalized);
+                      }}
                     />
                   </div>
                   <div className="rounded-xl bg-stone-50 px-3 py-2">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone-500">Cambio</p>
                     <p className="mt-1.5 text-right text-[15px] font-bold tabular-nums text-ink">
-                      {receivedAmount > 0 ? formatCurrency(changeAmount) : formatCurrency(0)}
+                      {formatCurrency(Number.isFinite(changeAmount) ? changeAmount : 0)}
                     </p>
                   </div>
                 </div>

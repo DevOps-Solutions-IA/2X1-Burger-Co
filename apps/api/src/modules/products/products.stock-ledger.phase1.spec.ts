@@ -45,7 +45,7 @@ describe('Product stock ledger, phase 1 (isolated mocks)', () => {
 
   it('records only the delta when a catalog edit changes existing stock', async () => {
     const h = harness(120);
-    await h.service.update('product', { currentStock: 75 }, 'operator');
+    await h.service.update('product', { currentStock: 75, expectedCurrentStock: 120 }, 'operator');
     expect(h.tx.$queryRawUnsafe).toHaveBeenCalledWith('SELECT id FROM products WHERE id = $1 FOR UPDATE', 'product');
     expect(h.tx.inventoryMovement.create).toHaveBeenCalledWith({ data: expect.objectContaining({
       productId: 'product', type: InventoryMovementType.ADJUSTMENT, quantity: d(-45),
@@ -75,7 +75,7 @@ describe('Product stock ledger, phase 1 (isolated mocks)', () => {
   it('propagates transaction audit failure', async () => {
     const h = harness();
     h.audit.log.mockRejectedValue(new Error('audit-unavailable'));
-    await expect(h.service.update('product', { currentStock: 9 }, 'operator')).rejects.toThrow('audit-unavailable');
+    await expect(h.service.update('product', { currentStock: 9, expectedCurrentStock: 10 }, 'operator')).rejects.toThrow('audit-unavailable');
   });
   it('permanently deletes a never-used zero-stock catalog item with audit in one transaction', async () => {
     const h = harness(0);
@@ -94,4 +94,42 @@ describe('Product stock ledger, phase 1 (isolated mocks)', () => {
     expect(h.tx.product.delete).not.toHaveBeenCalled();
   });
 
+});
+
+describe('Catalog product stock concurrency', () => {
+  it('rejects stale absolute stock before any write', async () => {
+    const h = harness(9);
+    await expect(h.service.update('product', { currentStock: 12, expectedCurrentStock: 10 }, 'operator')).rejects.toMatchObject({status:409});
+    expect(h.tx.product.update).not.toHaveBeenCalled();
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+  });
+  it('rejects a changed balance without the observed stock', async () => {
+    const h = harness(9);
+    await expect(h.service.update('product', { currentStock: 10 }, 'operator')).rejects.toMatchObject({status:409});
+    expect(h.tx.product.update).not.toHaveBeenCalled();
+  });
+  it('keeps concurrent sale balance on a metadata-only edit', async () => {
+    const h = harness(9);
+    await h.service.update('product', { name: 'Nuevo nombre' }, 'operator');
+    expect(h.tx.product.update).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({currentStock:undefined})}));
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('R12 historical product unit identity', () => {
+  it.each(['bundleChildComponents','bundleVersions','saleItems','movements'])('rejects changing zero-stock product unit with %s history',async reference=>{
+    const h=harness(0);
+    h.tx.product.findUnique.mockResolvedValueOnce(h.existing).mockResolvedValueOnce({_count:{[reference]:1}});
+    await expect(h.service.update('product',{unitId:'piece'},'operator')).rejects.toMatchObject({status:400});
+    expect(h.tx.product.update).not.toHaveBeenCalled();
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+    expect(h.audit.log).not.toHaveBeenCalled();
+  });
+  it('rejects prepared opening stock rather than silently clearing it',async()=>{
+    const h=harness(0);
+    await expect(h.service.create({code:'NEW',name:'Fixture',kind:ProductKind.PREPARED,unitId:'gram',categoryId:'category',salePrice:10,currentStock:1},'operator')).rejects.toMatchObject({status:400});
+    expect(h.tx.product.create).not.toHaveBeenCalled();
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+  });
 });

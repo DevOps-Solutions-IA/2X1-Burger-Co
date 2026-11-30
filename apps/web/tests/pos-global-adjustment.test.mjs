@@ -332,6 +332,27 @@ test('checkout reconciles split payments exactly in cents, not float tolerance',
   assert.equal(mutation.retry, false);
 });
 
+test('checkout rejects malformed applied and received amounts before persisting or posting', async () => {
+  for (const [amount, receivedAmount] of [['10.50', '2000'], ['1050', '10.50'], ['1050', '0'], ['1050', '1049,99']]) {
+    let persists = 0;
+    const { mutation, calls } = checkoutHarness(null, {
+      persistOrder: async () => { persists++; return order({ subtotal: 1050 }); },
+      payments: [{ paymentMethodId: 'cash', amount, receivedAmount }],
+    });
+    await assert.rejects(mutation.mutationFn(), /montos de cada pago/);
+    assert.equal(persists, 0);
+    assert.equal(calls.length, 0);
+  }
+});
+
+test('checkout posts es-CO cash amounts with cents intact', async () => {
+  const { mutation, calls } = checkoutHarness(order({ subtotal: '10500.50' }), {
+    payments: [{ paymentMethodId: 'cash', amount: 'COP\u00a010.500,50', receivedAmount: '11.000,25' }],
+  });
+  await mutation.mutationFn();
+  assert.deepEqual(calls[0].body.payments, [{ paymentMethodId: 'cash', amount: 10500.5, receivedAmount: 11000.25 }]);
+});
+
 test('both frontend paths share snapshot persistence and receipt carries explicit fields', () => {
   const page = readFileSync(path.join(root, 'app/(app)/pos/page.tsx'), 'utf8');
   const hook = readFileSync(path.join(root, 'features/pos/hooks/usePosCheckoutOrchestrator.ts'), 'utf8');

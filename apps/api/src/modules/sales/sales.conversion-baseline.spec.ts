@@ -66,4 +66,29 @@ describe('owner sale conversion baseline and financial snapshots retained (no DB
     expect(h.tx.product.update).not.toHaveBeenCalled();
     expect(h.tx.orderTicket.create).not.toHaveBeenCalled();
   });
+  it('requires historical debit evidence before any conversion writes', async () => {
+    const h = harness();
+    h.tx.saleInventoryDebit.findMany.mockResolvedValue([]);
+    await expect(h.service.convertToOrder('sale', {
+      type: OrderTicketType.COUNTER, reason: 'Customer correction',
+    }, 'operator')).rejects.toMatchObject({ status: 409 });
+    expect(h.tx.product.update).not.toHaveBeenCalled();
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+    expect(h.tx.sale.update).not.toHaveBeenCalled();
+    expect(h.tx.orderTicket.create).not.toHaveBeenCalled();
+    expect(h.tx.saleConversion.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects converting a paid sale into a new order containing an inactive product', async () => {
+    const h = harness();
+    h.sale.items[0]!.product.isActive = false;
+    await expect(h.service.convertToOrder('sale', {
+      type: OrderTicketType.COUNTER, reason: 'Customer correction',
+    }, 'operator')).rejects.toMatchObject({ status: 400 });
+    expect(h.tx.product.update).not.toHaveBeenCalled();
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+    expect(h.tx.sale.update).not.toHaveBeenCalled();
+    expect(h.tx.orderTicket.create).not.toHaveBeenCalled();
+  });
+
 });

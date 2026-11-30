@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { InventoryMovementType, Prisma, ProductKind, StockCountScope, StockCountStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -178,7 +178,20 @@ export class InventoryService {
     });
   }
 
+  private assertInventoryQuantity(value: Prisma.Decimal, allowNegative = false) {
+    if (!value.isFinite() || value.decimalPlaces() > 3 || value.abs().gt('9999999.999') ||
+      (!allowNegative && value.isNegative())) {
+      throw new BadRequestException('Cantidad fuera de la precisión de inventario (máximo tres decimales).');
+    }
+  }
+
   async createAdjustment(dto: CreateAdjustmentDto, actorId: string) {
+    const delta = toDecimal(dto.quantity);
+    this.assertInventoryQuantity(delta, true);
+    if (delta.isZero()) throw new BadRequestException('El ajuste debe ser distinto de cero.');
+    if (['WASTE', 'DAMAGE', 'INTERNAL_USE'].includes(dto.movementType ?? '') && !delta.isNegative()) {
+      throw new BadRequestException('La merma, daño y uso interno deben reducir existencias.');
+    }
     if (!dto.productId && !dto.ingredientId) {
       throw new BadRequestException('Debes indicar un productId o un ingredientId.');
     }
@@ -199,10 +212,8 @@ export class InventoryService {
           throw new BadRequestException('Solo puedes ajustar productos activos con inventario directo. Los preparados se ajustan por insumos.');
         }
 
-        const nextStock = product.currentStock.add(dto.quantity);
-        if (nextStock.isNegative()) {
-          throw new BadRequestException('El ajuste dejaría el stock del producto en negativo.');
-        }
+        const nextStock = product.currentStock.add(delta);
+        this.assertInventoryQuantity(nextStock);
 
         await tx.product.update({
           where: { id: dto.productId },
@@ -213,7 +224,7 @@ export class InventoryService {
           data: {
             productId: dto.productId,
             type: (dto.movementType as InventoryMovementType | undefined) ?? InventoryMovementType.ADJUSTMENT,
-            quantity: toDecimal(dto.quantity),
+            quantity: delta,
             balanceAfter: nextStock,
             referenceType: dto.reason ?? 'AJUSTE_MANUAL',
             notes: this.composeNotes(dto),
@@ -240,10 +251,8 @@ export class InventoryService {
         throw new BadRequestException('No se encontró el insumo.');
       }
 
-      const nextStock = ingredient.currentStock.add(dto.quantity);
-      if (nextStock.isNegative()) {
-        throw new BadRequestException('El ajuste dejaría el stock del insumo en negativo.');
-      }
+      const nextStock = ingredient.currentStock.add(delta);
+      this.assertInventoryQuantity(nextStock);
 
       await tx.ingredient.update({
         where: { id: dto.ingredientId },
@@ -254,7 +263,7 @@ export class InventoryService {
         data: {
           ingredientId: dto.ingredientId,
           type: (dto.movementType as InventoryMovementType | undefined) ?? InventoryMovementType.ADJUSTMENT,
-          quantity: toDecimal(dto.quantity),
+          quantity: delta,
           balanceAfter: nextStock,
           referenceType: dto.reason ?? 'AJUSTE_MANUAL',
           notes: this.composeNotes(dto),
@@ -290,6 +299,16 @@ export class InventoryService {
       throw new BadRequestException('Debes incluir al menos un ítem para el conteo físico.');
     }
 
+    const unique = new Set<string>();
+    const ordered = [...dto.items].sort((a,b) =>
+      a.itemType.localeCompare(b.itemType) || a.itemId.localeCompare(b.itemId));
+    for (const item of ordered) {
+      const key = item.itemType + ':' + item.itemId;
+      if (unique.has(key)) throw new BadRequestException('El conteo contiene un recurso duplicado.');
+      unique.add(key);
+      this.assertInventoryQuantity(toDecimal(item.countedStock));
+      if (item.expectedStock != null) this.assertInventoryQuantity(toDecimal(item.expectedStock));
+    }
     const session = await this.prisma.$transaction(async (tx) => {
       const createdSession = await tx.stockCountSession.create({
         data: {
@@ -302,7 +321,7 @@ export class InventoryService {
         },
       });
 
-      for (const item of dto.items) {
+      for (const item of ordered) {
         if (item.itemType === 'PRODUCT') {
           // BLOQUEO CONCURRENCIA: Bloquear producto antes de leer/ajustar stock
           await tx.$queryRawUnsafe(`SELECT id FROM products WHERE id = $1 FOR UPDATE`, item.itemId);
@@ -315,7 +334,11 @@ export class InventoryService {
           }
 
           const countedStock = toDecimal(item.countedStock);
+          if (item.expectedStock != null && !product.currentStock.eq(item.expectedStock)) {
+            throw new ConflictException('El stock cambió durante el conteo. Actualiza y verifica el saldo físico.');
+          }
           const difference = countedStock.sub(product.currentStock);
+          this.assertInventoryQuantity(difference, true);
 
           await tx.stockCountItem.create({
             data: {
@@ -342,6 +365,7 @@ export class InventoryService {
                 quantity: difference,
                 balanceAfter: countedStock,
                 referenceType: 'CONTEO_FISICO',
+                referenceId: createdSession.id,
                 notes: [item.reason, item.notes].filter(Boolean).join(' · ') || 'Conteo físico guiado',
                 performedById: actorId,
               },
@@ -356,7 +380,11 @@ export class InventoryService {
           }
 
           const countedStock = toDecimal(item.countedStock);
+          if (item.expectedStock != null && !ingredient.currentStock.eq(item.expectedStock)) {
+            throw new ConflictException('El stock cambió durante el conteo. Actualiza y verifica el saldo físico.');
+          }
           const difference = countedStock.sub(ingredient.currentStock);
+          this.assertInventoryQuantity(difference, true);
 
           await tx.stockCountItem.create({
             data: {
@@ -383,6 +411,7 @@ export class InventoryService {
                 quantity: difference,
                 balanceAfter: countedStock,
                 referenceType: 'CONTEO_FISICO',
+                referenceId: createdSession.id,
                 notes: [item.reason, item.notes].filter(Boolean).join(' · ') || 'Conteo físico guiado',
                 performedById: actorId,
               },

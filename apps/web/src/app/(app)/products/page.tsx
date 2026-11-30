@@ -1,5 +1,7 @@
 'use client';
 
+import { catalogStockEditFields } from '@/lib/catalog-stock-edit';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
@@ -229,7 +231,10 @@ export default function ProductsPage() {
       if (selectedProduct) {
         return apiFetch<Product>(`/products/${selectedProduct.id}`, {
           method: 'PATCH',
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            ...payload,
+            ...catalogStockEditFields(payload.currentStock, selectedProduct.currentStock),
+          }),
         });
       }
 

@@ -33,7 +33,7 @@ describe('Ingredient stock ledger, phase 1 (isolated mocks)', () => {
 
   it('logs a negative delta instead of overwriting stock silently', async () => {
     const h = harness(40);
-    await h.service.update('bacon', { currentStock: 38 }, 'operator');
+    await h.service.update('bacon', { currentStock: 38, expectedCurrentStock: 40 }, 'operator');
     expect(h.tx.inventoryMovement.create).toHaveBeenCalledWith({ data: expect.objectContaining({
       ingredientId: 'bacon', quantity: d(-2), balanceAfter: d(38),
       type: InventoryMovementType.ADJUSTMENT, referenceType: 'CATALOG_STOCK_EDIT',
@@ -62,7 +62,7 @@ describe('Ingredient stock ledger, phase 1 (isolated mocks)', () => {
   it('propagates failed audits instead of returning apparent success', async () => {
     const h = harness();
     h.audit.log.mockRejectedValue(new Error('audit failed'));
-    await expect(h.service.update('bacon', { currentStock: 39 }, 'operator')).rejects.toThrow('audit failed');
+    await expect(h.service.update('bacon', { currentStock: 39, expectedCurrentStock: 40 }, 'operator')).rejects.toThrow('audit failed');
   });
   it('permanently deletes a never-used zero-stock catalog item with audit in one transaction', async () => {
     const h = harness(0);
@@ -107,5 +107,37 @@ describe('Ingredient threshold integrity', () => {
     await h.service.update('bacon', { stockMax: 12 }, 'operator');
     expect(h.tx.ingredient.update).toHaveBeenCalledTimes(2);
     expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('Catalog ingredient stock concurrency', () => {
+  it('rejects stale absolute stock before any write', async () => {
+    const h = harness(39);
+    await expect(h.service.update('bacon', { currentStock: 45, expectedCurrentStock: 40 }, 'operator')).rejects.toMatchObject({status:409});
+    expect(h.tx.ingredient.update).not.toHaveBeenCalled();
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+  });
+  it('rejects a changed balance without the observed stock', async () => {
+    const h = harness(39);
+    await expect(h.service.update('bacon', { currentStock: 40 }, 'operator')).rejects.toMatchObject({status:409});
+    expect(h.tx.ingredient.update).not.toHaveBeenCalled();
+  });
+  it('keeps concurrent sale balance on a metadata-only edit', async () => {
+    const h = harness(39);
+    await h.service.update('bacon', { name: 'Nuevo nombre' }, 'operator');
+    expect(h.tx.ingredient.update).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({currentStock:d(39)})}));
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('R12 historical ingredient unit identity',()=>{
+  it.each(['recipeItems','packageConversions','movements'])('rejects changing zero-stock ingredient unit with %s history',async reference=>{
+    const h=harness(0);
+    h.tx.ingredient.findUnique.mockResolvedValueOnce({id:'bacon',unitId:'piece',currentStock:d(0),stockMin:d(10),stockMax:d(12)}).mockResolvedValueOnce({_count:{[reference]:1}});
+    await expect(h.service.update('bacon',{unitId:'gram'},'operator')).rejects.toMatchObject({status:400});
+    expect(h.tx.ingredient.update).not.toHaveBeenCalled();
+    expect(h.tx.inventoryMovement.create).not.toHaveBeenCalled();
+    expect(h.audit.log).not.toHaveBeenCalled();
   });
 });
