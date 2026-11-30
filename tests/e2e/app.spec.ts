@@ -551,8 +551,11 @@ test.describe.serial('Operational flows', () => {
   test('dashboard shows pending opening after closing cash', async ({ page }) => {
     await login(page);
     await page.goto('/dashboard');
-    await expect(page.getByText('Pendiente apertura').first()).toBeVisible();
-    await expect(page.getByText('Abre caja para vender.')).toBeVisible();
+    // Current dashboard contract: a closed register surfaces the reopen banner,
+    // the "Caja al cierre" metric and the "Abrir caja" state hint.
+    await expect(page.getByText('Abrí la caja para empezar a operar')).toBeVisible();
+    await expect(page.getByText('Caja al cierre').filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('Abrir caja', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   });
 
   test('daily closure appears in historical reports after closing cash', async ({ page }) => {
