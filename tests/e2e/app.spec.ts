@@ -427,34 +427,77 @@ test.describe.serial('Operational flows', () => {
     await page.goto('/pos');
     await page.getByTestId('pos-product-hamb-2x1').click();
     await page.getByTestId('pos-delivery-mode').selectOption({ label: 'Domicilio' });
-    await page.getByLabel('Cliente').fill(customerName);
-    await page.getByLabel('Teléfono').fill(customerPhone);
-    await page.getByLabel('Referencia o dirección').fill('Alfaguara Jamundí');
-    await page.getByRole('button', { name: 'Abrir pedido', exact: true }).click();
-
-    await expect(page.getByRole('heading', { name: 'Editar pedido', exact: true })).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText(customerName)).toBeVisible();
+    await page.getByTestId('pos-delivery-customer-name').fill(customerName);
+    await page.getByTestId('pos-delivery-phone').fill(customerPhone);
+    // Known local-free zone in the laboratory catalog; no external maps provider.
+    await page.getByTestId('pos-delivery-reference').fill('Condados de la Alborada');
+    await page.getByTestId('pos-delivery-neighborhood').fill('Condados de la Alborada');
+    await expect(page.getByTestId('pos-delivery-pricing-status')).toContainText('GRATIS');
+    await expect(page.getByTestId('pos-delivery-final-fee')).toContainText('COP 0');
+    await expect(page.getByTestId('pos-delivery-can-checkout')).toContainText('Habilitado');
+    const creation = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/orders');
+    await page.getByTestId('pos-delivery-save').click();
+    const created = await creation;
+    expect(created.status()).toBe(201);
+    const order = await created.json() as { id: string; number: string; status: string; customerName: string };
+    expect(order.id).toBeTruthy();
+    expect(order.status).toBe('OPEN');
+    expect(order.customerName).toBe(customerName);
+    const orderCard = page.getByTestId('order-card-' + order.number.toLowerCase());
+    await orderCard.click();
+    await expect(page.getByRole('heading', { name: 'Editar pedido', exact: true })).toBeVisible();
+    await expect(page.getByTestId('pos-delivery-customer-name')).toHaveValue(customerName);
+    // Today's workflow requires kitchen confirmation before departure.
+    const serve = page.getByRole('button', { name: 'SERVIDA', exact: true });
+    await expect(serve).toBeEnabled();
+    const kitchen = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/orders/' + order.id + '/kitchen-transition');
+    await serve.click();
+    const served = await kitchen;
+    expect(served.status()).toBe(201);
+    expect(await served.json()).toMatchObject({ id: order.id, status: 'SERVED' });
+    await expect(serve).toHaveCount(0);
 
     await page.goto('/deliveries');
-    await expect(page.getByRole('heading', { name: 'Domicilios y reparto' })).toBeVisible();
-    const deliveryCard = page.locator('div').filter({ hasText: customerName }).first();
-    await expect(deliveryCard).toContainText(customerName);
-    await deliveryCard.getByRole('combobox').selectOption({ label: 'Domiciliario Principal' });
-    await deliveryCard.getByRole('button', { name: 'Asignar' }).click();
-    await expect(deliveryCard).toContainText('Rider: Domiciliario Principal');
+    await expect(page.getByTestId('deliveries-workspace')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Domicilios', exact: true })).toBeVisible();
+    const deliveryCard = page.getByTestId('deliveries-queue-item').filter({ hasText: customerName });
+    await expect(deliveryCard).toHaveCount(1);
+    await deliveryCard.click();
+    const detail = page.getByTestId('deliveries-detail');
+    await expect(detail).toContainText(customerName);
+    await detail.getByLabel('Asignar repartidor', { exact: true }).selectOption({ label: 'Domiciliario Principal' });
+    const assignment = page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/orders/' + order.id + '/assign-rider');
+    await detail.getByTestId('deliveries-assign-button').click();
+    const assigned = await assignment;
+    expect(assigned.status()).toBe(201);
+    const assignedOrder = await assigned.json();
+    expect(assignedOrder.id).toBe(order.id);
+    expect(assignedOrder.assignedRiderId).toBeTruthy();
+    await expect(detail).toContainText('Responsable actual: Domiciliario Principal');
 
-    await resetSession(page);
+    // Independent real browser sessions: keep the administrator authenticated.
     const riderContext = await browser.newContext();
     const riderPage = await riderContext.newPage();
-
     try {
-      await loginAsDelivery(riderPage, 'Domiciliario Principal', 'D124578');
-      const riderCard = riderPage.locator('div').filter({ hasText: customerName }).first();
+      await loginAsDelivery(riderPage, 'Domiciliario Principal', 'D124578', '/delivery', 'Domiciliario Principal');
+      const riderCard = riderPage.getByRole('article', { name: 'Entrega ' + order.number, exact: true });
       await expect(riderCard).toContainText(customerName);
-      await riderCard.getByRole('button', { name: 'Marcar en camino' }).click();
+      const departed = riderPage.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/orders/' + order.id + '/delivery-workflow');
+      await riderCard.getByRole('button', { name: 'Marcar en camino', exact: true }).click();
+      const departedResponse = await departed;
+      expect(departedResponse.status()).toBe(201);
+      expect(await departedResponse.json()).toMatchObject({ id: order.id, deliveryWorkflowStatus: 'IN_TRANSIT' });
       await expect(riderCard).toContainText('En camino');
-      await riderCard.getByRole('button', { name: 'Marcar entregado' }).click();
+      await riderCard.getByRole('button', { name: 'Marcar entregado', exact: true }).click();
+      const delivered = riderPage.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/orders/' + order.id + '/delivery-workflow');
+      await riderCard.getByRole('group', { name: 'Confirmar entrega' }).getByRole('button', { name: 'Confirmar entrega', exact: true }).click();
+      const deliveredResponse = await delivered;
+      expect(deliveredResponse.status()).toBe(201);
+      expect(await deliveredResponse.json()).toMatchObject({ id: order.id, deliveryWorkflowStatus: 'DELIVERED' });
+      await expect(riderCard).toHaveCount(0);
       await expect(riderPage.getByText(customerName)).toHaveCount(0);
+      await expect(page.getByTestId('deliveries-workspace')).toBeVisible();
+      await expect(page).not.toHaveURL(/\/login/);
     } finally {
       await riderContext.close();
     }
