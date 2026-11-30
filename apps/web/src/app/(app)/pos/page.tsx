@@ -813,50 +813,70 @@ export default function PosPage() {
     setManualSaleTotal(persistedDesiredTotal === null ? '' : buildPriceInput(persistedDesiredTotal));
   }, [cashPaymentMethodId, nequiPaymentMethodId, products.data]);
 
-  useEffect(() => {
-    if (!tableIdFromUrl || !tables.data || !activeOrders.data) {
-      return;
-    }
-
-    const existingOrder = activeOrders.data.find((order) => order.tableId === tableIdFromUrl);
-    if (existingOrder) {
-      if (orderSaveState.current.order?.id !== existingOrder.id) hydrateWorkspaceFromOrder(existingOrder);
-      return;
-    }
-
-    const selectedTable = tables.data.find((table) => table.id === tableIdFromUrl);
-    if (selectedTable) {
-      if (orderSaveState.current.busy || orderSaveState.current.pendingItems) return;
-      orderSaveState.current = { order: null, pendingItems: null, busy: false };
-      setActiveOrderId(null);
-      setOrderType('DINE_IN');
-      setOrderStatus('OPEN');
-      setSelectedTableId(selectedTable.id);
-      setCustomerName('');
-      setCustomerPhone('');
-      setDeliveryReference('');
-      setDeliveryNeighborhood('');
-      setDeliveryFee(0);
-      setDeliveryPricingEstimate(null);
-      setDeliveryCalculationStatus('PENDING');
-      setDeliveryZoneLabel('');
-      setDeliveryDistanceKm(null);
-      setOrderNotes('');
-      setManualSaleTotal('');
-      setManualTotalEdited(false);
-      setCart([]);
-      setPayments([createPaymentRow(preferredPaymentMethodId, buildPriceInput(0))]);
-    }
-  }, [tableIdFromUrl, tables.data, activeOrders.data, preferredPaymentMethodId, hydrateWorkspaceFromOrder]);
+  // A deep link is a one-time workspace intent, not a subscription that may
+  // overwrite a draft on every background query refresh.
+  const routeContextKey = orderIdFromUrl ? `order:${orderIdFromUrl}` : tableIdFromUrl ? `table:${tableIdFromUrl}` : null;
+  const appliedRouteContext = useRef<string | null>(null);
+  const [hydratedRouteContext, setHydratedRouteContext] = useState<string | null>(null);
+  const routeContextPending = Boolean(routeContextKey && hydratedRouteContext !== routeContextKey);
+  const routeContextError = routeContextPending && (
+    products.isError || paymentMethods.isError || (orderIdFromUrl ? orderFromUrl.isError ||
+      (orderFromUrl.isSuccess && orderFromUrl.data?.id !== orderIdFromUrl) :
+      tables.isError || activeOrders.isError || (tables.isSuccess && !tables.data?.some(table => table.id === tableIdFromUrl && table.isActive)))
+  );
 
   useEffect(() => {
-    if (!orderIdFromUrl || !orderFromUrl.data) {
+    if (!routeContextKey) {
+      appliedRouteContext.current = null;
+      setHydratedRouteContext(null);
       return;
     }
+    if (appliedRouteContext.current === routeContextKey || routeContextError ||
+      orderSaveState.current.busy || orderSaveState.current.pendingItems || !products.data || !paymentMethods.data) return;
 
-    hydrateWorkspaceFromOrder(orderFromUrl.data);
+    if (orderIdFromUrl) {
+      const order = orderFromUrl.data;
+      if (!order || order.id !== orderIdFromUrl) return;
+      appliedRouteContext.current = routeContextKey;
+      hydrateWorkspaceFromOrder(order);
+    } else {
+      if (!tables.data || !activeOrders.data) return;
+      const selectedTable = tables.data.find(table => table.id === tableIdFromUrl && table.isActive);
+      if (!selectedTable) return;
+      const existingOrder = activeOrders.data.find(order => order.tableId === selectedTable.id);
+      appliedRouteContext.current = routeContextKey;
+      if (existingOrder) {
+        if (orderSaveState.current.order?.id !== existingOrder.id) hydrateWorkspaceFromOrder(existingOrder);
+      } else {
+        latestDeliveryResolveId.current += 1;
+        orderSaveState.current = { order: null, pendingItems: null, busy: false };
+        setSelectedPaidOrderId(null);
+        setActiveOrderId(null);
+        setOrderType('DINE_IN');
+        setOrderStatus('OPEN');
+        setSelectedTableId(selectedTable.id);
+        setAssignedWaiterId('');
+        setCustomerName('');
+        setCustomerPhone('');
+        setDeliveryReference('');
+        setSelectedDeliveryLocation(null);
+        setDeliveryNeighborhood('');
+        setDeliveryFee(0);
+        setDeliveryPricingEstimate(null);
+        setDeliveryCalculationStatus('PENDING');
+        setDeliveryZoneLabel('');
+        setDeliveryDistanceKm(null);
+        setOrderNotes('');
+        setManualSaleTotal('');
+        setManualTotalEdited(false);
+        setCart([]);
+        setPayments([createPaymentRow(cashPaymentMethodId, buildPriceInput(0))]);
+      }
+    }
+    setHydratedRouteContext(routeContextKey);
     clearWorkspaceContext();
-  }, [clearWorkspaceContext, hydrateWorkspaceFromOrder, orderIdFromUrl, orderFromUrl.data]);
+  }, [routeContextKey, routeContextError, orderIdFromUrl, orderFromUrl.data, tableIdFromUrl, tables.data,
+    activeOrders.data, products.data, paymentMethods.data, cashPaymentMethodId, hydrateWorkspaceFromOrder, clearWorkspaceContext]);
 
   const addToCart = (product: Product) => {
     setCart((current) => {
@@ -1319,7 +1339,7 @@ export default function PosPage() {
     invalidateOperationalQueries,
   });
 
-  const workspacePending = saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending || reloadPending;
+  const workspacePending = routeContextPending || saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending || reloadPending;
   const cartHeading = useRef<HTMLHeadingElement>(null);
   const focusDraft = () => {
     cartHeading.current?.focus({ preventScroll: true });
@@ -1346,6 +1366,12 @@ export default function PosPage() {
   const canServeStoredOrder = storedServiceOrder && !storedServiceOrder.servedAt &&
     storedServiceOrder.status !== 'SERVED' && storedServiceOrder.status !== 'CANCELLED';
 
+  if (routeContextError) {
+    return <StatusBanner tone="danger" title="No se pudo abrir la comanda solicitada"
+      description="No se modificó ningún pedido. Verifica la mesa o comanda antes de continuar."
+      action={<Button variant="secondary" onClick={clearWorkspaceContext}>Volver al POS</Button>} />;
+  }
+
   return (
     <fieldset disabled={workspacePending} aria-busy={workspacePending} className="min-w-0 space-y-4 border-0 p-3 sm:space-y-6 sm:p-6 lg:p-8" data-testid="pos-page">
       <PosPageHeader
@@ -1371,6 +1397,8 @@ export default function PosPage() {
         saleTotal={saleTotal}
         hasActiveOrder={Boolean(activeOrderId)}
       />
+
+      {routeContextPending ? <p role="status" data-testid="pos-route-context-pending" className="text-sm font-semibold text-stone-600">Consultando la mesa o comanda solicitada...</p> : null}
 
       {!currentCash.data ? (
         <StatusBanner
