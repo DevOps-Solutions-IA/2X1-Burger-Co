@@ -1,0 +1,766 @@
+{
+  "schemaVersion": 1,
+  "reviewStatus": "PENDING_INDEPENDENT_APPROVAL",
+  "scope": "F36_OWNER_PARITY_SOURCE_IDENTITY",
+  "deploymentAuthorization": false,
+  "historical": "7c123724047ccdc8c023d9c6b7a01940368b07c4",
+  "published": "216688b31998a28e02e78e85a046122d99ed2589",
+  "candidate": "ed15ddeb915d938ba188baecd437d0c653714256",
+  "parentChain": [
+    {
+      "path": "infra/testing/owner-parity.f36-source-identity-20261129.json",
+      "sha256": "d558550f0195fb0e0d1f7fb8ed8339efbc6f8e9cab0db480e556d1950a08bb1c"
+    },
+    {
+      "path": "infra/testing/owner-parity.f36-source-identity.mjs",
+      "sha256": "32cccb528d464f759b19b413cce6be75e37bd92a4285607afddc579bb25c38c2"
+    },
+    {
+      "path": "infra/testing/owner-parity.fixture.json",
+      "sha256": "8d3ed9231d92b6b7281f95be567112bcbe7343c0c9b822405e6a90e5528a0976"
+    },
+    {
+      "path": "infra/testing/owner-parity.guard-fixture.mjs",
+      "sha256": "a53361ea7e504812a202824b09c1d7be929f2cc1a0eae1b454beb9d89d8488e3"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase10-button-contrast-20261124.json",
+      "sha256": "9b20417370b9fe267719ab6fafe4662801f3c069d74591615909f208d4d07999"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase10-button-contrast-20261124.mjs",
+      "sha256": "48838b43a15a108de6a868415880ebb0c6dbaff3f3763465fbaf3cda9af5180c"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase11-pos-waiters-20261124.json",
+      "sha256": "aa8f67121c39f67efeaa1dcc174c6298b6948ca639ab6354574a54cfaab227e3"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase11-pos-waiters-20261124.mjs",
+      "sha256": "fc3971a16c15047b1084abea686620cdfeddf1042f7f0c47cab4ed217cc81d5c"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase12-shared-table-groups-20261126.mjs",
+      "sha256": "d213cab0716fa780f16be37344f21f953b1426c63648c6cb52412ae045915cba"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase13-stable-candidate-20261127.json",
+      "sha256": "fb407cb5e3e7909e0eb8a6ebcfbcb708418672f6fe5d772043f7011ef5bbb03e"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase13-stable-candidate-20261127.mjs",
+      "sha256": "15a41e99d984fb23c3c302a42f32a9afae30778925bf7a5e9504bbb184b537b2"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-amendment-20261123.json",
+      "sha256": "7c90fb50babbc50d26f35b2d7eb2671047ff2b76a57f0bd0b8e7ee23c9303a90"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-amendment.mjs",
+      "sha256": "9114c6d1bb34770278eae20321e53291d16027a293b0799ae36b11afd85c818a"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-browser-20261123.json",
+      "sha256": "ed95cb37ebb2806100088931e19fa1dc665058bb6344cc37d8e1ea715af9beb8"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-browser.mjs",
+      "sha256": "fdb4b7a125ebbe05ff2d6403944a0b843229f57f5dc4c93fd4794db9deecd283"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-financial-20261123.json",
+      "sha256": "cb3f14335c81500e53e16224884acad8e6a5b3df56f6412b92966d031501f545"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-financial.mjs",
+      "sha256": "e71b9c2be98da51a0a4857a943a12e7c193ea745648e6d9729948c47c56a0adf"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-owner-cash-20261123.json",
+      "sha256": "ede41fb54dd09717c426ac565e365d5fb0bd536b9865293540a531e6dbb9bba0"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-owner-cash.mjs",
+      "sha256": "9eb0abc8beb103bc014e43b4c9d6493d0c2d7c61fe50510a442792eaca34d09f"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-quota-20261123.json",
+      "sha256": "951f3c9d7e5d346447a177965ef3da8f1112acaab50df65eab2cea3ec86cdf9e"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-quota.mjs",
+      "sha256": "44a0807f76d9cb8810735c9ba3d4a7cd433514dc1e906210029277335867c9f4"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-remediation-20261123.json",
+      "sha256": "d10767e0df88e853c7dd46e750a924e571458f88ec2282f59fff83972db4327a"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-remediation.mjs",
+      "sha256": "aae43986b2b843cf92939499d6e5479751bf014e5b7256d823cc79f48a6eb558"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-runner-20261123.json",
+      "sha256": "92abd59a08bbb8ec1462ac195fec576be77c795cfc62efbf1903f7a9c249931b"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase5-runner.mjs",
+      "sha256": "435525f8bcab1655f0e421836f246139f6abe81292b7ef6a83ef913fc7fbdaef"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase6-e2e-20261123.json",
+      "sha256": "ff6f6a23e11bb0e1dc029b6af2f4b0fa628847fd3599c4a99491cef26d117aa4"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase6-e2e.mjs",
+      "sha256": "4d9dac8029980172f18270a43fcd0e74ed72b0f82d39373c26440554387150d5"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase7-ci-e2e-20261124.json",
+      "sha256": "68d5c7c0ba6b609e5d8989db032129a553184a81b7b1987658503a57faebcee8"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase7-ci-e2e.mjs",
+      "sha256": "97fadb8e7d2470dee93041995c7693ca480174c8e008139d5764be73030c92ae"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase8-release-20261124.json",
+      "sha256": "304b33b227486d088341dfa935a00f027c08ee34610fcd852e437674ebe44a08"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase8-release-20261124.mjs",
+      "sha256": "3c3415db29d42448f713cc629bcc5315cdf7232e61deebeb3ad388f5b39da866"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase9-operator-e2e-20261124.json",
+      "sha256": "6dff23f97fadc5d8db846291833182e01d5de7193f3ee8850a404c8eacb32e9b"
+    },
+    {
+      "path": "infra/testing/owner-parity.phase9-operator-e2e-20261124.mjs",
+      "sha256": "7824ca8ac24b0c7cde32105ca3577a0beb24a885f45a30c23bf427b30dcd9afd"
+    },
+    {
+      "path": "infra/testing/owner-parity.release-20261122.json",
+      "sha256": "946f613cf7d68e8d239c186d419f675c03584552faa6423d0cc0bcd7b9d3ef98"
+    },
+    {
+      "path": "infra/testing/owner-parity.release-approval.mjs",
+      "sha256": "d3bff441b3f22d8041078d5d38877b86120989f35ca3563e42aec98322224cb0"
+    },
+    {
+      "path": "infra/testing/owner-parity.test.mjs",
+      "sha256": "269832d4e058ef6878b7af9e6fa299f0d80c71f6027b07c83b1c1a21366960a7"
+    }
+  ],
+  "changes": [
+    {
+      "path": "apps/api/src/modules/ingredients/ingredients.service.ts",
+      "status": "M",
+      "beforeSha256": "abe600c61dbc1e6e0a77b2fdbaa67e8c4f943e42f2190e15c7e355361d8e6d05",
+      "afterSha256": "89eb904bc50f207f5d6624436dc3aaeed92f0b13ba8ce90349d4d5edaebd573e",
+      "protectedBy": [
+        "infra/testing/owner-parity.f36-source-identity-20261129.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "Edición absoluta condicionada a saldo observado dentro de la operación; conserva el ledger y rechaza saldos obsoletos.",
+      "functionalContracts": [
+        "apps/api/src/modules/ingredients/ingredients.stock-ledger.phase1.spec.ts",
+        "apps/web/tests/catalog-stock-edit.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/ingredients/ingredients.stock-ledger.phase1.spec.ts",
+      "status": "M",
+      "beforeSha256": "bc534ca49639147476c2e681de61a9d806e9c3bc92d4d81c36527214f83937a9",
+      "afterSha256": "d02c33340a31cecda63f7deec2596d33a8171c591188db435083a158493f0c41",
+      "protectedBy": [
+        "infra/testing/owner-parity.f36-source-identity-20261129.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "Edición absoluta condicionada a saldo observado dentro de la operación; conserva el ledger y rechaza saldos obsoletos.",
+      "functionalContracts": [
+        "apps/api/src/modules/ingredients/ingredients.stock-ledger.phase1.spec.ts",
+        "apps/web/tests/catalog-stock-edit.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/inventory/inventory.service.ts",
+      "status": "M",
+      "beforeSha256": "255b9a4940c3ac8b63c28cf7b1b02f407c14ab3e172f4e2f5fb796262b8b1cb9",
+      "afterSha256": "e70be5e8f78b6fb448627f4d88b443f7548496d978a7750563902bf3e1e8d957",
+      "protectedBy": [
+        "infra/testing/owner-parity.f36-source-identity-20261129.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "Ajustes y conteos usan precisión Decimal(10,3), rechazan duplicados, conservan saldo observado y vinculan movimientos con el conteo.",
+      "functionalContracts": [
+        "apps/api/src/modules/inventory/inventory.write-contract.spec.ts",
+        "apps/web/tests/inventory-write-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.global-adjustment.unit.spec.ts",
+      "status": "A",
+      "beforeSha256": null,
+      "afterSha256": "b87b937dcd014e320b781cf0882bc02558d7f9417bb4797f20a9f05bed5dc548",
+      "protectedBy": [],
+      "changedAfterPublished": true,
+      "commits": [
+        "3408ddfccbb323d51419ba98e8f0c8c8b7c539a9 fix(operations): restore verified cash, order and report corrections"
+      ],
+      "semanticReview": "La reparación explícita actualiza un subtotal persistido desfasado, conserva la revisión y rechaza mutaciones de canal o pago protegidas.",
+      "functionalContracts": [
+        "apps/api/src/modules/orders/orders.global-adjustment.unit.spec.ts",
+        "apps/api/src/modules/orders/orders.global-adjustment.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.reopen-cash-fence.spec.ts",
+      "status": "M",
+      "beforeSha256": "47e1925e0bab009a4db9738fa7c5dd6723a6f139eb253cc64b1bd54fba3e586d",
+      "afterSha256": "274d0e737e652ff868120ceae9839a9b4a22c18961456187ae530a328417a02e",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "b0e354325626454cbdb72b3a659f3d13d5e47bc6 fix(inventory): preserve R03-R04 ledger and bundle precision"
+      ],
+      "semanticReview": "El mock utiliza el costo histórico del movimiento para mantener el control de reapertura y el cierre de caja.",
+      "functionalContracts": [
+        "apps/api/src/modules/orders/orders.reopen-cash-fence.spec.ts",
+        "apps/api/src/modules/inventory/r03-r04-postgres.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.service.ts",
+      "status": "M",
+      "beforeSha256": "0af1d1735d0fe457cc023dcc6b6eea8ae65bfb2c1beb61970d4014bfbcab02aa",
+      "afterSha256": "931d12536dff11e287cad56b1df4bb66dc9bcde70d32a7c4eda7163e9c7d1fdf",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.phase11-pos-waiters-20261124.json",
+        "infra/testing/owner-parity.phase5-amendment-20261123.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "3408ddfccbb323d51419ba98e8f0c8c8b7c539a9 fix(operations): restore verified cash, order and report corrections"
+      ],
+      "semanticReview": "La reparación explícita actualiza un subtotal persistido desfasado, conserva la revisión y rechaza mutaciones de canal o pago protegidas.",
+      "functionalContracts": [
+        "apps/api/src/modules/orders/orders.global-adjustment.unit.spec.ts",
+        "apps/api/src/modules/orders/orders.global-adjustment.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/reports/reports.cash-close.spec.ts",
+      "status": "M",
+      "beforeSha256": "7c8b64a31c2862dc293a39196a0458b038706a3be7ba05f551197c9b6f35a7e6",
+      "afterSha256": "ef1078614f1dc8be0f8c9818577424bd3bb868a57023940e5fcd8fd76cdc9d38",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "3408ddfccbb323d51419ba98e8f0c8c8b7c539a9 fix(operations): restore verified cash, order and report corrections"
+      ],
+      "semanticReview": "Los PDF convergen al mismo renderizador. Los fallos opcionales de logo y metadatos no cambian el snapshot financiero ni sus accesos.",
+      "functionalContracts": [
+        "apps/api/src/modules/reports/reports.cash-close.spec.ts",
+        "apps/api/src/modules/reports/cash-close-report.renderer.owner-parity.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/reports/reports.service.ts",
+      "status": "M",
+      "beforeSha256": "e01a76036d1c0ad0df663fc67364643cd7a542db5f036a45ad14bbdd8bf3c046",
+      "afterSha256": "107f43b963899ab3c79f65d1fbb73de31dfaeb862ad29349108149e88116e8b9",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "3408ddfccbb323d51419ba98e8f0c8c8b7c539a9 fix(operations): restore verified cash, order and report corrections"
+      ],
+      "semanticReview": "Los PDF convergen al mismo renderizador. Los fallos opcionales de logo y metadatos no cambian el snapshot financiero ni sus accesos.",
+      "functionalContracts": [
+        "apps/api/src/modules/reports/reports.cash-close.spec.ts",
+        "apps/api/src/modules/reports/cash-close-report.renderer.owner-parity.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/sales/sales.conversion-baseline.spec.ts",
+      "status": "M",
+      "beforeSha256": "104032b2030f6b34f31961472e4e1447fea9533c669d7ce6bd451fda73d87646",
+      "afterSha256": "731832aa2ef282889298e6672f4258733947c0df3dc1000c2f104bd90bbe597f",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.phase5-owner-cash-20261123.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source",
+        "b0e354325626454cbdb72b3a659f3d13d5e47bc6 fix(inventory): preserve R03-R04 ledger and bundle precision"
+      ],
+      "semanticReview": "Conversión rechaza catálogo inactivo y requiere evidencia de débito original antes de revertir, sin recomputar costos al valor actual.",
+      "functionalContracts": [
+        "apps/api/src/modules/sales/sales.conversion-baseline.spec.ts",
+        "apps/api/src/modules/inventory/r03-r04-postgres.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/sales/sales.service.ts",
+      "status": "M",
+      "beforeSha256": "1de9fb5aa60172befcef8bf54b8c24c1e73d38b0d0143f050e991ee587c14df8",
+      "afterSha256": "369456b896b922c39b3b2fd87c19121dac7140412d91fe1cab2d7ae3127957c7",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "Conversión rechaza catálogo inactivo y requiere evidencia de débito original antes de revertir, sin recomputar costos al valor actual.",
+      "functionalContracts": [
+        "apps/api/src/modules/sales/sales.conversion-baseline.spec.ts",
+        "apps/api/src/modules/inventory/r03-r04-postgres.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(app)/cash/page.tsx",
+      "status": "M",
+      "beforeSha256": "0d1c90c3f0f293e8eb0612242ed26b1f8332e8e3322ce138cab06c4ec6470702",
+      "afterSha256": "064fdd2e9ee073461e7033e08b09f745c9a8519686934114f7b3242b0788c84c",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "0cbd860a612d39f80393389619c35046329ff47b fix(cash): preserve decimal cents in batched keyboard input",
+        "fc65fe9552f6a0f03e8f577d4eae0ae9733d0df9 fix(sales): reconcile all paid product counters and refresh after checkout"
+      ],
+      "semanticReview": "Mantiene límite y precisión COP. Valida caracteres y protege el valor enviado; los centavos insertados en conjunto no se convierten en miles.",
+      "functionalContracts": [
+        "apps/web/src/features/cash/cash-format.test.mjs",
+        "apps/web/tests/jornada-product-counters.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(app)/ingredients/page.tsx",
+      "status": "M",
+      "beforeSha256": "00702e4a478357e2c280ad8a8c8af72926dad8113dc7745ccb74ee996333c043",
+      "afterSha256": "a0da84e038bca8016efb981b9f66f36c016a2312eb5740e014684c6a4aa69d99",
+      "protectedBy": [
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "La edición de catálogo transmite el saldo anterior solo en cambios de inventario; conserva los campos comerciales existentes.",
+      "functionalContracts": [
+        "apps/web/tests/catalog-stock-edit.test.mjs",
+        "apps/api/src/modules/ingredients/ingredients.stock-ledger.phase1.spec.ts",
+        "apps/api/src/modules/products/products.stock-ledger.phase1.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(app)/inventory/page.tsx",
+      "status": "M",
+      "beforeSha256": "0ef55091d5019f17c209263aa1b516d33fed5a0ed5188ccf2d53f7a945fae4a4",
+      "afterSha256": "27e04b4bc2136682040137ed2c10739a16011801f07405f3046338ce7959e6b8",
+      "protectedBy": [
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "Ajustes y conteos usan precisión Decimal(10,3), rechazan duplicados, conservan saldo observado y vinculan movimientos con el conteo.",
+      "functionalContracts": [
+        "apps/api/src/modules/inventory/inventory.write-contract.spec.ts",
+        "apps/web/tests/inventory-write-contract.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(app)/pos/page.tsx",
+      "status": "M",
+      "beforeSha256": "fef0b5d71a7392b9a1acf2e876ea84a872a389528f7baccef052635c00c80ea3",
+      "afterSha256": "a0d7e9fba3594dbba1ea9969d5a0714b5a40b6fe3fb86b1bee8c0cba8c69357f",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.phase11-pos-waiters-20261124.json",
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "fc65fe9552f6a0f03e8f577d4eae0ae9733d0df9 fix(sales): reconcile all paid product counters and refresh after checkout"
+      ],
+      "semanticReview": "Contadores reflejan solo ventas pagadas; la invalidación después de acciones comerciales mantiene datos coherentes y el detalle accesible en varios tamaños.",
+      "functionalContracts": [
+        "apps/web/tests/jornada-product-counters.test.mjs",
+        "apps/web/tests/pos-paid-service.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(app)/products/page.tsx",
+      "status": "M",
+      "beforeSha256": "5e9b0884c32ebcf2cdfed16d21885ace16bb0e794705e86192e46aaa224c9146",
+      "afterSha256": "3f66625afe378dcabd3a3c35b240f0b0ca7f717861f0a641bfc34845fee92ba8",
+      "protectedBy": [
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "La edición de catálogo transmite el saldo anterior solo en cambios de inventario; conserva los campos comerciales existentes.",
+      "functionalContracts": [
+        "apps/web/tests/catalog-stock-edit.test.mjs",
+        "apps/api/src/modules/ingredients/ingredients.stock-ledger.phase1.spec.ts",
+        "apps/api/src/modules/products/products.stock-ledger.phase1.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(waiter)/waiter/page.client.tsx",
+      "status": "M",
+      "beforeSha256": "c57ec44a375c29a1c741a3c14a2dd224f9f9636a41885aa309f8bd6145cbb78f",
+      "afterSha256": "c6af2da0caa74c72df80208aa7fa7534bd2afb575890b8243bc7fc79baca9445",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "ed15ddeb915d938ba188baecd437d0c653714256 fix(waiter): wait for authoritative table data before interaction",
+        "cad6e4fd9ce2d426f8e883796db8b82ade8f5c46 fix(waiter): use authenticated server reachability for local network operations",
+        "fc65fe9552f6a0f03e8f577d4eae0ae9733d0df9 fix(sales): reconcile all paid product counters and refresh after checkout"
+      ],
+      "semanticReview": "La guarda de autorización local conserva permiso, identidad y sincronización. La UI desactiva los controles antes de estar lista. El backend autenticado sigue siendo autoridad y el almacenamiento local conserva autorización vigente.",
+      "functionalContracts": [
+        "apps/web/tests/waiter-served.test.mjs",
+        "apps/web/tests/waiter-cart-notes.test.mjs",
+        "tests/e2e/ephemeral/kitchen-tv-served.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/src/components/sale-counters.tsx",
+      "status": "M",
+      "beforeSha256": "2ef40026b61595942984d1e9a0a8f1672e2aa0b867dfd8de09234027b4ac727a",
+      "afterSha256": "5005b57d3eff8dbef065815f68c263fa9a78e5322ac751fff00ac8620af305af",
+      "protectedBy": [
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "fc65fe9552f6a0f03e8f577d4eae0ae9733d0df9 fix(sales): reconcile all paid product counters and refresh after checkout"
+      ],
+      "semanticReview": "Contadores reflejan solo ventas pagadas; la invalidación después de acciones comerciales mantiene datos coherentes y el detalle accesible en varios tamaños.",
+      "functionalContracts": [
+        "apps/web/tests/jornada-product-counters.test.mjs",
+        "apps/web/tests/pos-paid-service.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/cash/cash-format.test.mjs",
+      "status": "M",
+      "beforeSha256": "3252517220b4af89d273399b9635d009b27addfbf8fe6e0c8f1883511e64878a",
+      "afterSha256": "8332123d904d473b4d247149676216da6931f091cbab8de621913a7fb50b3d86",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "0cbd860a612d39f80393389619c35046329ff47b fix(cash): preserve decimal cents in batched keyboard input",
+        "3408ddfccbb323d51419ba98e8f0c8c8b7c539a9 fix(operations): restore verified cash, order and report corrections"
+      ],
+      "semanticReview": "Mantiene límite y precisión COP. Valida caracteres y protege el valor enviado; los centavos insertados en conjunto no se convierten en miles.",
+      "functionalContracts": [
+        "apps/web/src/features/cash/cash-format.test.mjs",
+        "apps/web/tests/jornada-product-counters.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/cash/cash-format.ts",
+      "status": "M",
+      "beforeSha256": "b9cbecba08511f027ca02af8f869a804b30acbd42ac3f0226d2d000dca5ea6d4",
+      "afterSha256": "12a457513c95a4c069e55f66d3cfba7831c776cde5f21e29f601c77cff40b1f0",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "0cbd860a612d39f80393389619c35046329ff47b fix(cash): preserve decimal cents in batched keyboard input",
+        "3408ddfccbb323d51419ba98e8f0c8c8b7c539a9 fix(operations): restore verified cash, order and report corrections"
+      ],
+      "semanticReview": "Mantiene límite y precisión COP. Valida caracteres y protege el valor enviado; los centavos insertados en conjunto no se convierten en miles.",
+      "functionalContracts": [
+        "apps/web/src/features/cash/cash-format.test.mjs",
+        "apps/web/tests/jornada-product-counters.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/cash/sale-recovery.ts",
+      "status": "M",
+      "beforeSha256": "da404b25760728efdeb522dab006fcca714e674ebbe23b4c5932396a137bd655",
+      "afterSha256": "695aab1afc064ad5fc01d44ebe50a92f67dcc39196e67c12d96c03652b0da02d",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "fc65fe9552f6a0f03e8f577d4eae0ae9733d0df9 fix(sales): reconcile all paid product counters and refresh after checkout"
+      ],
+      "semanticReview": "Contadores reflejan solo ventas pagadas; la invalidación después de acciones comerciales mantiene datos coherentes y el detalle accesible en varios tamaños.",
+      "functionalContracts": [
+        "apps/web/tests/jornada-product-counters.test.mjs",
+        "apps/web/tests/pos-paid-service.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/PosCartPanel.tsx",
+      "status": "M",
+      "beforeSha256": "c01e8614defb73c23aa9677d4067279841a68338f15a8833a67716bd00c68692",
+      "afterSha256": "9aac5f24b4f0bf938de762bffc76013df164b12fa0953b67cd7863aa1a108816",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "Mantiene centavos y cambio en unidades enteras, bloquea importes incorrectos y verifica identidad y revisión de la orden antes del cobro; sus regresiones mantienen los recorridos adaptables.",
+      "functionalContracts": [
+        "apps/web/tests/pos-global-adjustment.test.mjs",
+        "apps/web/tests/pos-adaptive.browser.test.mjs",
+        "apps/api/src/modules/orders/orders.global-adjustment.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/PosPaymentPanel.tsx",
+      "status": "M",
+      "beforeSha256": "3aec3b25e5f1d2072be643daafa949b3e84b15049ac45d7391234c0b9774fd7f",
+      "afterSha256": "1091ab0cfeec92586bbbea48f1a179aa84c6742edd6f5551a89e7a5ecba95309",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "Mantiene centavos y cambio en unidades enteras, bloquea importes incorrectos y verifica identidad y revisión de la orden antes del cobro; sus regresiones mantienen los recorridos adaptables.",
+      "functionalContracts": [
+        "apps/web/tests/pos-global-adjustment.test.mjs",
+        "apps/web/tests/pos-adaptive.browser.test.mjs",
+        "apps/api/src/modules/orders/orders.global-adjustment.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/delivery-availability.ts",
+      "status": "M",
+      "beforeSha256": "266ae505c31106b235792576047db09a7dba054999452703990d1d302e3ef782",
+      "afterSha256": "707f93f1bc9204913b88bc488d49d1b1fff16981981b0c0fd80cc6946f78aed9",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "1c033a6296efd5510d16f5475c5e680e77c2a74f fix(pos): preserve explicit address correction over incidental setup warning"
+      ],
+      "semanticReview": "Muestra la corrección de dirección ordenada por el servidor sin suprimir el bloqueo por zona ambigua ni activar proveedores.",
+      "functionalContracts": [
+        "apps/web/tests/pos-delivery-availability.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/hooks/usePosCheckoutOrchestrator.ts",
+      "status": "M",
+      "beforeSha256": "0f1a3be848c0e7dd519bfc4e9f5ec8d78d365f1a2e64db85fbf313ad24472de8",
+      "afterSha256": "ee4ae0e0ef0034b1b514e8945b99a270cf1608b9e6980b647b84b90c279295b9",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "Mantiene centavos y cambio en unidades enteras, bloquea importes incorrectos y verifica identidad y revisión de la orden antes del cobro; sus regresiones mantienen los recorridos adaptables.",
+      "functionalContracts": [
+        "apps/web/tests/pos-global-adjustment.test.mjs",
+        "apps/web/tests/pos-adaptive.browser.test.mjs",
+        "apps/api/src/modules/orders/orders.global-adjustment.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/pos.helpers.ts",
+      "status": "M",
+      "beforeSha256": "f971246c62ee429306a7d0d55c5e1768d06e111fee44acf530a937ea29e05386",
+      "afterSha256": "6786aed8b4f2a184b6fd8062d7a5781ad5814d99dbe7d5d755f7e1fbe3923f00",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "Mantiene centavos y cambio en unidades enteras, bloquea importes incorrectos y verifica identidad y revisión de la orden antes del cobro; sus regresiones mantienen los recorridos adaptables.",
+      "functionalContracts": [
+        "apps/web/tests/pos-global-adjustment.test.mjs",
+        "apps/web/tests/pos-adaptive.browser.test.mjs",
+        "apps/api/src/modules/orders/orders.global-adjustment.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/tests/jornada-product-counters.test.mjs",
+      "status": "M",
+      "beforeSha256": "66fd8f492fd5e4c72c1d32976534a31b7cc92c7c5240a70fe730b1f7307ccc73",
+      "afterSha256": "25c05736fa6588ba4d5fa23954a872665ba084c567b7bcba4c43870ae193fb6f",
+      "protectedBy": [
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "fc65fe9552f6a0f03e8f577d4eae0ae9733d0df9 fix(sales): reconcile all paid product counters and refresh after checkout"
+      ],
+      "semanticReview": "Contadores reflejan solo ventas pagadas; la invalidación después de acciones comerciales mantiene datos coherentes y el detalle accesible en varios tamaños.",
+      "functionalContracts": [
+        "apps/web/tests/jornada-product-counters.test.mjs",
+        "apps/web/tests/pos-paid-service.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/web/tests/pos-adaptive.browser.test.mjs",
+      "status": "M",
+      "beforeSha256": "17bc33a5d502359befe9f2e18ca4021177aa6c9ca752e69a991131ac056ab05c",
+      "afterSha256": "273967faa4d7824cd5ed909066e9ccd67d53cbcf5dfc423fc9b73c3238e4361e",
+      "protectedBy": [
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "7ed167c5a7151689cf2ded686c23089302706351 test(web): verify all paid SKU counters within protected responsive contract",
+        "fc65fe9552f6a0f03e8f577d4eae0ae9733d0df9 fix(sales): reconcile all paid product counters and refresh after checkout"
+      ],
+      "semanticReview": "Mantiene centavos y cambio en unidades enteras, bloquea importes incorrectos y verifica identidad y revisión de la orden antes del cobro; sus regresiones mantienen los recorridos adaptables.",
+      "functionalContracts": [
+        "apps/web/tests/pos-global-adjustment.test.mjs",
+        "apps/web/tests/pos-adaptive.browser.test.mjs",
+        "apps/api/src/modules/orders/orders.global-adjustment.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/tests/pos-delivery-availability.test.mjs",
+      "status": "M",
+      "beforeSha256": "898039f966e4cba27cdaebfe6413acde6358b8eec19bd7f656524c963c5d1182",
+      "afterSha256": "b3c84f6edec157303ee41b449689aee65dd835b5908445f08c70f4aa1cef26b8",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "1c033a6296efd5510d16f5475c5e680e77c2a74f fix(pos): preserve explicit address correction over incidental setup warning"
+      ],
+      "semanticReview": "Muestra la corrección de dirección ordenada por el servidor sin suprimir el bloqueo por zona ambigua ni activar proveedores.",
+      "functionalContracts": [
+        "apps/web/tests/pos-delivery-availability.test.mjs"
+      ]
+    },
+    {
+      "path": "apps/web/tests/pos-global-adjustment.test.mjs",
+      "status": "M",
+      "beforeSha256": "d4341773c2cb4e383fd068459ad9f9653328c4461d32825c631a5241745e4279",
+      "afterSha256": "1b3033f8a942aad23e6cc46a9c892829026c545d386acefba9b99d9452b858cb",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "216688b31998a28e02e78e85a046122d99ed2589 integrate(f36): preserve certified commercial, operational and WhatsApp QA source"
+      ],
+      "semanticReview": "Mantiene centavos y cambio en unidades enteras, bloquea importes incorrectos y verifica identidad y revisión de la orden antes del cobro; sus regresiones mantienen los recorridos adaptables.",
+      "functionalContracts": [
+        "apps/web/tests/pos-global-adjustment.test.mjs",
+        "apps/web/tests/pos-adaptive.browser.test.mjs",
+        "apps/api/src/modules/orders/orders.global-adjustment.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/tests/waiter-cart-notes.test.mjs",
+      "status": "M",
+      "beforeSha256": "c737de1b0eab867f2b5d3ffc6fee10e0b76a4484a25f1e52880a652e66463015",
+      "afterSha256": "1dfafd61671fcc91e3585c5081ed2cf9e166eebdd9f4146bfba3f0ddab9e0831",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": false,
+      "commits": [
+        "cad6e4fd9ce2d426f8e883796db8b82ade8f5c46 fix(waiter): use authenticated server reachability for local network operations"
+      ],
+      "semanticReview": "La guarda de autorización local conserva permiso, identidad y sincronización. La UI desactiva los controles antes de estar lista. El backend autenticado sigue siendo autoridad y el almacenamiento local conserva autorización vigente.",
+      "functionalContracts": [
+        "apps/web/tests/waiter-served.test.mjs",
+        "apps/web/tests/waiter-cart-notes.test.mjs",
+        "tests/e2e/ephemeral/kitchen-tv-served.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/tests/waiter-served.test.mjs",
+      "status": "M",
+      "beforeSha256": "64c1554577fad36cfb4feb9f47ea0814c272d7c1e47948f3f9a9bf80537f7d2f",
+      "afterSha256": "4bf253f8dd70e8ee4d726b56884204b36eb4da342d235f930ec3753f3618cef3",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "ed15ddeb915d938ba188baecd437d0c653714256 fix(waiter): wait for authoritative table data before interaction"
+      ],
+      "semanticReview": "La guarda de autorización local conserva permiso, identidad y sincronización. La UI desactiva los controles antes de estar lista. El backend autenticado sigue siendo autoridad y el almacenamiento local conserva autorización vigente.",
+      "functionalContracts": [
+        "apps/web/tests/waiter-served.test.mjs",
+        "apps/web/tests/waiter-cart-notes.test.mjs",
+        "tests/e2e/ephemeral/kitchen-tv-served.spec.ts"
+      ]
+    },
+    {
+      "path": "infra/testing/run-ephemeral-e2e.sh",
+      "status": "M",
+      "beforeSha256": "f1adb22b88f760e04103891e3ad7234062beba35f29e43bfe39aa29249de1670",
+      "afterSha256": "63b287209008411c3c1e3e1e99a77ed492e69c1151c01c788d59cbc1176d7f1b",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "f6d6d79c045394683367e294f8daf728c0fba90b fix(qa): preserve pre-runtime failures during cleanup"
+      ],
+      "semanticReview": "Mantiene el fallo de preflight original cuando runtime.env aún no existe y conserva las comprobaciones posteriores de recursos.",
+      "functionalContracts": [
+        "infra/testing/run-ephemeral-e2e.sh"
+      ]
+    }
+  ]
+}
