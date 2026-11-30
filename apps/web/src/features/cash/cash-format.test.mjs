@@ -97,6 +97,26 @@ test('a typed decimal point is not mistaken for an existing thousands separator'
   assert.ok(cash.editCashAmount(edit.value + '501').error);
   assert.equal(cash.editCashAmount(',5').value, '0,5');
 });
+test('a keyboard insertion containing a decimal and cents preserves the amount', () => {
+  const appended = cash.editCashAmount('1.234.50', 8, {
+    previousValue: '1.234', inputType: 'insertText', insertedText: '.50',
+  });
+  assert.equal(appended.value, '1.234,50');
+  assert.equal(appended.caret, 8);
+  assert.equal(cash.requireCashAmount(appended.value), 1234.5);
+
+  const replaced = cash.editCashAmount('1.2345', 6, {
+    previousValue: '50.000', inputType: 'insertText', selectionStart: 0, selectionEnd: 6,
+  });
+  assert.ok(replaced.error);
+  assert.throws(() => cash.requireCashAmount(replaced.value, replaced.error));
+
+  const grouped = cash.editCashAmount('1.234', 5, {
+    previousValue: '', inputType: 'insertText', insertedText: '1.234',
+  });
+  assert.equal(cash.requireCashAmount(grouped.value), 1234);
+});
+
 test('limits match full Decimal(12,2) and never clamp, round or truncate', () => {
   assert.equal(cash.requireCashAmount('9.999.999.999'), 9999999999);
   assert.equal(cash.requireCashAmount('9.999.999.999,99'), 9999999999.99);
@@ -152,6 +172,16 @@ test('actual cash page sends exactly the displayed amount, including cents, to t
     assert.equal(view.calls.at(-1).url, '/cash-register/movements/manual');
     assert.equal(view.calls.at(-1).body.amount, amount);
   }
+  view.input(tree).props.onChange({ target: { value: '1234', selectionStart: 4 } });
+  tree = view.render();
+  view.input(tree).props.onChange({
+    target: { value: '1.234.50', selectionStart: 8 },
+    nativeEvent: { inputType: 'insertText', data: '.50' },
+  });
+  tree = view.render();
+  assert.equal(view.input(tree).props.value, '1.234,50');
+  await view.movement().mutationFn();
+  assert.equal(view.calls.at(-1).body.amount, 1234.5);
 });
 test('empty/invalid handlers cannot send requests, including after an invalid paste over a valid amount', async () => {
   const view = workspace(); let tree = view.render();

@@ -3,13 +3,14 @@ import { formatMoney } from '../../lib/money-format';
 // Match CashMovement.amount Decimal(12,2) without rounding user input.
 const MAX_CASH_CENTS = 999_999_999_999;
 const AMOUNT_ERROR = 'Ingresa un importe COP entre 0,01 y 9.999.999.999,99, con hasta 2 decimales.';
+const COP_AMOUNT = /^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/;
 
 function cashCents(whole: string, fraction = '') {
   return Number(whole.replaceAll('.', '') + fraction.padEnd(2, '0'));
 }
 
 export function parseCashAmount(value: string): number | null {
-  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(value)) return null;
+  if (!COP_AMOUNT.test(value)) return null;
   const [whole = '', fraction] = value.split(',');
   const cents = cashCents(whole, fraction);
   return Number.isSafeInteger(cents) && cents > 0 && cents <= MAX_CASH_CENTS ? cents / 100 : null;
@@ -23,10 +24,27 @@ export function requireCashAmount(value: string, error = ''): number {
 
 export function editCashAmount(raw: string, caret = raw.length, edit?: {
   previousValue: string; inputType: string; selectionStart?: number | null; selectionEnd?: number | null;
+  insertedText?: string | null;
 }) {
   const noSelection = edit?.selectionStart != null && edit.selectionStart === edit.selectionEnd;
+  if (edit?.inputType === 'insertText') {
+    const data = edit.insertedText;
+    const verifiedSelection = edit.selectionStart != null && edit.selectionEnd != null &&
+      edit.selectionStart <= caret && raw.slice(0, edit.selectionStart) === edit.previousValue.slice(0, edit.selectionStart) &&
+      raw.slice(caret) === edit.previousValue.slice(edit.selectionEnd);
+    const start = data && data.length <= caret && raw.slice(caret - data.length, caret) === data
+      ? caret - data.length
+      : verifiedSelection ? edit.selectionStart ?? caret : caret;
+    const inserted = raw.slice(start, caret);
+    const dot = inserted.indexOf('.');
+    if (dot >= 0 && !(inserted === raw && COP_AMOUNT.test(raw))) {
+      if (!/^\d*\.\d{0,2}$/.test(inserted)) return { value: raw, caret, error: AMOUNT_ERROR };
+      const separator = start + dot;
+      raw = raw.slice(0, separator) + ',' + raw.slice(separator + 1);
+    }
+  }
   if (edit && caret > 0 && raw[caret - 1] === '.' &&
-    (edit.inputType === 'insertText' || raw.slice(0, caret - 1) + raw.slice(caret) === edit.previousValue)) {
+    raw.slice(0, caret - 1) + raw.slice(caret) === edit.previousValue) {
     raw = raw.slice(0, caret - 1) + ',' + raw.slice(caret);
   }
   if (raw.startsWith(',')) {
@@ -72,7 +90,7 @@ export function pasteCashAmount(current: string, pasted: string, start: number, 
   const plain = pasted.trim().replace(/^(?:COP\s*)?\$?\s*/i, '');
   const before = current.slice(0, start), after = current.slice(end);
   // Pasted dots must be real thousands groups: never reinterpret decimal-looking text.
-  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(plain) || !/^[\d.,]*$/.test(before + after)) {
+  if (!COP_AMOUNT.test(plain) || !/^[\d.,]*$/.test(before + after)) {
     return { value: current, caret: start, error: AMOUNT_ERROR };
   }
   const prefix = before.replaceAll('.', '') + plain.replaceAll('.', '');

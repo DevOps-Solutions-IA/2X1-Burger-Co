@@ -1014,9 +1014,11 @@ export default function CashPage() {
                     };
                   }}
                   onChange={(event) => {
+                    const native = event.nativeEvent;
                     const result = editCashAmount(event.target.value, event.target.selectionStart ?? event.target.value.length, {
                       previousValue: manualAmount,
-                      inputType: event.nativeEvent && 'inputType' in event.nativeEvent ? String(event.nativeEvent.inputType) : '',
+                      inputType: native && 'inputType' in native ? String(native.inputType) : '',
+                      insertedText: native && 'data' in native && typeof native.data === 'string' ? native.data : null,
                       selectionStart: manualAmountSelection.current.start,
                       selectionEnd: manualAmountSelection.current.end,
                     });
