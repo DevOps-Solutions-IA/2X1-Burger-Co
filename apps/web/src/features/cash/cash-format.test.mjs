@@ -89,6 +89,14 @@ test('invalid or ambiguous pastes retain the prior value but block a stale-value
     assert.throws(() => cash.requireCashAmount(pasted.value, pasted.error), /importe/);
   }
 });
+test('a typed decimal point is not mistaken for an existing thousands separator', () => {
+  const edit = cash.editCashAmount('1.234.', 6, { previousValue: '1.234', inputType: 'insertText' });
+  assert.equal(edit.value, '1.234,');
+  assert.equal(cash.parseCashAmount(edit.value), null);
+  assert.equal(cash.parseCashAmount(cash.editCashAmount(edit.value + '50').value), 1234.5);
+  assert.ok(cash.editCashAmount(edit.value + '501').error);
+  assert.equal(cash.editCashAmount(',5').value, '0,5');
+});
 test('limits match full Decimal(12,2) and never clamp, round or truncate', () => {
   assert.equal(cash.requireCashAmount('9.999.999.999'), 9999999999);
   assert.equal(cash.requireCashAmount('9.999.999.999,99'), 9999999999.99);

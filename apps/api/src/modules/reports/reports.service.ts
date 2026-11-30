@@ -978,17 +978,30 @@ export class ReportsService {
     // redacts those fields for non-cost-visible callers, so the PDF renderer (which just formats
     // whatever numbers it's given) inherits the redaction automatically.
     const data = await this.getDaily(date, viewerPermissions);
-    return renderCashCloseReportPdf(await this.enrichCashCloseReportData(data), { logo: loadBrandLogo() ?? undefined });
+    return this.renderCashClosePdf(data);
   }
 
   async generateOperationalPdf(viewerPermissions?: string[]) {
     const data = await this.getOperational(viewerPermissions);
-    return renderCashCloseReportPdf(await this.enrichCashCloseReportData(data), { logo: loadBrandLogo() ?? undefined });
+    return this.renderCashClosePdf(data);
   }
 
   async generateDailyClosurePdf(id: string, viewerPermissions?: string[]) {
     const data = await this.getDailyClosure(id, viewerPermissions);
-    return renderCashCloseReportPdf(await this.enrichCashCloseReportData(data), { logo: loadBrandLogo() ?? undefined });
+    return this.renderCashClosePdf(data);
+  }
+
+  private async renderCashClosePdf(data: ReportPdfData): Promise<Buffer> {
+    const logo = await this.optionalPdfMetadata(() => loadBrandLogo());
+    return renderCashCloseReportPdf(await this.enrichCashCloseReportData(data), { logo: logo ?? undefined });
+  }
+
+  private async optionalPdfMetadata<T>(read: () => T | Promise<T>): Promise<T | null> {
+    try {
+      return await read();
+    } catch {
+      return null;
+    }
   }
 
   private async enrichCashCloseReportData(data: ReportPdfData): Promise<CashCloseReportData> {
@@ -998,16 +1011,16 @@ export class ReportsService {
     const sessionModel = this.prisma?.cashSession;
     const [profileSetting, session] = await Promise.all([
       needsProfile && typeof profileModel?.findUnique === 'function'
-        ? profileModel.findUnique({ where: { key: 'business.profile' }, select: { value: true } })
+        ? this.optionalPdfMetadata(() => profileModel.findUnique({ where: { key: 'business.profile' }, select: { value: true } }))
         : Promise.resolve(null),
       needsActors && typeof sessionModel?.findUnique === 'function'
-        ? sessionModel.findUnique({
+        ? this.optionalPdfMetadata(() => sessionModel.findUnique({
             where: { id: data.journey.currentSessionId! },
             select: {
               openedBy: { select: { fullName: true } },
               closedBy: { select: { fullName: true } },
             },
-          })
+          }))
         : Promise.resolve(null),
     ]);
     const storedProfile = profileSetting?.value && typeof profileSetting.value === 'object' && !Array.isArray(profileSetting.value)

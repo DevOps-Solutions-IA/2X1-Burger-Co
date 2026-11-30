@@ -23,6 +23,17 @@ describe('cash PDF integration preserves canonical read policy and closing obser
     metrics: { netProfit: 99999999 },
   };
 
+  it('renders the canonical closure when optional profile and operator lookups fail', async () => {
+    const findUnique = jest.fn().mockRejectedValue(new Error('optional data unavailable'));
+    const service = new ReportsService({ setting: { findUnique }, cashSession: { findUnique } } as never, {} as never, {} as never);
+    jest.spyOn(service, 'getDailyClosure').mockResolvedValue({
+      ...data, journey: { ...data.journey, currentSessionId: 'session' },
+    } as never);
+    const pdf = await service.generateDailyClosurePdf('closure-id', ['reports.read', 'reports.pdf']);
+    expect(findUnique).toHaveBeenCalledTimes(2);
+    expect(text(pdf)).toContain('Catalog product');
+  });
+
   it.each(['operational', 'closure', 'daily'] as const)('uses the compact PDF for %s without changing read permissions or financial data', async mode => {
     const service = new ReportsService({} as never, {} as never, {} as never);
     const operational = jest.spyOn(service, 'getOperational').mockResolvedValue(data as never);

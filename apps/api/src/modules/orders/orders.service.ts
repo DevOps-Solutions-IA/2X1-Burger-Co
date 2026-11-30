@@ -2676,10 +2676,11 @@ export class OrdersService {
       if (canonicalCheckout && (!itemsUnchanged || adjustmentChanged || !subtotal.equals(locked.subtotal))) {
         throw new ConflictException({ code: 'CANONICAL_CHECKOUT_COMMERCIAL_CHANGE_BLOCKED' });
       }
-      if (whatsappOrder && adjustmentChanged) {
+      const explicitlyRepairsSubtotal = adjustsTotal && !subtotal.equals(locked.subtotal);
+      if (whatsappOrder && (adjustmentChanged || explicitlyRepairsSubtotal)) {
         throw new ConflictException({ code: 'WHATSAPP_COMMERCIAL_SNAPSHOT_CHANGE_BLOCKED' });
       }
-      if (itemsUnchanged && !adjustmentChanged) {
+      if (itemsUnchanged && !adjustmentChanged && !explicitlyRepairsSubtotal) {
         await this.auditService.log(
           {
             userId: actor.sub,

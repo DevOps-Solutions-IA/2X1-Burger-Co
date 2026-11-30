@@ -25,6 +25,14 @@ export function editCashAmount(raw: string, caret = raw.length, edit?: {
   previousValue: string; inputType: string; selectionStart?: number | null; selectionEnd?: number | null;
 }) {
   const noSelection = edit?.selectionStart != null && edit.selectionStart === edit.selectionEnd;
+  if (edit && caret > 0 && raw[caret - 1] === '.' &&
+    (edit.inputType === 'insertText' || raw.slice(0, caret - 1) + raw.slice(caret) === edit.previousValue)) {
+    raw = raw.slice(0, caret - 1) + ',' + raw.slice(caret);
+  }
+  if (raw.startsWith(',')) {
+    raw = '0' + raw;
+    caret++;
+  }
   const removedGroup = edit && noSelection && edit.previousValue.length === raw.length + 1 &&
     edit.previousValue[caret] === '.' &&
     edit.previousValue.slice(0, caret) + edit.previousValue.slice(caret + 1) === raw;
