@@ -54,9 +54,18 @@ cleanup() {
     docker rm -f "$PRODUCTION_ISOLATION_CONTAINER" >/dev/null 2>&1
     PRODUCTION_ISOLATION_CONTAINER=""
   fi
-  docker compose --project-name "$PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" logs --no-color >"$EVIDENCE_DIR/service-logs.log" 2>&1
-  docker compose --project-name "$PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" down --volumes --remove-orphans --timeout 10 >"$EVIDENCE_DIR/teardown.log" 2>&1
-  local compose_status=$?
+  # A pre-runtime failure may occur before runtime.env is created. Never
+  # conceal the original error with an unrelated compose --env-file ENOENT.
+  # Resource inventories below still fail closed if anything exists.
+  local compose_status=0
+  if [[ -f "$ENV_FILE" ]]; then
+    docker compose --project-name "$PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" logs --no-color >"$EVIDENCE_DIR/service-logs.log" 2>&1
+    docker compose --project-name "$PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" down --volumes --remove-orphans --timeout 10 >"$EVIDENCE_DIR/teardown.log" 2>&1
+    compose_status=$?
+  else
+    printf '[info] runtime.env was not yet created; no compose service logs\n' >"$EVIDENCE_DIR/service-logs.log"
+    printf '[info] runtime.env was not yet created; checking project resources without compose teardown\n' >"$EVIDENCE_DIR/teardown.log"
+  fi
   local orphan_count
   orphan_count="$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" -q | wc -l)"
   local volume_count
