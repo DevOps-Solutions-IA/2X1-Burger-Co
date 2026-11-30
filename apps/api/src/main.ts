@@ -40,6 +40,7 @@ async function bootstrap() {
     }),
   );
   app.useGlobalFilters(new PrismaExceptionFilter());
+  app.enableShutdownHooks(['SIGTERM', 'SIGINT']);
 
   await app.listen(config.get('PORT', { infer: true }));
 }

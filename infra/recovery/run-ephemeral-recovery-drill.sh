@@ -313,6 +313,7 @@ wait_url "http://127.0.0.1:$WEB_PORT/login"
 
 API_CONTAINER="$("${compose[@]}" ps -q restore-api)"
 docker kill --signal=TERM "$API_CONTAINER" >"$EVIDENCE_DIR/failure-sigterm.log"
+timeout 30s docker wait "$API_CONTAINER" >>"$EVIDENCE_DIR/failure-sigterm.log"
 "${compose[@]}" up -d restore-api >/dev/null
 wait_url "http://127.0.0.1:$API_PORT/health/ready"
 
