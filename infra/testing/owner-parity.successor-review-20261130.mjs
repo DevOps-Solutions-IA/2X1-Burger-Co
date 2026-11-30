@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 
 const BASELINE = '7c123724047ccdc8c023d9c6b7a01940368b07c4';
 const PUBLISHED = '216688b31998a28e02e78e85a046122d99ed2589';
-const CANDIDATE = 'ed15ddeb915d938ba188baecd437d0c653714256';
-const MANIFEST_SHA256 = 'dcff3260cb2f24f020bd236cac38190104fb353c4fc6aacd01612aacf93eec13';
+const CANDIDATE = 'c3989a4667983a24cec45b2b14c570af849ee4b1';
+const MANIFEST_SHA256 = '0ca1a2b298112a29bfbb58ba633e3ac1086094e7d32664a217faa7613968b70b';
 const manifestUrl = new URL('./owner-parity.successor-review-20261130.json', import.meta.url);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -14,7 +14,7 @@ export function createSuccessorReview(root, readCurrent, manifestBytes = readFil
   assert.equal(sha256(manifestBytes), MANIFEST_SHA256, 'SUCCESSOR_REVIEW_MANIFEST_INVALID');
   const manifest = JSON.parse(manifestBytes);
   assert.equal(manifest.schemaVersion, 1);
-  assert.equal(manifest.reviewStatus, 'PENDING_INDEPENDENT_APPROVAL');
+  assert.equal(manifest.reviewStatus, 'AUTHORIZED_SOURCE_INTEGRATION_ONLY');
   assert.equal(manifest.scope, 'F36_OWNER_PARITY_SOURCE_IDENTITY');
   assert.equal(manifest.deploymentAuthorization, false);
   assert.equal(manifest.historical, BASELINE);
@@ -31,7 +31,9 @@ export function createSuccessorReview(root, readCurrent, manifestBytes = readFil
   for (const parent of manifest.parentChain) {
     assert.equal(sha256(gitFile(BASELINE, parent.path)), parent.sha256, 'SUCCESSOR_PARENT_HISTORY_INVALID');
     assert.equal(sha256(gitFile(CANDIDATE, parent.path)), parent.sha256, 'SUCCESSOR_PARENT_SOURCE_INVALID');
-    assert.equal(sha256(readCurrent(parent.path)), parent.sha256, 'SUCCESSOR_PARENT_CURRENT_INVALID');
+    const expectedCurrent = parent.path === 'infra/testing/owner-parity.test.mjs'
+      ? manifest.integratedGuardSha256 : parent.sha256;
+    assert.equal(sha256(readCurrent(parent.path)), expectedCurrent, 'SUCCESSOR_PARENT_CURRENT_INVALID');
   }
 
   const entries = new Map();

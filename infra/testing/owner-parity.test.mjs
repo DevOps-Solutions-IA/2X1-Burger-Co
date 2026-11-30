@@ -1,3 +1,4 @@
+import { createSuccessorReview } from './owner-parity.successor-review-20261130.mjs';
 import { createF36SourceGuard } from './owner-parity.f36-source-identity.mjs';
 import { createStableCandidateGuard } from './owner-parity.phase13-stable-candidate-20261127.mjs';
 // Run from any directory: node --test <checkout>/infra/testing/owner-parity.test.mjs
@@ -61,7 +62,7 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
 const supplementCount = Object.keys(reviewPolicy.supplements).length;
 
-function readActualRepository(path) {
+function readRawRepository(path) {
   const target = resolve(root, path);
   if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
   const inside = relative(root, realpathSync(target));
@@ -70,6 +71,30 @@ function readActualRepository(path) {
   }
   return readFileSync(target);
 }
+
+const successor = createSuccessorReview(root, readRawRepository);
+function readActualRepository(path) {
+  return successor.readForHistoricalReplay(path);
+}
+test('F36 successor pins the authorized source scope and rejects unreviewed changes', () => {
+  assert.equal(successor.verifyAll(), 36);
+  for (const path of successor.paths) {
+    assert.throws(() => successor.verifyPath(path, () => Buffer.alloc(1)), /SUCCESSOR_REVIEW_SOURCE_INVALID/);
+    assert.throws(() => successor.verifyPath(path, () => { throw new Error('MISSING_SOURCE'); }), /MISSING_SOURCE/);
+  }
+  assert.throws(() => successor.verifyPath('.env.example'), /SUCCESSOR_REVIEW_UNKNOWN_PATH/);
+  const original = JSON.parse(readFileSync(new URL('./owner-parity.successor-review-20261130.json', import.meta.url)));
+  for (const altered of [
+    { ...original, reviewStatus: 'APPROVED' },
+    { ...original, candidate: '1'.repeat(40) },
+    { ...original, changes: original.changes.slice(1) },
+    { ...original, changes: [...original.changes, original.changes[0]] },
+    { ...original, parentChain: original.parentChain.slice(1) },
+    { ...original, integratedGuardSha256: '0'.repeat(64) },
+  ]) {
+    assert.throws(() => createSuccessorReview(root, readRawRepository, Buffer.from(JSON.stringify(altered))), /SUCCESSOR_REVIEW_MANIFEST_INVALID/);
+  }
+});
 
 const f36SourceGuard = createF36SourceGuard(root, readActualRepository);
 

@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "reviewStatus": "PENDING_INDEPENDENT_APPROVAL",
+  "reviewStatus": "AUTHORIZED_SOURCE_INTEGRATION_ONLY",
   "scope": "F36_OWNER_PARITY_SOURCE_IDENTITY",
   "deploymentAuthorization": false,
   "historical": "7c123724047ccdc8c023d9c6b7a01940368b07c4",
   "published": "216688b31998a28e02e78e85a046122d99ed2589",
-  "candidate": "ed15ddeb915d938ba188baecd437d0c653714256",
+  "candidate": "c3989a4667983a24cec45b2b14c570af849ee4b1",
   "parentChain": [
     {
       "path": "infra/testing/owner-parity.f36-source-identity-20261129.json",
@@ -153,6 +153,51 @@
     }
   ],
   "changes": [
+    {
+      "path": "apps/api/src/main.ts",
+      "status": "M",
+      "beforeSha256": "6c831608f27c699107b608a1df0daaa4533da2d8986bc1d997d75a205ca00ac8",
+      "afterSha256": "f4756c516f4637908a6fd3337053b5d569fd23ede6ffa385ea8b217c04ad51d7",
+      "protectedBy": [],
+      "changedAfterPublished": true,
+      "commits": [
+        "569fa28d3f029d72814e00632ae3e59b4e666a16 fix(recovery): drain Nest lifecycle on termination and await stopped API"
+      ],
+      "semanticReview": "Habilita cierre ordenado Nest y desconexión Prisma al recibir señales.",
+      "functionalContracts": [
+        "apps/api/src/main.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.a60-current-session-pii-redaction.spec.ts",
+      "status": "A",
+      "beforeSha256": null,
+      "afterSha256": "a85d18da15f0045f4545bdb69416e48ae1973f812488a839a161d2f800f1bb5b",
+      "protectedBy": [],
+      "changedAfterPublished": true,
+      "commits": [
+        "c3989a4667983a24cec45b2b14c570af849ee4b1 fix(cash): restore historical A60 waiter response privacy regression"
+      ],
+      "semanticReview": "Recupera íntegramente regresión histórica A60 y sus controles positivos y negativos.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-register.a60-current-session-pii-redaction.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.controller.ts",
+      "status": "M",
+      "beforeSha256": "417dc36f6cd5af27b5e8b4835cd2734e6faaabd1f4a47e7b2e196262b0e8e2f6",
+      "afterSha256": "f120fa8cefc2d7d7430484a8b140036653e6ab0a17785b27aa3647981320bc87",
+      "protectedBy": [],
+      "changedAfterPublished": true,
+      "commits": [
+        "c3989a4667983a24cec45b2b14c570af849ee4b1 fix(cash): restore historical A60 waiter response privacy regression"
+      ],
+      "semanticReview": "Proyecta respuesta de caja para meseros sin exponer montos ni datos personales; conserva respuesta privilegiada.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-register.a60-current-session-pii-redaction.spec.ts"
+      ]
+    },
     {
       "path": "apps/api/src/modules/ingredients/ingredients.service.ts",
       "status": "M",
@@ -746,6 +791,22 @@
       ]
     },
     {
+      "path": "infra/recovery/run-ephemeral-recovery-drill.sh",
+      "status": "M",
+      "beforeSha256": "8dfd81b9a91c1a2d63a18debdc245d3d88c8397aee0f0f74f549f97959158796",
+      "afterSha256": "0185eeedccf9b37ef7deadfeff59ede92f328b1233f9a0d8fb6195db8e7c1fb8",
+      "protectedBy": [],
+      "changedAfterPublished": true,
+      "commits": [
+        "569fa28d3f029d72814e00632ae3e59b4e666a16 fix(recovery): drain Nest lifecycle on termination and await stopped API"
+      ],
+      "semanticReview": "Espera terminación real del contenedor antes de reinicio; preserva controles de recuperación.",
+      "functionalContracts": [
+        "infra/recovery/reconciliation.test.mjs",
+        "infra/release/rollback-drill.test.mjs"
+      ]
+    },
+    {
       "path": "infra/testing/run-ephemeral-e2e.sh",
       "status": "M",
       "beforeSha256": "f1adb22b88f760e04103891e3ad7234062beba35f29e43bfe39aa29249de1670",
@@ -762,5 +823,7 @@
         "infra/testing/run-ephemeral-e2e.sh"
       ]
     }
-  ]
+  ],
+  "integratedGuardSha256": "4e049e87129ffd086c90560adc0bc1c691ac0f859aca9d012bc1c668632f01c6",
+  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification."
 }
