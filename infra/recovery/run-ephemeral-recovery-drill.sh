@@ -94,6 +94,7 @@ RESTORE_DB="inventory_recovery_restore_${DB_MARKER}_test"
 DB_USER="e2e_${DB_MARKER:0:12}"
 DB_PASSWORD="recovery-only-${RUN_ID}-db"
 CRM_INTEGRITY_SECRET="$(openssl rand -hex 32)"
+CRM_RUNTIME_SECRET="$(openssl rand -hex 32)"
 
 cat >"$STATUS_FILE" <<EOF
 {"status":"PENDING","createdAt":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","checksumVerified":false,"restoreVerified":false}
@@ -118,6 +119,7 @@ RECOVERY_RELEASE_MANIFEST=$MANIFEST_FILE
 RECOVERY_STATUS_FILE=$STATUS_FILE
 RECOVERY_JWT_ACCESS_SECRET=recovery-access-$RUN_ID-strong-synthetic-value
 RECOVERY_JWT_REFRESH_SECRET=recovery-refresh-$RUN_ID-different-strong-synthetic-value
+RECOVERY_CRM_IDENTITY_HASH_SECRET=$CRM_RUNTIME_SECRET
 RECOVERY_ADMIN_EMAIL=admin.e2e@invalid.local
 RECOVERY_ADMIN_PASSWORD=Admin-E2E-2300!
 RECOVERY_CASHIER_PASSWORD=Cashier-E2E-2300!
@@ -251,6 +253,9 @@ export EPHEMERAL_ADMIN_PASSWORD="Admin-E2E-2300!"
 export EPHEMERAL_EXPECTED_MIGRATION_COUNT="$EXPECTED_MIGRATION_COUNT"
 export EPHEMERAL_EXPECTED_DIRTY_BUILD="$EXPECTED_DIRTY_BUILD"
 export EPHEMERAL_EXPECTED_RELEASE_ENVIRONMENT="$EXPECTED_RELEASE_ENVIRONMENT"
+export EPHEMERAL_EXPECTED_BUILD_ID="$BUILD_ID"
+export EPHEMERAL_EXPECTED_API_DIGEST="$API_DIGEST"
+export EPHEMERAL_EXPECTED_COMMIT_SHA="$(node -p "require('$ARTIFACT_RECORD').manifest.gitCommit")"
 node infra/recovery/restore-smoke.mjs >"$EVIDENCE_DIR/restore-smoke.log"
 RTO_SECONDS="$(node -p "($(date +%s%3N)-$RESTORE_START_MS)/1000")"
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { apiRequest, authHeaders, login, requiredEnv, writeJson } from '../testing/runtime-client.mjs';
+import { verifyRestoredApiIdentity } from './restore-identity.mjs';
 
 const live = await apiRequest('/health/live');
 assert.equal(live.body.status, 'ALIVE');
@@ -15,6 +16,13 @@ const version = await apiRequest('/version');
 const expectedEnvironment = requiredEnv('EPHEMERAL_EXPECTED_RELEASE_ENVIRONMENT');
 assert.ok(['test', 'staging', 'production'].includes(expectedEnvironment));
 assert.equal(version.body.environment, expectedEnvironment);
+const identity = verifyRestoredApiIdentity(version.body, {
+  environment: expectedEnvironment,
+  buildId: requiredEnv('EPHEMERAL_EXPECTED_BUILD_ID'),
+  artifactDigest: requiredEnv('EPHEMERAL_EXPECTED_API_DIGEST'),
+  commitSha: requiredEnv('EPHEMERAL_EXPECTED_COMMIT_SHA'),
+  migrationCount: expectedMigrationCount,
+});
 const expectedDirtyBuild = requiredEnv('EPHEMERAL_EXPECTED_DIRTY_BUILD');
 assert.ok(expectedDirtyBuild === 'true' || expectedDirtyBuild === 'false');
 
@@ -50,8 +58,8 @@ await writeJson('restore-smoke.json', {
   live: true,
   ready: true,
   version: {
-    buildId: version.body.buildId,
-    environment: expectedEnvironment,
+    ...identity,
+    artifactDigestVerified: true,
     dirtyBuild: expectedDirtyBuild === 'true',
   },
   readOnlyRoutes: paths.length,
