@@ -30,6 +30,14 @@ export async function openThermalPrinterTestPdf(): Promise<void> {
   return openAuthenticatedPdf('/settings/thermal-printer/test-pdf');
 }
 
+/** Only report routes constructed by the UI; never accept arbitrary authenticated URLs. */
+export async function openReportPdf(endpoint: string): Promise<void> {
+  if (!/^\/reports\/(?:operational\/pdf|daily\/\d{4}-\d{2}-\d{2}\/pdf|daily-closures\/[A-Za-z0-9_-]{1,200}\/pdf)$/.test(endpoint)) {
+    throw new Error('La ruta del reporte PDF no es válida.');
+  }
+  return openAuthenticatedPdf(endpoint);
+}
+
 async function openAuthenticatedPdf(endpoint: string): Promise<void> {
   if (typeof window === 'undefined') {
     throw new Error('El recibo PDF solo se puede abrir desde el navegador.');

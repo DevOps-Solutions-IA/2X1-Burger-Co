@@ -14,7 +14,8 @@ import { MetricCard } from '@/components/ui/metric-card';
 import { StatStrip } from '@/components/ui/stat-strip';
 import { SectionTitle } from '@/components/ui/section-title';
 import { Skeleton } from '@/components/ui/skeleton';
-import { apiFetch, getStoredAccessToken, resolveApiUrl } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
+import { openReportPdf } from '@/lib/sale-receipt-preview';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { useAuth } from '@/features/auth/auth-provider';
 
@@ -206,26 +207,9 @@ export default function ReportsPage() {
     enabled: canManageSupply,
   });
   const openPdf = async (path: string) => {
-    const previewWindow = window.open('', '_blank', 'noopener,noreferrer');
-
     try {
-      const response = await fetch(`${resolveApiUrl()}${path}`, {
-        headers: { Authorization: `Bearer ${getStoredAccessToken() ?? ''}` },
-      });
-      if (!response.ok) {
-        throw new Error('No pudimos abrir el PDF.');
-      }
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-
-      if (previewWindow) {
-        previewWindow.location.href = objectUrl;
-        return;
-      }
-
-      window.open(objectUrl, '_blank');
+      await openReportPdf(path);
     } catch (error) {
-      previewWindow?.close();
       toast.error(error instanceof Error ? error.message : 'No pudimos abrir el PDF.');
     }
   };

@@ -251,3 +251,31 @@ test('cleanup failure does not replace the backend error', async () => {
   assert.ok(view.events.includes('close'));
   assert.deepEqual(view.navigations, []);
 });
+
+
+test('report previews reuse authenticated native PDF flow for all three report endpoints', async () => {
+  for (const route of ['/reports/operational/pdf', '/reports/daily/2026-11-30/pdf', '/reports/daily-closures/cash-close-test_123/pdf']) {
+    const view = browser();
+    await view.openReportPdf(route);
+    assert.equal(view.requests.length, 1);
+    assert.equal(view.requests[0].url, 'https://receipt.test/api' + route);
+    assert.equal(view.requests[0].init.headers.get('Authorization'), 'Bearer synthetic-test-token');
+    assert.equal(view.popup.opener, null);
+    assert.equal(view.navigations.length, 1);
+    assert.equal(await view.created[0].blob.text(), await pdf().text());
+    view.popup.close(); view.tick();
+    assert.equal(view.revoked.length, 1);
+  }
+});
+
+test('report preview refuses arbitrary endpoints and invalid PDFs', async () => {
+  for (const route of ['https://other.invalid/pdf', '/reports/../sales/x/receipt-pdf', '/reports/daily-closures/a%2Fb/pdf', '/reports/daily-closures/x/pdf?token=x', '/reports/daily-closures/../pdf']) {
+    const view = browser();
+    await assert.rejects(view.openReportPdf(route), /ruta/i);
+    assert.equal(view.requests.length, 0);
+  }
+  const view = browser({response: () => new Response(new Blob([], {type: 'application/pdf'}))});
+  await assert.rejects(view.openReportPdf('/reports/operational/pdf'), /vac[ií]o/i);
+  assert.equal(view.popup.closed, true);
+  assert.equal(view.navigations.length, 0);
+});

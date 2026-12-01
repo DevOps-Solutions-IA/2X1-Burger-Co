@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { observeNativePdfBlobs, clearObservedPdf, readActualOpenedPdf, extractPdfKitContent } from './fixtures/pdf-observer';
 
 async function login(page: Page) {
   await loginAs(page, 'admin@2x1burger.co', 'DevAdmin12345*');
@@ -330,13 +331,22 @@ test.describe.serial('Operational flows', () => {
   });
 
   test('daily report page is available and PDF opens', async ({ page }) => {
+    await observeNativePdfBlobs(page);
     await login(page);
     await page.goto('/reports');
     await expect(page.getByRole('heading', { name: 'Reportes', exact: true })).toBeVisible();
+    await clearObservedPdf(page);
     const popupPromise = page.waitForEvent('popup');
+    const responsePromise = page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/reports/operational/pdf');
     await page.getByTestId('reports-open-pdf').click();
     const popup = await popupPromise;
-    expect(popup).toBeTruthy();
+    try {
+      const response = await responsePromise;
+      expect(response.status()).toBe(200);
+      expect(response.headers()['content-type']).toContain('application/pdf');
+      const bytes = await readActualOpenedPdf(page);
+      expect(extractPdfKitContent(bytes).text).toContain('Resumen ejecutivo');
+    } finally { await popup.close(); }
   });
 
   test('purchase can be created from the frontend', async ({ page }) => {
@@ -571,6 +581,7 @@ test.describe.serial('Operational flows', () => {
   });
 
   test('daily closure appears in historical reports after closing cash', async ({ page }) => {
+    await observeNativePdfBlobs(page);
     await login(page);
     expect(closedCash?.dailyClosure.id).toBeTruthy();
     const commercialDate = new Date(closedCash.openedAt).toLocaleDateString('sv-SE', { timeZone: 'America/Bogota' });
@@ -597,12 +608,19 @@ test.describe.serial('Operational flows', () => {
     const card = page.getByTestId(`report-closure-${closedCash.dailyClosure.id}`);
     await expect(card).toBeVisible();
     await expect(card.getByText(commercialDate, { exact: true })).toBeVisible();
+    await clearObservedPdf(page);
+    const popupPending = page.waitForEvent('popup');
     const pdf = page.waitForResponse(r => r.request().method() === 'GET' &&
       new URL(r.url()).pathname === `/api/reports/daily-closures/${closedCash.dailyClosure.id}/pdf`);
     await card.getByRole('button', { name: 'Reimprimir', exact: true }).click();
-    const document = await pdf;
-    expect(document.status()).toBe(200);
-    expect(document.headers()['content-type']).toContain('application/pdf');
-    expect((await document.body()).subarray(0, 5).toString()).toBe('%PDF-');
+    const popup = await popupPending;
+    try {
+      const document = await pdf;
+      expect(document.status()).toBe(200);
+      expect(document.headers()['content-type']).toContain('application/pdf');
+      const bytes = await readActualOpenedPdf(page);
+      expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+      expect(extractPdfKitContent(bytes).text).toContain('Resumen ejecutivo');
+    } finally { await popup.close(); }
   });
 });
