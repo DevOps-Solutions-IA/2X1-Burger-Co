@@ -39,19 +39,20 @@ describe('cash close complete rollback and retry (isolated PostgreSQL)', () => {
       select: { id: true, sessionVersion: true } });
 
     // Both real close calls must observe this OPEN session before either starts its write transaction.
-    const findFirst = prisma.cashSession.findFirst.bind(prisma.cashSession);
+    const findMany = prisma.cashSession.findMany.bind(prisma.cashSession);
     let arrivals = 0;
     let release!: () => void;
     const bothRead = new Promise<void>(resolve => { release = resolve; });
-    jest.spyOn(prisma.cashSession, 'findFirst').mockImplementation((async args => {
-      const session = await findFirst(args);
+    jest.spyOn(prisma.cashSession, 'findMany').mockImplementation((async args => {
+      const sessions = await findMany(args);
       if (args?.include?.movements && !args.include.openedBy) {
-        expect(session).toMatchObject({ id: f.cashSession.id });
+        expect(sessions).toHaveLength(1);
+        expect(sessions[0]).toMatchObject({ id: f.cashSession.id });
         if (++arrivals === 2) release();
         await bothRead;
       }
-      return session;
-    }) as typeof prisma.cashSession.findFirst);
+      return sessions;
+    }) as typeof prisma.cashSession.findMany);
 
     const results = await Promise.allSettled([
       cash.close({ actualAmount: 100_000 }, f.actor.sub),

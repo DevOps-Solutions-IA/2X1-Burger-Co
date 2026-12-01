@@ -35,7 +35,7 @@ function harness() {
       cashSession: {
         findFirst: async () => state().session.status === 'OPEN' ? session() : null,
         findUnique: async () => session(), findUniqueOrThrow: async () => session(),
-        findMany: async () => [session()],
+        findMany: async () => state().session.status === 'OPEN' ? [session()] : [],
         updateMany: async ({ data }: { data: object }) => {
           if (state().session.status !== 'OPEN') return { count: 0 };
           Object.assign(state().session, data);

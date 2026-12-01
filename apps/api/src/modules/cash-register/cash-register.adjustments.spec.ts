@@ -23,7 +23,7 @@ describe('Cash readiness adjustment count (no database)', () => {
     };
     const createMovement = jest.fn(() => { throw new Error('Readiness must be read-only'); });
     const prisma = {
-      cashSession: { findFirst: async () => session, findUnique: async () => session },
+      cashSession: { findMany: async () => [session], findUnique: async () => session },
       orderTicket: { count: async () => 0 },
       sale: { findMany: async () => sales },
       expense: { findMany: async () => [], aggregate: async () => ({ _sum: { amount: null } }) },

@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { CashMovementType, Prisma, SaleChannel, SaleStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toDecimal, toNumber } from '../../common/utils/decimal.util';
+import { singleOpenCashSession } from './single-open-cash-session';
 
 type MethodBucket = 'cash' | 'nequi' | 'bold' | 'daviplata' | 'transfer' | 'card' | 'other';
 
@@ -121,10 +122,11 @@ export class CashReconciliationService {
   constructor(private readonly prisma: PrismaService) {}
 
   async buildCurrent(countedPhysicalCash?: number | null) {
-    const session = await this.prisma.cashSession.findFirst({
+    const session = singleOpenCashSession(await this.prisma.cashSession.findMany({
       where: { status: 'OPEN' },
-      orderBy: { openedAt: 'desc' },
-    });
+      orderBy: [{ openedAt: 'desc' }, { id: 'asc' }],
+      take: 2,
+    }));
 
     if (!session) {
       return this.emptySummary(countedPhysicalCash ?? null);

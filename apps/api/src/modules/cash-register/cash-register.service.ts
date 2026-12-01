@@ -10,6 +10,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { toDecimal, toNumber } from '../../common/utils/decimal.util';
 import { requireOpenCashSession } from '../../common/utils/cash-session-lock.util';
+import { singleOpenCashSession } from './single-open-cash-session';
 import { CloseCashSessionDto } from './dto/close-cash-session.dto';
 import { OpenCashSessionDto } from './dto/open-cash-session.dto';
 import { ReportsService } from '../reports/reports.service';
@@ -31,7 +32,7 @@ export class CashRegisterService {
   ) {}
 
   async getCurrent() {
-    const session = await this.prisma.cashSession.findFirst({
+    const session = singleOpenCashSession(await this.prisma.cashSession.findMany({
       where: { status: CashSessionStatus.OPEN },
       include: {
         openedBy: {
@@ -56,8 +57,9 @@ export class CashRegisterService {
           orderBy: { createdAt: 'desc' },
         },
       },
-      orderBy: { openedAt: 'desc' },
-    });
+      orderBy: [{ openedAt: 'desc' }, { id: 'asc' }],
+      take: 2,
+    }));
 
     return session ?? null;
   }
@@ -147,7 +149,7 @@ export class CashRegisterService {
       );
     }
 
-    const session = await this.prisma.cashSession.findFirst({
+    const session = singleOpenCashSession(await this.prisma.cashSession.findMany({
       where: { status: CashSessionStatus.OPEN },
       include: {
         movements: {
@@ -156,8 +158,9 @@ export class CashRegisterService {
           },
         },
       },
-      orderBy: { openedAt: 'desc' },
-    });
+      orderBy: [{ openedAt: 'desc' }, { id: 'asc' }],
+      take: 2,
+    }));
 
     if (!session) {
       throw new BadRequestException('No hay una sesión de caja abierta.');
@@ -325,10 +328,11 @@ export class CashRegisterService {
   }
 
   async createManualMovement(dto: CreateManualCashMovementDto, actorId: string) {
-    const session = await this.prisma.cashSession.findFirst({
+    const session = singleOpenCashSession(await this.prisma.cashSession.findMany({
       where: { status: CashSessionStatus.OPEN },
-      orderBy: { openedAt: 'desc' },
-    });
+      orderBy: [{ openedAt: 'desc' }, { id: 'asc' }],
+      take: 2,
+    }));
 
     if (!session) {
       throw new BadRequestException('No hay una caja abierta para registrar movimientos manuales.');
@@ -386,7 +390,7 @@ export class CashRegisterService {
   }
 
   async getCloseReadiness(actualAmount?: number) {
-    const session = await this.prisma.cashSession.findFirst({
+    const session = singleOpenCashSession(await this.prisma.cashSession.findMany({
       where: { status: CashSessionStatus.OPEN },
       include: {
         openedBy: true,
@@ -397,8 +401,9 @@ export class CashRegisterService {
           orderBy: { createdAt: 'asc' },
         },
       },
-      orderBy: { openedAt: 'desc' },
-    });
+      orderBy: [{ openedAt: 'desc' }, { id: 'asc' }],
+      take: 2,
+    }));
 
     if (!session) {
       return {

@@ -11,7 +11,7 @@ describe('Cash readiness monetary tolerance (no database)', () => {
     total, amounts, cashDifference, count,
   ) => {
     const service = new CashRegisterService({
-      cashSession: { findFirst: async () => ({ id: 'session', openedAt: new Date(), movements: [] }) },
+      cashSession: { findMany: async () => [{ id: 'session', openedAt: new Date(), movements: [] }] },
       orderTicket: { count: async () => 0 },
       sale: { findMany: async () => [{
         id: 'sale', number: '1', total: new Prisma.Decimal(total),

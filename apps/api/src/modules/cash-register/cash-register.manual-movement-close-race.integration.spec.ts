@@ -106,14 +106,15 @@ describe('manual movement fences a stale OPEN read after cash close (guarded iso
     let resume!: () => void;
     const readObserved = new Promise<void>(resolve => { observed = resolve; });
     const resumeWriter = new Promise<void>(resolve => { resume = resolve; });
-    const findFirst = prisma.cashSession.findFirst.bind(prisma.cashSession);
-    jest.spyOn(prisma.cashSession, 'findFirst').mockImplementationOnce((async args => {
-      const open = await findFirst(args);
-      expect(open).toMatchObject({ id: session.id, status: 'OPEN' });
+    const findMany = prisma.cashSession.findMany.bind(prisma.cashSession);
+    jest.spyOn(prisma.cashSession, 'findMany').mockImplementationOnce((async args => {
+      const open = await findMany(args);
+      expect(open).toHaveLength(1);
+      expect(open[0]).toMatchObject({ id: session.id, status: 'OPEN' });
       observed();
       await resumeWriter;
       return open;
-    }) as typeof prisma.cashSession.findFirst);
+    }) as typeof prisma.cashSession.findMany);
 
     // Attach rejection handling immediately; the writer remains paused before opening its transaction.
     const pending = cash.createManualMovement({

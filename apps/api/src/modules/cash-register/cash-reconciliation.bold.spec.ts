@@ -31,7 +31,7 @@ describe('Bold operational reconciliation without provider activation', () => {
 
   it('exposes the same zero-valued buckets before opening cash', async () => {
     const result = await new CashReconciliationService({
-      cashSession: { findFirst: jest.fn().mockResolvedValue(null) },
+      cashSession: { findMany: jest.fn().mockResolvedValue([]) },
     } as never).buildCurrent();
     expect(result.salesByMethod).toMatchObject({ cash: 0, nequi: 0, bold: 0, transfer: 0, card: 0, daviplata: 0 });
     expect(result.methodLabels).toHaveProperty('bold', 'Bold');
