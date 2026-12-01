@@ -5,7 +5,7 @@
   "deploymentAuthorization": false,
   "historical": "7c123724047ccdc8c023d9c6b7a01940368b07c4",
   "published": "216688b31998a28e02e78e85a046122d99ed2589",
-  "candidate": "8ac9c44d02a592bc2b56bc3588a897ad021a8d44",
+  "candidate": "2fc64435c2740d95be74a2dabad18eefbc78cc53",
   "parentChain": [
     {
       "path": "infra/testing/owner-parity.f36-source-identity-20261129.json",
@@ -330,19 +330,24 @@
       "path": "apps/api/src/modules/reports/reports.service.ts",
       "status": "M",
       "beforeSha256": "e01a76036d1c0ad0df663fc67364643cd7a542db5f036a45ad14bbdd8bf3c046",
-      "afterSha256": "107f43b963899ab3c79f65d1fbb73de31dfaeb862ad29349108149e88116e8b9",
+      "afterSha256": "7bc6c70d8c2a8a133146efdba46fbc97c05fe4375e906bb204685e6e6432eb1b",
       "protectedBy": [
         "infra/testing/owner-parity.fixture.json",
         "infra/testing/owner-parity.release-20261122.json"
       ],
       "changedAfterPublished": true,
       "commits": [
-        "3408ddfccbb323d51419ba98e8f0c8c8b7c539a9 fix(operations): restore verified cash, order and report corrections"
+        "3408ddfccbb323d51419ba98e8f0c8c8b7c539a9 fix(operations): restore verified cash, order and report corrections",
+        "2fc64435c2740d95be74a2dabad18eefbc78cc53 fix(reports): select immutable cash closures by Bogota commercial date"
       ],
-      "semanticReview": "Los PDF convergen al mismo renderizador. Los fallos opcionales de logo y metadatos no cambian el snapshot financiero ni sus accesos.",
+      "semanticReview": "Los PDF convergen al mismo renderizador. Los fallos opcionales de logo y metadatos no cambian el snapshot financiero ni sus accesos. Scope limited to historical closure listing: derive Bogotá commercial date from immutable captured session opening; preserve legacy accounting labels, original UTC snapshot period and redaction. No writes to historical records.",
       "functionalContracts": [
         "apps/api/src/modules/reports/reports.cash-close.spec.ts",
-        "apps/api/src/modules/reports/cash-close-report.renderer.owner-parity.spec.ts"
+        "apps/api/src/modules/reports/cash-close-report.renderer.owner-parity.spec.ts",
+        "apps/api/src/modules/reports/reports.cash-session.integration.spec.ts",
+        "tests/e2e/app.spec.ts",
+        "apps/api/src/modules/reports/reports.a67-cost-leak-fix.spec.ts",
+        "apps/api/src/modules/reports/reports.period-reconciliation.spec.ts"
       ]
     },
     {
@@ -825,10 +830,52 @@
       "functionalContracts": [
         "infra/testing/run-ephemeral-e2e.sh"
       ]
+    },
+    {
+      "path": "apps/api/src/modules/reports/reports.cash-session.integration.spec.ts",
+      "status": "M",
+      "beforeSha256": "045e3ac439a81f15a73f62c5b7f2dcb7492030eda043da60e3f0d7776c42b4c2",
+      "afterSha256": "d5ef6f8ae02cb25527cfe76b324d79a8f7b293afb3b0d8934897a68ab0919f9b",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "2fc64435c2740d95be74a2dabad18eefbc78cc53 fix(reports): select immutable cash closures by Bogota commercial date"
+      ],
+      "semanticReview": "Retain existing integration tests; add local-evening/UTC rollover, adjacent-day exclusion and immutable snapshot checks.",
+      "functionalContracts": [
+        "apps/api/src/modules/reports/reports.cash-session.integration.spec.ts",
+        "tests/e2e/app.spec.ts",
+        "apps/api/src/modules/reports/reports.a67-cost-leak-fix.spec.ts",
+        "apps/api/src/modules/reports/reports.cash-close.spec.ts",
+        "apps/api/src/modules/reports/reports.period-reconciliation.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(app)/reports/page.tsx",
+      "status": "M",
+      "beforeSha256": "17f82e75de9a085db755464f9fb946022ccfc8ca11bda14751170152690116fb",
+      "afterSha256": "d750cb27686cff994d21e87833c652b290d1f66e842b1794aa9b5f58be316a72",
+      "protectedBy": [
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "2fc64435c2740d95be74a2dabad18eefbc78cc53 fix(reports): select immutable cash closures by Bogota commercial date"
+      ],
+      "semanticReview": "Render explicit businessDate and stable identity on the existing closure card; preserve fallback and PDF authorization.",
+      "functionalContracts": [
+        "apps/api/src/modules/reports/reports.cash-session.integration.spec.ts",
+        "tests/e2e/app.spec.ts",
+        "apps/api/src/modules/reports/reports.a67-cost-leak-fix.spec.ts",
+        "apps/api/src/modules/reports/reports.cash-close.spec.ts",
+        "apps/api/src/modules/reports/reports.period-reconciliation.spec.ts"
+      ]
     }
   ],
-  "integratedGuardSha256": "4e049e87129ffd086c90560adc0bc1c691ac0f859aca9d012bc1c668632f01c6",
-  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained.",
+  "integratedGuardSha256": "b3772d31cb54dc0846585432ff1ee2474f9ea08b68a7500ef494b557f25b86f6",
+  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained. Closure calendar scope: four source paths; 35 existing protected identities unchanged, two additional historical paths verified. No deployment authorization.",
   "suite001Amendment": {
     "previousCandidate": "c3989a4667983a24cec45b2b14c570af849ee4b1",
     "previousIntegratedCommit": "053492d1a1500c5d27b0c61deafc3b3c2fd111a3",
@@ -852,5 +899,67 @@
       }
     ],
     "authorization": "User explicitly authorized scoped source identity integration after certification; no deployment authorization."
+  },
+  "closureCalendarAmendment": {
+    "previousIntegratedCommit": "972a5f4dea8994d52c380a9a4c10956bf64d1bee",
+    "previousSourceCommit": "8ac9c44d02a592bc2b56bc3588a897ad021a8d44",
+    "previousManifestSha256": "8a70f2da7d0a08f56779a52f10964ec256342cdd43461c8e220026303b047a35",
+    "previousGuardSha256": "4e049e87129ffd086c90560adc0bc1c691ac0f859aca9d012bc1c668632f01c6",
+    "reviewedSourceCommit": "2fc64435c2740d95be74a2dabad18eefbc78cc53",
+    "changedPaths": [
+      {
+        "path": "apps/api/src/modules/reports/reports.cash-session.integration.spec.ts",
+        "previousSha256": "045e3ac439a81f15a73f62c5b7f2dcb7492030eda043da60e3f0d7776c42b4c2",
+        "candidateSha256": "d5ef6f8ae02cb25527cfe76b324d79a8f7b293afb3b0d8934897a68ab0919f9b",
+        "semanticReview": "Retain existing integration tests; add local-evening/UTC rollover, adjacent-day exclusion and immutable snapshot checks.",
+        "functionalContracts": [
+          "apps/api/src/modules/reports/reports.cash-session.integration.spec.ts",
+          "tests/e2e/app.spec.ts",
+          "apps/api/src/modules/reports/reports.a67-cost-leak-fix.spec.ts",
+          "apps/api/src/modules/reports/reports.cash-close.spec.ts",
+          "apps/api/src/modules/reports/reports.period-reconciliation.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/reports/reports.service.ts",
+        "previousSha256": "107f43b963899ab3c79f65d1fbb73de31dfaeb862ad29349108149e88116e8b9",
+        "candidateSha256": "7bc6c70d8c2a8a133146efdba46fbc97c05fe4375e906bb204685e6e6432eb1b",
+        "semanticReview": "Scope limited to historical closure listing: derive Bogotá commercial date from immutable captured session opening; preserve legacy accounting labels, original UTC snapshot period and redaction. No writes to historical records.",
+        "functionalContracts": [
+          "apps/api/src/modules/reports/reports.cash-session.integration.spec.ts",
+          "tests/e2e/app.spec.ts",
+          "apps/api/src/modules/reports/reports.a67-cost-leak-fix.spec.ts",
+          "apps/api/src/modules/reports/reports.cash-close.spec.ts",
+          "apps/api/src/modules/reports/reports.period-reconciliation.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/web/src/app/(app)/reports/page.tsx",
+        "previousSha256": "17f82e75de9a085db755464f9fb946022ccfc8ca11bda14751170152690116fb",
+        "candidateSha256": "d750cb27686cff994d21e87833c652b290d1f66e842b1794aa9b5f58be316a72",
+        "semanticReview": "Render explicit businessDate and stable identity on the existing closure card; preserve fallback and PDF authorization.",
+        "functionalContracts": [
+          "apps/api/src/modules/reports/reports.cash-session.integration.spec.ts",
+          "tests/e2e/app.spec.ts",
+          "apps/api/src/modules/reports/reports.a67-cost-leak-fix.spec.ts",
+          "apps/api/src/modules/reports/reports.cash-close.spec.ts",
+          "apps/api/src/modules/reports/reports.period-reconciliation.spec.ts"
+        ]
+      },
+      {
+        "path": "tests/e2e/app.spec.ts",
+        "previousSha256": "cba453822ffd3cff4929bd38925009b250db459cb3b08b27f0b23a7cf1990cd4",
+        "candidateSha256": "6d4d007af6063568ebc78bf03457dae63c69ea082ed8f3816ab7bd5ba64cfd3c",
+        "semanticReview": "Keep all 17 scenarios; verify actual close response, persisted session identity, business date and exact snapshot PDF bytes rather than unrelated page text.",
+        "functionalContracts": [
+          "apps/api/src/modules/reports/reports.cash-session.integration.spec.ts",
+          "tests/e2e/app.spec.ts",
+          "apps/api/src/modules/reports/reports.a67-cost-leak-fix.spec.ts",
+          "apps/api/src/modules/reports/reports.cash-close.spec.ts",
+          "apps/api/src/modules/reports/reports.period-reconciliation.spec.ts"
+        ]
+      }
+    ],
+    "validation": "21/21 targeted PostgreSQL regression; exact final artifact certification pending; user authorized scoped source integration only."
   }
 }
