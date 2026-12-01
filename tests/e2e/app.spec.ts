@@ -230,6 +230,43 @@ async function checkoutCashOrder(page: Page, orderId: string) {
   await expect(page.getByTestId('pos-cart-panel').locator('[data-testid^="pos-cart-qty-"]')).toHaveCount(0);
 }
 
+type CashReportPdfSnapshot = {
+  journey: { status: string };
+  sales: { total: number; count: number };
+  cash: { expectedAmount: number; actualAmount: number | null; difference: number | null;
+    physical?: { expectedPhysicalCash: number; countedPhysicalCash: number | null; cashDifference: number | null } };
+};
+
+function assertCashReportPdf(bytes: Buffer, snapshot: CashReportPdfSnapshot, status: 'Abierta' | 'Cerrada') {
+  const text = extractPdfKitContent(bytes).text;
+  const compact = text.replace(/\s+/g, '');
+  const money = (value: number) => {
+    expect(Number.isFinite(value)).toBe(true);
+    return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0,
+      maximumFractionDigits: 2 }).format(value).replace(/\s+/g, '');
+  };
+  expect(text).toContain('CIERRE DE CAJA');
+  expect(text).toContain('| ' + status);
+  expect(text).toContain('Subtotal productos');
+  expect(text).toContain('Observaciones de cierre');
+  expect(compact).toContain('VENTASREGISTRADAS' + money(snapshot.sales.total));
+  expect(compact).toContain('OPERACIONES' + snapshot.sales.count.toLocaleString('es-CO'));
+  expect(compact).toContain('Efectivoesperado' + money(snapshot.cash.physical?.expectedPhysicalCash ?? snapshot.cash.expectedAmount));
+  const counted = snapshot.cash.physical ? snapshot.cash.physical.countedPhysicalCash : snapshot.cash.actualAmount;
+  const difference = snapshot.cash.physical ? snapshot.cash.physical.cashDifference : snapshot.cash.difference;
+  if (status === 'Cerrada') {
+    expect(typeof counted).toBe('number');
+    expect(typeof difference).toBe('number');
+    expect(text).toContain('Cierre:');
+    expect(compact).toContain('Efectivocontado' + money(counted!));
+    expect(compact).toContain('Diferenciadeefectivo' + money(difference!));
+  } else {
+    expect(counted).toBeNull();
+    expect(compact).toContain('EfectivocontadoSinconteo');
+    expect(compact).toContain('DiferenciadeefectivoPendientedeconteo');
+  }
+}
+
 test.describe.serial('Operational flows', () => {
   let closedCash: { id: string; openedAt: string; closedAt: string; dailyClosure: { id: string } };
 
@@ -333,8 +370,12 @@ test.describe.serial('Operational flows', () => {
   test('daily report page is available and PDF opens', async ({ page }) => {
     await observeNativePdfBlobs(page);
     await login(page);
+    const summaryPending = page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/reports/operational' && r.ok());
     await page.goto('/reports');
     await expect(page.getByRole('heading', { name: 'Reportes', exact: true })).toBeVisible();
+    const summary = await (await summaryPending).json() as CashReportPdfSnapshot;
+    expect(summary.journey.status).toBe('ABIERTA');
+    expect(summary.sales.count).toBeGreaterThan(0);
     await clearObservedPdf(page);
     const popupPromise = page.waitForEvent('popup');
     const responsePromise = page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/reports/operational/pdf');
@@ -345,7 +386,7 @@ test.describe.serial('Operational flows', () => {
       expect(response.status()).toBe(200);
       expect(response.headers()['content-type']).toContain('application/pdf');
       const bytes = await readActualOpenedPdf(page);
-      expect(extractPdfKitContent(bytes).text).toContain('Resumen ejecutivo');
+      assertCashReportPdf(bytes, summary, 'Abierta');
     } finally { await popup.close(); }
   });
 
@@ -620,7 +661,7 @@ test.describe.serial('Operational flows', () => {
       expect(document.headers()['content-type']).toContain('application/pdf');
       const bytes = await readActualOpenedPdf(page);
       expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
-      expect(extractPdfKitContent(bytes).text).toContain('Resumen ejecutivo');
+      assertCashReportPdf(bytes, stored, 'Cerrada');
     } finally { await popup.close(); }
   });
 });
