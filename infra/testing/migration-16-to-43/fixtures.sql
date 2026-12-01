@@ -1,0 +1,14 @@
+BEGIN;
+INSERT INTO users (id,email,"passwordHash","fullName","updatedAt") VALUES ('lab-user','migration-lab@example.invalid','not-a-login-credential','Migration fixture',now());
+INSERT INTO categories (id,name,slug,"updatedAt") VALUES ('lab-category','Fixture','migration-fixture',now());
+INSERT INTO units (id,name,code,abbreviation,"updatedAt") VALUES ('lab-unit','Unit','MIGLAB','u',now());
+INSERT INTO products (id,code,name,"categoryId","unitId",kind,"salePrice","currentStock","updatedAt") VALUES ('lab-product','MIGLAB-P','Synthetic product','lab-category','lab-unit','DIRECT_STOCK',15000,18,now());
+INSERT INTO ingredients (id,code,name,"unitId","currentStock","updatedAt") VALUES ('lab-ingredient','MIGLAB-I','Synthetic ingredient','lab-unit',45,now());
+INSERT INTO payment_methods (id,name,code,"updatedAt") VALUES ('lab-payment','Synthetic cash','MIGLAB-CASH',now());
+INSERT INTO cash_sessions (id,status,"openedById","closedById","openingAmount","closingAmount","expectedAmount",difference,"closedAt","updatedAt") VALUES ('lab-cash','CLOSED','lab-user','lab-user',50000,80000,80000,0,now(),now());
+INSERT INTO sales (id,number,status,subtotal,total,"createdById","cashSessionId","updatedAt") VALUES ('lab-sale','MIGLAB-1','PAID',30000,30000,'lab-user','lab-cash',now());
+INSERT INTO sale_items (id,"saleId","productId",quantity,"unitPrice","totalPrice") VALUES ('lab-item','lab-sale','lab-product',2,15000,30000);
+INSERT INTO sale_payments (id,"saleId","paymentMethodId",amount) VALUES ('lab-pay','lab-sale','lab-payment',30000);
+INSERT INTO inventory_movements (id,"productId",type,quantity,"balanceAfter","performedById") VALUES ('lab-debit','lab-product','SALE',-2,18,'lab-user');
+INSERT INTO inventory_movements (id,"ingredientId",type,quantity,"balanceAfter","performedById") VALUES ('lab-ingredient-debit','lab-ingredient','SALE',-5,45,'lab-user');
+COMMIT;
