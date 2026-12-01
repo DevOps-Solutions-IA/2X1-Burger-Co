@@ -309,13 +309,14 @@ export default function RecipesPage() {
                         min="0.001"
                         step="0.001"
                         value={row.quantity}
-                        onChange={(event) =>
+                        onChange={(event) => {
+                          setDirty(true);
                           setRows((current) =>
                             current.map((entry, entryIndex) =>
                               entryIndex === index ? { ...entry, quantity: event.target.value } : entry,
                             ),
-                          )
-                        }
+                          );
+                        }}
                       />
                     </Field>
                   </div>
