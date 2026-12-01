@@ -26,6 +26,7 @@ import { verifyPhase9OperatorE2eApproval } from './owner-parity.phase9-operator-
 import { verifyPhase10ButtonContrastApproval } from './owner-parity.phase10-button-contrast-20261124.mjs';
 import { verifyPhase11PosWaiterApproval } from './owner-parity.phase11-pos-waiters-20261124.mjs';
 import { verifySharedTableSchema, schemaPath, migrationPath, sourceCommit as phase12SourceCommit } from './owner-parity.phase12-shared-table-groups-20261126.mjs';
+import { verifyPhase14RecipesDirtyInputApproval } from './owner-parity.phase14-recipes-dirty-input-20261201.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -56,6 +57,9 @@ const phase10ApprovalBytes = readFileSync(new URL('./owner-parity.phase10-button
 const phase10Approval = JSON.parse(phase10ApprovalBytes.toString('utf8'));
 const phase11ApprovalBytes = readFileSync(new URL('./owner-parity.phase11-pos-waiters-20261124.json', import.meta.url));
 const phase11Approval = JSON.parse(phase11ApprovalBytes.toString('utf8'));
+const phase14ApprovalBytes = readFileSync(new URL('./owner-parity.phase14-recipes-dirty-input-20261201.json', import.meta.url));
+const phase14Approval = JSON.parse(phase14ApprovalBytes.toString('utf8'));
+const phase14Paths = new Set(phase14Approval.changes.map(change => change.path));
 
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -115,10 +119,22 @@ function readCurrentRepository(path) {
   return stableCandidateGuard.readLegacy(path);
 }
 
-test('phase13 pins every changed candidate file and rejects mutation or deletion', () => {
-  assert.equal(stableCandidateGuard.verifyAll(), 67);
+function readHistoricalPhase14(commit, path) {
+  if (commit !== phase14Approval.sourceCommit || !phase14Paths.has(path)) {
+    throw new Error('OWNER_PHASE14_HISTORICAL_SCOPE');
+  }
+  return execFileSync('git', ['show', `${commit}:${path}`], {
+    cwd: root, maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+  });
+}
 
-  for (const path of stableCandidateGuard.paths) {
+test('phase13 pins every changed candidate file and rejects mutation or deletion', () => {
+  const phase13Paths = stableCandidateGuard.paths.filter(path => !phase14Paths.has(path));
+  assert.equal(phase13Paths.length, 66);
+
+  for (const path of phase13Paths) {
+    stableCandidateGuard.verifyPath(path);
+
     assert.throws(() => stableCandidateGuard.verifyPath(
       path, () => Buffer.from('UNREVIEWED_MUTATION')
     ), /PHASE13_SOURCE_INVALID/);
@@ -127,6 +143,12 @@ test('phase13 pins every changed candidate file and rejects mutation or deletion
       path, () => { throw new Error('MISSING_SOURCE'); }
     ), /MISSING_SOURCE/);
   }
+
+  const phase14 = verifyPhase14RecipesDirtyInputApproval(
+    phase14Approval, readRawRepository, readHistoricalPhase14
+  );
+  assert.equal(phase14.status, 'PASS');
+  assert.equal(phase14.reviewedPaths, 1);
 });
 
 // Phase 11 is an append-only, exactly pinned approval of six business files.

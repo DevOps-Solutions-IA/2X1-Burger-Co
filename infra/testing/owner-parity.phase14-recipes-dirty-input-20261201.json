@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "approvalId": "preprod-phase14-recipes-dirty-input-20261201-v1",
+  "sourceCommit": "0b8ea66976c5894cd6e56f778d8b48136b5c1d46",
+  "parentApprovalSha256": "fb407cb5e3e7909e0eb8a6ebcfbcb708418672f6fe5d772043f7011ef5bbb03e",
+  "changes": [
+    {
+      "path": "apps/web/src/app/(app)/recipes/page.tsx",
+      "mode": "MODIFIED",
+      "previousSha256": "46d23717cdae68726a11b4d89cfe645c0a0d55a2ad5bf48adfdb6e593266c4ed",
+      "approvedSha256": "03b56c91d660686fc182a22b804f5c6abec0f22811a4b5bfdc4a031272cc1b00",
+      "classification": "DIRTY_ON_INPUT_PRESERVES_UNSAVED_RECIPE_EDITS",
+      "evidence": [
+        "INSTRUMENTED_CHROMIUM_INPUT_EVENT_ONLY_NO_CHANGE_EVENT",
+        "DIRTY_FLAG_NEVER_SET_BEFORE_BACKGROUND_QUERY_UPDATE",
+        "RESET_EFFECT_DISCARDED_UNSAVED_QUANTITY",
+        "FULL_COMMERCIAL_45_FILES_121_TESTS_PASS_AFTER_FIX"
+      ],
+      "reason": "The AUDIT-6C recipes validation scenario exposed a real form-state defect: the recipe editor marked itself dirty only on the fieldset change event, which never fires for programmatic or in-progress input. A background products or recipe query update could therefore re-run the reset effect while dirty was still false and silently discard the operator's unsaved quantity. Mark the form dirty on input as well as change so unsaved edits are always preserved, without weakening quantity validation or persistence."
+    }
+  ]
+}

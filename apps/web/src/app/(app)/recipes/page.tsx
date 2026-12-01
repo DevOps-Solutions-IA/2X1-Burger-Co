@@ -259,7 +259,7 @@ export default function RecipesPage() {
               }}
             >
               {recipe.data && !recipe.data.isActive ? <p className="rounded-xl bg-brand-50 p-4 text-sm text-brand-900">Receta archivada e inactiva. El producto preparado no podrá cobrarse hasta reactivar su receta. Sus ingredientes y relaciones se conservan para el historial. Usa Guardar y reactivar para habilitarla.</p> : null}
-              <fieldset disabled={locked} className="min-w-0 space-y-4" onChange={() => setDirty(true)}>
+              <fieldset disabled={locked} className="min-w-0 space-y-4" onInput={() => setDirty(true)} onChange={() => setDirty(true)}>
               <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_150px]">
                 <Field label="Nombre de la receta"><Input value={metadata.name} onChange={(event) => setMetadata({ ...metadata, name: event.target.value })} /></Field>
                 <Field label="Rendimiento" hint="Unidades por preparación" required error={submitAttempted && !validYield ? 'Rendimiento mínimo 0.001 y máximo 3 decimales. No se redondea.' : null}><Input type="number" min="0.001" step="0.001" value={metadata.yieldQuantity} onChange={(event) => setMetadata({ ...metadata, yieldQuantity: event.target.value })} /></Field>
