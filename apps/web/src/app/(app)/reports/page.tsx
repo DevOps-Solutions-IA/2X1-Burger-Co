@@ -65,6 +65,7 @@ const reportSummarySchema = z.object({
 const dailyClosureSchema = z.object({
   id: z.string(),
   periodStart: z.string(),
+  businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   createdAt: z.string(),
   journey: z.object({
     responsibleUser: z.string().nullable(),
@@ -251,7 +252,7 @@ export default function ReportsPage() {
     if ((closures.data?.length ?? 0) > 0) {
       return (closures.data ?? []).map((closure) => ({
         id: closure.id,
-        periodLabel: closure.periodStart.slice(0, 10),
+        periodLabel: closure.businessDate ?? closure.periodStart.slice(0, 10),
         createdAt: closure.createdAt,
         responsibleUser: closure.journey?.responsibleUser || 'Sin responsable',
         pdfPath: `/reports/daily-closures/${closure.id}/pdf`,
@@ -568,7 +569,7 @@ export default function ReportsPage() {
           <div className="hide-scrollbar list-scroll-5-cards mt-5 space-y-3 pr-1">
             {closures.isLoading ? Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-24 rounded-[1.5rem]" />) : null}
             {displayClosures.map((closure) => (
-              <div key={closure.id} className="rounded-[1.35rem] border border-stone-200 bg-stone-50 p-4">
+              <div key={closure.id} data-testid={`report-closure-${closure.id}`} className="rounded-[1.35rem] border border-stone-200 bg-stone-50 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="font-medium text-ink">{closure.periodLabel}</p>

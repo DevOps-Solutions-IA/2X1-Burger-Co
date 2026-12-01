@@ -71,5 +71,26 @@ describe('cash closing report session identity across midnight (isolated Postgre
     expect(reopened.observations).toBe(notes);
     expect(reopened.metrics.costOfSales).toBe(0);
     expect(await adjustmentOperationSnapshot(prisma)).toEqual(before);
+    const sameCommercialDay = await reports.getDailyClosures('2026-11-04', '2026-11-04', ['reports.read']);
+    expect(sameCommercialDay.map(row => row.id).sort()).toEqual([earlier.id, report.id].sort());
+    const nextDay = await reports.getDailyClosures('2026-11-05', '2026-11-05', ['reports.read']);
+    expect(nextDay.map(row => row.id)).not.toContain(report.id);
+
+  });
+
+  it('includes evening Bogotá sessions stored on the next UTC date without modifying captures', async () => {
+    const f = await createGlobalAdjustmentFixture(prisma);
+    await prisma.cashSession.update({ where: { id: f.cashSession.id }, data: {
+      status: 'CLOSED', openedAt: new Date('2026-12-01T00:15:00Z'), closedAt: new Date('2026-12-01T02:00:00Z'),
+      closedById: f.actor.sub, closingAmount: 0,
+    } });
+    const capture = await reports.captureDailyClosure(f.cashSession.id, f.actor.sub);
+    const before = await prisma.reportSnapshot.findUniqueOrThrow({ where: { id: capture.id } });
+    expect(before.periodStart.toISOString()).toBe('2026-12-01T00:00:00.000Z');
+    const localDay = await reports.getDailyClosures('2026-11-30', '2026-11-30', ['reports.read']);
+    expect(localDay).toHaveLength(1);
+    expect(localDay[0]).toMatchObject({ id: capture.id, businessDate: '2026-11-30', journey: { currentSessionId: f.cashSession.id } });
+    expect(await reports.getDailyClosures('2026-12-01', '2026-12-01', ['reports.read'])).toHaveLength(0);
+    expect(await prisma.reportSnapshot.findUniqueOrThrow({ where: { id: capture.id } })).toEqual(before);
   });
 });

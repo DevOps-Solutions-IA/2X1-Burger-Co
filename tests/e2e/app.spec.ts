@@ -230,6 +230,8 @@ async function checkoutCashOrder(page: Page, orderId: string) {
 }
 
 test.describe.serial('Operational flows', () => {
+  let closedCash: { id: string; openedAt: string; closedAt: string; dailyClosure: { id: string } };
+
   test('admin can login and access protected dashboard', async ({ page }) => {
     await login(page);
     await expect(page.getByText('Caja', { exact: true }).first()).toBeVisible();
@@ -542,7 +544,17 @@ test.describe.serial('Operational flows', () => {
       .check();
     await page.getByLabel('Confirmación final').fill('CERRAR');
     await expect(page.getByTestId('cash-close-submit')).toBeEnabled();
+    const closing = page.waitForResponse(response => response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/cash-register/close');
     await page.getByTestId('cash-close-submit').click();
+    const closed = await closing;
+    expect(closed.status()).toBe(201);
+    const result = await closed.json();
+    expect(result.status).toBe('CLOSED');
+    expect(result.id).toBeTruthy();
+    expect(result.dailyClosure?.id).toBeTruthy();
+    expect(Date.parse(result.closedAt)).toBeGreaterThanOrEqual(Date.parse(result.openedAt));
+    closedCash = result;
     await expect(page.getByRole('heading', { name: 'Abrir caja' })).toBeVisible({
       timeout: 10000,
     });
@@ -560,9 +572,37 @@ test.describe.serial('Operational flows', () => {
 
   test('daily closure appears in historical reports after closing cash', async ({ page }) => {
     await login(page);
+    expect(closedCash?.dailyClosure.id).toBeTruthy();
+    const commercialDate = new Date(closedCash.openedAt).toLocaleDateString('sv-SE', { timeZone: 'America/Bogota' });
+    const history = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return response.request().method() === 'GET' && url.pathname === '/api/reports/daily-closures' &&
+        url.searchParams.get('from') === commercialDate && url.searchParams.get('to') === commercialDate && response.ok();
+    });
     await page.goto('/reports');
     await expect(page.getByRole('heading', { name: 'Histórico de cierres' })).toBeVisible();
-    await expect(page.getByText(new Date().toISOString().slice(0, 10)).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Reimprimir' }).first()).toBeVisible();
+    // If the serial suite itself straddles local midnight, query the actual
+    // opening day rather than the wall clock at the moment of the assertion.
+    const from = page.getByTestId('reports-date-from');
+    const to = page.getByTestId('reports-date-to');
+    if (await from.inputValue() !== commercialDate || await to.inputValue() !== commercialDate) {
+      await from.fill(commercialDate);
+      await to.fill(commercialDate);
+    }
+    const response = await history;
+    const records = await response.json();
+    const stored = records.find((row: { id: string }) => row.id === closedCash.dailyClosure.id);
+    expect(stored).toMatchObject({ id: closedCash.dailyClosure.id, businessDate: commercialDate,
+      journey: { currentSessionId: closedCash.id, status: 'CERRADA', openedAt: closedCash.openedAt, closedAt: closedCash.closedAt } });
+    const card = page.getByTestId(`report-closure-${closedCash.dailyClosure.id}`);
+    await expect(card).toBeVisible();
+    await expect(card.getByText(commercialDate, { exact: true })).toBeVisible();
+    const pdf = page.waitForResponse(r => r.request().method() === 'GET' &&
+      new URL(r.url()).pathname === `/api/reports/daily-closures/${closedCash.dailyClosure.id}/pdf`);
+    await card.getByRole('button', { name: 'Reimprimir', exact: true }).click();
+    const document = await pdf;
+    expect(document.status()).toBe(200);
+    expect(document.headers()['content-type']).toContain('application/pdf');
+    expect((await document.body()).subarray(0, 5).toString()).toBe('%PDF-');
   });
 });

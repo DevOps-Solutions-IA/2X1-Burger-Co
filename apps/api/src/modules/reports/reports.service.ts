@@ -24,6 +24,21 @@ import { summarizeSoldComponents } from './sold-components';
 const DAILY_CLOSURE_TYPE = 'DAILY_CLOSURE';
 const CASH_SESSION_SNAPSHOT_PREFIX = 'cash-close-';
 
+// Session snapshots retain their original UTC storage period. Their commercial
+// date is the Bogotá date of the captured session opening, not the UTC label.
+function closureBusinessDate(id: string, periodStart: Date, payload: ClosurePayload): string {
+  const openedAt = payload?.journey?.openedAt;
+  if (id.startsWith(CASH_SESSION_SNAPSHOT_PREFIX) && typeof openedAt === 'string') {
+    const instant = new Date(openedAt);
+    if (Number.isFinite(instant.getTime())) {
+      return instant.toLocaleDateString('sv-SE', { timeZone: 'America/Bogota' });
+    }
+  }
+  // Legacy calendar captures keep their original accounting labels.
+  return periodStart.toISOString().slice(0, 10);
+}
+
+
 // A67: same privilege tier that products.service.ts's COST_VISIBILITY_PERMISSION already gates
 // (see A65) — costPrice / cost-of-sales / margin / profit are the same underlying sensitive
 // resource no matter which module surfaces them, so Reports reuses the exact same permission
@@ -740,30 +755,37 @@ export class ReportsService {
 
   async getDailyClosures(from?: string, to?: string, viewerPermissions?: string[]) {
     const { start, end } = getRange(from, to);
+    const businessToday = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Bogota' });
+    const lastBusinessDay = to ?? businessToday;
+    const firstBusinessDay = from ?? '2000-01-01';
+    // A session opened after 19:00 in Colombia is stored in the next UTC day.
+    // Widen only the session-capture candidate set, then filter its actual
+    // captured commercial date. Never change existing persisted snapshots.
+    const sessionEnd = new Date(`${lastBusinessDay}T00:00:00.000Z`);
+    sessionEnd.setUTCDate(sessionEnd.getUTCDate() + 2);
     const snapshots = await this.prisma.reportSnapshot.findMany({
       where: {
         type: DAILY_CLOSURE_TYPE,
-        periodStart: {
-          gte: start,
-        },
-        periodEnd: {
-          lte: end,
-        },
+        OR: [
+          { NOT: { id: { startsWith: CASH_SESSION_SNAPSHOT_PREFIX } }, periodStart: { gte: start }, periodEnd: { lte: end } },
+          { id: { startsWith: CASH_SESSION_SNAPSHOT_PREFIX }, periodStart: { gte: start }, periodEnd: { lte: sessionEnd } },
+        ],
       },
-      include: {
-        generatedBy: true,
-      },
-      orderBy: {
-        periodStart: 'desc',
-      },
+      include: { generatedBy: true },
+      orderBy: [{ periodStart: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
     });
 
-    return snapshots.map((snapshot) => {
+    return snapshots.filter(snapshot => {
+      if (!snapshot.id.startsWith(CASH_SESSION_SNAPSHOT_PREFIX)) return true;
+      const date = closureBusinessDate(snapshot.id, snapshot.periodStart, snapshot.payload as ClosurePayload);
+      return date >= firstBusinessDay && date <= lastBusinessDay;
+    }).map((snapshot) => {
       const payload = snapshot.payload as ClosurePayload;
       return {
         id: snapshot.id,
         name: snapshot.name,
         periodStart: snapshot.periodStart.toISOString(),
+        businessDate: closureBusinessDate(snapshot.id, snapshot.periodStart, payload),
         periodEnd: snapshot.periodEnd.toISOString(),
         createdAt: snapshot.createdAt.toISOString(),
         generatedBy: snapshot.generatedBy
