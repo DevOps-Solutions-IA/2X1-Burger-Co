@@ -1,0 +1,11 @@
+BEGIN READ ONLY;
+SELECT 'sales',count(*),md5(COALESCE(string_agg(jsonb_build_array(id,number,status,subtotal,total,"cashSessionId")::text,',' ORDER BY id),'')) FROM sales;
+SELECT 'items',count(*),md5(COALESCE(string_agg(jsonb_build_array(id,"saleId","productId",quantity,"unitPrice","totalPrice")::text,',' ORDER BY id),'')) FROM sale_items;
+SELECT 'payments',count(*),md5(COALESCE(string_agg(jsonb_build_array(id,"saleId","paymentMethodId",amount)::text,',' ORDER BY id),'')) FROM sale_payments;
+SELECT 'cash',count(*),md5(COALESCE(string_agg(jsonb_build_array(id,status,"openingAmount","closingAmount","expectedAmount",difference)::text,',' ORDER BY id),'')) FROM cash_sessions;
+SELECT 'products',count(*),md5(COALESCE(string_agg(jsonb_build_array(id,code,"currentStock","salePrice")::text,',' ORDER BY id),'')) FROM products;
+SELECT 'ingredients',count(*),md5(COALESCE(string_agg(jsonb_build_array(id,code,"currentStock")::text,',' ORDER BY id),'')) FROM ingredients;
+SELECT 'inventory',count(*),md5(COALESCE(string_agg(jsonb_build_array(id,"productId","ingredientId",type,quantity,"balanceAfter","referenceId")::text,',' ORDER BY id),'')) FROM inventory_movements;
+SELECT 'paid_mismatch',count(*),'expected_zero' FROM sales s WHERE s.status='PAID' AND s.total<>(SELECT COALESCE(sum(amount),0) FROM sale_payments p WHERE p."saleId"=s.id);
+SELECT 'unvalidated_fk',count(*),'expected_zero' FROM pg_constraint WHERE contype='f' AND NOT convalidated;
+COMMIT;
