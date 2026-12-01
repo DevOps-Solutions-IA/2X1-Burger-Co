@@ -10,7 +10,7 @@ const EXACT = [
   {
     path: 'apps/web/src/app/(app)/recipes/page.tsx', mode: 'MODIFIED',
     previousSha256: '46d23717cdae68726a11b4d89cfe645c0a0d55a2ad5bf48adfdb6e593266c4ed',
-    approvedSha256: '03b56c91d660686fc182a22b804f5c6abec0f22811a4b5bfdc4a031272cc1b00',
+    approvedSha256: '4b540f1d609c0fe85f36e883636c60e42179f96ae96f687d5de159ddf9ab171f',
     classification: 'DIRTY_ON_INPUT_PRESERVES_UNSAVED_RECIPE_EDITS',
     evidence: ['INSTRUMENTED_CHROMIUM_INPUT_EVENT_ONLY_NO_CHANGE_EVENT',
       'DIRTY_FLAG_NEVER_SET_BEFORE_BACKGROUND_QUERY_UPDATE',
