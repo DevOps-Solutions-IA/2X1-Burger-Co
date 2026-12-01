@@ -26,7 +26,7 @@ const PDF_PREVIOUS_MANIFEST_SHA256 = '3b8bf303021761665af4a0c51ab50bbd0e190f5d2a
 const CLOSURE_PREVIOUS_INTEGRATED = '972a5f4dea8994d52c380a9a4c10956bf64d1bee';
 const CLOSURE_PREVIOUS_MANIFEST_SHA256 = '8a70f2da7d0a08f56779a52f10964ec256342cdd43461c8e220026303b047a35';
 const PREVIOUS_MANIFEST_SHA256 = '0ca1a2b298112a29bfbb58ba633e3ac1086094e7d32664a217faa7613968b70b';
-const MANIFEST_SHA256 = 'dbd59a27ca59e5957a9d51a1475636c1abb2ecb42bb5c2f43d779d681b108f93';
+const MANIFEST_SHA256 = 'dd6390d4e02c53425a978c1b16995be4c2ce44cda99b8a02709d82f34a0fd510';
 const manifestUrl = new URL('./owner-parity.successor-review-20261130.json', import.meta.url);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
