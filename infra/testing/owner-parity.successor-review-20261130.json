@@ -5,7 +5,7 @@
   "deploymentAuthorization": false,
   "historical": "7c123724047ccdc8c023d9c6b7a01940368b07c4",
   "published": "216688b31998a28e02e78e85a046122d99ed2589",
-  "candidate": "82ea004896adbeb62105b64e9932f516af880593",
+  "candidate": "9c00b10d3d31996989bb40afdbc405ff272d27d6",
   "parentChain": [
     {
       "path": "infra/testing/owner-parity.f36-source-identity-20261129.json",
@@ -291,7 +291,7 @@
       "path": "apps/api/src/modules/orders/orders.service.ts",
       "status": "M",
       "beforeSha256": "0af1d1735d0fe457cc023dcc6b6eea8ae65bfb2c1beb61970d4014bfbcab02aa",
-      "afterSha256": "931d12536dff11e287cad56b1df4bb66dc9bcde70d32a7c4eda7163e9c7d1fdf",
+      "afterSha256": "ced40166c3d620bf900e8fc90880c8835483cf28aaee95af00e5af9310a5b871",
       "protectedBy": [
         "infra/testing/owner-parity.fixture.json",
         "infra/testing/owner-parity.phase11-pos-waiters-20261124.json",
@@ -300,12 +300,18 @@
       ],
       "changedAfterPublished": true,
       "commits": [
-        "3408ddfccbb323d51419ba98e8f0c8c8b7c539a9 fix(operations): restore verified cash, order and report corrections"
+        "3408ddfccbb323d51419ba98e8f0c8c8b7c539a9 fix(operations): restore verified cash, order and report corrections",
+        "9c00b10d3d31996989bb40afdbc405ff272d27d6 merge historical security recovery and Suite001"
       ],
-      "semanticReview": "La reparación explícita actualiza un subtotal persistido desfasado, conserva la revisión y rechaza mutaciones de canal o pago protegidas.",
+      "semanticReview": "La reparación explícita actualiza un subtotal persistido desfasado, conserva la revisión y rechaza mutaciones de canal o pago protegidas. Restore independently validated A51/A53 receipt ownership and A56/A57 alert scope with canonical internal WhatsApp rendering preserved.",
       "functionalContracts": [
         "apps/api/src/modules/orders/orders.global-adjustment.unit.spec.ts",
-        "apps/api/src/modules/orders/orders.global-adjustment.integration.spec.ts"
+        "apps/api/src/modules/orders/orders.global-adjustment.integration.spec.ts",
+        "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+        "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+        "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+        "infra/recovery/restore-identity.test.mjs",
+        "tests/e2e/app.spec.ts"
       ]
     },
     {
@@ -802,16 +808,22 @@
       "path": "infra/recovery/run-ephemeral-recovery-drill.sh",
       "status": "M",
       "beforeSha256": "8dfd81b9a91c1a2d63a18debdc245d3d88c8397aee0f0f74f549f97959158796",
-      "afterSha256": "0185eeedccf9b37ef7deadfeff59ede92f328b1233f9a0d8fb6195db8e7c1fb8",
+      "afterSha256": "dcd199838058cb32c79e82243fde3443668e1651665ad6ae02d5e689f934ed15",
       "protectedBy": [],
       "changedAfterPublished": true,
       "commits": [
-        "569fa28d3f029d72814e00632ae3e59b4e666a16 fix(recovery): drain Nest lifecycle on termination and await stopped API"
+        "569fa28d3f029d72814e00632ae3e59b4e666a16 fix(recovery): drain Nest lifecycle on termination and await stopped API",
+        "9c00b10d3d31996989bb40afdbc405ff272d27d6 merge historical security recovery and Suite001"
       ],
-      "semanticReview": "Espera terminación real del contenedor antes de reinicio; preserva controles de recuperación.",
+      "semanticReview": "Espera terminación real del contenedor antes de reinicio; preserva controles de recuperación. Retain validated graceful shutdown and recover exact API artifact identity plus isolated CRM configuration.",
       "functionalContracts": [
         "infra/recovery/reconciliation.test.mjs",
-        "infra/release/rollback-drill.test.mjs"
+        "infra/release/rollback-drill.test.mjs",
+        "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+        "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+        "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+        "infra/recovery/restore-identity.test.mjs",
+        "tests/e2e/app.spec.ts"
       ]
     },
     {
@@ -913,10 +925,32 @@
         "tests/e2e/app.spec.ts",
         "tests/e2e/fixtures/pdf-observer.ts"
       ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.controller.ts",
+      "status": "M",
+      "beforeSha256": "68bdf47bc79caf840a249eebf6b73c39e0bd3599d2de66abd3cb67eb4757412f",
+      "afterSha256": "eb1385048a8f990057862d0ff67e56e7d9f98460883f0c9c2b2c16f5d4b8f178",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json",
+        "infra/testing/owner-parity.release-20261122.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "9c00b10d3d31996989bb40afdbc405ff272d27d6 merge historical security recovery and Suite001"
+      ],
+      "semanticReview": "Enforce authenticated delivery receipt authorization at the controller boundary; preserve canonical internal receipt generation.",
+      "functionalContracts": [
+        "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+        "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+        "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+        "infra/recovery/restore-identity.test.mjs",
+        "tests/e2e/app.spec.ts"
+      ]
     }
   ],
-  "integratedGuardSha256": "9687b3fbb8b841b663e593865c97854aa76b69e083201cf3c4879527033e79f0",
-  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained. Closure calendar scope: four source paths; 35 existing protected identities unchanged, two additional historical paths verified. No deployment authorization. Report PDF scope: four source files; 37 earlier protected identities unchanged; two additional historical protected paths verified. All previous amendments preserved. No deployment authorization.",
+  "integratedGuardSha256": "2e35d6722cffe7a9138cd94bcc88c3f7c4ae79544dbe954cf3123cd2e7a8adaf",
+  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained. Closure calendar scope: four source paths; 35 existing protected identities unchanged, two additional historical paths verified. No deployment authorization. Report PDF scope: four source files; 37 earlier protected identities unchanged; two additional historical protected paths verified. All previous amendments preserved. No deployment authorization. Unified source review preserves both parent lineages and all previous amendments; exact 13-path delta, 38 earlier protected identities unchanged, one new protected controller. Source integration only; no deployment authorization.",
   "suite001Amendment": {
     "previousCandidate": "c3989a4667983a24cec45b2b14c570af849ee4b1",
     "previousIntegratedCommit": "053492d1a1500c5d27b0c61deafc3b3c2fd111a3",
@@ -1056,5 +1090,199 @@
       }
     ],
     "validation": "33/33 PDF helper regression and TypeScript PASS; final artifact certification pending; source integration only."
+  },
+  "unifiedHistoryAmendment": {
+    "previousIntegratedCommit": "f0d14c760a3b5621daac3acadcd94d317b922651",
+    "previousSourceCommit": "82ea004896adbeb62105b64e9932f516af880593",
+    "previousManifestSha256": "56b736910ff0c277b9d295d6516b7e89ac13e0a9978c92f216547ce1df80b773",
+    "previousGuardSha256": "9687b3fbb8b841b663e593865c97854aa76b69e083201cf3c4879527033e79f0",
+    "testSourceCommit": "dc624de26900f94017d3d4d08630f2c5f6e14ce0",
+    "historicalSourceCommit": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+    "reviewedSourceCommit": "9c00b10d3d31996989bb40afdbc405ff272d27d6",
+    "changedPaths": [
+      {
+        "path": "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+        "previousSha256": null,
+        "candidateSha256": "fbb5feaa207063327504b1db24c81a97c5f1c2fb111029f3b72a1277630d9e93",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Preserve exact independently tested historical branch implementation and associated regression coverage without reworking its contents.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+        "previousSha256": null,
+        "candidateSha256": "e9f789ee6210cec3c90ea97c040fc25448c8d4c784ec67375da6a869c08ab1f2",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Preserve exact independently tested historical branch implementation and associated regression coverage without reworking its contents.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.controller.ts",
+        "previousSha256": "68bdf47bc79caf840a249eebf6b73c39e0bd3599d2de66abd3cb67eb4757412f",
+        "candidateSha256": "eb1385048a8f990057862d0ff67e56e7d9f98460883f0c9c2b2c16f5d4b8f178",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Enforce authenticated delivery receipt authorization at the controller boundary; preserve canonical internal receipt generation.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.service.ts",
+        "previousSha256": "931d12536dff11e287cad56b1df4bb66dc9bcde70d32a7c4eda7163e9c7d1fdf",
+        "candidateSha256": "ced40166c3d620bf900e8fc90880c8835483cf28aaee95af00e5af9310a5b871",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Restore independently validated A51/A53 receipt ownership and A56/A57 alert scope with canonical internal WhatsApp rendering preserved.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-documents/README.md",
+        "previousSha256": "e784ebee13d3e0f6356da476e0efd2cdbe874341c217d2a1da33fc33b7af675c",
+        "candidateSha256": "575ab39b673fb59fb5f3a4412c4a4492748f928c725b5221fc4fd8964ce5a169",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Preserve exact independently tested historical branch implementation and associated regression coverage without reworking its contents.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.service.ts",
+        "previousSha256": "b30fa92b33cda49aa24d3a20f0fc49188ac0e89c0401c8298379c6a891a129e0",
+        "candidateSha256": "e316c531bb4e4f62761618d03e6bf7162b61bc2306fc67f7855e278dd2c9396e",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Preserve exact independently tested historical branch implementation and associated regression coverage without reworking its contents.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+        "previousSha256": "1b7e7a9a56a3ab891e449b845b83187d3fc807a0f746b84ce701911c2e47ffbb",
+        "candidateSha256": "19c96dcf5c8b0f6fd26532b76723e42160883bfa88d88dbb50a0b36e1809036f",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Preserve exact independently tested historical branch implementation and associated regression coverage without reworking its contents.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "infra/recovery/docker-compose.recovery.yml",
+        "previousSha256": "03653d232e18bcb3cc7dbba3611b16e71f133d3c54926a1c38a6aa75c296ee63",
+        "candidateSha256": "efc74def66f7d80c7fa80f07ce57864b00b66100fa728e60c796eb94072efa5e",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Preserve exact independently tested historical branch implementation and associated regression coverage without reworking its contents.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "infra/recovery/restore-identity.mjs",
+        "previousSha256": null,
+        "candidateSha256": "50bb9395f5749b54a08846816374ca6d7c59335ef8d05c83f0faa0b99f8741e6",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Preserve exact independently tested historical branch implementation and associated regression coverage without reworking its contents.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "infra/recovery/restore-identity.test.mjs",
+        "previousSha256": null,
+        "candidateSha256": "761efd64d086be70e24475853a0c735f1f80998cab19846a712c6b0000db01ab",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Preserve exact independently tested historical branch implementation and associated regression coverage without reworking its contents.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "infra/recovery/restore-smoke.mjs",
+        "previousSha256": "2b87a4920107021bf392aa83ef3b5d1b4cc762f2424bd5c161e2182955da6bbe",
+        "candidateSha256": "983367d945689970063d1022c806e78c1125e62c358995d3a1670265e03eb388",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Preserve exact independently tested historical branch implementation and associated regression coverage without reworking its contents.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "infra/recovery/run-ephemeral-recovery-drill.sh",
+        "previousSha256": "0185eeedccf9b37ef7deadfeff59ede92f328b1233f9a0d8fb6195db8e7c1fb8",
+        "candidateSha256": "dcd199838058cb32c79e82243fde3443668e1651665ad6ae02d5e689f934ed15",
+        "sourceParent": "aef2c8e6f740085264d4e7387a0f3a73c704b5a1",
+        "semanticReview": "Retain validated graceful shutdown and recover exact API artifact identity plus isolated CRM configuration.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      },
+      {
+        "path": "tests/e2e/app.spec.ts",
+        "previousSha256": "86da3c12b81f02e8e4ce2e84f9fdc836dc33b66029a18d63adc648b26512fea6",
+        "candidateSha256": "e8246c981c3807a2274fedfa95df848b9ccfaa0ecb4d81dcbadcb66f0087bd48",
+        "sourceParent": "dc624de26900f94017d3d4d08630f2c5f6e14ce0",
+        "semanticReview": "Compare actual cash PDF status, totals and reconciliation amounts with authoritative server responses; preserve all 17 scenarios.",
+        "functionalContracts": [
+          "apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts",
+          "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts",
+          "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts",
+          "infra/recovery/restore-identity.test.mjs",
+          "tests/e2e/app.spec.ts"
+        ]
+      }
+    ],
+    "validation": "Source review: 17/17 diagnostic on unchanged application images, 87/87 document and receipt, 10/10 alert and cash, 36/36 recovery regressions on prior historical candidate. Combined exact certification pending."
   }
 }
