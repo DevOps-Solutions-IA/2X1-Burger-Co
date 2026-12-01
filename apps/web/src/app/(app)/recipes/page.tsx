@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, ChefHat, Plus, Trash2 } from 'lucide-react';
@@ -59,6 +59,7 @@ export default function RecipesPage() {
   const [rows, setRows] = useState<RecipeRow[]>(toRecipeRows(null));
   const [metadata, setMetadata] = useState<RecipeMetadata>({ name: '', yieldQuantity: '1', instructions: '' });
   const [loadedProductId, setLoadedProductId] = useState('');
+  const loadedRef = useRef('');
   const [dirty, setDirty] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
@@ -109,12 +110,13 @@ export default function RecipesPage() {
   });
 
   useEffect(() => {
-    // Background refetches must not replace unsaved local edits.
-    if (!productId || !recipe.isSuccess || (dirty && loadedProductId === productId)) return;
+    // Load the recipe once per product; background refetches must never replace local edits.
+    if (!productId || !recipe.isSuccess || loadedRef.current === productId) return;
     setRows(toRecipeRows(recipe.data));
     setMetadata({ name: recipe.data?.name ?? products.data?.find((product) => product.id === productId)?.name ?? '', yieldQuantity: String(recipe.data?.yieldQuantity ?? 1), instructions: recipe.data?.instructions ?? '' });
     setLoadedProductId(productId);
-  }, [recipe.data, recipe.isSuccess, productId, products.data, dirty, loadedProductId]);
+    loadedRef.current = productId;
+  }, [recipe.data, recipe.isSuccess, productId, products.data]);
 
   const invalidate = async (targetProductId: string) => {
     await Promise.all([
@@ -178,6 +180,7 @@ export default function RecipesPage() {
   const selectProduct = (id: string) => {
     setProductId(id);
     setLoadedProductId('');
+    loadedRef.current = '';
     setDirty(false);
     setSubmitAttempted(false);
     setRows(toRecipeRows(null));
