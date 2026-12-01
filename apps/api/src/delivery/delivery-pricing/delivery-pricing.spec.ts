@@ -323,7 +323,8 @@ describe('DeliveryPricingEngine enterprise pricing', () => {
     expect(result.pricingStatus).toBe('NEEDS_ADDRESS_CORRECTION');
     expect(result.finalFee).toBeNull();
     expect(result.canCheckout).toBe(false);
-    expect(result.checkoutAuthorization.canCheckout).toBe(false);
+    expect(result.status).toBe('NEEDS_ADDRESS_CORRECTION');
+    expect(result.reasonCode).toBe('LOCAL_ZONE_AMBIGUOUS');
   });
 
   it('does not apply min fare, rain or peak surcharges to LOCAL_FREE', () => {

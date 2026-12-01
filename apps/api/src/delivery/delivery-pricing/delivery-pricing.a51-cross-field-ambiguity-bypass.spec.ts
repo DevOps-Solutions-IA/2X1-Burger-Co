@@ -33,7 +33,8 @@ describe('A51/A52 — LOCAL_FREE cross-field ambiguous-prefix bypass ("cerca" sp
     expect(result.pricingStatus).toBe('NEEDS_ADDRESS_CORRECTION');
     expect(result.finalFee).toBeNull();
     expect(result.requiresManualQuote).toBe(true);
-    expect(result.checkoutAuthorization.canCheckout).toBe(false);
+    expect(result.status).toBe('NEEDS_ADDRESS_CORRECTION');
+    expect(result.reasonCode).toBe('LOCAL_ZONE_AMBIGUOUS');
     expect(result.canCheckout).toBe(false);
     expect(result.requiresAddressCorrection).toBe(true);
     expect(result.warnings).toContain('LOCAL_ZONE_AMBIGUOUS');
@@ -113,7 +114,8 @@ describe('A51/A52 — LOCAL_FREE cross-field ambiguous-prefix bypass ("cerca" sp
     expect(result.pricingStatus).toBe('LOCAL_FREE');
     expect(result.finalFee).toBe(0);
     expect(result.requiresManualQuote).toBe(false);
-    expect(result.checkoutAuthorization.canCheckout).toBe(true);
+    expect(result.status).toBe('LOCAL_FREE');
+    expect(result.reasonCode).toBe('LOCAL_FREE_ZONE');
     expect(result.canCheckout).toBe(true);
   });
 });
