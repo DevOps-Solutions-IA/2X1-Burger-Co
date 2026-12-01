@@ -5,7 +5,7 @@
   "deploymentAuthorization": false,
   "historical": "7c123724047ccdc8c023d9c6b7a01940368b07c4",
   "published": "216688b31998a28e02e78e85a046122d99ed2589",
-  "candidate": "2fc64435c2740d95be74a2dabad18eefbc78cc53",
+  "candidate": "82ea004896adbeb62105b64e9932f516af880593",
   "parentChain": [
     {
       "path": "infra/testing/owner-parity.f36-source-identity-20261129.json",
@@ -856,26 +856,67 @@
       "path": "apps/web/src/app/(app)/reports/page.tsx",
       "status": "M",
       "beforeSha256": "17f82e75de9a085db755464f9fb946022ccfc8ca11bda14751170152690116fb",
-      "afterSha256": "d750cb27686cff994d21e87833c652b290d1f66e842b1794aa9b5f58be316a72",
+      "afterSha256": "26a0b26cd2d7bae204020845f4bc67da9fd782f05d8610b384e109f314e0d95a",
       "protectedBy": [
         "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
       ],
       "changedAfterPublished": true,
       "commits": [
-        "2fc64435c2740d95be74a2dabad18eefbc78cc53 fix(reports): select immutable cash closures by Bogota commercial date"
+        "2fc64435c2740d95be74a2dabad18eefbc78cc53 fix(reports): select immutable cash closures by Bogota commercial date",
+        "82ea004896adbeb62105b64e9932f516af880593 fix(reports): reuse secure native PDF preview and verify real opened bytes"
       ],
-      "semanticReview": "Render explicit businessDate and stable identity on the existing closure card; preserve fallback and PDF authorization.",
+      "semanticReview": "Render explicit businessDate and stable identity on the existing closure card; preserve fallback and PDF authorization. Replace direct fetch and double popup fallback with the existing validated authenticated native PDF mechanism; preserve all report permissions and snapshot selection.",
       "functionalContracts": [
         "apps/api/src/modules/reports/reports.cash-session.integration.spec.ts",
         "tests/e2e/app.spec.ts",
         "apps/api/src/modules/reports/reports.a67-cost-leak-fix.spec.ts",
         "apps/api/src/modules/reports/reports.cash-close.spec.ts",
-        "apps/api/src/modules/reports/reports.period-reconciliation.spec.ts"
+        "apps/api/src/modules/reports/reports.period-reconciliation.spec.ts",
+        "apps/web/tests/sale-receipt-preview.test.mjs",
+        "tests/e2e/fixtures/pdf-observer.ts"
+      ]
+    },
+    {
+      "path": "apps/web/src/lib/sale-receipt-preview.ts",
+      "status": "M",
+      "beforeSha256": "8e7114114a2db9442129387fa8d62ee85e2ca655ecc4bc5e8bc26b4669e1af9a",
+      "afterSha256": "5c599f369783f9cf2f7c485903d93a57b3a02799c1ce144420dec209da4467c3",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "82ea004896adbeb62105b64e9932f516af880593 fix(reports): reuse secure native PDF preview and verify real opened bytes"
+      ],
+      "semanticReview": "Add only a constrained report endpoint wrapper around the previously certified PDF helper; preserve existing sale/printer behavior, MIME/signature/size validation, token retry, opener isolation and object URL cleanup.",
+      "functionalContracts": [
+        "apps/web/tests/sale-receipt-preview.test.mjs",
+        "tests/e2e/app.spec.ts",
+        "tests/e2e/fixtures/pdf-observer.ts"
+      ]
+    },
+    {
+      "path": "apps/web/tests/sale-receipt-preview.test.mjs",
+      "status": "M",
+      "beforeSha256": "b268f3022da6593b1b107a5671af9248c9c30c550aed8cdb32386134bd388f57",
+      "afterSha256": "537d718941934463df993c198ad79ca2a01225e350a1150cc599871532afb86f",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "82ea004896adbeb62105b64e9932f516af880593 fix(reports): reuse secure native PDF preview and verify real opened bytes"
+      ],
+      "semanticReview": "Preserve every existing native preview test and add real helper contracts for three report endpoints and rejection of arbitrary endpoints/invalid PDFs.",
+      "functionalContracts": [
+        "apps/web/tests/sale-receipt-preview.test.mjs",
+        "tests/e2e/app.spec.ts",
+        "tests/e2e/fixtures/pdf-observer.ts"
       ]
     }
   ],
-  "integratedGuardSha256": "b3772d31cb54dc0846585432ff1ee2474f9ea08b68a7500ef494b557f25b86f6",
-  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained. Closure calendar scope: four source paths; 35 existing protected identities unchanged, two additional historical paths verified. No deployment authorization.",
+  "integratedGuardSha256": "9687b3fbb8b841b663e593865c97854aa76b69e083201cf3c4879527033e79f0",
+  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained. Closure calendar scope: four source paths; 35 existing protected identities unchanged, two additional historical paths verified. No deployment authorization. Report PDF scope: four source files; 37 earlier protected identities unchanged; two additional historical protected paths verified. All previous amendments preserved. No deployment authorization.",
   "suite001Amendment": {
     "previousCandidate": "c3989a4667983a24cec45b2b14c570af849ee4b1",
     "previousIntegratedCommit": "053492d1a1500c5d27b0c61deafc3b3c2fd111a3",
@@ -961,5 +1002,59 @@
       }
     ],
     "validation": "21/21 targeted PostgreSQL regression; exact final artifact certification pending; user authorized scoped source integration only."
+  },
+  "reportPdfAmendment": {
+    "previousIntegratedCommit": "2fd58a03c15ed4418c642ce050d448ed98574263",
+    "previousSourceCommit": "2fc64435c2740d95be74a2dabad18eefbc78cc53",
+    "previousManifestSha256": "3b8bf303021761665af4a0c51ab50bbd0e190f5d2ab133d484318d9b4611a087",
+    "previousGuardSha256": "b3772d31cb54dc0846585432ff1ee2474f9ea08b68a7500ef494b557f25b86f6",
+    "reviewedSourceCommit": "82ea004896adbeb62105b64e9932f516af880593",
+    "changedPaths": [
+      {
+        "path": "apps/web/src/app/(app)/reports/page.tsx",
+        "previousSha256": "d750cb27686cff994d21e87833c652b290d1f66e842b1794aa9b5f58be316a72",
+        "candidateSha256": "26a0b26cd2d7bae204020845f4bc67da9fd782f05d8610b384e109f314e0d95a",
+        "semanticReview": "Replace direct fetch and double popup fallback with the existing validated authenticated native PDF mechanism; preserve all report permissions and snapshot selection.",
+        "functionalContracts": [
+          "apps/web/tests/sale-receipt-preview.test.mjs",
+          "tests/e2e/app.spec.ts",
+          "tests/e2e/fixtures/pdf-observer.ts"
+        ]
+      },
+      {
+        "path": "apps/web/src/lib/sale-receipt-preview.ts",
+        "previousSha256": "8e7114114a2db9442129387fa8d62ee85e2ca655ecc4bc5e8bc26b4669e1af9a",
+        "candidateSha256": "5c599f369783f9cf2f7c485903d93a57b3a02799c1ce144420dec209da4467c3",
+        "semanticReview": "Add only a constrained report endpoint wrapper around the previously certified PDF helper; preserve existing sale/printer behavior, MIME/signature/size validation, token retry, opener isolation and object URL cleanup.",
+        "functionalContracts": [
+          "apps/web/tests/sale-receipt-preview.test.mjs",
+          "tests/e2e/app.spec.ts",
+          "tests/e2e/fixtures/pdf-observer.ts"
+        ]
+      },
+      {
+        "path": "apps/web/tests/sale-receipt-preview.test.mjs",
+        "previousSha256": "b268f3022da6593b1b107a5671af9248c9c30c550aed8cdb32386134bd388f57",
+        "candidateSha256": "537d718941934463df993c198ad79ca2a01225e350a1150cc599871532afb86f",
+        "semanticReview": "Preserve every existing native preview test and add real helper contracts for three report endpoints and rejection of arbitrary endpoints/invalid PDFs.",
+        "functionalContracts": [
+          "apps/web/tests/sale-receipt-preview.test.mjs",
+          "tests/e2e/app.spec.ts",
+          "tests/e2e/fixtures/pdf-observer.ts"
+        ]
+      },
+      {
+        "path": "tests/e2e/app.spec.ts",
+        "previousSha256": "6d4d007af6063568ebc78bf03457dae63c69ea082ed8f3816ab7bd5ba64cfd3c",
+        "candidateSha256": "86da3c12b81f02e8e4ce2e84f9fdc836dc33b66029a18d63adc648b26512fea6",
+        "semanticReview": "Observe actual PDF Blob created by native browser URL API, not unreliable headless CDP PDF body. Validate HTTP status, MIME, actual PDF bytes and readable report text in both existing PDF scenarios. Preserve all 17 test names.",
+        "functionalContracts": [
+          "apps/web/tests/sale-receipt-preview.test.mjs",
+          "tests/e2e/app.spec.ts",
+          "tests/e2e/fixtures/pdf-observer.ts"
+        ]
+      }
+    ],
+    "validation": "33/33 PDF helper regression and TypeScript PASS; final artifact certification pending; source integration only."
   }
 }
