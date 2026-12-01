@@ -5,7 +5,7 @@
   "deploymentAuthorization": false,
   "historical": "7c123724047ccdc8c023d9c6b7a01940368b07c4",
   "published": "216688b31998a28e02e78e85a046122d99ed2589",
-  "candidate": "e312f81a2a4b2a373a7bef7090e1c56d224daaea",
+  "candidate": "9b1466349f249c983bba918b7827907ba6f51ae0",
   "parentChain": [
     {
       "path": "infra/testing/owner-parity.f36-source-identity-20261129.json",
@@ -1023,10 +1023,245 @@
         "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
         "apps/api/src/delivery/providers/google-request-budget.integration.spec.ts"
       ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+      "status": "M",
+      "beforeSha256": "5ba11d22a5bde44bbd48477219e640c495af80d7c4c7b205bfed827e4a46e747",
+      "afterSha256": "cf70d09534e141cd949c0f8915268933c7983806a35e1e200b16471dc0043193",
+      "protectedBy": [],
+      "changedAfterPublished": true,
+      "commits": [
+        "efaf058e6abe946ece1f5cb6d6cf421e2d850cdf",
+        "9b1466349f249c983bba918b7827907ba6f51ae0"
+      ],
+      "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-reconciliation.service.ts",
+      "status": "M",
+      "beforeSha256": "346a6e8cdab8ac82164eb41b7b3e3c7bfc130ff80667a77735a3159a31b2b40d",
+      "afterSha256": "3fde50169d048f6def76932ea7b5456372b5fa8ddca7975cedc5d8657dff37e0",
+      "protectedBy": [
+        "infra/testing/owner-parity.f36-source-identity-20261129.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "efaf058e6abe946ece1f5cb6d6cf421e2d850cdf",
+        "9b1466349f249c983bba918b7827907ba6f51ae0"
+      ],
+      "semanticReview": "Reject ambiguous OPEN sessions while preserving existing response projections, locks and financial/reporting contracts.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+      "status": "M",
+      "beforeSha256": "83930c70f099c7b274a6faeff6568ac4e6dd01dc280d994ca3e669261ae4e9a6",
+      "afterSha256": "f84ecbef96cf85fbb098e726c2291ed51dd78a17cedf51353a0eb09ae851097a",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "efaf058e6abe946ece1f5cb6d6cf421e2d850cdf",
+        "9b1466349f249c983bba918b7827907ba6f51ae0"
+      ],
+      "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+      "status": "M",
+      "beforeSha256": "7423bb12255d07851f2344847d9aa37be6318a632337686355022f771eeae362",
+      "afterSha256": "d63a6564bb69e64a41f10d92e60c400075ca6c3e9b21d8cb91897935ae4ddf85",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "efaf058e6abe946ece1f5cb6d6cf421e2d850cdf",
+        "9b1466349f249c983bba918b7827907ba6f51ae0"
+      ],
+      "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+      "status": "M",
+      "beforeSha256": "113a045073b2034b310cfdc0b97b5dced1954817fe2aff36b212550d0b3f9874",
+      "afterSha256": "2308c1190efccf685549ebf189268fe06881d37687cea3f0a66cc0afba67a30a",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "efaf058e6abe946ece1f5cb6d6cf421e2d850cdf",
+        "9b1466349f249c983bba918b7827907ba6f51ae0"
+      ],
+      "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+      "status": "A",
+      "beforeSha256": null,
+      "afterSha256": "af2994029f2d2a523200acfbec23f2c1c0c9b5cfebd8a0684da855618cda6b19",
+      "protectedBy": [],
+      "changedAfterPublished": true,
+      "commits": [
+        "efaf058e6abe946ece1f5cb6d6cf421e2d850cdf",
+        "9b1466349f249c983bba918b7827907ba6f51ae0"
+      ],
+      "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+      "status": "M",
+      "beforeSha256": "90cdb8d599f81049208441bae4ff8dc87d945c3ffce50ebc39540485ea27ee23",
+      "afterSha256": "d622e0f17f249216edf58765ab78a4cf4a29e45c570504dc438af1404d226e19",
+      "protectedBy": [
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "efaf058e6abe946ece1f5cb6d6cf421e2d850cdf",
+        "9b1466349f249c983bba918b7827907ba6f51ae0"
+      ],
+      "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts",
+      "status": "M",
+      "beforeSha256": "bd23d7a4e37fdcca6251f14c500379ea8ef999461965da116c33e3c5e337a768",
+      "afterSha256": "4f33e7e51b67fd840abf2c505b753c4bf0b55b811ac36ec5b471d93c09f57c84",
+      "protectedBy": [
+        "infra/testing/owner-parity.f36-source-identity-20261129.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "efaf058e6abe946ece1f5cb6d6cf421e2d850cdf",
+        "9b1466349f249c983bba918b7827907ba6f51ae0"
+      ],
+      "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/cash-register.service.ts",
+      "status": "M",
+      "beforeSha256": "f9aaa019a5982d24a25bab212ca6ca578166347b29f567b10eb8164dba6214f3",
+      "afterSha256": "92dcb57c9ba76e3cce785e0fba1acc1ddb8c38d7c773f507b47cda04e2cb5c49",
+      "protectedBy": [
+        "infra/testing/owner-parity.f36-source-identity-20261129.json",
+        "infra/testing/owner-parity.fixture.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "efaf058e6abe946ece1f5cb6d6cf421e2d850cdf",
+        "9b1466349f249c983bba918b7827907ba6f51ae0"
+      ],
+      "semanticReview": "Reject ambiguous OPEN sessions while preserving existing response projections, locks and financial/reporting contracts.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/cash-register/single-open-cash-session.ts",
+      "status": "A",
+      "beforeSha256": null,
+      "afterSha256": "0b5f0dffd3778b5bd081420df64ad465513f397ced82aa5552b767db32a25961",
+      "protectedBy": [],
+      "changedAfterPublished": true,
+      "commits": [
+        "efaf058e6abe946ece1f5cb6d6cf421e2d850cdf",
+        "9b1466349f249c983bba918b7827907ba6f51ae0"
+      ],
+      "semanticReview": "Reject ambiguous OPEN sessions while preserving existing response projections, locks and financial/reporting contracts.",
+      "functionalContracts": [
+        "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+        "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+      ]
     }
   ],
-  "integratedGuardSha256": "b301c21329fa4c0e6f097f83a7a4594f36f0e4d44d915e52218d76ed0b5a15ab",
-  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained. Closure calendar scope: four source paths; 35 existing protected identities unchanged, two additional historical paths verified. No deployment authorization. Report PDF scope: four source files; 37 earlier protected identities unchanged; two additional historical protected paths verified. All previous amendments preserved. No deployment authorization. Unified source review preserves both parent lineages and all previous amendments; exact 13-path delta, 38 earlier protected identities unchanged, one new protected controller. Source integration only; no deployment authorization. A52 exact four-path source review, 41 prior identities and 36 historical parents retained. Two phase13 files replay their individually verified preimages. No deployment authorization.",
+  "integratedGuardSha256": "97572f60223d2462f71f1206a2875d23f2c6ef743d0bb90df886c4b2d447b617",
+  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained. Closure calendar scope: four source paths; 35 existing protected identities unchanged, two additional historical paths verified. No deployment authorization. Report PDF scope: four source files; 37 earlier protected identities unchanged; two additional historical protected paths verified. All previous amendments preserved. No deployment authorization. Unified source review preserves both parent lineages and all previous amendments; exact 13-path delta, 38 earlier protected identities unchanged, one new protected controller. Source integration only; no deployment authorization. A52 exact four-path source review, 41 prior identities and 36 historical parents retained. Two phase13 files replay their individually verified preimages. No deployment authorization. Cash context exact ten-path review; prior 45 identities and 36 historical parents retained. No deployment authorization.",
   "suite001Amendment": {
     "previousCandidate": "c3989a4667983a24cec45b2b14c570af849ee4b1",
     "previousIntegratedCommit": "053492d1a1500c5d27b0c61deafc3b3c2fd111a3",
@@ -1415,5 +1650,166 @@
       }
     ],
     "validation": "28 suites / 297 tests passed, TypeScript, isolated PostgreSQL and 43/43 migration checksums; no production authorization."
+  },
+  "cashContextAmendment": {
+    "previousIntegratedCommit": "c72053c60cbfeae6c945060237c0046d9d325605",
+    "previousSourceCommit": "e312f81a2a4b2a373a7bef7090e1c56d224daaea",
+    "previousManifestSha256": "73212071f249a3854dda58eabb1fa7e511219ffcc50c1bec2d48a2fefd924ef0",
+    "previousGuardSha256": "b301c21329fa4c0e6f097f83a7a4594f36f0e4d44d915e52218d76ed0b5a15ab",
+    "reviewedSourceCommit": "9b1466349f249c983bba918b7827907ba6f51ae0",
+    "historicalCommit": "b39ce251e87a334333ebedfe21eaea382d2d5e5b",
+    "changedPaths": [
+      {
+        "path": "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+        "previousSha256": "5ba11d22a5bde44bbd48477219e640c495af80d7c4c7b205bfed827e4a46e747",
+        "candidateSha256": "cf70d09534e141cd949c0f8915268933c7983806a35e1e200b16471dc0043193",
+        "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+        "functionalContracts": [
+          "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-reconciliation.service.ts",
+        "previousSha256": "346a6e8cdab8ac82164eb41b7b3e3c7bfc130ff80667a77735a3159a31b2b40d",
+        "candidateSha256": "3fde50169d048f6def76932ea7b5456372b5fa8ddca7975cedc5d8657dff37e0",
+        "semanticReview": "Reject ambiguous OPEN sessions while preserving existing response projections, locks and financial/reporting contracts.",
+        "functionalContracts": [
+          "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+        "previousSha256": "83930c70f099c7b274a6faeff6568ac4e6dd01dc280d994ca3e669261ae4e9a6",
+        "candidateSha256": "f84ecbef96cf85fbb098e726c2291ed51dd78a17cedf51353a0eb09ae851097a",
+        "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+        "functionalContracts": [
+          "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+        "previousSha256": "7423bb12255d07851f2344847d9aa37be6318a632337686355022f771eeae362",
+        "candidateSha256": "d63a6564bb69e64a41f10d92e60c400075ca6c3e9b21d8cb91897935ae4ddf85",
+        "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+        "functionalContracts": [
+          "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+        "previousSha256": "113a045073b2034b310cfdc0b97b5dced1954817fe2aff36b212550d0b3f9874",
+        "candidateSha256": "2308c1190efccf685549ebf189268fe06881d37687cea3f0a66cc0afba67a30a",
+        "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+        "functionalContracts": [
+          "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+        "previousSha256": null,
+        "candidateSha256": "af2994029f2d2a523200acfbec23f2c1c0c9b5cfebd8a0684da855618cda6b19",
+        "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+        "functionalContracts": [
+          "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+        "previousSha256": "90cdb8d599f81049208441bae4ff8dc87d945c3ffce50ebc39540485ea27ee23",
+        "candidateSha256": "d622e0f17f249216edf58765ab78a4cf4a29e45c570504dc438af1404d226e19",
+        "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+        "functionalContracts": [
+          "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts",
+        "previousSha256": "bd23d7a4e37fdcca6251f14c500379ea8ef999461965da116c33e3c5e337a768",
+        "candidateSha256": "4f33e7e51b67fd840abf2c505b753c4bf0b55b811ac36ec5b471d93c09f57c84",
+        "semanticReview": "Retain original assertions and adapt test fixture to bounded findMany; preserve real PostgreSQL concurrency barriers and closed-session report visibility.",
+        "functionalContracts": [
+          "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-register.service.ts",
+        "previousSha256": "f9aaa019a5982d24a25bab212ca6ca578166347b29f567b10eb8164dba6214f3",
+        "candidateSha256": "92dcb57c9ba76e3cce785e0fba1acc1ddb8c38d7c773f507b47cda04e2cb5c49",
+        "semanticReview": "Reject ambiguous OPEN sessions while preserving existing response projections, locks and financial/reporting contracts.",
+        "functionalContracts": [
+          "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/single-open-cash-session.ts",
+        "previousSha256": null,
+        "candidateSha256": "0b5f0dffd3778b5bd081420df64ad465513f397ced82aa5552b767db32a25961",
+        "semanticReview": "Reject ambiguous OPEN sessions while preserving existing response projections, locks and financial/reporting contracts.",
+        "functionalContracts": [
+          "apps/api/src/modules/cash-register/cash-reconciliation.bold.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.adjustments.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.close-atomicity.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.current.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.manual-movement-close-race.integration.spec.ts",
+          "apps/api/src/modules/cash-register/cash-register.mismatch.spec.ts"
+        ]
+      }
+    ],
+    "validation": "28 suites / 214 tests passed, TypeScript, isolated PostgreSQL and 43/43 migration checksums; no production authorization."
   }
 }
