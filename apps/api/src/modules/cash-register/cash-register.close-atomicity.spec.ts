@@ -35,7 +35,9 @@ function harness() {
       cashSession: {
         findFirst: async () => state().session.status === 'OPEN' ? session() : null,
         findUnique: async () => session(), findUniqueOrThrow: async () => session(),
-        findMany: async () => state().session.status === 'OPEN' ? [session()] : [],
+        // Match OPEN-only queries, but retain closed sessions for immutable report capture.
+        findMany: async (args?: { where?: { status?: string } }) =>
+          args?.where?.status === 'OPEN' && state().session.status !== 'OPEN' ? [] : [session()],
         updateMany: async ({ data }: { data: object }) => {
           if (state().session.status !== 'OPEN') return { count: 0 };
           Object.assign(state().session, data);
