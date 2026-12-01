@@ -5,7 +5,7 @@
   "deploymentAuthorization": false,
   "historical": "7c123724047ccdc8c023d9c6b7a01940368b07c4",
   "published": "216688b31998a28e02e78e85a046122d99ed2589",
-  "candidate": "c3989a4667983a24cec45b2b14c570af849ee4b1",
+  "candidate": "8ac9c44d02a592bc2b56bc3588a897ad021a8d44",
   "parentChain": [
     {
       "path": "infra/testing/owner-parity.f36-source-identity-20261129.json",
@@ -446,7 +446,7 @@
       "path": "apps/web/src/app/(app)/pos/page.tsx",
       "status": "M",
       "beforeSha256": "fef0b5d71a7392b9a1acf2e876ea84a872a389528f7baccef052635c00c80ea3",
-      "afterSha256": "a0d7e9fba3594dbba1ea9969d5a0714b5a40b6fe3fb86b1bee8c0cba8c69357f",
+      "afterSha256": "bd503f672ba005395efa25fa52190dba474de24a0a8cc2224e06f7db11ef6d54",
       "protectedBy": [
         "infra/testing/owner-parity.fixture.json",
         "infra/testing/owner-parity.phase11-pos-waiters-20261124.json",
@@ -455,12 +455,15 @@
       ],
       "changedAfterPublished": false,
       "commits": [
-        "fc65fe9552f6a0f03e8f577d4eae0ae9733d0df9 fix(sales): reconcile all paid product counters and refresh after checkout"
+        "fc65fe9552f6a0f03e8f577d4eae0ae9733d0df9 fix(sales): reconcile all paid product counters and refresh after checkout",
+        "547e6700b6cd00b4af0b38da81744a490392b922 fix(pos): consume deep-link intent once without erasing drafts on query refresh"
       ],
-      "semanticReview": "Contadores reflejan solo ventas pagadas; la invalidación después de acciones comerciales mantiene datos coherentes y el detalle accesible en varios tamaños.",
+      "semanticReview": "Contadores reflejan solo ventas pagadas; la invalidación después de acciones comerciales mantiene datos coherentes y el detalle accesible en varios tamaños. Suite 001: Consume deep-link intent once, waits for dependent query data before interaction, prevents cart overwrite on background refetch; preserves paid-order read-only routing, checkout and financial calculations. Explicit table uses cash default for DINE_IN, consistent with preferredPaymentMethodId.",
       "functionalContracts": [
         "apps/web/tests/jornada-product-counters.test.mjs",
-        "apps/web/tests/pos-paid-service.test.mjs"
+        "apps/web/tests/pos-paid-service.test.mjs",
+        "apps/web/tests/pos-route-context.test.mjs",
+        "tests/e2e/app.spec.ts"
       ]
     },
     {
@@ -825,5 +828,29 @@
     }
   ],
   "integratedGuardSha256": "4e049e87129ffd086c90560adc0bc1c691ac0f859aca9d012bc1c668632f01c6",
-  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification."
+  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained.",
+  "suite001Amendment": {
+    "previousCandidate": "c3989a4667983a24cec45b2b14c570af849ee4b1",
+    "previousIntegratedCommit": "053492d1a1500c5d27b0c61deafc3b3c2fd111a3",
+    "previousManifestSha256": "0ca1a2b298112a29bfbb58ba633e3ac1086094e7d32664a217faa7613968b70b",
+    "reviewedSourceCommit": "8ac9c44d02a592bc2b56bc3588a897ad021a8d44",
+    "changedPaths": [
+      {
+        "path": "apps/web/src/app/(app)/pos/page.tsx",
+        "previousSha256": "a0d7e9fba3594dbba1ea9969d5a0714b5a40b6fe3fb86b1bee8c0cba8c69357f",
+        "candidateSha256": "bd503f672ba005395efa25fa52190dba474de24a0a8cc2224e06f7db11ef6d54"
+      },
+      {
+        "path": "apps/web/tests/pos-route-context.test.mjs",
+        "previousSha256": null,
+        "candidateSha256": "b09cdb96ec11a5c477aa93d0f5bc7519b4f3e967df837446b441b73fc9313799"
+      },
+      {
+        "path": "tests/e2e/app.spec.ts",
+        "previousSha256": "664471559a2dd66ece13591a42950f44ce57daaf6d803ad532e2e833bf45e99e",
+        "candidateSha256": "cba453822ffd3cff4929bd38925009b250db459cb3b08b27f0b23a7cf1990cd4"
+      }
+    ],
+    "authorization": "User explicitly authorized scoped source identity integration after certification; no deployment authorization."
+  }
 }
