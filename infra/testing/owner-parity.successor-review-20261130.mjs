@@ -10,7 +10,10 @@ const PREVIOUS_INTEGRATED = '053492d1a1500c5d27b0c61deafc3b3c2fd111a3';
 const SUITE001_CANDIDATE = '8ac9c44d02a592bc2b56bc3588a897ad021a8d44';
 const CALENDAR_CANDIDATE = '2fc64435c2740d95be74a2dabad18eefbc78cc53';
 const PDF_CANDIDATE = '82ea004896adbeb62105b64e9932f516af880593';
-const CANDIDATE = '9c00b10d3d31996989bb40afdbc405ff272d27d6';
+const UNIFIED_CANDIDATE = '9c00b10d3d31996989bb40afdbc405ff272d27d6';
+const CANDIDATE = 'e312f81a2a4b2a373a7bef7090e1c56d224daaea';
+const A52_PREVIOUS_INTEGRATED = 'f675aabdbf533a6ac4c0e8cc78ee37d86c5f5f7e';
+const A52_PREVIOUS_MANIFEST_SHA256 = '1c41e668051bc92278d7f8cf1029e4955e884fafed9ff3fc95ab53f8b7cfae89';
 const UNIFIED_PREVIOUS_INTEGRATED = 'f0d14c760a3b5621daac3acadcd94d317b922651';
 const UNIFIED_TEST_SOURCE = 'dc624de26900f94017d3d4d08630f2c5f6e14ce0';
 const UNIFIED_HISTORY_SOURCE = 'aef2c8e6f740085264d4e7387a0f3a73c704b5a1';
@@ -20,7 +23,7 @@ const PDF_PREVIOUS_MANIFEST_SHA256 = '3b8bf303021761665af4a0c51ab50bbd0e190f5d2a
 const CLOSURE_PREVIOUS_INTEGRATED = '972a5f4dea8994d52c380a9a4c10956bf64d1bee';
 const CLOSURE_PREVIOUS_MANIFEST_SHA256 = '8a70f2da7d0a08f56779a52f10964ec256342cdd43461c8e220026303b047a35';
 const PREVIOUS_MANIFEST_SHA256 = '0ca1a2b298112a29bfbb58ba633e3ac1086094e7d32664a217faa7613968b70b';
-const MANIFEST_SHA256 = '1c41e668051bc92278d7f8cf1029e4955e884fafed9ff3fc95ab53f8b7cfae89';
+const MANIFEST_SHA256 = '73212071f249a3854dda58eabb1fa7e511219ffcc50c1bec2d48a2fefd924ef0';
 const manifestUrl = new URL('./owner-parity.successor-review-20261130.json', import.meta.url);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -49,8 +52,10 @@ export function createSuccessorReview(root, readCurrent, manifestBytes = readFil
   git('merge-base', '--is-ancestor', PDF_PREVIOUS_INTEGRATED, PDF_CANDIDATE);
   git('merge-base', '--is-ancestor', PDF_CANDIDATE, UNIFIED_PREVIOUS_INTEGRATED);
   git('merge-base', '--is-ancestor', UNIFIED_PREVIOUS_INTEGRATED, UNIFIED_TEST_SOURCE);
-  git('merge-base', '--is-ancestor', UNIFIED_TEST_SOURCE, CANDIDATE);
-  git('merge-base', '--is-ancestor', UNIFIED_HISTORY_SOURCE, CANDIDATE);
+  git('merge-base', '--is-ancestor', UNIFIED_TEST_SOURCE, UNIFIED_CANDIDATE);
+  git('merge-base', '--is-ancestor', UNIFIED_HISTORY_SOURCE, UNIFIED_CANDIDATE);
+  git('merge-base', '--is-ancestor', UNIFIED_CANDIDATE, A52_PREVIOUS_INTEGRATED);
+  git('merge-base', '--is-ancestor', A52_PREVIOUS_INTEGRATED, CANDIDATE);
   const amendment = manifest.suite001Amendment;
   assert.equal(amendment.previousCandidate, PREVIOUS_CANDIDATE);
   assert.equal(amendment.previousIntegratedCommit, PREVIOUS_INTEGRATED);
@@ -112,7 +117,7 @@ export function createSuccessorReview(root, readCurrent, manifestBytes = readFil
     closurePrior.changes.filter(entry => !calendarPaths.includes(entry.path)));
   assert.equal(closurePrior.changes.length, 36);
   assert.equal(pdfPrior.changes.length, 38);
-  assert.equal(manifest.changes.length, 41);
+  assert.equal(manifest.changes.length, 45);
   assert.equal(manifest.changes.find(entry => entry.path === posPath).afterSha256,
     closurePrior.changes.find(entry => entry.path === posPath).afterSha256);
 
@@ -150,10 +155,10 @@ export function createSuccessorReview(root, readCurrent, manifestBytes = readFil
   assert.equal(unified.previousGuardSha256, unifiedPrior.integratedGuardSha256);
   assert.equal(unified.testSourceCommit, UNIFIED_TEST_SOURCE);
   assert.equal(unified.historicalSourceCommit, UNIFIED_HISTORY_SOURCE);
-  assert.equal(unified.reviewedSourceCommit, CANDIDATE);
-  assert.deepEqual(git('show', '-s', '--format=%P', CANDIDATE).toString().trim().split(' '), [UNIFIED_TEST_SOURCE, UNIFIED_HISTORY_SOURCE]);
+  assert.equal(unified.reviewedSourceCommit, UNIFIED_CANDIDATE);
+  assert.deepEqual(git('show', '-s', '--format=%P', UNIFIED_CANDIDATE).toString().trim().split(' '), [UNIFIED_TEST_SOURCE, UNIFIED_HISTORY_SOURCE]);
   const unifiedPaths = ["apps/api/src/modules/orders/orders.a51-delivery-receipt-idor.spec.ts", "apps/api/src/modules/orders/orders.a56-operational-alert-cross-module-rbac-bypass.spec.ts", "apps/api/src/modules/orders/orders.controller.ts", "apps/api/src/modules/orders/orders.service.ts", "apps/api/src/modules/whatsapp-channel/transactional-documents/README.md", "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.service.ts", "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.spec.ts", "infra/recovery/docker-compose.recovery.yml", "infra/recovery/restore-identity.mjs", "infra/recovery/restore-identity.test.mjs", "infra/recovery/restore-smoke.mjs", "infra/recovery/run-ephemeral-recovery-drill.sh", "tests/e2e/app.spec.ts"];
-  assert.deepEqual(git('diff', '--name-only', UNIFIED_PREVIOUS_INTEGRATED, CANDIDATE).toString().trim().split('\n').sort(), unifiedPaths);
+  assert.deepEqual(git('diff', '--name-only', UNIFIED_PREVIOUS_INTEGRATED, UNIFIED_CANDIDATE).toString().trim().split('\n').sort(), unifiedPaths);
   assert.deepEqual(unified.changedPaths.map(entry => entry.path).sort(), unifiedPaths);
   assert.deepEqual(git('diff', '--name-only', UNIFIED_PREVIOUS_INTEGRATED, UNIFIED_TEST_SOURCE).toString().trim().split('\n'), ['tests/e2e/app.spec.ts']);
   for (const entry of unified.changedPaths) {
@@ -162,18 +167,47 @@ export function createSuccessorReview(root, readCurrent, manifestBytes = readFil
     const source = entry.path === 'tests/e2e/app.spec.ts' ? UNIFIED_TEST_SOURCE : UNIFIED_HISTORY_SOURCE;
     assert.equal(entry.sourceParent, source);
     assert.equal(sha256(gitFile(source, entry.path)), entry.candidateSha256, 'UNIFIED_PARENT_INVALID');
-    assert.equal(sha256(gitFile(CANDIDATE, entry.path)), entry.candidateSha256, 'UNIFIED_CANDIDATE_INVALID');
+    assert.equal(sha256(gitFile(UNIFIED_CANDIDATE, entry.path)), entry.candidateSha256, 'UNIFIED_CANDIDATE_INVALID');
     assert.equal(sha256(readCurrent(entry.path)), entry.candidateSha256, 'UNIFIED_CURRENT_SOURCE_INVALID');
   }
   assert.equal(unifiedPrior.changes.length, 40);
-  assert.deepEqual(manifest.changes.filter(entry => !unifiedPaths.includes(entry.path)), unifiedPrior.changes.filter(entry => !unifiedPaths.includes(entry.path)));
+  const a52PriorBytes = gitFile(A52_PREVIOUS_INTEGRATED, 'infra/testing/owner-parity.successor-review-20261130.json');
+  assert.equal(sha256(a52PriorBytes), A52_PREVIOUS_MANIFEST_SHA256, 'A52_PREVIOUS_MANIFEST_INVALID');
+  const a52Prior = JSON.parse(a52PriorBytes);
+  assert.equal(a52Prior.candidate, UNIFIED_CANDIDATE);
+  assert.deepEqual(a52Prior.parentChain, manifest.parentChain);
+  for (const key of ['suite001Amendment', 'closureCalendarAmendment', 'reportPdfAmendment', 'unifiedHistoryAmendment']) {
+    assert.deepEqual(a52Prior[key], manifest[key]);
+  }
+  assert.equal(a52Prior.changes.length, 41);
+  assert.deepEqual(a52Prior.changes.filter(entry => !unifiedPaths.includes(entry.path)), unifiedPrior.changes.filter(entry => !unifiedPaths.includes(entry.path)));
+  const a52 = manifest.a52Amendment;
+  assert.equal(a52.previousIntegratedCommit, A52_PREVIOUS_INTEGRATED);
+  assert.equal(a52.previousSourceCommit, UNIFIED_CANDIDATE);
+  assert.equal(a52.previousManifestSha256, A52_PREVIOUS_MANIFEST_SHA256);
+  assert.equal(a52.previousGuardSha256, a52Prior.integratedGuardSha256);
+  assert.equal(a52.reviewedSourceCommit, CANDIDATE);
+  assert.equal(a52.historicalCommit, '4f03d797e33b73cc2a66e93921e18041df0d9529');
+  const a52Paths = ["apps/api/src/delivery/delivery-pricing/delivery-pricing.a51-cross-field-ambiguity-bypass.spec.ts", "apps/api/src/delivery/delivery-pricing/delivery-pricing.engine.ts", "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts", "apps/api/src/delivery/providers/local-zone-match.ts"];
+  assert.deepEqual(git('diff', '--name-only', A52_PREVIOUS_INTEGRATED, CANDIDATE).toString().trim().split('\n').sort(), a52Paths);
+  assert.deepEqual(a52.changedPaths.map(entry => entry.path).sort(), a52Paths);
+  assert.deepEqual(manifest.changes.filter(entry => !a52Paths.includes(entry.path)), a52Prior.changes);
+  for (const entry of a52.changedPaths) {
+    if (entry.previousSha256 === null) assert.equal(git('ls-tree', '--name-only', A52_PREVIOUS_INTEGRATED, '--', entry.path).toString(), '');
+    else assert.equal(sha256(gitFile(A52_PREVIOUS_INTEGRATED, entry.path)), entry.previousSha256, 'A52_PREIMAGE_INVALID');
+    assert.equal(sha256(gitFile(CANDIDATE, entry.path)), entry.candidateSha256, 'A52_CANDIDATE_INVALID');
+    assert.equal(sha256(readCurrent(entry.path)), entry.candidateSha256, 'A52_CURRENT_SOURCE_INVALID');
+  }
+
 
   for (const parent of manifest.parentChain) {
     assert.equal(sha256(gitFile(BASELINE, parent.path)), parent.sha256, 'SUCCESSOR_PARENT_HISTORY_INVALID');
     assert.equal(sha256(gitFile(PREVIOUS_CANDIDATE, parent.path)), parent.sha256, 'SUCCESSOR_PREVIOUS_PARENT_SOURCE_INVALID');
     const candidateParent = parent.path === 'infra/testing/owner-parity.test.mjs'
       ? unifiedPrior.integratedGuardSha256 : parent.sha256;
-    assert.equal(sha256(gitFile(CANDIDATE, parent.path)), candidateParent, 'SUCCESSOR_PARENT_SOURCE_INVALID');
+    assert.equal(sha256(gitFile(UNIFIED_CANDIDATE, parent.path)), candidateParent, 'SUCCESSOR_PARENT_SOURCE_INVALID');
+    const a52CandidateParent = parent.path === 'infra/testing/owner-parity.test.mjs' ? a52Prior.integratedGuardSha256 : parent.sha256;
+    assert.equal(sha256(gitFile(CANDIDATE, parent.path)), a52CandidateParent, 'A52_PARENT_SOURCE_INVALID');
     const expectedCurrent = parent.path === 'infra/testing/owner-parity.test.mjs'
       ? manifest.integratedGuardSha256 : parent.sha256;
     assert.equal(sha256(readCurrent(parent.path)), expectedCurrent, 'SUCCESSOR_PARENT_CURRENT_INVALID');

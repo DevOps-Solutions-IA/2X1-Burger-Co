@@ -5,7 +5,7 @@
   "deploymentAuthorization": false,
   "historical": "7c123724047ccdc8c023d9c6b7a01940368b07c4",
   "published": "216688b31998a28e02e78e85a046122d99ed2589",
-  "candidate": "9c00b10d3d31996989bb40afdbc405ff272d27d6",
+  "candidate": "e312f81a2a4b2a373a7bef7090e1c56d224daaea",
   "parentChain": [
     {
       "path": "infra/testing/owner-parity.f36-source-identity-20261129.json",
@@ -947,10 +947,86 @@
         "infra/recovery/restore-identity.test.mjs",
         "tests/e2e/app.spec.ts"
       ]
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.a51-cross-field-ambiguity-bypass.spec.ts",
+      "status": "A",
+      "beforeSha256": null,
+      "afterSha256": "41b3e4021b4e09367a8d5616532265ba52f9effea9a9ec5957c37014ca88a55d",
+      "protectedBy": [],
+      "changedAfterPublished": true,
+      "commits": [
+        "7aec163055af30dbba8a070f0eb3c223ddda04c2",
+        "e312f81a2a4b2a373a7bef7090e1c56d224daaea"
+      ],
+      "semanticReview": "Recover original A52 cases with current pricing result fields, preserving all scenario counts.",
+      "functionalContracts": [
+        "apps/api/src/delivery/delivery-pricing/delivery-pricing.a51-cross-field-ambiguity-bypass.spec.ts",
+        "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
+        "apps/api/src/delivery/providers/google-request-budget.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.engine.ts",
+      "status": "M",
+      "beforeSha256": "85c1ec1a28f68f8bcc3818a7a9d830a1bd1fa707350200c1427397315995f32c",
+      "afterSha256": "664415720b65be59128fa945ae80df1918fd60ab009166847ce791e78c1d356f",
+      "protectedBy": [
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "7aec163055af30dbba8a070f0eb3c223ddda04c2",
+        "e312f81a2a4b2a373a7bef7090e1c56d224daaea"
+      ],
+      "semanticReview": "Preserve current route and spatial evidence, but give actual ambiguous request priority over precomputed zone context.",
+      "functionalContracts": [
+        "apps/api/src/delivery/delivery-pricing/delivery-pricing.a51-cross-field-ambiguity-bypass.spec.ts",
+        "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
+        "apps/api/src/delivery/providers/google-request-budget.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
+      "status": "M",
+      "beforeSha256": "f4a8a9413f7f55a9adac064f38d626a48e45e4483dceb911edfd564821a8ba99",
+      "afterSha256": "e68c23bb62428ad374ba146cc9d63a9fcd128b488d5636c5749953759b48b718",
+      "protectedBy": [
+        "infra/testing/owner-parity.phase13-stable-candidate-20261127.json"
+      ],
+      "changedAfterPublished": true,
+      "commits": [
+        "7aec163055af30dbba8a070f0eb3c223ddda04c2",
+        "e312f81a2a4b2a373a7bef7090e1c56d224daaea"
+      ],
+      "semanticReview": "Add context-priority regression while preserving all existing pricing assertions.",
+      "functionalContracts": [
+        "apps/api/src/delivery/delivery-pricing/delivery-pricing.a51-cross-field-ambiguity-bypass.spec.ts",
+        "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
+        "apps/api/src/delivery/providers/google-request-budget.integration.spec.ts"
+      ]
+    },
+    {
+      "path": "apps/api/src/delivery/providers/local-zone-match.ts",
+      "status": "M",
+      "beforeSha256": "603a408dc6a6fcb61fef4bead80fe971c3fb4ccc56aae9964778ede7908ca0e3",
+      "afterSha256": "078f305e937ca0c6086b3dfad25e238f52bfcb2e5e902ae34db83ef1bebf0f6e",
+      "protectedBy": [],
+      "changedAfterPublished": true,
+      "commits": [
+        "7aec163055af30dbba8a070f0eb3c223ddda04c2",
+        "e312f81a2a4b2a373a7bef7090e1c56d224daaea"
+      ],
+      "semanticReview": "Recover cross-field ambiguity rule without changing legitimate exact aliases or real-landmark references.",
+      "functionalContracts": [
+        "apps/api/src/delivery/delivery-pricing/delivery-pricing.a51-cross-field-ambiguity-bypass.spec.ts",
+        "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
+        "apps/api/src/delivery/providers/google-request-budget.integration.spec.ts"
+      ]
     }
   ],
-  "integratedGuardSha256": "2e35d6722cffe7a9138cd94bcc88c3f7c4ae79544dbe954cf3123cd2e7a8adaf",
-  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained. Closure calendar scope: four source paths; 35 existing protected identities unchanged, two additional historical paths verified. No deployment authorization. Report PDF scope: four source files; 37 earlier protected identities unchanged; two additional historical protected paths verified. All previous amendments preserved. No deployment authorization. Unified source review preserves both parent lineages and all previous amendments; exact 13-path delta, 38 earlier protected identities unchanged, one new protected controller. Source integration only; no deployment authorization.",
+  "integratedGuardSha256": "b301c21329fa4c0e6f097f83a7a4594f36f0e4d44d915e52218d76ed0b5a15ab",
+  "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained. Closure calendar scope: four source paths; 35 existing protected identities unchanged, two additional historical paths verified. No deployment authorization. Report PDF scope: four source files; 37 earlier protected identities unchanged; two additional historical protected paths verified. All previous amendments preserved. No deployment authorization. Unified source review preserves both parent lineages and all previous amendments; exact 13-path delta, 38 earlier protected identities unchanged, one new protected controller. Source integration only; no deployment authorization. A52 exact four-path source review, 41 prior identities and 36 historical parents retained. Two phase13 files replay their individually verified preimages. No deployment authorization.",
   "suite001Amendment": {
     "previousCandidate": "c3989a4667983a24cec45b2b14c570af849ee4b1",
     "previousIntegratedCommit": "053492d1a1500c5d27b0c61deafc3b3c2fd111a3",
@@ -1284,5 +1360,60 @@
       }
     ],
     "validation": "Source review: 17/17 diagnostic on unchanged application images, 87/87 document and receipt, 10/10 alert and cash, 36/36 recovery regressions on prior historical candidate. Combined exact certification pending."
+  },
+  "a52Amendment": {
+    "previousIntegratedCommit": "f675aabdbf533a6ac4c0e8cc78ee37d86c5f5f7e",
+    "previousSourceCommit": "9c00b10d3d31996989bb40afdbc405ff272d27d6",
+    "previousManifestSha256": "1c41e668051bc92278d7f8cf1029e4955e884fafed9ff3fc95ab53f8b7cfae89",
+    "previousGuardSha256": "2e35d6722cffe7a9138cd94bcc88c3f7c4ae79544dbe954cf3123cd2e7a8adaf",
+    "reviewedSourceCommit": "e312f81a2a4b2a373a7bef7090e1c56d224daaea",
+    "historicalCommit": "4f03d797e33b73cc2a66e93921e18041df0d9529",
+    "changedPaths": [
+      {
+        "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.a51-cross-field-ambiguity-bypass.spec.ts",
+        "previousSha256": null,
+        "candidateSha256": "41b3e4021b4e09367a8d5616532265ba52f9effea9a9ec5957c37014ca88a55d",
+        "semanticReview": "Recover original A52 cases with current pricing result fields, preserving all scenario counts.",
+        "functionalContracts": [
+          "apps/api/src/delivery/delivery-pricing/delivery-pricing.a51-cross-field-ambiguity-bypass.spec.ts",
+          "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
+          "apps/api/src/delivery/providers/google-request-budget.integration.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.engine.ts",
+        "previousSha256": "85c1ec1a28f68f8bcc3818a7a9d830a1bd1fa707350200c1427397315995f32c",
+        "candidateSha256": "664415720b65be59128fa945ae80df1918fd60ab009166847ce791e78c1d356f",
+        "semanticReview": "Preserve current route and spatial evidence, but give actual ambiguous request priority over precomputed zone context.",
+        "functionalContracts": [
+          "apps/api/src/delivery/delivery-pricing/delivery-pricing.a51-cross-field-ambiguity-bypass.spec.ts",
+          "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
+          "apps/api/src/delivery/providers/google-request-budget.integration.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
+        "previousSha256": "f4a8a9413f7f55a9adac064f38d626a48e45e4483dceb911edfd564821a8ba99",
+        "candidateSha256": "e68c23bb62428ad374ba146cc9d63a9fcd128b488d5636c5749953759b48b718",
+        "semanticReview": "Add context-priority regression while preserving all existing pricing assertions.",
+        "functionalContracts": [
+          "apps/api/src/delivery/delivery-pricing/delivery-pricing.a51-cross-field-ambiguity-bypass.spec.ts",
+          "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
+          "apps/api/src/delivery/providers/google-request-budget.integration.spec.ts"
+        ]
+      },
+      {
+        "path": "apps/api/src/delivery/providers/local-zone-match.ts",
+        "previousSha256": "603a408dc6a6fcb61fef4bead80fe971c3fb4ccc56aae9964778ede7908ca0e3",
+        "candidateSha256": "078f305e937ca0c6086b3dfad25e238f52bfcb2e5e902ae34db83ef1bebf0f6e",
+        "semanticReview": "Recover cross-field ambiguity rule without changing legitimate exact aliases or real-landmark references.",
+        "functionalContracts": [
+          "apps/api/src/delivery/delivery-pricing/delivery-pricing.a51-cross-field-ambiguity-bypass.spec.ts",
+          "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
+          "apps/api/src/delivery/providers/google-request-budget.integration.spec.ts"
+        ]
+      }
+    ],
+    "validation": "28 suites / 297 tests passed, TypeScript, isolated PostgreSQL and 43/43 migration checksums; no production authorization."
   }
 }

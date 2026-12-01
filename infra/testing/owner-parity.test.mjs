@@ -77,7 +77,7 @@ function readActualRepository(path) {
   return successor.readForHistoricalReplay(path);
 }
 test('F36 successor pins the authorized source scope and rejects unreviewed changes', () => {
-  assert.equal(successor.verifyAll(), 41);
+  assert.equal(successor.verifyAll(), 45);
   for (const path of successor.paths) {
     assert.throws(() => successor.verifyPath(path, () => Buffer.alloc(1)), /SUCCESSOR_REVIEW_SOURCE_INVALID/);
     assert.throws(() => successor.verifyPath(path, () => { throw new Error('MISSING_SOURCE'); }), /MISSING_SOURCE/);
