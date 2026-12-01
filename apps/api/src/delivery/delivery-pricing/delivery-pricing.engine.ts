@@ -17,7 +17,12 @@ export class DeliveryPricingEngine {
     const context = request.context ?? null;
     const warnings = new Set<string>(context?.warnings ?? []);
     const orderSubtotal = normalizeNonNegative(request.orderSubtotal) ?? 0;
-    const localZoneMatch = context?.localZoneMatch ?? matchLocalZone(request);
+    const requestZoneMatch = matchLocalZone(request);
+    // Ambiguity in the actual request takes precedence over precomputed context.
+    // Preserve existing spatial and provider evidence for non-ambiguous inputs.
+    const localZoneMatch = requestZoneMatch.ambiguous
+      ? requestZoneMatch
+      : context?.localZoneMatch ?? requestZoneMatch;
     const scheduleMode = resolveScheduleMode(request.scheduleMode, request.requestedAt);
     const weatherMode = resolveWeatherMode(request.weatherMode, context);
 

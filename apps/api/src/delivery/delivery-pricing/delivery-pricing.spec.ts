@@ -314,6 +314,18 @@ describe('DeliveryPricingEngine enterprise pricing', () => {
     expect(result.warnings).toContain('LOCAL_ZONE_AMBIGUOUS');
   });
 
+  it('A52: ambiguous structured input takes precedence over a precomputed free-zone match', () => {
+    const result = engine.quote({
+      neighborhood: 'Alborada', reference: 'cerca de',
+      context: context({ localZoneMatch: { matched: true, zoneLabel: 'Alborada',
+        confidence: 'HIGH', ambiguous: false, reason: 'Previous exact match' } }),
+    });
+    expect(result.pricingStatus).toBe('NEEDS_ADDRESS_CORRECTION');
+    expect(result.finalFee).toBeNull();
+    expect(result.canCheckout).toBe(false);
+    expect(result.checkoutAuthorization.canCheckout).toBe(false);
+  });
+
   it('does not apply min fare, rain or peak surcharges to LOCAL_FREE', () => {
     const result = engine.quote({
       addressText: 'Alborada',

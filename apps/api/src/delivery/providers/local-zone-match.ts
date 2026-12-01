@@ -11,6 +11,20 @@ const strongAliases = [
 
 const ambiguousPrefixes = ['cerca de ', 'por ', 'cerca a ', 'al lado de ', 'via '];
 
+// Recovered historical A52 / RULE 11. A structured address may split a
+// proximity marker from the named zone. A marker with an actual landmark
+// remains legitimate; a bare marker plus a zone does not establish coverage.
+const ambiguousMarkerTokens = new Set(['cerca', 'por', 'via', 'al', 'lado']);
+const markerConnectors = new Set(['de', 'a']);
+
+function hasCrossFieldAmbiguousMarker(candidates: readonly string[]): boolean {
+  return candidates.some(field => {
+    const tokens = field.split(' ').filter(token => token && !markerConnectors.has(token));
+    return tokens.length > 0 && tokens.every(token => ambiguousMarkerTokens.has(token));
+  }) && candidates.some(field => strongAliases.some(alias => field.includes(alias)));
+}
+
+
 export function normalizeLocalZoneText(value: string | null | undefined) {
   return (value ?? '')
     .normalize('NFD')
@@ -40,6 +54,16 @@ export function matchLocalZone(input: {
         reason: 'Referencia local ambigua, requiere confirmación manual.',
       };
     }
+  }
+
+  if (hasCrossFieldAmbiguousMarker(candidates)) {
+    return {
+      matched: false,
+      zoneLabel: null,
+      confidence: 'LOW',
+      ambiguous: true,
+      reason: 'Referencia local ambigua, requiere confirmación de la dirección.',
+    };
   }
 
   for (const candidate of candidates) {
