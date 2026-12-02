@@ -152,12 +152,12 @@ export function PosActiveOrdersPanel({
                     : orderStatusLabels[order.status as OrderStatus] ?? order.status}
                 </Badge>
               </div>
-              <p className="mt-2 truncate text-[14px] font-bold leading-tight text-ink sm:text-[13px]">
+              <p className="mt-2 min-w-0 break-words text-[14px] font-bold leading-tight text-ink [overflow-wrap:anywhere] sm:text-[13px]">
                 {order.type === 'DINE_IN'
                   ? (order.customerName ? `${order.table?.label ?? 'Mesa'} · ${order.customerName}` : order.table?.label ?? 'Mesa sin asignar')
                   : getPosOrderCustomerLine(order)}
               </p>
-              <p className="mt-0.5 truncate text-[11px] font-medium text-stone-500">
+              <p className="mt-0.5 min-w-0 break-words text-[11px] font-medium text-stone-500 [overflow-wrap:anywhere]">
                 {getPosOrderOperatorPresentation(order).text}
               </p>
               {isSofiaOrder ? (
@@ -194,8 +194,8 @@ export function PosActiveOrdersPanel({
                 </div>
                 <Badge tone="success" className="shrink-0">Pagada</Badge>
               </div>
-              <p className="mt-2 truncate text-[14px] font-bold leading-tight text-ink sm:text-[13px]">{getPosOrderCustomerLine(order)}</p>
-              <p className="mt-0.5 truncate text-[11px] font-medium text-stone-500">{getPosOrderOperatorPresentation(order).text}</p>
+              <p className="mt-2 min-w-0 break-words text-[14px] font-bold leading-tight text-ink [overflow-wrap:anywhere] sm:text-[13px]">{getPosOrderCustomerLine(order)}</p>
+              <p className="mt-0.5 min-w-0 break-words text-[11px] font-medium text-stone-500 [overflow-wrap:anywhere]">{getPosOrderOperatorPresentation(order).text}</p>
               {order.items.length > 0 ? (
                 <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-4 text-stone-600">
                   {order.items.map(item => `${item.quantity} × ${item.product.name}`).join(' · ')}
