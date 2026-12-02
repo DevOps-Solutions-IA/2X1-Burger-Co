@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "scope": "EXACT_SOURCE_IDENTITY_ONLY",
+  "sourceApproval": "PENDING_INDEPENDENT_REVIEW",
+  "roles": {
+    "predecessor": "75295fcc9076afd29221543f9c1e64834da42849",
+    "candidate": "f04b55cc59d9c2bdd7f2efc088a9d91286cf18f5",
+    "candidateParent": "bf87f608c32f326f6c026cbc6219d31a2084a69b",
+    "draftCommit": "9023927857c2023c90fc50e57ffd33cb8dd6e82a"
+  },
+  "draft": {
+    "path": "infra/testing/owner-parity.phase17-existing-waiter-pos-consolidation-20261202.json",
+    "sha256": "e3335ac4adccaf65abb94c7da295290ff56000e18c95d7bf63ff4296f70a6d3d"
+  },
+  "parent": {
+    "path": "infra/testing/owner-parity.phase16-rollback-frontier-aria-20261201.json",
+    "sha256": "d20beebb197a0c0d5bd7f13c931de12ed27f0e0cd827f07cbe8f7a747b9fa3b8"
+  },
+  "changes": [
+    {
+      "path": "apps/api/src/modules/orders/dto/sync-waiter-order.dto.ts",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "7c576aecf807a431c7f3e98cc1688227720342a56bbdb50b476334dfd180c6b1",
+      "candidateSha256": "e25228ce46b82466a7dd85fd04c584703e8f5ddd2e20b7476a3abe1af137f368",
+      "draftRelation": "NOT_IN_DRAFT",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.service.ts",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "ced40166c3d620bf900e8fc90880c8835483cf28aaee95af00e5af9310a5b871",
+      "candidateSha256": "6c9f77300f97e3c4a097d0c70fe62316bab4c7a23d5ef59bfb6a37f8884fde46",
+      "draftRelation": "NOT_IN_DRAFT",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.phase11-pos-waiters-20261124.json",
+        "owner-parity.phase5-amendment-20261123.json",
+        "owner-parity.release-20261122.json",
+        "owner-parity.successor-review-20261130.json"
+      ]
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.waiter-workspace.integration.spec.ts",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "d1da9f2fcd32a79b0aa92c9f9af8bf3309a009a71367aafb389b410615d5a476",
+      "candidateSha256": "677105df9a48ff76acee489f16a0cd8cbfe2858c2d747944beddc3ccb7305c7d",
+      "draftRelation": "NOT_IN_DRAFT",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json"
+      ]
+    },
+    {
+      "path": "apps/web/src/app/(waiter)/waiter/page.client.tsx",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "c6af2da0caa74c72df80208aa7fa7534bd2afb575890b8243bc7fc79baca9445",
+      "candidateSha256": "8665a57dc1df3a56b4030430948505fd4384919ba31e595dc13974a0c06237f5",
+      "draftRelation": "DRAFT_HASH_CONFLICT",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.release-20261122.json",
+        "owner-parity.successor-review-20261130.json"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/kitchen/KitchenTvDisplay.tsx",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "6a3df27e5b71293400300addb971bb5fbd70ac07e8a9a6f90039d553cc370944",
+      "candidateSha256": "0147ed011a3e9f94a72d3446f2ffb95cee764dba56fe876a5f4b868ffe50ec3a",
+      "draftRelation": "NOT_IN_DRAFT",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.release-20261122.json"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/kitchen/useKitchenDisplay.ts",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "3f96e71c4f6bf3f167ea4b30ff38205f2b60a5700fcfb8686e505a668b68a507",
+      "candidateSha256": "70db319ae2745bab2bcd16bc1a464ab4856e8a8cccbd09e61e8e7b104e4c0af2",
+      "draftRelation": "NOT_IN_DRAFT",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.release-20261122.json"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/PosActiveOrdersPanel.tsx",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "50d3f2872c6b5f99bbcd383813134bdaae1a097284bfdba52a820c7e0e0855d8",
+      "candidateSha256": "cbeaa19381fcc3a917bd4a94a1ffc657b45b6e239bf7a785436d3ea9fc381c42",
+      "draftRelation": "FUNCTIONAL_SHA_DELTA_ONLY",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.phase13-stable-candidate-20261127.json",
+        "owner-parity.release-20261122.json"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/PosOrderMetadataPanel.tsx",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "35f26eccb48c5e74798d0688dd4a48f91af1c09d3df5ee6116e148f4c258f5a6",
+      "candidateSha256": "53b3134d599692bce7512812c8578ea061817caedac03e745bf09eb93e7d0316",
+      "draftRelation": "EXACT_DRAFT_MATCH",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.phase11-pos-waiters-20261124.json",
+        "owner-parity.phase13-stable-candidate-20261127.json",
+        "owner-parity.release-20261122.json"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/PosPaidOrderDetails.tsx",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "f6a4d4168f9de0db5ee77d9b699e3af154029249eefaf15a4a0bb13145abbba8",
+      "candidateSha256": "4adf2b3a69ec7b8100d9fd749f8df584363693450362a909cc986343328ade18",
+      "draftRelation": "NOT_IN_DRAFT",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json"
+      ]
+    },
+    {
+      "path": "apps/web/src/features/pos/pos-order-presentation.ts",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "1eda8130896072e6ba89e84baab5682ff58641a8cf30ace322c41e93cdb2cbe1",
+      "candidateSha256": "a81f645c1c89bab1dff4275b731d168000a6860ed3edc57f8ce534ec5ea41e37",
+      "draftRelation": "NOT_IN_DRAFT",
+      "priorPolicyFiles": []
+    },
+    {
+      "path": "apps/web/src/features/waiter/WaiterTakeawayComposer.tsx",
+      "status": "A",
+      "priorMode": "000000",
+      "candidateMode": "100644",
+      "priorSha256": null,
+      "candidateSha256": "3df52534356c773bc27dffd6f42914b08fe3775ba7aae0f3e29dd0335bc8dbf0",
+      "draftRelation": "NOT_IN_DRAFT",
+      "priorPolicyFiles": []
+    },
+    {
+      "path": "apps/web/src/features/waiter/waiter-catalog.ts",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "8d80beba2b95fa7a41fd334d1ea083f24ced8a8333a9891e81a95a6e31451489",
+      "candidateSha256": "3ddab2d84b4d609f4e8482eee997863a526f9aadc7f89d01f0d2e01f947bcc79",
+      "draftRelation": "DRAFT_HASH_CONFLICT",
+      "priorPolicyFiles": []
+    },
+    {
+      "path": "apps/web/tests/kitchen-ui.test.mjs",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "633130c9aaa7ceb17a7b5380d17870bb0a437d2f6eb85621cb549ced1624022e",
+      "candidateSha256": "aa158c8936abf8f3c04cd9ac7eae6f983a399d633488ce68c8c65fdabf5d19e1",
+      "draftRelation": "NOT_IN_DRAFT",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.release-20261122.json"
+      ]
+    },
+    {
+      "path": "apps/web/tests/pos-order-presentation.test.mjs",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "7f3618e477af11e88a1c0a0b67e74b6545f5681e2e02f0b3da9c27ed62fb368d",
+      "candidateSha256": "73e7f1299ffcc0d48ab7e5f4e39b7ef6640c2db91ba0bf4069f4b207f90bce8b",
+      "draftRelation": "NOT_IN_DRAFT",
+      "priorPolicyFiles": []
+    },
+    {
+      "path": "apps/web/tests/pos-paid-service.test.mjs",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "2eba5f5c479fe382b171ecdb1347a6cf85093dae42956c4b92bb24b116e96c8a",
+      "candidateSha256": "90c88df1091cf78d837b9b4cf473b6452265716edd28d3d4453eb3db05155e71",
+      "draftRelation": "NOT_IN_DRAFT",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.phase13-stable-candidate-20261127.json",
+        "owner-parity.release-20261122.json",
+        "owner-parity.successor-review-20261130.json"
+      ]
+    },
+    {
+      "path": "apps/web/tests/waiter-catalog.test.mjs",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "eda721226a70c8b9f44fc4cb2635fbc527ab5827ea0ea47e7a82238b01524234",
+      "candidateSha256": "abd8dc3609ec6a13418aeb138fd683ffc5960e5672b31dc68e72a0425cec7cd3",
+      "draftRelation": "DRAFT_HASH_CONFLICT",
+      "priorPolicyFiles": []
+    },
+    {
+      "path": "apps/web/tests/waiter-served.test.mjs",
+      "status": "M",
+      "priorMode": "100644",
+      "candidateMode": "100644",
+      "priorSha256": "4bf253f8dd70e8ee4d726b56884204b36eb4da342d235f930ec3753f3618cef3",
+      "candidateSha256": "978ef82adaede80a16277264d9f9f85a10a1d9aed01ab27ed569f8f7df61f58c",
+      "draftRelation": "DRAFT_HASH_CONFLICT",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.release-20261122.json",
+        "owner-parity.successor-review-20261130.json"
+      ]
+    }
+  ]
+}
