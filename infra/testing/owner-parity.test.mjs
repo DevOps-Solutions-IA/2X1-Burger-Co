@@ -27,6 +27,7 @@ import { verifyPhase10ButtonContrastApproval } from './owner-parity.phase10-butt
 import { verifyPhase11PosWaiterApproval } from './owner-parity.phase11-pos-waiters-20261124.mjs';
 import { verifySharedTableSchema, schemaPath, migrationPath, sourceCommit as phase12SourceCommit } from './owner-parity.phase12-shared-table-groups-20261126.mjs';
 import { verifyPhase14RecipesDirtyInputApproval } from './owner-parity.phase14-recipes-dirty-input-20261201.mjs';
+import { verifyPhase15WsSecurityFix } from './owner-parity.phase15-ws-security-fix-20261201.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -60,6 +61,16 @@ const phase11Approval = JSON.parse(phase11ApprovalBytes.toString('utf8'));
 const phase14ApprovalBytes = readFileSync(new URL('./owner-parity.phase14-recipes-dirty-input-20261201.json', import.meta.url));
 const phase14Approval = JSON.parse(phase14ApprovalBytes.toString('utf8'));
 const phase14Paths = new Set(phase14Approval.changes.map(change => change.path));
+const phase15Approval = JSON.parse(readFileSync(new URL('./owner-parity.phase15-ws-security-fix-20261201.json', import.meta.url), 'utf8'));
+const phase15Paths = new Set(['package.json', 'pnpm-lock.yaml']);
+function readHistoricalPhase15(commit, path) {
+  if (commit !== '932dfacf7838daf8a7f600558c9c59da0d20eec0' || !phase15Paths.has(path)) throw new Error('OWNER_PHASE15_HISTORICAL_SCOPE');
+  return execFileSync('git', ['show', `${commit}:${path}`], { cwd: root, maxBuffer: 8 * 1024 * 1024 });
+}
+function verifyPhase15() {
+  return verifyPhase15WsSecurityFix(phase15Approval, readRawRepository, readHistoricalPhase15, phase14ApprovalBytes);
+}
+
 
 const root = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -257,6 +268,9 @@ function readHistoricalPhase12(commit, path) {
 }
 
 function readRepository(path) {
+  // Validate both exact current files and the immutable preimages before replaying earlier approvals.
+  if (phase15Paths.has(path)) return verifyPhase15().readPrevious(path);
+
   if (path === schemaPath) return verifySharedTableSchema(readCurrentRepository, readHistoricalPhase12, phase11ApprovalBytes);
   if (phase11Paths.has(path)) return readApprovedPhase11(path);
   if (phase6Paths.has(path)) {
@@ -1082,4 +1096,26 @@ test('reviewed release manifest is immutable, explicit, and cannot approve globs
     assert.throws(() => inspectReviewedRelease(fixture, attempt, readRepository),
       /OWNER_RELEASE_APPROVAL_INVALID/);
   }
+});
+
+
+test('phase15 exact dependency source review preserves prior pins and rejects tampering', () => {
+  const verified = verifyPhase15();
+  assert.equal(verified.status, 'PASS');
+  assert.equal(verified.reviewedPaths, 2);
+  for (const path of phase15Paths) {
+    assert.deepEqual(verified.readPrevious(path), readHistoricalPhase15(phase15Approval.sourceCommit, path));
+    assert.throws(() => verifyPhase15WsSecurityFix(phase15Approval, name => name === path ? Buffer.from('unreviewed') : readRawRepository(name), readHistoricalPhase15, phase14ApprovalBytes), /OWNER_PHASE15_CURRENT_INVALID/);
+    assert.throws(() => verifyPhase15WsSecurityFix(phase15Approval, name => { if (name === path) throw new Error('MISSING'); return readRawRepository(name); }, readHistoricalPhase15, phase14ApprovalBytes), /MISSING/);
+    assert.throws(() => verifyPhase15WsSecurityFix(phase15Approval, readRawRepository, (commit, name) => name === path ? Buffer.from('forged') : readHistoricalPhase15(commit, name), phase14ApprovalBytes), /OWNER_PHASE15_HISTORY_INVALID/);
+  }
+  assert.throws(() => verified.readPrevious('.env.example'), /OWNER_PHASE15_UNKNOWN_PATH/);
+  assert.throws(() => verifyPhase15WsSecurityFix(phase15Approval, readRawRepository, readHistoricalPhase15, Buffer.from('forged')), /OWNER_PHASE15_PARENT_INVALID/);
+  for (const altered of [
+    {...phase15Approval, changes: []},
+    {...phase15Approval, changes: [...phase15Approval.changes, phase15Approval.changes[0]]},
+    {...phase15Approval, sourceCommit: '0'.repeat(40)},
+    {...phase15Approval, reviewScope: 'ANY_CHANGE'},
+    {...phase15Approval, changes: phase15Approval.changes.map(x => ({...x, approvedSha256: '0'.repeat(64)}))},
+  ]) assert.throws(() => verifyPhase15WsSecurityFix(altered, readRawRepository, readHistoricalPhase15, phase14ApprovalBytes), /OWNER_PHASE15_SCOPE_INVALID/);
 });
