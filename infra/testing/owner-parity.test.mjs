@@ -29,6 +29,7 @@ import { verifySharedTableSchema, schemaPath, migrationPath, sourceCommit as pha
 import { verifyPhase14RecipesDirtyInputApproval } from './owner-parity.phase14-recipes-dirty-input-20261201.mjs';
 import { verifyPhase15WsSecurityFix } from './owner-parity.phase15-ws-security-fix-20261201.mjs';
 import { verifyPhase16 } from './owner-parity.phase16-rollback-frontier-aria-20261201.mjs';
+import { verifyPhase17 } from './owner-parity.phase17-existing-waiter-pos-consolidation-20261202.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -100,7 +101,19 @@ function verifyCurrentPhase16() {
 function readPhase16Predecessor(path) {
   return phase16Paths.has(path) ? verifyCurrentPhase16().readPrevious(path) : readRawRepository(path);
 }
-const successor = createSuccessorReview(root, readPhase16Predecessor);
+const phase17Approval = JSON.parse(readRawRepository('infra/testing/owner-parity.phase17-existing-waiter-pos-consolidation-20261202.json'));
+const phase17Paths = new Set(["apps/web/src/app/(waiter)/waiter/page.client.tsx", "apps/web/src/features/pos/PosOrderMetadataPanel.tsx", "apps/web/src/features/waiter/waiter-catalog.ts", "apps/web/tests/waiter-catalog.test.mjs", "apps/web/tests/waiter-served.test.mjs"]);
+function readHistoricalPhase17(commit, path) {
+  if (commit !== '75295fcc9076afd29221543f9c1e64834da42849' || !phase17Paths.has(path)) throw new Error('OWNER_PHASE17_HISTORICAL_SCOPE');
+  return execFileSync('git', ['show', `${commit}:${path}`], { cwd:root, maxBuffer:8*1024*1024 });
+}
+function verifyCurrentPhase17() {
+  return verifyPhase17(phase17Approval, readRawRepository, readHistoricalPhase17, readRawRepository('infra/testing/owner-parity.phase16-rollback-frontier-aria-20261201.json'));
+}
+function readPhase17Predecessor(path) {
+  return phase17Paths.has(path) ? verifyCurrentPhase17().readPrevious(path) : readPhase16Predecessor(path);
+}
+const successor = createSuccessorReview(root, readPhase17Predecessor);
 function readActualRepository(path) {
   return successor.readForHistoricalReplay(path);
 }
@@ -1148,5 +1161,23 @@ test('phase16 exact rollback and accessibility source amendment rejects tamperin
   assert.throws(()=>verifyPhase16(phase16Approval,readRawRepository,readHistoricalPhase16,Buffer.from('fake')),/OWNER_PHASE16_PARENT_INVALID/);
   for(const altered of [{...phase16Approval,changes:[]},{...phase16Approval,sourceCommit:'0'.repeat(40)},{...phase16Approval,reviewScope:'ANY_CHANGE'},{...phase16Approval,changes:[...phase16Approval.changes,phase16Approval.changes[0]]}]) {
     assert.throws(()=>verifyPhase16(altered,readRawRepository,readHistoricalPhase16,parent),/OWNER_PHASE16_SCOPE_INVALID/);
+  }
+});
+
+
+test('phase17 exact existing waiter and POS consolidation rejects unauthorized source changes', () => {
+  const parent = readRawRepository('infra/testing/owner-parity.phase16-rollback-frontier-aria-20261201.json');
+  const verified = verifyCurrentPhase17();
+  assert.equal(verified.reviewedPaths, 5);
+  for (const path of phase17Paths) {
+    assert.deepEqual(verified.readPrevious(path), readHistoricalPhase17(phase17Approval.sourceCommit,path));
+    assert.throws(() => verifyPhase17(phase17Approval, name => name===path ? Buffer.from('mutation') : readRawRepository(name),readHistoricalPhase17,parent), /OWNER_PHASE17_CURRENT_INVALID/);
+    assert.throws(() => verifyPhase17(phase17Approval, name => {if(name===path)throw new Error('MISSING');return readRawRepository(name);},readHistoricalPhase17,parent), /MISSING/);
+    assert.throws(() => verifyPhase17(phase17Approval,readRawRepository,(commit,name)=>name===path?Buffer.from('forged'):readHistoricalPhase17(commit,name),parent), /OWNER_PHASE17_HISTORY_INVALID/);
+  }
+  assert.throws(()=>verified.readPrevious('package.json'),/OWNER_PHASE17_UNKNOWN_PATH/);
+  assert.throws(()=>verifyPhase17(phase17Approval,readRawRepository,readHistoricalPhase17,Buffer.from('fake')),/OWNER_PHASE17_PARENT_INVALID/);
+  for(const altered of [{...phase17Approval,changes:[]},{...phase17Approval,sourceCommit:'0'.repeat(40)},{...phase17Approval,reviewScope:'ANY_CHANGE'},{...phase17Approval,changes:[...phase17Approval.changes,phase17Approval.changes[0]]}]) {
+    assert.throws(()=>verifyPhase17(altered,readRawRepository,readHistoricalPhase17,parent),/OWNER_PHASE17_SCOPE_INVALID/);
   }
 });

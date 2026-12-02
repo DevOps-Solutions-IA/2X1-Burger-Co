@@ -1260,7 +1260,7 @@
       ]
     }
   ],
-  "integratedGuardSha256": "ccfe5af067a099257ed81ba890ab00061b7bc2002e5cae37ebd2ace6586d7188",
+  "integratedGuardSha256": "d65c57c40cb081eb9a97dc6d0cd2fae243a3f29a50c803000238279f19e2ace5",
   "authorizationNote": "User authorized integration of reviewed successor in current conversation; this is source identity only, not independent functional or deployment certification. Suite 001 review is restricted to the three changed paths, only one previously protected. Prior controls and evidence retained. Closure calendar scope: four source paths; 35 existing protected identities unchanged, two additional historical paths verified. No deployment authorization. Report PDF scope: four source files; 37 earlier protected identities unchanged; two additional historical protected paths verified. All previous amendments preserved. No deployment authorization. Unified source review preserves both parent lineages and all previous amendments; exact 13-path delta, 38 earlier protected identities unchanged, one new protected controller. Source integration only; no deployment authorization. A52 exact four-path source review, 41 prior identities and 36 historical parents retained. Two phase13 files replay their individually verified preimages. No deployment authorization. Cash context exact ten-path review; prior 45 identities and 36 historical parents retained. No deployment authorization.",
   "suite001Amendment": {
     "previousCandidate": "c3989a4667983a24cec45b2b14c570af849ee4b1",
