@@ -17,7 +17,7 @@
     "eslint-plugin-security": "^4.0.0",
     "prisma": "^6.19.2",
     "typescript": "^5.8.3",
-    "typescript-eslint": "^8.57.2"
+    "typescript-eslint": "8.74.0"
   },
   "scripts": {
     "dev": "pnpm -r --parallel --filter @inventory-fastfood/api --filter @inventory-fastfood/web dev",
@@ -59,7 +59,9 @@
       "@babel/helper-compilation-targets@7>browserslist": "4.28.7",
       "@eslint/eslintrc@3>js-yaml": "4.3.2",
       "@istanbuljs/load-nyc-config@1>js-yaml": "3.15.2",
-      "@nestjs/cli@11.0.24>glob": "13.0.7",
+      "@nestjs/cli@11.0.24>glob": "14.0.6",
+      "glob@14.0.6>minimatch": "11.0.10",
+      "@typescript-eslint/typescript-estree@8.74.0>minimatch": "11.0.10",
       "@types/superagent@8>form-data": "4.0.6",
       "autoprefixer@10>browserslist": "4.28.7",
       "browserslist@4>baseline-browser-mapping": "2.11.0",
