@@ -171,9 +171,9 @@ async function clearActiveOrders(page: Page) {
       new URL(response.url()).pathname === '/api/orders/' + order.id) : null;
     await panel.getByTestId('order-card-' + order.number.toLowerCase()).click();
     if (order.status === 'PAID') {
-      const response = await detailResponse!;
-      expect(response.status()).toBe(200);
-      expect(await response.json()).toMatchObject({
+      const selectedResponse = await detailResponse!;
+      expect(selectedResponse.status()).toBe(200);
+      expect(await selectedResponse.json()).toMatchObject({
         id: order.id, number: order.number, status: 'PAID', type: order.type,
       });
       const details = page.getByTestId('pos-paid-order-details');
