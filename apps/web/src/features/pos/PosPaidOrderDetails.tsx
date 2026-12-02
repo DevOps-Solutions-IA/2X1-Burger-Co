@@ -47,7 +47,7 @@ export function PosPaidOrderDetails({ orderId, onClose }: { orderId: string; onC
   return (
     <Card className="min-w-0 xl:sticky xl:top-24 xl:self-start" data-testid="pos-paid-order-details">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{order?.number ?? 'Comanda pagada'}</h2>
+        <h2 className="text-lg font-semibold">{order?.type === 'TAKEAWAY' || order?.type === 'COUNTER' ? 'Mostrador' : order?.number ?? 'Comanda pagada'}</h2>
         <Button type="button" variant="secondary" size="sm" onClick={onClose}>Volver</Button>
       </div>
       {!canRead ? <p role="alert" className="mt-4 text-sm text-danger">No tienes acceso a esta comanda.</p>

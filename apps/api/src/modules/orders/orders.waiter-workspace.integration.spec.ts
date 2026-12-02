@@ -79,6 +79,31 @@ describe('Waiter workspace cash binding (isolated PG41)', () => {
 
   const cashChanged = { status: 409, response: { code: 'WAITER_CASH_SESSION_CHANGED' } };
 
+  it('creates two independent takeaway tickets without occupying a table; retries exactly once', async () => {
+    const f = await fixture();
+    const { tableId: _tableId, ...base } = f.payload;
+    const payload: WorkspaceSync = { ...base, type: 'TAKEAWAY' };
+    const beforeTable = await prisma.diningTable.findUniqueOrThrow({ where: { id: f.table.id } });
+    const first = await orders.syncWaiterOrder(payload, f.waiter);
+    expect(first).toMatchObject({ type: 'TAKEAWAY', tableId: null, assignedWaiterId: f.waiter.sub,
+      cashSessionId: f.cashSession.id, status: 'OPEN' });
+    expect(first.number).toMatch(/^MOSTRADOR-\d+$/);
+    expect(first.items.every(item => !('costPrice' in item.product))).toBe(true);
+    expect((await orders.syncWaiterOrder(payload, f.waiter)).id).toBe(first.id);
+    const second = await orders.syncWaiterOrder({ ...payload, clientMutationId: randomUUID() }, f.waiter);
+    expect(second.id).not.toBe(first.id);
+    expect(await prisma.orderTicket.count()).toBe(2);
+    expect(await prisma.diningTable.findUniqueOrThrow({ where: { id: f.table.id } })).toEqual(beforeTable);
+    expect(await prisma.waiterOrderSyncReceipt.count()).toBe(2);
+    const other = await createGlobalAdjustmentActor(prisma, 'waiter');
+    await expect(orders.syncWaiterOrder(payload, other)).rejects.toMatchObject({ status: 409 });
+    await expect(orders.syncWaiterOrder({ ...payload, tableId: f.table.id }, f.waiter)).rejects.toMatchObject({ status: 400 });
+    await expect(orders.syncWaiterOrder({ ...payload, orderId: first.id }, f.waiter)).rejects.toMatchObject({ status: 400 });
+    await expect(orders.syncWaiterOrder({ ...payload, clientMutationId: randomUUID(), expectedCashSessionId: randomUUID() }, f.waiter)).rejects.toMatchObject(cashChanged);
+    await expect(orders.syncWaiterOrder({ ...payload, clientMutationId: randomUUID(), status: 'SERVED' }, f.waiter)).rejects.toMatchObject({ status: 400 });
+    expect(await prisma.orderTicket.count()).toBe(2);
+  });
+
   it('rejects a wrong expected cash before item validation and leaves no writes', async () => {
     const f = await fixture();
     const before = await workspaceSnapshot();

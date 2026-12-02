@@ -257,3 +257,12 @@ test('read-only loader validates paid status, identity, revision and financial r
     await assert.rejects(paidDetails({ data: paid('one', { ...valid, ...change }) }).options.queryFn({}));
   }
 });
+
+ test('paid counter detail uses a human-readable heading without exposing the consecutive', () => {
+  for (const type of ['COUNTER', 'TAKEAWAY']) {
+    const view = paidDetails({ data: paid('one', { type, number: 'MOSTRADOR-066' }) });
+    assert.match(view.html, /<h2[^>]*>Mostrador<\/h2>/);
+    assert.doesNotMatch(view.html, /MOSTRADOR-066/);
+    assert.equal(view.actions[0].orderId, 'one');
+  }
+});

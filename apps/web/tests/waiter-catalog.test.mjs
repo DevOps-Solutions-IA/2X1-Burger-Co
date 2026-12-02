@@ -49,18 +49,16 @@ const catalog = [
   product('COMBO-1', 'Hamburguesas', { isActive: false }),
 ];
 
-test('all active kinds remain in Todos and every actual category has a reachable tab', () => {
+test('all active kinds remain in Todos with exactly four ordered shortcuts', () => {
   const before = structuredClone(catalog);
   const activeProducts = declaration('activeProducts', { products: { data: catalog } });
   assert.equal(activeProducts.length, 15);
   const categories = declaration('composeCategories', { activeProducts });
-  assert.ok(categories.includes('Jugos naturales'));
-  assert.ok(categories.includes('Combos'));
-  assert.ok(categories.includes('Bebidas'));
+  assert.deepEqual(categories, ['Combos', 'Bebidas', 'Adiciones', 'Todos']);
   const all = declaration('composeFilteredProducts', { activeProducts, composeCategory: 'Todos' });
   assert.deepEqual(all.map(p => p.id), activeProducts.map(p => p.id));
-  const juices = declaration('composeFilteredProducts', { activeProducts, composeCategory: 'Jugos naturales' });
-  assert.equal(juices.length, 12);
+  const juices = declaration('composeFilteredProducts', { activeProducts, composeCategory: 'Bebidas' });
+  assert.equal(juices.length, 13);
   assert.deepEqual(catalog, before);
 });
 
@@ -158,8 +156,31 @@ test('opening another table resets only the category UI and retains stock/data p
     setComposeSearch: value => { search = value; } };
   for (const match of declarations.get('openComposer').matchAll(/\b(set\w+)\(/g)) context[match[1]] ??= () => {};
   declaration('openComposer', context)('table-2');
-  assert.equal(category, 'Todos');
+  assert.equal(category, 'Combos');
   assert.equal(search, '');
   assert.ok(text.includes('data-testid={`waiter-product-${product.id}`}'));
   assert.ok(!text.includes('no-scrollbar rounded-xl'));
+});
+
+
+test('visual grouping prioritizes combos and beverages without dropping or duplicating active search results', () => {
+  const active = [product('jugo','Jugos naturales'),product('agua','Aguas'),product('adicion','Adiciones'),product('combo','Hamburguesas'),product('combo-2','Combos')];
+  const groups = helpers.groupWaiterCatalog(active);
+  assert.deepEqual(groups.map(g=>g.category),['Combos','Bebidas','Adiciones']);
+  assert.deepEqual(groups.flatMap(g=>g.products.map(p=>p.id)).sort(),active.map(p=>p.id).sort());
+  assert.deepEqual(helpers.groupWaiterCatalog([]),[]);
+  assert.deepEqual(helpers.groupWaiterCatalog(helpers.filterWaiterCatalog(active,'Todos','agua')).map(g=>g.category),['Bebidas']);
+});
+
+
+test('commercial drink subcategories are reachable through Bebidas without renaming products', () => {
+  const slugs = ['com-coca-cola','com-postobon-1-5-l','com-jugos-naturales-en-leche-16-oz','com-limonadas-naturales','com-cervezas-refajos-y-micheladas'];
+  const drinks = slugs.map((slug,i)=>product('drink-'+i,'Original',{name:'Bebida real '+i,category:{name:'Original',slug}}));
+  const extra = product('papas','Acompañamientos');
+  const products = [...drinks,extra];
+  assert.deepEqual(helpers.filterWaiterCatalog(products,'Bebidas'),drinks);
+  assert.deepEqual(helpers.filterWaiterCatalog(products,'Todos'),products);
+  assert.deepEqual(helpers.filterWaiterCatalog(products,'Combos'),[]);
+  assert.deepEqual(helpers.waiterCatalogCategories([]),['Combos','Bebidas','Adiciones','Todos']);
+  assert.match(text,/useState\('Combos'\)/);
 });

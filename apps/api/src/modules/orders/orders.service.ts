@@ -2984,9 +2984,11 @@ export class OrdersService {
   }
 
   private assertWaiterReceiptContext(receipt: { userId: string; orderTicket: {
-    id: string; tableId: string | null; cashSessionId: string;
+    id: string; tableId: string | null; cashSessionId: string; type?: OrderTicketType;
   } }, dto: SyncWaiterOrderDto, actor: AuthUser) {
-    if (receipt.userId !== actor.sub || receipt.orderTicket.tableId !== dto.tableId ||
+    if (receipt.userId !== actor.sub || receipt.orderTicket.tableId !== (dto.tableId ?? null) ||
+      (dto.type === 'TAKEAWAY' && receipt.orderTicket.type !== OrderTicketType.TAKEAWAY) ||
+      (dto.type !== 'TAKEAWAY' && receipt.orderTicket.type === OrderTicketType.TAKEAWAY) ||
       (dto.orderId && receipt.orderTicket.id !== dto.orderId)) {
       throw new ConflictException({ code: 'WAITER_SYNC_RECEIPT_CONTEXT_MISMATCH' });
     }
@@ -2996,6 +2998,12 @@ export class OrdersService {
   }
 
   async syncWaiterOrder(dto: SyncWaiterOrderDto, actor: AuthUser) {
+    const takeaway = dto.type === 'TAKEAWAY';
+    if (takeaway ? (dto.tableId != null || dto.orderId != null || dto.takeOwnership === true ||
+      !dto.expectedCashSessionId || (dto.status !== undefined && dto.status !== 'OPEN'))
+      : !dto.tableId) {
+      throw new BadRequestException('Contexto de comanda de mesero inválido.');
+    }
     const cachedReceipt = await this.prisma.waiterOrderSyncReceipt.findUnique({
       where: { clientMutationId: dto.clientMutationId },
       include: {
@@ -3085,7 +3093,7 @@ export class OrdersService {
           throw new NotFoundException({ code: 'WAITER_ORDER_NOT_FOUND' });
         }
 
-        if (!current) {
+        if (!current && !takeaway) {
           current = await tx.orderTicket.findFirst({
             where: {
               tableId: dto.tableId,
@@ -3112,6 +3120,9 @@ export class OrdersService {
 
         const observedRevision = dto.expectedRevision ?? current?.revision;
         if (current) {
+          if (current.type !== OrderTicketType.DINE_IN) {
+            throw new ConflictException({ code: 'WAITER_TABLE_WORKSPACE_CHANGED' });
+          }
           await tx.$queryRawUnsafe('SELECT id FROM order_tickets WHERE id = $1 FOR UPDATE', current.id);
           current = await tx.orderTicket.findUniqueOrThrow({
             where: { id: current.id },
@@ -3246,8 +3257,9 @@ export class OrdersService {
           };
         }
 
-        const table = await this.resolveTableForOrder(tx, dto.tableId, OrderTicketType.DINE_IN);
-        await this.tablesService.assertWaiterCanOperateTable(actor, table?.id, tx);
+        const type = takeaway ? OrderTicketType.TAKEAWAY : OrderTicketType.DINE_IN;
+        const table = await this.resolveTableForOrder(tx, dto.tableId, type);
+        if (!takeaway) await this.tablesService.assertWaiterCanOperateTable(actor, table?.id, tx);
         if (
           dto.status === OrderTicketStatus.IN_PREPARATION ||
           dto.status === OrderTicketStatus.SERVED
@@ -3259,8 +3271,8 @@ export class OrdersService {
         const order = await tx.orderTicket.create({
           data: {
             kitchenServedSnapshot: captureKitchenServedSnapshot([]),
-            number: await this.generateOrderNumber(tx, OrderTicketType.DINE_IN),
-            type: OrderTicketType.DINE_IN,
+            number: await this.generateOrderNumber(tx, type),
+            type,
             status: (dto.status as OrderTicketStatus | undefined) ?? OrderTicketStatus.OPEN,
             tableId: table?.id,
             customerName: dto.customerName?.trim() || null,

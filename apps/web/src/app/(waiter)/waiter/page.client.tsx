@@ -16,7 +16,8 @@ import { getOperationalOrderDisplayCode as _g } from '@/lib/order-display';
 import { expireCurrentSession, useAuth } from '@/features/auth/auth-provider';
 import { ServeOrderButton } from '@/features/kitchen/ServeOrderButton';
 import { CacheStorage, TTL } from '@/lib/cache-storage';
-import { filterWaiterCatalog, waiterCatalogCategories } from '@/features/waiter/waiter-catalog';
+import { WaiterTakeawayComposer } from '@/features/waiter/WaiterTakeawayComposer';
+import { filterWaiterCatalog, waiterCatalogCategories, groupWaiterCatalog } from '@/features/waiter/waiter-catalog';
 import { waiterWorkspaceKey, readCompatibleWaiterDraft, quarantineWaiterDraft, waiterDraftMatchesOperation, shouldCloseWaiterWorkspace,
   assertWaiterOperationContext, assertWaiterTableAccess, canAccessWaiterTable, isWaiterTableAssignable,
   type WaiterDraftEnvelope } from '@/features/waiter/waiter-workspace-state';
@@ -404,6 +405,7 @@ export default function WaiterClientPage() {
     );
   }, [user?.sub]);
 
+  const [takeawayOpen, setTakeawayOpen] = useState(false);
   const [viewMode, setViewMode] = useState<WaiterView>('home');
   const [urlSelectionEnabled, setUrlSelectionEnabled] = useState(true);
   const [selectedTableId, setSelectedTableId] = useState('');
@@ -418,7 +420,7 @@ export default function WaiterClientPage() {
 
   const [activeOrderModalId, setActiveOrderModalId] = useState<string | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<'saved' | 'error' | null>(null);
-  const [composeCategory, setComposeCategory] = useState('Todos');
+  const [composeCategory, setComposeCategory] = useState('Combos');
   const [composeSearch, setComposeSearch] = useState('');
   const [modalOrderStatus, setModalOrderStatus] = useState<OrderStatus>('OPEN');
   const [modalOrderRevision, setModalOrderRevision] = useState<number | null>(null);
@@ -512,6 +514,8 @@ export default function WaiterClientPage() {
   const effectiveComposeCategory = composeCategories.includes(composeCategory) ? composeCategory : 'Todos';
 
   const composeFilteredProducts = useMemo(() => filterWaiterCatalog(activeProducts, composeCategory, composeSearch), [activeProducts, composeCategory, composeSearch]);
+
+  const composeProductGroups = useMemo(() => groupWaiterCatalog(composeFilteredProducts), [composeFilteredProducts]);
 
   const _burgerProducts = useMemo(
     () =>
@@ -621,17 +625,10 @@ export default function WaiterClientPage() {
       return true;
     });
 
-    return [...scoped].sort((left, right) => {
-      const leftOrder = tableOrderMap.get(left.id) ?? null;
-      const rightOrder = tableOrderMap.get(right.id) ?? null;
-      const leftMine = leftOrder ? (getOrderOwnerId(leftOrder) === user?.sub ? 0 : 2) : 1;
-      const rightMine = rightOrder ? (getOrderOwnerId(rightOrder) === user?.sub ? 0 : 2) : 1;
-      if (leftMine !== rightMine) {
-        return leftMine - rightMine;
-      }
-
-      return left.label.localeCompare(right.label, 'es-CO');
-    });
+    return [...scoped].sort((left, right) =>
+      left.label.localeCompare(right.label, 'es-CO', { numeric: true, sensitivity: 'base' }) ||
+      left.id.localeCompare(right.id),
+    );
   }, [availableTables, tableOrderMap, tableScope, user?.sub]);
 
   const agedOrders = useMemo(
@@ -1018,7 +1015,7 @@ export default function WaiterClientPage() {
     }
 
     setUrlSelectionEnabled(true);
-    setComposeCategory('Todos');
+    setComposeCategory('Combos');
     setComposeSearch('');
     setCart([]);
     setCustomerName('');
@@ -1642,6 +1639,10 @@ export default function WaiterClientPage() {
     <Badge tone="warning">Caja pendiente</Badge>
   );
 
+  if (takeawayOpen && user?.sub) return <WaiterTakeawayComposer key={user.sub} actorId={user.sub}
+    cashSessionId={currentCash.data?.id ?? null} products={activeProducts} catalogReady={products.isSuccess}
+    onClose={() => setTakeawayOpen(false)} onSaved={invalidateOperationalQueries} />;
+
   return (
     <div
       className="space-y-4 p-3.5 sm:space-y-5 sm:p-5 lg:p-6"
@@ -1652,11 +1653,11 @@ export default function WaiterClientPage() {
       {viewMode === 'home' ? (
         <>
           <div className="-mx-3.5 -mt-3.5 sm:-mx-5 sm:-mt-5 lg:-mx-6 lg:-mt-6 mb-4 rounded-b-2xl bg-black px-4 py-4 sm:px-5 lg:px-6">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <Image src="/brand/sidebar-logo.png" alt="2X1" width={32} height={32} className="h-8 w-8 rounded-lg object-contain opacity-90" />
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-4">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <Image src="/brand/sidebar-logo.png" alt="2X1" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain opacity-90" />
                 <div className="min-w-0">
-                  <h1 className="text-[1.1rem] font-extrabold text-white leading-tight truncate">{user?.fullName ?? 'Mesero'}</h1>
+                  <h1 className="break-words text-[1.1rem] font-extrabold leading-tight text-white [overflow-wrap:anywhere]">{user?.fullName ?? 'Mesero'}</h1>
                   <p className="text-[10px] text-stone-400">Turno {shiftStartedLabel} · {serviceMetrics.free} mesas libres</p>
                 </div>
               </div>
@@ -1666,7 +1667,7 @@ export default function WaiterClientPage() {
                   {currentCash.data ? 'Abierta' : 'Cerrada'}
                 </span>
                 <button type="button" onClick={async () => { await logout(); window.location.href = '/waiter/login'; }}
-                  className="ml-1 flex h-7 w-7 items-center justify-center rounded-lg text-stone-500 hover:bg-white/10 hover:text-stone-300 transition"
+                  className="ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-stone-500 hover:bg-white/10 hover:text-stone-300 transition"
                   title="Cerrar sesion">
                   <LogOut className="h-3.5 w-3.5" />
                 </button>
@@ -1678,15 +1679,22 @@ export default function WaiterClientPage() {
             <StatusBanner tone="warning" title="La caja esta cerrada" description="Abre caja para registrar pedidos." />
           ) : null}
 
-          <div className="flex items-center gap-3 mb-3 text-[11px] font-bold text-stone-500">
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-stone-500">
             <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{serviceMetrics.free} libres</span>
             <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" />{serviceMetrics.inService} en servicio</span>
             <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-brand-500" />{serviceMetrics.myTables} mias</span>
           </div>
 
-<div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+<section aria-label="Mostrador" className="mb-3">
+            <button type="button" data-testid="waiter-open-takeaway" onClick={() => setTakeawayOpen(true)}
+              className="flex min-h-14 w-full items-center justify-between gap-2 rounded-2xl border border-brand-300 bg-brand-50 px-4 py-3 text-left">
+              <span><span className="block text-sm font-extrabold text-ink">Mostrador · Para llevar</span><span className="block text-xs text-stone-600">Nuevo pedido sin mesa</span></span>
+              <span aria-hidden="true" className="rounded-full bg-brand-500 px-3 py-1 font-black text-ink">+</span>
+            </button>
+          </section>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
             {!tables.isLoading && !visibleTables.length ? (
-              <div className="col-span-2 rounded-2xl border border-dashed border-stone-200 bg-white p-5 text-center sm:col-span-3 lg:col-span-4">
+              <div className="col-span-full rounded-2xl border border-dashed border-stone-200 bg-white p-5 text-center">
                 <p className="text-[14px] font-extrabold text-ink">No tienes mesas asignadas</p>
                 <p className="mt-1 text-[12px] text-stone-500">Consulta con el administrador.</p>
               </div>
@@ -1698,16 +1706,16 @@ export default function WaiterClientPage() {
               return (
                 <button key={table.id} type="button" disabled={!tableAccessReady} onClick={() => openComposer(table.id)}
                   data-testid={`waiter-table-${table.label.toLowerCase().replace(/\s+/g, '-')}`}
-                  className={`group relative flex min-h-[6.5rem] flex-col overflow-hidden rounded-2xl border text-left transition-all ${table.id === selectedTableId ? 'border-brand-300 bg-brand-50/40 ring-1 ring-brand-200 shadow-sm' : 'border-stone-200 bg-white hover:border-stone-300 hover:shadow-sm'}`}>
+                  className={`group relative flex min-h-[7rem] min-w-0 flex-col overflow-hidden rounded-2xl border text-left transition-all ${table.id === selectedTableId ? 'border-brand-300 bg-brand-50/40 ring-1 ring-brand-200 shadow-sm' : 'border-stone-200 bg-white hover:border-stone-300 hover:shadow-sm'}`}>
                   <div className="h-1 w-full shrink-0" style={{ backgroundColor: activeOrder ? (table.group?.color ?? '#e7e5e4') : 'transparent' }} />
-                  <div className="flex flex-1 flex-col items-center justify-center px-3 py-3 text-center">
-                    <p className="text-[1.5rem] font-black leading-none text-ink">{table.label}</p>
-                    <span className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] ${activeOrder ? (tableStatus.tone === 'info' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700') : 'bg-emerald-100 text-emerald-700'}`}>
+                  <div className="grid min-w-0 flex-1 grid-rows-[auto_auto_minmax(1.25rem,auto)] place-items-center content-center gap-1.5 px-2 py-3 text-center sm:px-3">
+                    <p className="max-w-full break-words text-[1.1rem] font-black leading-tight text-ink [overflow-wrap:anywhere] sm:text-[1.4rem]">{table.label}</p>
+                    <span className={`inline-block max-w-full rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] ${activeOrder ? (tableStatus.tone === 'info' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700') : 'bg-emerald-100 text-emerald-700'}`}>
                       {activeOrder ? 'Con servicio' : 'Libre'}
                     </span>
                     {activeOrder ? (
-                      <p className="mt-2 text-[17px] font-extrabold text-ink tabular-nums">{formatCurrency(activeOrder.subtotal)}</p>
-                    ) : null}
+                      <p className="max-w-full text-[13px] font-extrabold leading-snug text-ink tabular-nums sm:text-[16px]">{formatCurrency(activeOrder.subtotal).replace('\u00a0', ' ')}</p>
+                    ) : <span aria-hidden="true" className="min-h-5" />}
                   </div>
                 </button>
               );
@@ -1739,15 +1747,15 @@ export default function WaiterClientPage() {
         <>
           {/* Header premium */}
           <div className="-mx-3.5 -mt-3.5 sm:-mx-5 sm:-mt-5 mb-4 rounded-t-2xl bg-black px-4 py-4 sm:px-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <button type="button" aria-label="Volver a mesas" onClick={leaveComposer}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-stone-300 hover:bg-white/20">
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-stone-300 hover:bg-white/20">
                   <X className="h-4 w-4" />
                 </button>
-                <div>
-                  <h1 className="text-[1.2rem] font-extrabold text-white">{selectedTable?.label ?? 'Mesa'}</h1>
-                  <p className="text-[11px] text-stone-400">
+                <div className="min-w-0">
+                  <h1 className="break-words text-[1.2rem] font-extrabold text-white [overflow-wrap:anywhere]">{selectedTable?.label ?? 'Mesa'}</h1>
+                  <p className="break-words text-[11px] text-stone-400 [overflow-wrap:anywhere]">
                     {selectedOrder ? `Comanda ${selectedOrder.number} · ${formatCurrency(selectedOrder.subtotal)}` : 'Nueva comanda'}
                   </p>
                 </div>
@@ -1765,6 +1773,8 @@ export default function WaiterClientPage() {
             <StatusBanner tone="warning" title="Caja cerrada" description="Abre caja para guardar pedidos." />
           ) : null}
 
+          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.62fr)] lg:items-start lg:gap-5">
+          <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2" data-testid="waiter-catalog">
             <p role="status" className="text-[12px] font-semibold text-stone-600" data-testid="waiter-catalog-count">
               {products.isLoading ? 'Cargando productos...' : products.isError ? 'Catalogo no disponible' : `${composeFilteredProducts.length} de ${activeProducts.length} productos activos`}
@@ -1777,25 +1787,20 @@ export default function WaiterClientPage() {
             <div className="relative">
               <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
               <Input id="waiter-product-search" data-testid="waiter-product-search" type="search"
-                autoComplete="off" placeholder="Nombre o codigo" className="h-12 pl-10"
+                autoComplete="off" placeholder="Nombre o codigo" className="h-11 pl-10"
                 value={composeSearch} onChange={event => setComposeSearch(event.target.value)} />
             </div>
           </div>
 
-          {/* Every category returned by the sellable endpoint remains reachable. */}
-          <div
-            className="flex items-center gap-1.5 mb-3 overflow-x-auto pb-1 no-scrollbar"
-            role="region"
-            aria-label="Categorias de productos"
-            tabIndex={0}
-          >
+          {/* Fixed shortcuts; Todos keeps the entire sellable catalog reachable. */}
+          <div className="grid min-w-0 grid-cols-4 gap-1.5" role="group" aria-label="Categorias de productos">
             {composeCategories.map((cat) => (
-              <button key={cat} type="button" onClick={() => { setComposeCategory(cat); }}
+              <button key={cat} type="button" onClick={() => setComposeCategory(cat)}
                 aria-pressed={effectiveComposeCategory === cat}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
-                  effectiveComposeCategory === cat ? 'bg-brand-500 text-ink shadow-sm' : 'border border-stone-200 bg-white text-stone-500 hover:bg-stone-50'
-                }`}>
-                {cat}
+                className="flex min-h-11 min-w-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
+                <span className={`flex min-h-7 w-full items-center justify-center rounded-full border px-1.5 py-1 text-[11px] font-bold leading-tight transition ${
+                  effectiveComposeCategory === cat ? 'border-brand-500 bg-brand-500 text-ink' : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                }`}>{cat}</span>
               </button>
             ))}
           </div>
@@ -1804,64 +1809,72 @@ export default function WaiterClientPage() {
           {/* Render every result; scrolling bounds the panel, not the catalog. */}
           {composeFilteredProducts.length > 0 ? (
             <div role="region" aria-label="Productos vendibles" tabIndex={0} data-testid="waiter-catalog-products"
-              className={`${composeFilteredProducts.length > 10 ? 'max-h-[26rem] overflow-y-auto rounded-xl pr-1' : ''}`}>
-              <div className="grid gap-2 grid-cols-2 pr-0.5">
-                {composeFilteredProducts.map((product) => (
-              <button key={product.id} type="button"
-                data-testid={`waiter-product-${product.id}`}
-                onClick={() => setCart((c) => addCartItem(c, product, `Sin stock para ${product.name}`))}
-                disabled={products.isError || !product.isActive || (product.kind === 'DIRECT_STOCK' && product.trackStock !== false && Number(product.currentStock) <= 0)}
-                className="rounded-xl border border-stone-200 bg-white p-3 text-left transition hover:border-brand-300 hover:bg-brand-50/30 hover:shadow-sm disabled:opacity-40">
-                <p className="truncate text-[13px] font-extrabold leading-tight text-ink">{product.name}</p>
-                <div className="mt-1.5 flex items-center justify-between">
-                  <p className="text-[13px] font-black text-brand-600 tabular-nums">{formatCurrency(product.salePrice)}</p>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-500 text-[12px] font-black text-ink">+</span>
-                </div>
-              </button>
-            ))}
-            {composeFilteredProducts.length === 0 ? (
-              <p className="col-span-2 py-8 text-center text-[12px] text-stone-400">Sin productos en esta categoria</p>
-            ) : null}
+              className={`${composeFilteredProducts.length > 10 ? 'max-h-[min(32rem,62dvh)] overflow-y-auto overscroll-contain rounded-xl pr-1 lg:max-h-[min(36rem,65dvh)]' : ''}`}>
+              <div className="space-y-4 pr-0.5">
+                {composeProductGroups.map(({ category, products: groupProducts }) => (
+                  <section key={category} aria-label={category} className="min-w-0 space-y-2" data-testid={`waiter-category-${category}`}>
+                    {effectiveComposeCategory === 'Todos' ? (
+                      <h2 className="min-w-0 break-words text-[12px] font-bold text-stone-600">{category}</h2>
+                    ) : null}
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
+                      {groupProducts.map((product) => (
+                        <button key={product.id} type="button"
+                          data-testid={`waiter-product-${product.id}`}
+                          onClick={() => setCart((c) => addCartItem(c, product, `Sin stock para ${product.name}`))}
+                          disabled={products.isError || !product.isActive || (product.kind === 'DIRECT_STOCK' && product.trackStock !== false && Number(product.currentStock) <= 0)}
+                          className={`flex min-h-[4.5rem] min-w-0 flex-col justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 hover:border-brand-300 hover:bg-brand-50/30 disabled:opacity-40 ${cart.some(item => item.productId === product.id) ? 'border-brand-400 bg-brand-50/40' : 'border-stone-200 bg-white'}`}>
+                          <p className="min-w-0 break-words text-[13px] font-extrabold leading-snug text-ink [overflow-wrap:anywhere]">{product.name}</p>
+                          <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+                            <p className="min-w-0 text-[13px] font-black leading-snug text-brand-600 tabular-nums">{formatCurrency(product.salePrice).replace('\u00a0', ' ')}</p>
+                            <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-500 text-[13px] font-black text-ink">+</span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
               </div>
             </div>
           ) : (
             <p className="py-8 text-center text-[12px] text-stone-500">{products.isLoading ? 'Cargando productos...' : products.isError ? 'Reintentando conexion automaticamente.' : activeProducts.length === 0 ? 'No hay productos activos disponibles.' : 'No hay productos que coincidan.'}</p>
           )}
 
+          </div>
+          <div className="min-w-0 space-y-3 lg:sticky lg:top-3">
           {/* Carrito premium */}
           {cart.length > 0 ? (
-            <div className="mt-4 rounded-2xl border border-brand-200 bg-brand-50/30 p-4">
-              <div className="flex items-center justify-between mb-3">
+            <div className="rounded-2xl border border-brand-200 bg-brand-50/30 p-3 sm:p-4">
+              <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
                 <div>
                   <p className="text-[13px] font-extrabold text-ink">Comanda</p>
-                  <p className="text-[10px] text-stone-500">{cart.length} items · Mesa {selectedTable?.label}</p>
+                  <p className="text-[10px] text-stone-500">{cart.length} items · {selectedTable?.label}</p>
                 </div>
-                <button type="button" onClick={() => setCart([])} className="rounded-lg px-2.5 py-1 text-[11px] font-bold text-red-500 hover:bg-red-50">Limpiar</button>
+                <button type="button" onClick={() => setCart([])} className="min-h-11 shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold text-red-500 hover:bg-red-50">Limpiar</button>
               </div>
               <div className="space-y-1.5">
                 {cart.map((item, i) => (
-                  <div key={i} className="flex items-center justify-between rounded-xl bg-white px-3 py-2 shadow-sm">
-                    <div className="flex items-center gap-2">
+                  <div key={i} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-xl bg-white px-2 py-1 shadow-sm min-[420px]:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto]">
+                    <div className="col-span-1 row-start-2 flex shrink-0 items-center min-[420px]:col-start-1 min-[420px]:row-start-1 lg:row-start-2">
                       <button type="button" onClick={() => updateQuantity(i, item.quantity - 1)}
-                        className="flex h-6 w-6 items-center justify-center rounded-full border border-stone-200 bg-white text-[12px] font-bold text-stone-500 hover:border-stone-300">-</button>
-                      <span className="text-[13px] font-bold tabular-nums w-5 text-center">{item.quantity}</span>
+                        aria-label={`Reducir ${item.name}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand-400"><span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full border border-stone-200 bg-white text-[13px] font-bold text-stone-500">-</span></button>
+                      <span className="min-w-[1.25rem] text-center text-[13px] font-bold tabular-nums">{item.quantity}</span>
                       <button type="button" onClick={() => updateQuantity(i, item.quantity + 1)}
-                        className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-500 text-[12px] font-bold text-ink hover:bg-brand-600">+</button>
+                        aria-label={`Aumentar ${item.name}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand-400"><span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-500 text-[13px] font-bold text-ink">+</span></button>
                     </div>
-                    <span className="text-[12px] font-bold text-ink truncate flex-1 mx-3">{item.name}</span>
-                    <span className="text-[13px] font-extrabold text-ink tabular-nums">{formatCurrency(item.price * item.quantity)}</span>
+                    <span className="col-span-2 row-start-1 min-w-0 break-words text-[12px] font-bold text-ink [overflow-wrap:anywhere] min-[420px]:col-span-1 min-[420px]:col-start-2 lg:col-span-2 lg:col-start-1">{item.name}</span>
+                    <span className="col-start-2 row-start-2 min-w-0 text-right text-[13px] font-extrabold text-ink tabular-nums min-[420px]:col-start-3 min-[420px]:row-start-1 lg:col-start-2 lg:row-start-2">{formatCurrency(item.price * item.quantity).replace('\u00a0', ' ')}</span>
                   </div>
                 ))}
               </div>
-              <div className="mt-3 flex items-center justify-between border-t border-brand-100 pt-3">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-brand-100 pt-3">
                 <span className="text-[12px] font-extrabold uppercase tracking-[0.1em] text-stone-500">Total</span>
-                <span className="text-[1.2rem] font-black text-ink tabular-nums">
-                  {formatCurrency(cart.reduce((sum, item) => sum + item.price * item.quantity, 0))}
+                <span className="min-w-0 text-right text-[1.2rem] font-black text-ink tabular-nums">
+                  {formatCurrency(cart.reduce((sum, item) => sum + item.price * item.quantity, 0)).replace('\u00a0', ' ')}
                 </span>
               </div>
             </div>
           ) : (
-            <div className="mt-4 rounded-2xl border border-dashed border-stone-300 bg-stone-50/50 p-6 text-center">
+            <div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50/50 p-6 text-center">
               <p className="text-[13px] font-bold text-stone-400">Carrito vacio</p>
               <p className="mt-1 text-[11px] text-stone-400">Agrega productos desde el menu</p>
             </div>
@@ -1872,17 +1885,17 @@ export default function WaiterClientPage() {
             <div className="flex items-center gap-1.5 mb-2 flex-wrap">
               {['Sin cebolla', 'Sin salsas', 'Bien asada', 'Para llevar'].map((n) => (
                 <button key={n} type="button" onClick={() => setNotes((prev) => prev.includes(n) ? prev.replace(n, '').trim() : `${prev} ${n}`.trim())}
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${notes.includes(n) ? 'bg-brand-500 text-ink' : 'border border-stone-200 bg-white text-stone-500 hover:bg-stone-50'}`}>
-                  {n}
+                  aria-pressed={notes.includes(n)} className="flex min-h-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand-400">
+                  <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${notes.includes(n) ? 'border border-brand-500 bg-brand-500 text-ink' : 'border border-stone-200 bg-white text-stone-500 hover:bg-stone-50'}`}>{n}</span>
                 </button>
               ))}
             </div>
             <div className="relative">
               <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)}
                 placeholder="Instrucciones especiales..."
-                className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-[12px] font-medium text-ink placeholder:text-stone-400 focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-200" />
+                className="min-h-11 w-full rounded-xl border border-stone-200 bg-white py-2.5 pl-3.5 pr-12 text-[12px] font-medium text-ink placeholder:text-stone-400 focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-200" />
               {notes ? (
-                <button type="button" onClick={() => setNotes('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600">
+                <button type="button" onClick={() => setNotes('')} className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-stone-400 hover:text-stone-600">
                   <X className="h-3.5 w-3.5" />
                 </button>
               ) : null}
@@ -1897,7 +1910,7 @@ export default function WaiterClientPage() {
                 if (!selectedTableId) { toast.error('Selecciona una mesa'); return; }
                 saveOrder.mutate();
               }}
-              className="min-w-0 flex-1 rounded-2xl py-6 text-[14px] font-extrabold shadow-md">
+              className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal rounded-2xl px-3 py-3 text-[14px] font-extrabold shadow-md">
               {saveOrder.isPending ? 'Guardando...' : selectedOrder ? 'Actualizar comanda' : 'Guardar comanda'}
             </Button>
             {canServeSelectedOrder && selectedOrder ? (
@@ -1908,7 +1921,7 @@ export default function WaiterClientPage() {
                 disabled={saveOrder.isPending || isFlushingQueue || !isOnline ||
                   hydratedOrderId !== selectedOrder.id || selectedOrderHasChanges}
                 onServed={invalidateOperationalQueries}
-                className="rounded-2xl py-6 text-[14px] font-extrabold"
+                className="h-auto min-h-12 whitespace-normal rounded-2xl px-3 py-3 text-[14px] font-extrabold"
               />
             ) : null}
           </div>
@@ -1928,6 +1941,8 @@ export default function WaiterClientPage() {
               No pudimos guardar. Intenta nuevamente.
             </div>
           ) : null}
+          </div>
+          </div>
         </>
       )}
       {pendingPaidOrders.length > 0 ? (

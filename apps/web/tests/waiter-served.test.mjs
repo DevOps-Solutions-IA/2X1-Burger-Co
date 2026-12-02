@@ -103,6 +103,7 @@ function workspace({ current = structuredClone(order), user = actor, pending = f
     '@/features/kitchen/ServeOrderButton': { ServeOrderButton: 'ServeOrderButton' },
     '@/features/waiter/waiter-workspace-state': workspaceHelpers,
     '@/features/waiter/waiter-catalog': catalogHelpers,
+    '@/features/waiter/WaiterTakeawayComposer': { WaiterTakeawayComposer: 'WaiterTakeawayComposer' },
     '@/lib/api': { apiFetch: (url, init) => {
       calls.push({ url, method: init?.method, body: init?.body ? JSON.parse(init.body) : undefined });
     }, subscribeOperationalStream: () => () => {} },
@@ -389,4 +390,29 @@ test('paid pending list excludes other owners, table permissions, order types an
     const view = workspace({ current: paidOrder(overrides), home: true });
     assert.equal(serveButton(view), undefined, JSON.stringify(overrides));
   }
+});
+
+
+test('table layout remains numeric while active order ownership and occupancy change', () => {
+  const tableRows = [10, 2, 1, 3].map(number => ({ ...table, id: `table-${number}`, label: `Mesa ${number}`, status: 'FREE' }));
+  const view = workspace({ current: null, home: true, tableRows });
+  const ids = tree => elements(tree, node => node.props?.['data-testid']?.startsWith('waiter-table-mesa-')).map(node => node.props['data-testid']);
+  const expected = [1, 2, 3, 10].map(n => `waiter-table-mesa-${n}`);
+  assert.deepEqual(ids(view.tree), expected);
+  view.setOrder({ ...structuredClone(order), tableId: 'table-10' });
+  view.setTables(tableRows.map(t => t.id === 'table-10' ? {...t,status:'OCCUPIED'} : t));
+  assert.deepEqual(ids(view.render()), expected);
+});
+
+test('mostrador opens independent takeaway composer without a table assignment', () => {
+  const view = workspace({ home: true, current: null, tableRows: [], cash: { id: 'cash-1' } });
+  const entry = elements(view.tree, node => node.props?.['data-testid'] === 'waiter-open-takeaway')[0];
+  assert.ok(entry);
+  entry.props.onClick();
+  const composer = view.render();
+  assert.equal(composer.type, 'WaiterTakeawayComposer');
+  assert.equal(composer.props.actorId, actor.sub);
+  assert.equal(composer.props.cashSessionId, 'cash-1');
+  assert.equal(composer.props.tableId, undefined);
+  assert.deepEqual(view.calls, []);
 });

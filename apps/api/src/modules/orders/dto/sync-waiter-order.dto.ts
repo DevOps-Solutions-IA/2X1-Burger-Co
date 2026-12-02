@@ -33,8 +33,13 @@ class SyncWaiterOrderItemDto {
 }
 
 export class SyncWaiterOrderDto {
+  @IsOptional()
+  @IsIn(['DINE_IN', 'TAKEAWAY'])
+  type?: 'DINE_IN' | 'TAKEAWAY';
+
+  @IsOptional()
   @IsString()
-  tableId!: string;
+  tableId?: string;
 
   @IsOptional()
   @IsString()

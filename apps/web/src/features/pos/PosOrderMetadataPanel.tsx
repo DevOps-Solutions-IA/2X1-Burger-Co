@@ -141,7 +141,7 @@ export function PosOrderMetadataPanel({
                 <button
                   key={snippet}
                   type="button"
-                  className={`rounded-full border px-3 py-2 text-[12px] font-medium transition ${isActive ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-stone-200 bg-white text-stone-600 hover:border-brand-200 hover:text-brand-700'}`}
+                  className={`rounded-full border px-3 py-3 text-[12px] font-medium transition ${isActive ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-stone-200 bg-white text-stone-600 hover:border-brand-200 hover:text-brand-700'}`}
                   onClick={() => onOrderNotesChange((current) => toggleNoteSnippet(current, snippet))}
                 >
                   {snippet}
