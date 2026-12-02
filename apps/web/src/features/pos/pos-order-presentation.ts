@@ -44,7 +44,7 @@ function name(value: string | null | undefined): string | null {
 }
 
 export function getPosOrderOperatorPresentation(order: PosOrderPresentationInput): PosOrderOperatorPresentation {
-  if (order.type === 'DINE_IN') {
+  if (order.type === 'DINE_IN' || (order.type === 'TAKEAWAY' && order.assignedWaiter)) {
     const snapshot = name(order.waiterNameSnapshot);
     const assigned = name(order.assignedWaiter?.fullName);
     const waiter = snapshot ?? assigned;

@@ -82,11 +82,13 @@ describe('Waiter workspace cash binding (isolated PG41)', () => {
   it('creates two independent takeaway tickets without occupying a table; retries exactly once', async () => {
     const f = await fixture();
     const { tableId: _tableId, ...base } = f.payload;
-    const payload: WorkspaceSync = { ...base, type: 'TAKEAWAY' };
+    const payload: WorkspaceSync = { ...base, type: 'TAKEAWAY', customerName: 'Cliente de prueba', notes: 'Sin cebolla' };
     const beforeTable = await prisma.diningTable.findUniqueOrThrow({ where: { id: f.table.id } });
+    await expect(orders.syncWaiterOrder({ ...payload, customerName: '   ' }, f.waiter)).rejects.toMatchObject({ status: 400 });
+    expect(await prisma.orderTicket.count()).toBe(0);
     const first = await orders.syncWaiterOrder(payload, f.waiter);
     expect(first).toMatchObject({ type: 'TAKEAWAY', tableId: null, assignedWaiterId: f.waiter.sub,
-      cashSessionId: f.cashSession.id, status: 'OPEN' });
+      cashSessionId: f.cashSession.id, status: 'OPEN', customerName: 'Cliente de prueba', notes: 'Sin cebolla' });
     expect(first.number).toMatch(/^MOSTRADOR-\d+$/);
     expect(first.items.every(item => !('costPrice' in item.product))).toBe(true);
     expect((await orders.syncWaiterOrder(payload, f.waiter)).id).toBe(first.id);

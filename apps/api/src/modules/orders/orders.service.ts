@@ -3023,6 +3023,10 @@ export class OrdersService {
         : this.stripOrderItemsCost(cachedReceipt.orderTicket);
     }
 
+    if (takeaway && (!dto.customerName?.trim() || dto.customerName.trim().length > 120)) {
+      throw new BadRequestException('El nombre del cliente es obligatorio (máximo 120 caracteres).');
+    }
+
     const session = await this.getCurrentCashSession();
     if (dto.expectedCashSessionId && dto.expectedCashSessionId !== session.id) {
       throw new ConflictException({ code: 'WAITER_CASH_SESSION_CHANGED' });

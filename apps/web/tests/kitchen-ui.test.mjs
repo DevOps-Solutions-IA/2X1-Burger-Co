@@ -358,3 +358,11 @@ test('paid panel does not offer mutations based on stale queue data', () => {
   assert.match(screen.render('PaidPendingServicePanel'), /role="alert"/);
   assert.equal(screen.serveProps[0].disabled, true);
 });
+
+test('takeaway kitchen ticket displays customer and assigned waiter with packing instruction', () => {
+  const html = view({ query: { data: [{ ...order('takeaway', 'OPEN', 'TAKEAWAY'), customerName: 'Cliente Mostrador', assignedWaiter: { fullName: 'Ana Operadora' } }] } }).render('KitchenTvPage');
+  assert.match(html, />Cliente Mostrador<\/h2>/);
+  assert.match(html, /Mesero: Ana Operadora/);
+  assert.match(html, /Para empacar/);
+  assert.doesNotMatch(html, /hidden[^>]*>Mesero: Ana Operadora/);
+});

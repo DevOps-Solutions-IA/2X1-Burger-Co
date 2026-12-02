@@ -97,7 +97,7 @@ function workspace({ current = structuredClone(order), user = actor, pending = f
     },
     'next/navigation': { useRouter: () => router, useSearchParams: () => new URLSearchParams(tableIdFromUrl ? { tableId: tableIdFromUrl } : undefined) },
     'next/image': { default: 'Image' },
-    'lucide-react': { LogOut: 'LogOut', Search: 'Search', X: 'X' },
+    'lucide-react': { LogOut: 'LogOut', Search: 'Search', X: 'X', ShoppingBag: 'ShoppingBag', ChevronRight: 'ChevronRight' },
     sonner: { toast: { success() {}, error() {}, warning() {} } },
     '@/features/auth/auth-provider': { useAuth: () => ({ user, logout() {} }), expireCurrentSession() {} },
     '@/features/kitchen/ServeOrderButton': { ServeOrderButton: 'ServeOrderButton' },

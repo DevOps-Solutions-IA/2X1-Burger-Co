@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { X, Search } from 'lucide-react';
+import { StatusBanner } from '@/components/ui/status-banner';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 import { formatCurrency } from '@/lib/format';
 import { filterWaiterCatalog, groupWaiterCatalog, waiterCatalogCategories } from './waiter-catalog';
 
@@ -42,6 +44,7 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
   }, [storageKey]);
   const locked = !!pending || busy || !ready;
   const wrongCash = !!pending && pending.expectedCashSessionId !== cashSessionId;
+  const validName = name.trim().length > 0 && name.trim().length <= 120;
   const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
   const groups = groupWaiterCatalog(filterWaiterCatalog(products, category, search));
   const add = (product: Product) => {
@@ -54,7 +57,7 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
     });
   };
   const submit = async () => {
-    if (inFlight.current || !ready || !cashSessionId || wrongCash || !items.length || (!pending && !catalogReady)) return;
+    if (inFlight.current || !ready || !cashSessionId || wrongCash || !items.length || (!pending && (!catalogReady || !validName))) return;
     inFlight.current = true; setBusy(true); setError('');
     try {
       const operation: Pending = pending ?? { type: 'TAKEAWAY', expectedCashSessionId: cashSessionId,
@@ -70,41 +73,63 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
       setPending(null); setItems([]); setName(''); setNotes('');
       toast.success('Pedido de mostrador guardado');
       onClose(); void onSaved().catch(() => undefined);
-    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo confirmar el pedido. Reintenta sin duplicarlo.'); }
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 400) { localStorage.removeItem(storageKey); setPending(null); }
+      setError(e instanceof Error ? e.message : 'No se pudo confirmar el pedido. Reintenta sin duplicarlo.'); }
     finally { inFlight.current = false; setBusy(false); }
   };
-  return <section className="min-w-0 space-y-4 p-3.5 sm:p-5" data-testid="waiter-takeaway-composer">
-    <header className="flex items-center justify-between gap-2 rounded-2xl bg-black p-4 text-white">
-      <div className="min-w-0"><h1 className="text-lg font-extrabold !text-white">Mostrador</h1><p className="text-xs text-stone-300">Para llevar · Sin mesa</p></div>
-      <Button type="button" variant="secondary" disabled={busy} onClick={() => {
-        if (pending || !items.length || window.confirm('¿Salir del borrador sin enviar?')) onClose();
-      }}>Volver</Button>
+  return <section className="min-w-0 space-y-4 p-3.5 sm:p-5 lg:p-6" data-testid="waiter-takeaway-composer">
+    <header className="-mx-3.5 -mt-3.5 mb-4 rounded-t-2xl bg-black px-4 py-4 sm:-mx-5 sm:-mt-5 sm:px-5 lg:-mx-6 lg:-mt-6">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <button type="button" aria-label="Volver a mesas" disabled={busy} onClick={() => {
+            if (pending || !items.length || window.confirm('¿Salir del borrador sin enviar?')) onClose();
+          }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-stone-300 hover:bg-white/20"><X className="h-4 w-4" /></button>
+          <div className="min-w-0"><h1 className="break-words text-[1.2rem] font-extrabold !text-white [overflow-wrap:anywhere]" style={{color:'#fff'}}>Mostrador</h1><p className="text-[11px] !text-stone-300" style={{color:'#d6d3d1'}}>Para llevar · Sin mesa</p></div>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${cashSessionId ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`}>{cashSessionId ? 'Caja abierta' : 'Cerrada'}</span>
+      </div>
     </header>
-    {error || wrongCash ? <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{wrongCash ? 'Pedido pendiente de otra caja. Se conserva para revisión y no se reenviará.' : error}</p> : null}
-    {pending && !wrongCash ? <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Envío pendiente de confirmación. Reintentar conserva el mismo pedido.</p> : null}
-    <Input aria-label="Buscar producto" placeholder="Nombre o código" value={search} onChange={e => setSearch(e.target.value)} />
-    <div role="group" aria-label="Categorias de productos" className="grid grid-cols-4 gap-1.5">
-      {waiterCatalogCategories(products).map(cat => <button key={cat} type="button" aria-pressed={category === cat} onClick={() => setCategory(cat)}
-        className="flex min-h-11 min-w-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand-400"><span className={`w-full rounded-full border px-1.5 py-1 text-[11px] font-bold ${category === cat ? 'border-brand-500 bg-brand-500 text-ink' : 'border-stone-200 bg-white text-stone-600'}`}>{cat}</span></button>)}
+    {error || wrongCash ? <StatusBanner tone="warning" title={wrongCash ? 'Pedido pendiente de otra caja' : 'No se pudo confirmar el pedido'} description={wrongCash ? 'Se conserva para revisión y no se reenviará.' : error} /> : null}
+    {pending && !wrongCash ? <StatusBanner tone="warning" title="Envío pendiente de confirmación" description="Reintentar conserva el mismo pedido." /> : null}
+    {!pending && items.length > 0 ? <StatusBanner tone="warning" title="Borrador local, sin guardar" description="Aún no se ha enviado a caja ni a cocina." /> : null}
+    {!cashSessionId ? <StatusBanner tone="warning" title="Caja cerrada" description="Abre caja para guardar pedidos." /> : null}
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.62fr)] lg:items-start lg:gap-5">
+    <div className="min-w-0 space-y-3">
+      <p role="status" className="text-[12px] font-semibold text-stone-600">{groups.reduce((n,g)=>n+g.products.length,0)} de {products.filter(p=>p.isActive).length} productos activos</p>
+      <div className="space-y-2"><label htmlFor="takeaway-search" className="text-[12px] font-bold text-ink">Buscar producto</label><div className="relative"><Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" /><Input id="takeaway-search" type="search" autoComplete="off" placeholder="Nombre o código" className="h-11 pl-10" value={search} onChange={e=>setSearch(e.target.value)} /></div></div>
+      <div role="group" aria-label="Categorias de productos" className="grid min-w-0 grid-cols-4 gap-1.5">
+        {waiterCatalogCategories(products).map(cat=><button key={cat} type="button" aria-pressed={category===cat} onClick={()=>setCategory(cat)} className="flex min-h-11 min-w-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand-400"><span className={`flex min-h-7 w-full items-center justify-center rounded-full border px-1.5 py-1 text-[11px] font-bold leading-tight transition ${category===cat?'border-brand-500 bg-brand-500 text-ink':'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'}`}>{cat}</span></button>)}
+      </div>
+      {groups.reduce((n,g)=>n+g.products.length,0)>10 ? <p className="text-[11px] text-stone-500">Desplaza la lista para ver todos los productos.</p>:null}
+      <div role="region" aria-label="Productos vendibles" tabIndex={0} className={groups.reduce((n,g)=>n+g.products.length,0)>10?'max-h-[min(32rem,62dvh)] overflow-y-auto overscroll-contain rounded-xl pr-1':''}>
+        <div className="space-y-4 pr-0.5">{groups.map(group=><section key={group.category} className="min-w-0 space-y-2">
+          {category==='Todos'?<h2 className="break-words text-[12px] font-bold text-stone-600">{group.category}</h2>:null}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">{group.products.map(product=><button type="button" key={product.id} data-testid={'waiter-takeaway-product-'+product.id} disabled={locked||!catalogReady||(product.kind==='DIRECT_STOCK'&&product.trackStock!==false&&Number(product.currentStock)<=0)} onClick={()=>add(product)}
+            className={`flex min-h-[4.5rem] min-w-0 flex-col justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition focus-visible:ring-2 focus-visible:ring-brand-400 hover:border-brand-300 disabled:opacity-40 ${items.some(i=>i.productId===product.id)?'border-brand-400 bg-brand-50/40':'border-stone-200 bg-white'}`}>
+            <p className="min-w-0 break-words text-[13px] font-extrabold leading-snug text-ink [overflow-wrap:anywhere]">{product.name}</p><div className="flex min-w-0 flex-wrap items-center justify-between gap-1"><p className="text-[13px] font-black leading-snug text-brand-600 tabular-nums">{money(Number(product.salePrice))}</p><span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-500 text-[13px] font-black text-ink">+</span></div>
+          </button>)}</div></section>)}</div>
+      </div>
+      {!groups.length?<p className="py-8 text-center text-[12px] text-stone-500">No hay productos que coincidan.</p>:null}
     </div>
-    {groups.map(group => <section key={group.category} className="space-y-2">
-      {category === 'Todos' ? <h2 className="text-xs font-bold">{group.category}</h2> : null}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{group.products.map(product => <button type="button" key={product.id}
-        data-testid={'waiter-takeaway-product-' + product.id} disabled={locked || !catalogReady || (product.kind === 'DIRECT_STOCK' && product.trackStock !== false && Number(product.currentStock) <= 0)}
-        onClick={() => add(product)} className="flex min-h-[4.5rem] min-w-0 flex-col justify-between gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-left disabled:opacity-40">
-        <span className="break-words text-[13px] font-extrabold [overflow-wrap:anywhere]">{product.name}</span><span className="flex flex-wrap items-center justify-between gap-1 text-[13px] font-black text-brand-600">{money(Number(product.salePrice))}<span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-500 text-ink">+</span></span>
-      </button>)}</div>
-    </section>)}
-    <div className="space-y-3 rounded-2xl border border-brand-200 bg-brand-50/30 p-3">
-      <h2 className="font-extrabold">Pedido para llevar</h2>
-      {items.map(item => <div key={item.productId} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-2 text-sm">
-        <span className="min-w-0 flex-1 break-words font-bold">{item.name}</span><span>{item.quantity} × {money(item.unitPrice)}</span>
-        <button type="button" disabled={locked} aria-label={'Reducir ' + item.name} className="min-h-11 min-w-11 rounded-full border" onClick={() => setItems(old => old.map(line => line.productId === item.productId ? { ...line, quantity: line.quantity - 1 } : line).filter(line => line.quantity > 0))}>−</button>
-      </div>)}
-      <div className="flex justify-between font-extrabold"><span>Total</span><span>{money(total)}</span></div>
-      <label className="block text-xs font-bold">Cliente (opcional)<Input disabled={locked} value={name} onChange={e => setName(e.target.value)} /></label>
-      <label className="block text-xs font-bold">Indicaciones<Input disabled={locked} value={notes} onChange={e => setNotes(e.target.value)} /></label>
-      <Button type="button" data-testid="waiter-takeaway-save" disabled={!ready || busy || wrongCash || !cashSessionId || !items.length || (!pending && !catalogReady)} onClick={() => void submit()} className="w-full min-h-12">{busy ? 'Guardando...' : pending ? 'Reintentar envío' : 'Guardar pedido de mostrador'}</Button>
-    </div>
+    <div className="min-w-0 space-y-3 lg:sticky lg:top-3">
+      {items.length>0?<div className="rounded-2xl border border-brand-200 bg-brand-50/30 p-3 sm:p-4">
+        <div className="mb-3 flex min-w-0 items-center justify-between gap-2"><div><p className="text-[13px] font-extrabold text-ink">Comanda</p><p className="text-[10px] text-stone-500">{items.length} items · Mostrador</p></div><button type="button" disabled={locked} onClick={()=>setItems([])} className="min-h-11 shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold text-red-500 hover:bg-red-50">Limpiar</button></div>
+        <div className="space-y-1.5">{items.map(item=><div key={item.productId} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-xl bg-white px-2 py-1 shadow-sm min-[420px]:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="col-span-1 row-start-2 flex shrink-0 items-center min-[420px]:col-start-1 min-[420px]:row-start-1 lg:row-start-2">
+            <button type="button" disabled={locked} aria-label={'Reducir '+item.name} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand-400" onClick={()=>setItems(old=>old.map(line=>line.productId===item.productId?{...line,quantity:line.quantity-1}:line).filter(line=>line.quantity>0))}><span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full border border-stone-200 bg-white text-[13px] font-bold text-stone-500">-</span></button>
+            <span className="min-w-[1.25rem] text-center text-[13px] font-bold tabular-nums">{item.quantity}</span>
+            <button type="button" disabled={locked||!catalogReady} aria-label={'Aumentar '+item.name} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand-400" onClick={()=>{const product=products.find(p=>p.id===item.productId&&p.isActive);if(product)add(product);}}><span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-500 text-[13px] font-bold text-ink">+</span></button>
+          </div><span className="col-span-2 row-start-1 min-w-0 break-words text-[12px] font-bold text-ink [overflow-wrap:anywhere] min-[420px]:col-span-1 min-[420px]:col-start-2 lg:col-span-2 lg:col-start-1">{item.name}</span><span className="col-start-2 row-start-2 min-w-0 text-right text-[13px] font-extrabold text-ink tabular-nums min-[420px]:col-start-3 min-[420px]:row-start-1 lg:col-start-2 lg:row-start-2">{money(item.unitPrice*item.quantity)}</span>
+        </div>)}</div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-brand-100 pt-3"><span className="text-[12px] font-extrabold uppercase tracking-[0.1em] text-stone-500">Total</span><span className="text-right text-[1.2rem] font-black text-ink tabular-nums">{money(total)}</span></div>
+      </div>:<div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50/50 p-6 text-center"><p className="text-[13px] font-bold text-stone-400">Carrito vacío</p><p className="mt-1 text-[11px] text-stone-400">Agrega productos desde el menú</p></div>}
+      <div className="space-y-2"><label htmlFor="takeaway-customer" className="text-[12px] font-bold text-ink">Nombre del cliente <span className="text-red-600">*</span></label><Input id="takeaway-customer" data-testid="waiter-takeaway-customer" required aria-required="true" maxLength={120} disabled={locked} value={name} onChange={e=>setName(e.target.value)} placeholder="Escribe el nombre del cliente" className="h-11" />{!validName&&!pending?<p className="text-[11px] text-stone-500">Obligatorio para identificar el pedido en caja y cocina.</p>:null}</div>
+      <div className="mt-4">
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">{['Sin cebolla','Sin salsas','Bien asada','Para llevar'].map(n=><button key={n} type="button" disabled={locked} onClick={()=>setNotes(prev=>prev.includes(n)?prev.replace(n,'').trim():`${prev} ${n}`.trim())} aria-pressed={notes.includes(n)} className="flex min-h-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand-400"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${notes.includes(n)?'border border-brand-500 bg-brand-500 text-ink':'border border-stone-200 bg-white text-stone-500 hover:bg-stone-50'}`}>{n}</span></button>)}</div>
+        <div className="relative"><input type="text" disabled={locked} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Instrucciones especiales..." className="min-h-11 w-full rounded-xl border border-stone-200 bg-white py-2.5 pl-3.5 pr-12 text-[12px] font-medium text-ink placeholder:text-stone-400 focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-200" />{notes?<button type="button" disabled={locked} aria-label="Limpiar indicaciones" onClick={()=>setNotes('')} className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-stone-400 hover:text-stone-600"><X className="h-3.5 w-3.5" /></button>:null}</div>
+      </div>
+      <Button type="button" data-testid="waiter-takeaway-save" disabled={!ready||busy||wrongCash||!cashSessionId||!items.length||(!pending&&(!catalogReady||!validName))} onClick={()=>void submit()} className="h-auto min-h-12 w-full whitespace-normal rounded-2xl px-3 py-3 text-[14px] font-extrabold shadow-md">{busy?'Guardando...':pending?'Reintentar envío':'Guardar comanda'}</Button>
+    </div></div>
   </section>;
 }

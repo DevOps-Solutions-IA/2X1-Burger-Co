@@ -202,3 +202,9 @@ test('TypeScript contracts accept actual ActiveOrder/KitchenTvOrder and retain g
   const diagnostics = ts.getPreEmitDiagnostics(ts.createProgram([virtual], options, host));
   assert.deepEqual(diagnostics.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n')), []);
 });
+
+test('takeaway created by a waiter uses the assigned waiter rather than cashier attribution', () => {
+  const { getPosOrderOperatorPresentation } = presentation();
+  assert.equal(getPosOrderOperatorPresentation(order({ type: 'TAKEAWAY', waiterNameSnapshot: 'Ana', assignedWaiter: { fullName: 'Ana' } })).text, 'Mesero: Ana');
+  assert.equal(getPosOrderOperatorPresentation(order({ type: 'TAKEAWAY', waiterNameSnapshot: null, assignedWaiter: null, createdBy: { fullName: 'Caja' } })).text, 'Responsable: Caja');
+});

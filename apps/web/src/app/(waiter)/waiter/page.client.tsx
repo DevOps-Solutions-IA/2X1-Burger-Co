@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { LogOut, Search, X } from 'lucide-react';
+import { LogOut, Search, X, ShoppingBag, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -1687,9 +1687,10 @@ export default function WaiterClientPage() {
 
 <section aria-label="Mostrador" className="mb-3">
             <button type="button" data-testid="waiter-open-takeaway" onClick={() => setTakeawayOpen(true)}
-              className="flex min-h-14 w-full items-center justify-between gap-2 rounded-2xl border border-brand-300 bg-brand-50 px-4 py-3 text-left">
-              <span><span className="block text-sm font-extrabold text-ink">Mostrador · Para llevar</span><span className="block text-xs text-stone-600">Nuevo pedido sin mesa</span></span>
-              <span aria-hidden="true" className="rounded-full bg-brand-500 px-3 py-1 font-black text-ink">+</span>
+              className="flex min-h-[4.75rem] w-full items-center gap-3 rounded-2xl border border-brand-200 bg-white px-3.5 py-3 text-left shadow-sm transition hover:border-brand-400 hover:bg-brand-50/40 focus-visible:ring-2 focus-visible:ring-brand-400">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700"><ShoppingBag className="h-5 w-5" /></span>
+              <span className="min-w-0 flex-1"><span className="block text-[14px] font-extrabold text-ink">Mostrador</span><span className="mt-0.5 block text-[11px] text-stone-500">Para llevar · Nuevo pedido sin mesa</span></span>
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-500 text-ink"><ChevronRight className="h-4 w-4" /></span>
             </button>
           </section>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">

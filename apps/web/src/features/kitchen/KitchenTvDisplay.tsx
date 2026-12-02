@@ -45,7 +45,7 @@ function TicketHeader({ order, position, measuring = false }: {
     </div>
     <div className={styles.identity}>
       <span className={styles.destination} data-measure="destination">{measuring ? '' : kitchenService(order).label}</span>
-      <p className={styles.waiter} data-measure="waiter" hidden={order.type !== 'DINE_IN' || !order.assignedWaiter}>
+      <p className={styles.waiter} data-measure="waiter" hidden={(order.type !== 'DINE_IN' && order.type !== 'TAKEAWAY') || !order.assignedWaiter}>
         {measuring ? '' : `Mesero: ${order.assignedWaiter?.fullName ?? ''}`}
       </p>
     </div>

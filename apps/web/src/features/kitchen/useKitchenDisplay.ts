@@ -57,7 +57,7 @@ export function useKitchenDisplay(orders: KitchenTvOrder[]) {
           badge.textContent = position === 1 ? 'LÍDER' : position === 2 ? 'SIGUIENTE' : '';
           created.textContent = 'Creada 12:59 PM';
           elapsed.textContent = '999999 d 23 h 59 min';
-          waiter.hidden = order.type !== 'DINE_IN' || !order.assignedWaiter;
+          waiter.hidden = (order.type !== 'DINE_IN' && order.type !== 'TAKEAWAY') || !order.assignedWaiter;
           waiter.textContent = `Mesero: ${order.assignedWaiter?.fullName ?? ''}`;
           const headerHeight = Math.ceil(header.getBoundingClientRect().height);
           const content = blocks.reduce((sum, block) => {
