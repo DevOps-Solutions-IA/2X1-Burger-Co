@@ -75,7 +75,7 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
   };
   return <section className="min-w-0 space-y-4 p-3.5 sm:p-5" data-testid="waiter-takeaway-composer">
     <header className="flex items-center justify-between gap-2 rounded-2xl bg-black p-4 text-white">
-      <div className="min-w-0"><h1 className="text-lg font-extrabold">Mostrador</h1><p className="text-xs text-stone-300">Para llevar · Sin mesa</p></div>
+      <div className="min-w-0"><h1 className="text-lg font-extrabold !text-white">Mostrador</h1><p className="text-xs text-stone-300">Para llevar · Sin mesa</p></div>
       <Button type="button" variant="secondary" disabled={busy} onClick={() => {
         if (pending || !items.length || window.confirm('¿Salir del borrador sin enviar?')) onClose();
       }}>Volver</Button>
