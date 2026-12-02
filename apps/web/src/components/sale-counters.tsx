@@ -150,7 +150,7 @@ export function SaleCounters() {
             >
               <span className="text-brand-400">{formatNumber(itemsSold)}</span> unidades vendidas hoy
             </span>
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto" aria-label="Productos vendidos">{chips}</div>
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto" role="region" aria-label="Productos vendidos" tabIndex={0}>{chips}</div>
             {stale ? <span role="status" className="shrink-0 text-[10px] text-amber-300">Sin actualizar</span> : null}
           </>
         )}

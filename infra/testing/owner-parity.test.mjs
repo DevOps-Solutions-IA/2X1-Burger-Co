@@ -28,6 +28,7 @@ import { verifyPhase11PosWaiterApproval } from './owner-parity.phase11-pos-waite
 import { verifySharedTableSchema, schemaPath, migrationPath, sourceCommit as phase12SourceCommit } from './owner-parity.phase12-shared-table-groups-20261126.mjs';
 import { verifyPhase14RecipesDirtyInputApproval } from './owner-parity.phase14-recipes-dirty-input-20261201.mjs';
 import { verifyPhase15WsSecurityFix } from './owner-parity.phase15-ws-security-fix-20261201.mjs';
+import { verifyPhase16 } from './owner-parity.phase16-rollback-frontier-aria-20261201.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./owner-parity.fixture.json', import.meta.url), 'utf8'));
 const approvedReleaseBytes = readFileSync(new URL('./owner-parity.release-20261122.json', import.meta.url));
@@ -87,7 +88,19 @@ function readRawRepository(path) {
   return readFileSync(target);
 }
 
-const successor = createSuccessorReview(root, readRawRepository);
+const phase16Approval = JSON.parse(readRawRepository('infra/testing/owner-parity.phase16-rollback-frontier-aria-20261201.json'));
+const phase16Paths = new Set([".github/workflows/ci.yml", "infra/release/canary-deploy-config.test.mjs", "apps/web/src/components/sale-counters.tsx", "apps/web/tests/pos-adaptive.browser.test.mjs", "apps/web/src/app/(app)/cash/page.tsx", "tests/e2e/ephemeral/mobile.spec.ts"]);
+function readHistoricalPhase16(commit, path) {
+  if (commit !== 'f13143d1b42b11308fdb0832be72e3e0f76ca45b' || !phase16Paths.has(path)) throw new Error('OWNER_PHASE16_HISTORICAL_SCOPE');
+  return execFileSync('git', ['show', `${commit}:${path}`], { cwd:root, maxBuffer:8*1024*1024 });
+}
+function verifyCurrentPhase16() {
+  return verifyPhase16(phase16Approval, readRawRepository, readHistoricalPhase16, readRawRepository('infra/testing/owner-parity.phase15-ws-security-fix-20261201.json'));
+}
+function readPhase16Predecessor(path) {
+  return phase16Paths.has(path) ? verifyCurrentPhase16().readPrevious(path) : readRawRepository(path);
+}
+const successor = createSuccessorReview(root, readPhase16Predecessor);
 function readActualRepository(path) {
   return successor.readForHistoricalReplay(path);
 }
@@ -1118,4 +1131,22 @@ test('phase15 exact dependency source review preserves prior pins and rejects ta
     {...phase15Approval, reviewScope: 'ANY_CHANGE'},
     {...phase15Approval, changes: phase15Approval.changes.map(x => ({...x, approvedSha256: '0'.repeat(64)}))},
   ]) assert.throws(() => verifyPhase15WsSecurityFix(altered, readRawRepository, readHistoricalPhase15, phase14ApprovalBytes), /OWNER_PHASE15_SCOPE_INVALID/);
+});
+
+
+test('phase16 exact rollback and accessibility source amendment rejects tampering', () => {
+  const parent = readRawRepository('infra/testing/owner-parity.phase15-ws-security-fix-20261201.json');
+  const verified = verifyCurrentPhase16();
+  assert.equal(verified.reviewedPaths, 6);
+  for (const path of phase16Paths) {
+    assert.deepEqual(verified.readPrevious(path), readHistoricalPhase16(phase16Approval.sourceCommit,path));
+    assert.throws(() => verifyPhase16(phase16Approval, name => name===path ? Buffer.from('mutation') : readRawRepository(name),readHistoricalPhase16,parent), /OWNER_PHASE16_CURRENT_INVALID/);
+    assert.throws(() => verifyPhase16(phase16Approval, name => {if(name===path)throw new Error('MISSING');return readRawRepository(name);},readHistoricalPhase16,parent), /MISSING/);
+    assert.throws(() => verifyPhase16(phase16Approval,readRawRepository,(commit,name)=>name===path?Buffer.from('forged'):readHistoricalPhase16(commit,name),parent), /OWNER_PHASE16_HISTORY_INVALID/);
+  }
+  assert.throws(()=>verified.readPrevious('package.json'),/OWNER_PHASE16_UNKNOWN_PATH/);
+  assert.throws(()=>verifyPhase16(phase16Approval,readRawRepository,readHistoricalPhase16,Buffer.from('fake')),/OWNER_PHASE16_PARENT_INVALID/);
+  for(const altered of [{...phase16Approval,changes:[]},{...phase16Approval,sourceCommit:'0'.repeat(40)},{...phase16Approval,reviewScope:'ANY_CHANGE'},{...phase16Approval,changes:[...phase16Approval.changes,phase16Approval.changes[0]]}]) {
+    assert.throws(()=>verifyPhase16(altered,readRawRepository,readHistoricalPhase16,parent),/OWNER_PHASE16_SCOPE_INVALID/);
+  }
 });

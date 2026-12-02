@@ -92,6 +92,20 @@ test('responsive operational workspaces retain navigation and core controls acro
       expect.soft(dimensions.scrollWidth, viewport.width + ' ' + route + ' document overflow').toBeLessThanOrEqual(dimensions.clientWidth + 1);
       expect.soft(dimensions.insideMain, viewport.width + ' ' + route + ' outside workspace').toBe(true);
       expect.soft(dimensions.rootOverflow, viewport.width + ' ' + route + ' workspace overflow').toBeLessThanOrEqual(1);
+      if (route === '/cash' && viewport.width < 768) {
+        const strip = page.getByLabel('Resumen de caja', { exact: true });
+        await expect(strip).toBeVisible();
+        await expect(strip.locator('dt')).toHaveCount(4);
+        await expect(strip.locator('dd')).toHaveCount(4);
+        const clipped = await strip.evaluate(node => Array.from(node.querySelectorAll(':scope > div')).flatMap(card => {
+          const bounds = card.getBoundingClientRect();
+          return Array.from(card.querySelectorAll('dt, dd')).filter(value => {
+            const rect = value.getBoundingClientRect();
+            return rect.width <= 0 || rect.height <= 0 || rect.left < bounds.left - 1 || rect.right > bounds.right + 1 || value.scrollWidth > value.clientWidth + 1 || value.scrollHeight > value.clientHeight + 1;
+          }).map(value => value.textContent);
+        }));
+        expect.soft(clipped, viewport.width + ' cash KPI clipping').toEqual([]);
+      }
       if (route === '/pos') {
         await expect(page.getByTestId('pos-search')).toBeVisible();
         await page.getByTestId('pos-delivery-mode').scrollIntoViewIfNeeded();

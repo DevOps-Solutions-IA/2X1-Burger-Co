@@ -67,10 +67,11 @@ test('canary deployment waits for bounded service health before smoke', () => {
   assert.doesNotMatch(deploy, /canary-migrate[^\n]*tsx/);
 });
 
-test('rollback canary rebuilds the exact 42-migration predecessor and rejects old 38-migration source', () => {
+test('rollback canary rebuilds the exact 43-migration predecessor and rejects old 42/38-migration sources', () => {
   const status = JSON.parse(readFileSync('.engineering/sofia-production/master-status.json', 'utf8'));
   const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
-  const compatibleBaseline = '34babf150c860883a476af9e6015648ee892ff77';
+  const compatibleBaseline = '569fa28d3f029d72814e00632ae3e59b4e666a16';
+  const previousBaseline = '34babf150c860883a476af9e6015648ee892ff77';
   const retiredBaseline = '4156efdf27097463aacd6b5a73c3e103404c849c';
   const history = sha => execFileSync('git', ['ls-tree', '-d', '--name-only', `${sha}:prisma/migrations`],
     { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
@@ -78,8 +79,11 @@ test('rollback canary rebuilds the exact 42-migration predecessor and rejects ol
   assert.ok(workflow.includes(`build-artifacts.sh ${compatibleBaseline}`));
   assert.ok(workflow.includes('verify-rollback-frontier.mjs'));
   assert.ok(workflow.indexOf('verify-rollback-frontier.mjs') < workflow.lastIndexOf('rollback-drill.sh'));
-  assert.equal(history(compatibleBaseline).length, 42);
+  assert.equal(history(compatibleBaseline).length, 43);
+  assert.equal(history(previousBaseline).length, 42);
+  execFileSync('git', ['merge-base', '--is-ancestor', compatibleBaseline, 'HEAD']);
+  execFileSync('git', ['diff', '--exit-code', compatibleBaseline, 'HEAD', '--', 'prisma/migrations']);
   assert.equal(history(retiredBaseline).length, 38);
-  assert.equal(history(compatibleBaseline).at(-1), '20261122030000_product_bundle_inventory_evidence');
+  assert.equal(history(compatibleBaseline).at(-1), '20261126040000_dining_table_group_memberships');
   assert.notEqual(compatibleBaseline, status.productionSha);
 });

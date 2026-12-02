@@ -245,6 +245,11 @@ test('320px POS can jump to the draft and edit quantities without clipping', { s
 
 test('1280px POS keeps the persistent sidebar and side-by-side workspaces', { skip: !port }, async (t) => {
   const page = await openPos(t, 1280, 900);
+  const soldRegion = page.getByRole('region', { name: 'Productos vendidos' });
+  await expect(soldRegion).toBeVisible();
+  await expect(soldRegion).toHaveAttribute('tabindex', '0');
+  await soldRegion.focus();
+  await expect(soldRegion).toBeFocused();
   const catalog = await bounds(page.getByRole('heading', { name: 'Carta' }));
   const draft = await bounds(page.getByRole('heading', { name: 'Nuevo pedido' }));
   expect(draft.x).toBeGreaterThan(catalog.x + catalog.width);

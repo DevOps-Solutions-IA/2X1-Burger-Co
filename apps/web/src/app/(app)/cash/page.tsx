@@ -574,7 +574,7 @@ export default function CashPage() {
       ) : null}
 
       <StatStrip
-        className="md:hidden"
+        className="md:hidden [&>div]:flex-col [&>div]:items-start [&>div]:gap-1 [&_dt]:line-clamp-none [&_dd]:min-w-0 [&_dd]:max-w-full [&_dd]:shrink [&_dd]:[overflow-wrap:anywhere]"
         label="Resumen de caja"
         items={[
           { label: 'Total recaudado', value: formatCurrency(totalRevenue), tone: 'brand' },
@@ -590,8 +590,8 @@ export default function CashPage() {
         <MetricCard compact label="Diferencia efectivo" value={formatCurrency(difference)} hint="Contado vs caja física esperada" icon={<ShieldAlert className="h-5 w-5" />} accent={difference === 0 ? 'success' : 'danger'} />
       </div>
 
-      <div className="grid items-start gap-6 md:grid-cols-[minmax(0,0.98fr)_minmax(0,1.02fr)]">
-        <div className="space-y-6">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,0.98fr)_minmax(0,1.02fr)]">
+        <div className="min-w-0 space-y-6">
           {currentCash.isLoading && !currentCash.data ? (
             <Card data-testid="cash-current-status" className="h-full overflow-hidden">
               <div className="space-y-4">
@@ -925,7 +925,7 @@ export default function CashPage() {
           </Card>
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Card data-testid="cash-daily-summary-card" className="min-h-[220px]">
             <div className="flex items-start justify-between gap-3">
               <div>
