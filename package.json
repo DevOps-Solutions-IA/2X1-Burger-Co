@@ -62,6 +62,8 @@
       "@nestjs/cli@11.0.24>glob": "14.0.6",
       "glob@14.0.6>minimatch": "11.0.10",
       "@typescript-eslint/typescript-estree@8.74.0>minimatch": "11.0.10",
+      "eslint-config-next@15.5.22>@typescript-eslint/parser": "8.74.0",
+      "eslint-config-next@15.5.22>@typescript-eslint/eslint-plugin": "8.74.0",
       "@types/superagent@8>form-data": "4.0.6",
       "autoprefixer@10>browserslist": "4.28.7",
       "browserslist@4>baseline-browser-mapping": "2.11.0",
