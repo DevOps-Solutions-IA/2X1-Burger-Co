@@ -147,7 +147,7 @@ async function readPosOrders(page: Page, navigate: () => Promise<unknown>) {
   const [activeResponse, paidResponse] = await Promise.all([active, paid]);
   await expect(page.getByTestId('pos-page')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Pedidos abiertos', exact: true })).toBeVisible();
-  type Order = { id: string; number: string; status: string; servedAt?: string | null };
+  type Order = { id: string; number: string; status: string; type: 'COUNTER' | 'TAKEAWAY' | 'DINE_IN' | 'DELIVERY'; servedAt?: string | null };
   const activeOrders = await activeResponse.json() as Order[];
   const paidOrders = await paidResponse.json() as Order[];
   expect(Array.isArray(activeOrders)).toBe(true);
@@ -166,10 +166,26 @@ async function clearActiveOrders(page: Page) {
   // The paid-service projection intentionally shares the order list. A paid order
   // must be served, never cancelled or charged again, while preparing this test.
   for (const order of [...orders]) {
+    const detailResponse = order.status === 'PAID' ? page.waitForResponse(response =>
+      response.request().method() === 'GET' &&
+      new URL(response.url()).pathname === '/api/orders/' + order.id) : null;
     await panel.getByTestId('order-card-' + order.number.toLowerCase()).click();
     if (order.status === 'PAID') {
+      const response = await detailResponse!;
+      expect(response.status()).toBe(200);
+      expect(await response.json()).toMatchObject({
+        id: order.id, number: order.number, status: 'PAID', type: order.type,
+      });
       const details = page.getByTestId('pos-paid-order-details');
-      await expect(details).toContainText(order.number);
+      const isCounter = order.type === 'COUNTER' || order.type === 'TAKEAWAY';
+      await expect(details.getByRole('heading', {
+        name: isCounter ? 'Mostrador' : order.number, exact: true,
+      })).toBeVisible();
+      if (isCounter) {
+        await expect(details).not.toContainText(order.number);
+      } else {
+        await expect(details).toContainText(order.number);
+      }
       await expect(details).toContainText('Solo lectura. El cobro y los productos no se modifican al servir.');
       const service = details.getByRole('button', { name: 'SERVIDA', exact: true });
       await expect(service).toBeEnabled();
