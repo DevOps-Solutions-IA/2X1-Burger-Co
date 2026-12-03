@@ -48,22 +48,22 @@ done
 # F40.4: preserve exact fixture/schema identity and prove the updated QA
 # image was rebuilt for the exact remediated lockfile, rather than assuming
 # compatibility with the historical image.
-test "$SHA" = d2954afba4312c4fb5ad750609b0af67fe4afd56
+test "$SHA" = c25ce75ba58d594cab19b906e278fc1940931e60
 git diff --exit-code 0505b34cd9c92366959b393fb1a8b7d980ec7831 "$SHA" -- prisma infra/testing/ephemeral-fixtures.ts
-node "$HERE/verify-f40.12-report.mjs" "$SHA" "$HERE/f40.12-report-qa-identity.json"
-QA=$(jq -er '.imageId' "$HERE/f40.12-report-qa-identity.json")
+node "$HERE/verify-f40.12-rootfs.mjs" "$SHA" "$HERE/f40.12-rootfs-qa-identity.json"
+QA=$(jq -er '.imageId' "$HERE/f40.12-rootfs-qa-identity.json")
 [[ "$QA" =~ ^sha256:[a-f0-9]{64}$ ]]
 test "$(docker image inspect "$QA" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$SHA"
-test "$(docker image inspect "$QA" --format '{{index .Config.Labels "io.2x1.qa.predecessor"}}')" = sha256:3862c282e0613dd90d74443c4f5d0c4a16cd49347e00efbfd9bdc8afddda7d83
-mapfile -t QA_SOURCE_PATHS < <(jq -r '.sourceHashes | keys[]' "$HERE/f40.12-report-qa-identity.json")
-test "${#QA_SOURCE_PATHS[@]}" -eq 23
+test "$(docker image inspect "$QA" --format '{{index .Config.Labels "io.2x1.qa.predecessor"}}')" = sha256:c0ec6a2764d2d5ca1bbffdc90f4e4953af89a525258dcc27de01a9793cc6bcac
+mapfile -t QA_SOURCE_PATHS < <(jq -r '.sourceHashes | keys[]' "$HERE/f40.12-rootfs-qa-identity.json")
+test "${#QA_SOURCE_PATHS[@]}" -eq 25
 docker run --rm --pull=never --network none --entrypoint sha256sum "$QA" "${QA_SOURCE_PATHS[@]}" > "$OUT/qa-source-observed.sha256"
 for path in "${QA_SOURCE_PATHS[@]}"; do
   printf '%s  %s\n' "$(git show "$SHA:$path" | sha256sum | cut -d' ' -f1)" "$path"
 done > "$OUT/qa-source-expected.sha256"
 cmp "$OUT/qa-source-expected.sha256" "$OUT/qa-source-observed.sha256"
 docker run --rm --pull=never --network none --entrypoint sh "$QA" -ec 'test "$(pnpm exec playwright --version)" = "Version 1.58.2" && test "$(pnpm -v)" = "10.16.0"'
-cp "$HERE/f40.12-report-qa-identity.json" "$OUT/qa-identity.json"
+cp "$HERE/f40.12-rootfs-qa-identity.json" "$OUT/qa-identity.json"
 sha256sum "$RUNNER" > "$OUT/runner.sha256"
 COMPLETE=false
 CONTEXT=""
