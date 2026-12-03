@@ -106,6 +106,28 @@ describe('Waiter workspace cash binding (isolated PG41)', () => {
     expect(await prisma.orderTicket.count()).toBe(2);
   });
 
+  it.each(['COUNTER', 'TAKEAWAY'] as const)('never converts a noncanonical %s ticket into a table workspace', async (type) => {
+    const f = await fixture();
+    const ticket = type === 'COUNTER'
+      ? await orders.create({ type: 'COUNTER', items: f.items }, f.actor)
+      : await orders.syncWaiterOrder({
+          type: 'TAKEAWAY', customerName: 'Cliente de prueba', items: f.items,
+          expectedCashSessionId: f.cashSession.id, clientMutationId: randomUUID(),
+        }, f.waiter);
+    const before = await workspaceSnapshot();
+    for (const expectedCashSessionId of [undefined, f.cashSession.id]) {
+      const clientMutationId = randomUUID();
+      await expect(orders.syncWaiterOrder({
+        tableId: f.table.id, orderId: ticket.id, expectedRevision: ticket.revision,
+        expectedCashSessionId, items: [{ productId: randomUUID(), quantity: 1 }], clientMutationId,
+      }, f.waiter)).rejects.toMatchObject({
+        status: 409, response: { code: 'WAITER_TABLE_WORKSPACE_CHANGED' },
+      });
+      expect(await workspaceSnapshot()).toEqual(before);
+      expect(await prisma.waiterOrderSyncReceipt.count({ where: { clientMutationId } })).toBe(0);
+    }
+  });
+
   it('rejects a wrong expected cash before item validation and leaves no writes', async () => {
     const f = await fixture();
     const before = await workspaceSnapshot();

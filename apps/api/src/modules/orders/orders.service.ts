@@ -3124,9 +3124,6 @@ export class OrdersService {
 
         const observedRevision = dto.expectedRevision ?? current?.revision;
         if (current) {
-          if (current.type !== OrderTicketType.DINE_IN) {
-            throw new ConflictException({ code: 'WAITER_TABLE_WORKSPACE_CHANGED' });
-          }
           await tx.$queryRawUnsafe('SELECT id FROM order_tickets WHERE id = $1 FOR UPDATE', current.id);
           current = await tx.orderTicket.findUniqueOrThrow({
             where: { id: current.id },
@@ -3144,6 +3141,11 @@ export class OrdersService {
           }
           if (await tx.orderCheckout.findUnique({ where: { orderTicketId: current.id }, select: { id: true } })) {
             throw new ConflictException({ code: 'CANONICAL_CHECKOUT_COMMERCIAL_CHANGE_BLOCKED' });
+          }
+          // Check the locked, freshly read ticket: preserve the canonical financial
+          // fence and never reinterpret a counter/takeaway ticket as a table order.
+          if (current.type !== OrderTicketType.DINE_IN) {
+            throw new ConflictException({ code: 'WAITER_TABLE_WORKSPACE_CHANGED' });
           }
           if (observedRevision === undefined || current.revision !== observedRevision) {
             const receipt = await tx.waiterOrderSyncReceipt.findUnique({ where: { clientMutationId: dto.clientMutationId } });
