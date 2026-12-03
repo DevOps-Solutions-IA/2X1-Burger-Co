@@ -867,7 +867,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       const before = await financialSnapshot(admin);
       const tableButton = (table: Table) => page.getByTestId(`waiter-table-${table.label.toLowerCase().replace(/\s+/g, '-')}`);
       const line = () => page.getByText(food.name, { exact: true }).locator('..')
-        .filter({ has: page.getByRole('button', { name: '-', exact: true }) });
+        .filter({ has: page.getByRole('button', { name: `Reducir ${food.name}`, exact: true }) });
       const notes = page.getByPlaceholder('Instrucciones especiales...');
       const save = page.getByTestId('waiter-save-order');
       const back = page.getByRole('button', { name: 'Volver a mesas', exact: true });
@@ -882,7 +882,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       await expect(save).not.toHaveText('Actualizar comanda');
       await expect(line()).toHaveCount(0);
       await expect(notes).toHaveValue('');
-      await page.getByRole('button').filter({ hasText: food.name }).first().click();
+      await page.getByTestId(`waiter-product-${food.id}`).click();
       await notes.fill('Only unsaved draft B.');
       await expect(line().getByText('1', { exact: true })).toBeVisible();
       await back.click();
@@ -1019,9 +1019,15 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
             const labels = { COUNTER: 'Directa', TAKEAWAY: 'Para llevar', DELIVERY: 'Domicilio' };
             await expect(paidCard).toContainText(labels[scenario.type]);
             await expect(paidCard).toContainText('Pagada');
+            const selectedResponse = page.waitForResponse(response => isResponse(response, 'GET', `/orders/${order.id}`));
             await paidCard.click();
+            const selected = await selectedResponse;
+            expect(selected.status()).toBe(200);
+            expect(await selected.json()).toMatchObject({ id: order.id, number: order.number, type: order.type, status: 'PAID', revision: order.revision });
             const details = page.getByTestId('pos-paid-order-details');
-            await expect(details).toContainText(order.number);
+            const counterDisplay = order.type === 'COUNTER' || order.type === 'TAKEAWAY';
+            await expect(details.getByRole('heading', { level: 2 })).toHaveText(counterDisplay ? 'Mostrador' : order.number);
+            if (counterDisplay) await expect(details).not.toContainText(order.number);
             await expect(details).toContainText(`2 ${only(order.items).product.name}`);
             await expect(details).toContainText('Solo lectura');
             await expect(page.getByTestId('pos-delivery-save')).toHaveCount(0);
@@ -1194,11 +1200,11 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       await page.goto(`/waiter?tableId=${encodeURIComponent(mixed.tableId!)}`);
       await expect(save).toHaveText('Actualizar comanda');
       const waiterLine = (product: Product) => page.getByText(product.name, { exact: true }).locator('..')
-        .filter({ has: page.getByRole('button', { name: '-', exact: true }) });
+        .filter({ has: page.getByRole('button', { name: `Reducir ${product.name}`, exact: true }) });
       await expect(waiterLine(food)).toHaveCount(1);
       await expect(waiterLine(food).getByText('2', { exact: true })).toBeVisible();
       await expect(waiterLine(drink).getByText('1', { exact: true })).toBeVisible();
-      await waiterLine(food).getByRole('button', { name: '+', exact: true }).click();
+      await waiterLine(food).getByRole('button', { name: `Aumentar ${food.name}`, exact: true }).click();
       await expect(waiterLine(food).getByText('3', { exact: true })).toBeVisible();
       const mutations: string[] = [];
       const observe = (request: Request) => {
