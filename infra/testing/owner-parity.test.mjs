@@ -78,7 +78,7 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
 const supplementCount = Object.keys(reviewPolicy.supplements).length;
 
-function readCheckoutRepository(path) {
+function readPhysicalRepository(path) {
   const target = resolve(root, path);
   if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
   const inside = relative(root, realpathSync(target));
@@ -88,6 +88,29 @@ function readCheckoutRepository(path) {
   return readFileSync(target);
 }
 
+// BEGIN F40.8 EXACT OS SECURITY SUCCESSOR
+const f408VerifierPath = 'infra/testing/owner-parity.f40.8-review.mjs';
+const f408VerifierSha = '38fc0061524889a696a97feaff2e061a1ae424a17e89c0be5bbfea06852fb47d';
+assert.equal(sha256(readPhysicalRepository(f408VerifierPath)), f408VerifierSha, 'F408_VERIFIER_INVALID');
+const { createF408Review } = await import('./owner-parity.f40.8-review.mjs');
+const f408 = createF408Review(root, readPhysicalRepository);
+function readCheckoutRepository(path) {
+  return f408.readPrevious(path);
+}
+test('F40.8 verifies exact signed OS patch sources before historical replay', () => {
+  assert.equal(f408.verifyAll(), 3);
+  for (const path of f408.paths) {
+    assert.throws(() => f408.verifyCurrent(path, () => Buffer.from('mutation')), /F408_CURRENT_INVALID/);
+    assert.throws(() => f408.verifyCurrent(path, () => { throw new Error('MISSING'); }), /MISSING/);
+    assert.throws(() => f408.verifyCurrent(path, readPhysicalRepository, () => '100755'), /F408_MODE_INVALID/);
+  }
+  assert.throws(() => f408.verifyCurrent('prisma/seed.ts'), /F408_UNKNOWN_PATH/);
+  assert.throws(() => createF408Review(root, readPhysicalRepository, Buffer.from('{}')), /F408_DOSSIER_INVALID/);
+  assert.throws(() => createF408Review(root, path => path === 'infra/testing/owner-parity.test.mjs'
+    ? Buffer.from(readPhysicalRepository(path).toString().replace('F40.8 verifies exact signed', 'F40.8 altered signed'))
+    : readPhysicalRepository(path)), /F408_ADAPTER_INVALID/);
+});
+// END F40.8 EXACT OS SECURITY SUCCESSOR
 // BEGIN F40.3 EXACT OWNER SUCCESSOR
 const f403VerifierPath = 'infra/testing/owner-parity.f40.3-review.mjs';
 const f403VerifierSha = 'bbb901d18864fc7334a40752cb75b2cc5a0b864378ec83609d05350cd86df8f8';
