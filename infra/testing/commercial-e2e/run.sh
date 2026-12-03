@@ -48,20 +48,22 @@ done
 # F40.4: preserve exact fixture/schema identity and prove the updated QA
 # image was rebuilt for the exact remediated lockfile, rather than assuming
 # compatibility with the historical image.
-test "$SHA" = 58f9f834bb13be36a0184557edcb9fbe1df7ed69
+test "$SHA" = 8cae67c4d31c97ad67e5e89858d5b71abde6fdd2
 git diff --exit-code 0505b34cd9c92366959b393fb1a8b7d980ec7831 "$SHA" -- prisma infra/testing/ephemeral-fixtures.ts
-node "$HERE/verify-f40.4.mjs" "$SHA" "$HERE/f40.4-qa-identity.json"
-QA=$(jq -er '.imageId' "$HERE/f40.4-qa-identity.json")
+node "$HERE/verify-f40.6.mjs" "$SHA" "$HERE/f40.6-qa-identity.json"
+QA=$(jq -er '.imageId' "$HERE/f40.6-qa-identity.json")
 [[ "$QA" =~ ^sha256:[a-f0-9]{64}$ ]]
 test "$(docker image inspect "$QA" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$SHA"
-test "$(docker image inspect "$QA" --format '{{index .Config.Labels "io.2x1.qa.predecessor"}}')" = sha256:d0f81d4c2aae31889316bf389dcf26dacc9b90281e3f465416d52865097f3b05
-docker run --rm --pull=never --network none --entrypoint sh "$QA" -ec 'sha256sum package.json pnpm-lock.yaml prisma/seed.ts infra/testing/ephemeral-fixtures.ts' > "$OUT/qa-source-observed.sha256"
-for path in package.json pnpm-lock.yaml prisma/seed.ts infra/testing/ephemeral-fixtures.ts; do
+test "$(docker image inspect "$QA" --format '{{index .Config.Labels "io.2x1.qa.predecessor"}}')" = sha256:5cc2a7e28a9c149a307923d5690c6bc033fcddec52a290da81ccdbd6b3f283dd
+mapfile -t QA_SOURCE_PATHS < <(jq -r '.sourceHashes | keys[]' "$HERE/f40.6-qa-identity.json")
+test "${#QA_SOURCE_PATHS[@]}" -eq 10
+docker run --rm --pull=never --network none --entrypoint sha256sum "$QA" "${QA_SOURCE_PATHS[@]}" > "$OUT/qa-source-observed.sha256"
+for path in "${QA_SOURCE_PATHS[@]}"; do
   printf '%s  %s\n' "$(git show "$SHA:$path" | sha256sum | cut -d' ' -f1)" "$path"
 done > "$OUT/qa-source-expected.sha256"
 cmp "$OUT/qa-source-expected.sha256" "$OUT/qa-source-observed.sha256"
 docker run --rm --pull=never --network none --entrypoint sh "$QA" -ec 'test "$(pnpm exec playwright --version)" = "Version 1.58.2" && test "$(pnpm -v)" = "10.16.0"'
-cp "$HERE/f40.4-qa-identity.json" "$OUT/qa-identity.json"
+cp "$HERE/f40.6-qa-identity.json" "$OUT/qa-identity.json"
 sha256sum "$RUNNER" > "$OUT/runner.sha256"
 COMPLETE=false
 CONTEXT=""
@@ -141,7 +143,7 @@ chmod 755 "$CONTEXT"
 (umask 022; git archive "$SHA" tests/e2e | tar -x -C "$CONTEXT")
 PATCH_MOUNTS=(--mount "type=bind,src=$CONTEXT/tests/e2e,dst=/app/tests/e2e,readonly")
 (cd "$CONTEXT"; find tests/e2e -type f -print0 | sort -z | xargs -0 sha256sum) > "$OUT/repair-inputs.sha256"
-python3 - "$HERE/execution-plan-f40.4.json" "$OUT" "$SHA" <<'PY_PLAN'
+python3 - "$HERE/execution-plan-f40.6.json" "$OUT" "$SHA" <<'PY_PLAN'
 import hashlib
 import json
 import sys

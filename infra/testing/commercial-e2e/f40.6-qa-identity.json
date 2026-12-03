@@ -1,0 +1,20 @@
+{
+  "candidate": "8cae67c4d31c97ad67e5e89858d5b71abde6fdd2",
+  "predecessorImage": "sha256:5cc2a7e28a9c149a307923d5690c6bc033fcddec52a290da81ccdbd6b3f283dd",
+  "imageId": "sha256:341a6217ca4179487a991dafdd191bb256b4535291cb1408a3f0b1e6798f2040",
+  "playwright": "1.58.2",
+  "pnpm": "10.16.0",
+  "dependencyStrategy": "exact frozen predecessor; source-only delta",
+  "sourceHashes": {
+    "package.json": "9c7bf63f49a3f6f644ce5775027a0b378ddf216f25b579ff5a740a75a4f4059c",
+    "pnpm-lock.yaml": "4f2bb25e6a33636e0a1b63bdeff35be02dd7f9d2b5891f6065fd4767bd7d90e3",
+    "prisma/seed.ts": "a7e5ce7745b04297ffa483a33e9830b5bab0a73cef8cafe79bf942b68c98a1cd",
+    "infra/testing/ephemeral-fixtures.ts": "91ca2dbcdc426bc3d4de9062d0fdd15e00b0d8057bdc8272b3128e6a94cca398",
+    "infra/testing/commercial-e2e/execution-plan-f40.4.json": "5b023eb194be4dfc22043266c6126eec9d214b0f0a4c23ec5298e23e00526fd2",
+    "infra/testing/commercial-e2e/f40.4-contract.test.mjs": "0e7a54ff9987a89f60fb7b5e72142d36507368f19d13e3df3dab5456b43b96c1",
+    "infra/testing/commercial-e2e/f40.4-qa-identity.json": "e97bbe9080a7962364b9134b7709b324acf937972880cf173afbc7471320dab5",
+    "infra/testing/commercial-e2e/run.sh": "4b131da20c29404252ad34ccaa3fde9b5c0924e99cf281abe10848f0cefc8c7a",
+    "infra/testing/commercial-e2e/verify-f40.4.mjs": "d374b3493fc3f9d255a467223d433ec23cb050924d8e05a89d58d8c6bde8257b",
+    "tests/e2e/audit6c-screen-remediation.spec.ts": "0aae20634971a31852f28647b643d60a6ebb05b8f8292b0d5dfb711bc2b13dce"
+  }
+}
