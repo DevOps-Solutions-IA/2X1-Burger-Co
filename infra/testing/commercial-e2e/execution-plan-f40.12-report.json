@@ -1,0 +1,272 @@
+[
+  {
+    "id": "052",
+    "file": "tests/e2e/sys1-auth-refresh-concurrency.spec.ts",
+    "profile": "legacy",
+    "sha256": "69e15f68d9c85b167617145ed5812e31220764ed6e1bd7de40f61dc5231a8581"
+  },
+  {
+    "id": "003",
+    "file": "tests/e2e/audit-sys0-session-navigation.spec.ts",
+    "profile": "legacy",
+    "sha256": "b7e601ef339117c68701839f8b814952baa63a152a71a3e8b897b54acac6111a"
+  },
+  {
+    "id": "020",
+    "file": "tests/e2e/cash-revenue-enterprise-reconciliation.spec.ts",
+    "profile": "worker",
+    "sha256": "0203d074ad5bc09084015ffb66aa476ef0ca7337c275151d03fc69daa1f6194b"
+  },
+  {
+    "id": "027",
+    "file": "tests/e2e/phase-delivery-auto-3-checkout-cash-audit.spec.ts",
+    "profile": "worker",
+    "sha256": "04e0ff2f2ddb08d1d8c9ec5c609c66a2753734dd8cd8b3b1ded77bfe9cda0ce9"
+  },
+  {
+    "id": "028",
+    "file": "tests/e2e/phase-delivery-auto-4-cash-whatsapp-degraded.spec.ts",
+    "profile": "legacy",
+    "sha256": "1e5a977411017cb0e0a0f1a24173b39b6524cff7f6cdb64a26be164c97482538"
+  },
+  {
+    "id": "031",
+    "file": "tests/e2e/pos-monolith-safe-split-1.spec.ts",
+    "profile": "worker",
+    "sha256": "a88215c70f0d1c96d792a0f1c5b7e101735a392e203af15cb4f8bf7d78abf5ea"
+  },
+  {
+    "id": "032",
+    "file": "tests/e2e/pos-monolith-safe-split-2.spec.ts",
+    "profile": "worker",
+    "sha256": "6e64c207eb8a1346b112f1823f76df5d844e88be913a92d670388523a2f55575"
+  },
+  {
+    "id": "036",
+    "file": "tests/e2e/runtime-delivery-geo-address-fix-1.spec.ts",
+    "profile": "worker",
+    "sha256": "01fd718c0df4e86a7ac8249eccdb775d63ee7731c125ce243abf01562d3ab195"
+  },
+  {
+    "id": "019",
+    "file": "tests/e2e/cash-error-regression.spec.ts",
+    "profile": "legacy",
+    "sha256": "be9c920808c28e8080154dfb11b18b550eaf759329db48cca68f638477ff20f9"
+  },
+  {
+    "id": "059",
+    "file": "tests/e2e/ui-consistency-cash-invoice-0.spec.ts",
+    "profile": "worker",
+    "sha256": "5e489430f989f24544bb8cf62ba3337cbb3b34cd999ecccd096f08a196852935"
+  },
+  {
+    "id": "001",
+    "file": "tests/e2e/app.spec.ts",
+    "profile": "legacy",
+    "sha256": "796a2315299e90884bf7b6902ac8c66902cb3dabe67111d71461acb03d316338"
+  },
+  {
+    "id": "002",
+    "file": "tests/e2e/audit-sys0-cookie-fetch-proof.spec.ts",
+    "profile": "legacy",
+    "sha256": "fdec5356722694f16ad55f9f5cabe619f21fc1dc858b771eef82fffeeaa92283"
+  },
+  {
+    "id": "004",
+    "file": "tests/e2e/audit4-visual-regression.spec.ts",
+    "profile": "legacy",
+    "sha256": "fb7304f33884bc776f83c1253331b39cc806650facd8cbd97bba3a9c581df20a"
+  },
+  {
+    "id": "005",
+    "file": "tests/e2e/audit6a-diagnostic-screenshots.spec.ts",
+    "profile": "legacy",
+    "sha256": "597e18ab672e5d821cdc147ff97a497a73c488ef0a2b820494691d8ec3f3c8d1"
+  },
+  {
+    "id": "006",
+    "file": "tests/e2e/audit6c-screen-remediation.spec.ts",
+    "profile": "legacy",
+    "sha256": "0aae20634971a31852f28647b643d60a6ebb05b8f8292b0d5dfb711bc2b13dce"
+  },
+  {
+    "id": "007",
+    "file": "tests/e2e/audit8b-login-full-execution-hardline.spec.ts",
+    "profile": "legacy",
+    "sha256": "66755b7654576e6ab13d6146da891a9d66571bbf9bbba847cf0b1adba2964393"
+  },
+  {
+    "id": "008",
+    "file": "tests/e2e/audit8b-rev3-total-black-login.spec.ts",
+    "profile": "legacy",
+    "sha256": "4fb428b60916358193c1e61f52da73ac0d0bce1d9bfa32e69d3b44f1a290362c"
+  },
+  {
+    "id": "009",
+    "file": "tests/e2e/audit8c-dashboard-enterprise.spec.ts",
+    "profile": "legacy",
+    "sha256": "43ee8c3a328317ba4e66496b04999f70473fe2177b643f4cd5d1b6662db1014f"
+  },
+  {
+    "id": "010",
+    "file": "tests/e2e/audit8e-pos-compact.spec.ts",
+    "profile": "legacy",
+    "sha256": "2c8cf00f226086c4d21888834d25c8a6c260426f10259178b6ef3e09081069c2"
+  },
+  {
+    "id": "011",
+    "file": "tests/e2e/audit8f2-pos-tables-evidence-closure.spec.ts",
+    "profile": "legacy",
+    "sha256": "6ed3b964d7b47d57fcf2c07fe211a4d0db0dcc904adb7e8a96a5e1d994f6cced"
+  },
+  {
+    "id": "012",
+    "file": "tests/e2e/audit8g1-delivery-pricing-engine.spec.ts",
+    "profile": "legacy",
+    "sha256": "50e1b46dc6e0d3dc66d2814dec7cb3a56fdc8ce56fb7b787201a1e490ec7592b"
+  },
+  {
+    "id": "013",
+    "file": "tests/e2e/audit8g11b-auth-cash-stability.spec.ts",
+    "profile": "legacy",
+    "sha256": "bf56093fc77d3c503b79ab19870be442343391369531e1d49b6fff355a491bcb"
+  },
+  {
+    "id": "014",
+    "file": "tests/e2e/audit8g11c-auth-cash-final.spec.ts",
+    "profile": "legacy",
+    "sha256": "f96d11810d805889f84afedc19f308cf6e8d7dc623b641cc802f592d44825ff2"
+  },
+  {
+    "id": "015",
+    "file": "tests/e2e/audit8g11f-auth-reload-final.spec.ts",
+    "profile": "legacy",
+    "sha256": "c322a062b28e01c356fa9119a80778873a0d9f07be79aaf159d21bac569b4f81"
+  },
+  {
+    "id": "016",
+    "file": "tests/e2e/audit8g11g-reload-final.spec.ts",
+    "profile": "legacy",
+    "sha256": "492d639dc9d8025ebd5ca497b3cdbf64d7b4aed70972e61166a3820904770076"
+  },
+  {
+    "id": "017",
+    "file": "tests/e2e/audit8g11h-cookie-fetch-proof.spec.ts",
+    "profile": "legacy",
+    "sha256": "ba11b9369a96a2fca4e8b786cf07fbfdc641b077a48fcf2a59855b00ec3d839f"
+  },
+  {
+    "id": "018",
+    "file": "tests/e2e/audit8g1d-delivery-e2e-final.spec.ts",
+    "profile": "legacy",
+    "sha256": "109490babebfe0bbef92c585b04454e32b725938d161714413e09f32ed79c0f4"
+  },
+  {
+    "id": "021",
+    "file": "tests/e2e/dashboard-sales-stock-attention-audit-0.spec.ts",
+    "profile": "worker",
+    "sha256": "ba7b37c5b78c4414c72539170fd054043504038bef7f7f16f6e64d3cef38c97b"
+  },
+  {
+    "id": "022",
+    "file": "tests/e2e/delivery-google-maps-core-0.spec.ts",
+    "profile": "worker",
+    "sha256": "bacd9ede825bd9f0d05f72b114e482c1b8ae5cd5cb71a0fb5c049008ebea19e6"
+  },
+  {
+    "id": "023",
+    "file": "tests/e2e/delivery-weather-rain-surcharge-google-0.spec.ts",
+    "profile": "worker",
+    "sha256": "93470b767186a9aee62a1d1abc7df4013e153a8b6a991eeb6d7b9cf9edb55c2e"
+  },
+  {
+    "id": "024",
+    "file": "tests/e2e/fiscal-operational-receipt-0.spec.ts",
+    "profile": "worker",
+    "sha256": "920a59a3330a99fd779dfbd5ff13046e17bc184ef9e400cfe1167ed655a3241d"
+  },
+  {
+    "id": "025",
+    "file": "tests/e2e/hotfix-delivery-auto-ui-stale-copy-0-screenshots.spec.ts",
+    "profile": "legacy",
+    "sha256": "b099f69ff3f84ccd0126c33b4eb27b5ceabb9ffb39e8b888bbd3cc13f5c51ffa"
+  },
+  {
+    "id": "026",
+    "file": "tests/e2e/phase-delivery-auto-2-pos-display.spec.ts",
+    "profile": "worker",
+    "sha256": "a35a819fe3bb77f6b13a55c781d5c977af467e377504ff3e9e4f0bc1c829280c"
+  },
+  {
+    "id": "029",
+    "file": "tests/e2e/phase-delivery-auto-4-harness-stability.spec.ts",
+    "profile": "worker",
+    "sha256": "2d561a7a9c3d06779bf952ed001dbfdd6cb528c4d11e0584e36b6f763276c26d"
+  },
+  {
+    "id": "030",
+    "file": "tests/e2e/phase-delivery-auto-4-secondary-routes.spec.ts",
+    "profile": "legacy",
+    "sha256": "fae522cd7cc026e22e0f7ef2c7e0f250025cc50381b84a24fd98f76b5660d8c1"
+  },
+  {
+    "id": "033",
+    "file": "tests/e2e/pos-monolith-safe-split-screenshots.spec.ts",
+    "profile": "worker",
+    "sha256": "ddd9fa2f3eea6fbf529e196838801303c0e3096d973653018dd785a66252eae4"
+  },
+  {
+    "id": "034",
+    "file": "tests/e2e/ref-delivery-ui-screenshots.spec.ts",
+    "profile": "legacy",
+    "sha256": "bd336c241c51ef81fdf96cde83b89f87d25cd9790096c040855e78d644050b73"
+  },
+  {
+    "id": "035",
+    "file": "tests/e2e/reports-current-session-vs-range-0.spec.ts",
+    "profile": "worker",
+    "sha256": "3034b76f4ef61367f45d287a6e0a80491effd683acbaf23bfb966a142abf11e6"
+  },
+  {
+    "id": "051",
+    "file": "tests/e2e/suppliers-safe-delete-0.spec.ts",
+    "profile": "worker",
+    "sha256": "1c3c4dad7c0be0c39262e132f0d1892b47dc93e4c08ab65ac6b5133f99585ea9"
+  },
+  {
+    "id": "053",
+    "file": "tests/e2e/sys1-cash-stability-regression.spec.ts",
+    "profile": "legacy",
+    "sha256": "90e232b543ce6e430872046e3013f24f8bdd2e6682440049bdf8627e9c3dc9ad"
+  },
+  {
+    "id": "054",
+    "file": "tests/e2e/sys1-session-navigation-regression.spec.ts",
+    "profile": "legacy",
+    "sha256": "174044ccb31f1607328cb48339e2e81344784df4382a091af658d1a6eb1c75c8"
+  },
+  {
+    "id": "055",
+    "file": "tests/e2e/sys2-auth-harness-isolation.spec.ts",
+    "profile": "legacy",
+    "sha256": "33394e3c100ff8ccec0ed22dacc6508d9bbf1a7f913d9aa9cbfa16db1e01859b"
+  },
+  {
+    "id": "056",
+    "file": "tests/e2e/sys2-cash-degraded-errors.spec.ts",
+    "profile": "legacy",
+    "sha256": "1ecf5669a7ed6131f330610757a7d58aae610a826f675ea0c2b806cde93137b8"
+  },
+  {
+    "id": "057",
+    "file": "tests/e2e/sys2-screenshots.spec.ts",
+    "profile": "legacy",
+    "sha256": "a7d819eadc7f566599d4f9e23de48292f4432d7dbe44ee7dcd76e985c4e162b7"
+  },
+  {
+    "id": "058",
+    "file": "tests/e2e/sys2-secondary-modules-coverage.spec.ts",
+    "profile": "legacy",
+    "sha256": "1d5ec3706df4e6c91354f440a617ae345b5c77a26e37cff751fa1a0e0501bbcf"
+  }
+]
