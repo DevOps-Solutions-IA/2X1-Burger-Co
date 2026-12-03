@@ -48,7 +48,7 @@ export function createF4012FSReview(root, reader, dossierBytes=readFileSync(new 
     const pin=/^const f4012fsVerifierSha = '[a-f0-9]{64}';$/gm;
     assert.equal([...adapter.matchAll(pin)].length,1,'F4012FS_ADAPTER_SCOPE');
     assert.equal(sha(adapter.replace(pin,"const f4012fsVerifierSha = 'F4012FS_VERIFIER_PLACEHOLDER';")),adapterHash,'F4012FS_ADAPTER_INVALID');
-    const recovered=(source.slice(0,begin)+source.slice(after)).replace('function readF4012FSeportPhysicalRepository(path) {','function readF4012PhysicalRepository(path) {');
+    const recovered=(source.slice(0,begin)+source.slice(after)).replace('function readF4012RootfsPhysicalRepository(path) {','function readF4012ReportPhysicalRepository(path) {');
     assert.equal(sha(recovered),historicalGuardHash,'F4012FS_GUARD_INVALID');
   }
   function verifyCurrent(path,read=reader,readMode=mode) {

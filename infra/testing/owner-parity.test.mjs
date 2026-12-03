@@ -90,7 +90,7 @@ function readF4012RootfsPhysicalRepository(path) {
 
 // BEGIN F40.12 EXACT ROOTFS SUCCESSOR
 const f4012fsVerifierPath = 'infra/testing/owner-parity.f40.12-rootfs-review.mjs';
-const f4012fsVerifierSha = '2cc5ce6114fe777b7e34fcb7affa68a77d9efdcc62b6dc899c867fa48527fe39';
+const f4012fsVerifierSha = '4177918f52614781394f4e032bff2e61b5db7cbe1045049e05a78d7901c2e279';
 assert.equal(sha256(readF4012RootfsPhysicalRepository(f4012fsVerifierPath)), f4012fsVerifierSha, 'F4012FS_VERIFIER_INVALID');
 const { createF4012FSReview } = await import('./owner-parity.f40.12-rootfs-review.mjs');
 const f4012fs = createF4012FSReview(root, readF4012RootfsPhysicalRepository);
