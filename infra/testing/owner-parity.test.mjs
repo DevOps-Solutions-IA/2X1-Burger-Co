@@ -78,7 +78,7 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
 const supplementCount = Object.keys(reviewPolicy.supplements).length;
 
-function readPhysicalRepository(path) {
+function readF4012PhysicalRepository(path) {
   const target = resolve(root, path);
   if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
   const inside = relative(root, realpathSync(target));
@@ -88,6 +88,29 @@ function readPhysicalRepository(path) {
   return readFileSync(target);
 }
 
+// BEGIN F40.12 EXACT POS SUCCESSOR
+const f4012VerifierPath = 'infra/testing/owner-parity.f40.12-review.mjs';
+const f4012VerifierSha = '623e1f4aa007899b3a639a7ebfab6edd5dcd430808dd55193a1af14d6ef90458';
+assert.equal(sha256(readF4012PhysicalRepository(f4012VerifierPath)), f4012VerifierSha, 'F4012_VERIFIER_INVALID');
+const { createF4012Review } = await import('./owner-parity.f40.12-review.mjs');
+const f4012 = createF4012Review(root, readF4012PhysicalRepository);
+function readPhysicalRepository(path) {
+  return f4012.readPrevious(path);
+}
+test('F40.12 verifies exact POS fix and regression sources before historical replay', () => {
+  assert.equal(f4012.verifyAll(), 2);
+  for (const path of f4012.paths) {
+    assert.throws(() => f4012.verifyCurrent(path, () => Buffer.from('mutation')), /F4012_CURRENT_INVALID/);
+    assert.throws(() => f4012.verifyCurrent(path, () => { throw new Error('MISSING'); }), /MISSING/);
+    assert.throws(() => f4012.verifyCurrent(path, readF4012PhysicalRepository, () => '100755'), /F4012_MODE_INVALID/);
+  }
+  assert.throws(() => f4012.verifyCurrent('prisma/seed.ts'), /F4012_UNKNOWN_PATH/);
+  assert.throws(() => createF4012Review(root, readF4012PhysicalRepository, Buffer.from('{}')), /F4012_DOSSIER_INVALID/);
+  assert.throws(() => createF4012Review(root, path => path === 'infra/testing/owner-parity.test.mjs'
+    ? Buffer.from(readF4012PhysicalRepository(path).toString().replace('F40.12 verifies exact POS', 'F40.12 altered POS'))
+    : readF4012PhysicalRepository(path)), /F4012_ADAPTER_INVALID/);
+});
+// END F40.12 EXACT POS SUCCESSOR
 // BEGIN F40.8 EXACT OS SECURITY SUCCESSOR
 const f408VerifierPath = 'infra/testing/owner-parity.f40.8-review.mjs';
 const f408VerifierSha = '38fc0061524889a696a97feaff2e061a1ae424a17e89c0be5bbfea06852fb47d';

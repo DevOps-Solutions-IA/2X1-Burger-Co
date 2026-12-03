@@ -1,0 +1,19 @@
+{
+  "predecessor": "6c0e9fac56b47cc1ba6623ff80cee851cb4f82a8",
+  "patchCommit": "2429a214e0bb025ee14a54311d25db890f4d10b1",
+  "patchTree": "7668567cc5d421a12a5d6cb6131521de8b351a2a",
+  "changes": [
+    {
+      "path": "apps/api/src/modules/orders/orders.service.ts",
+      "previous": "6c9f77300f97e3c4a097d0c70fe62316bab4c7a23d5ef59bfb6a37f8884fde46",
+      "current": "60d9c7cdbbddf7f0895b1c78699e26f33e2bdd09473d1063395810384e2412a5",
+      "mode": "100644"
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.waiter-workspace.integration.spec.ts",
+      "previous": "677105df9a48ff76acee489f16a0cd8cbfe2858c2d747944beddc3ccb7305c7d",
+      "current": "18c673d68441211fb9688b19a3ee21aa185cff610955874955850eb49cc3d397",
+      "mode": "100644"
+    }
+  ]
+}
