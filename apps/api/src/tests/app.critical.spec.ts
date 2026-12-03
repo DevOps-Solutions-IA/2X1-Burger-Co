@@ -55,6 +55,9 @@ describe('Critical business flows', () => {
 
     const testApp = await createTestApp();
     app = testApp.app;
+    // Keep one loopback listener for concurrent Supertest requests; individual
+    // requests must not own and close the shared server during Promise.all.
+    await app.listen(0, '127.0.0.1');
     prisma = testApp.prisma;
     ordersService = app.get(OrdersService);
     deliveryPricingService = app.get(DeliveryPricingService);

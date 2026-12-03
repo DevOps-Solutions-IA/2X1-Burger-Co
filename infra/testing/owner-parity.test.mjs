@@ -78,7 +78,7 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
 const supplementCount = Object.keys(reviewPolicy.supplements).length;
 
-function readF4012EphemeralPhysicalRepository(path) {
+function readF4012CriticalPhysicalRepository(path) {
   const target = resolve(root, path);
   if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
   const inside = relative(root, realpathSync(target));
@@ -88,6 +88,29 @@ function readF4012EphemeralPhysicalRepository(path) {
   return readFileSync(target);
 }
 
+// BEGIN F40.12 EXACT CRITICAL SUCCESSOR
+const f4012criticalVerifierPath = 'infra/testing/owner-parity.f40.12-critical-review.mjs';
+const f4012criticalVerifierSha = 'e199c923add81403508b22dea36b3ae079b9617557fde61d4575a7ed4963ebb9';
+assert.equal(sha256(readF4012CriticalPhysicalRepository(f4012criticalVerifierPath)), f4012criticalVerifierSha, 'F4012CRITICAL_VERIFIER_INVALID');
+const { createF4012CRITICALReview } = await import('./owner-parity.f40.12-critical-review.mjs');
+const f4012critical = createF4012CRITICALReview(root, readF4012CriticalPhysicalRepository);
+function readF4012EphemeralPhysicalRepository(path) {
+  return f4012critical.readPrevious(path);
+}
+test('F40.12 Critical successor verifies the exact reviewed tests before historical replay', () => {
+  assert.equal(f4012critical.verifyAll(), 1);
+  for (const path of f4012critical.paths) {
+    assert.throws(() => f4012critical.verifyCurrent(path, () => Buffer.from('mutation')), /F4012CRITICAL_CURRENT_INVALID/);
+    assert.throws(() => f4012critical.verifyCurrent(path, () => { throw new Error('MISSING'); }), /MISSING/);
+    assert.throws(() => f4012critical.verifyCurrent(path, readF4012CriticalPhysicalRepository, () => '100755'), /F4012CRITICAL_MODE_INVALID/);
+  }
+  assert.throws(() => f4012critical.verifyCurrent('prisma/seed.ts'), /F4012CRITICAL_UNKNOWN_PATH/);
+  assert.throws(() => createF4012CRITICALReview(root, readF4012CriticalPhysicalRepository, Buffer.from('{}')), /F4012CRITICAL_DOSSIER_INVALID/);
+  assert.throws(() => createF4012CRITICALReview(root, path => path === 'infra/testing/owner-parity.test.mjs'
+    ? Buffer.from(readF4012CriticalPhysicalRepository(path).toString().replace('F40.12 Critical successor verifies', 'F40.12 Critical altered verifies'))
+    : readF4012CriticalPhysicalRepository(path)), /F4012CRITICAL_ADAPTER_INVALID/);
+});
+// END F40.12 EXACT CRITICAL SUCCESSOR
 // BEGIN F40.12 EXACT EPHEMERAL SUCCESSOR
 const f4012e2eVerifierPath = 'infra/testing/owner-parity.f40.12-ephemeral-review.mjs';
 const f4012e2eVerifierSha = 'a2f6ffd65f3c964e935b4aac698239c3a195be8cf8a6093c976e185b5ee7a7d9';
