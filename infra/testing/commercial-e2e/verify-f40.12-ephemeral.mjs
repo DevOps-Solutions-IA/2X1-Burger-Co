@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {dirname,resolve} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {verify as verifyPrior,candidate as predecessor} from './verify-f40.12-rootfs.mjs';
+const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'../../..');
+const read=name=>readFileSync(resolve(here,name));
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const git=(...args)=>execFileSync('git',['-C',root,...args],{maxBuffer:32*1024*1024});
+export const candidate="a7eac924dfec82cdb1588e0e80f440c0c27e2299";
+const tree="ccd8c6ac2b6b4983b604f66f4901c790b6f610b9",qa="sha256:3fe17ae23ffe835adc416c8763933f5e40800065cde4644dca4ce6b59d6def88",delta=["infra/testing/owner-parity.f40.12-ephemeral-review.json", "infra/testing/owner-parity.f40.12-ephemeral-review.mjs", "infra/testing/owner-parity.test.mjs", "tests/e2e/ephemeral/kitchen-tv-served.spec.ts", "tests/e2e/ephemeral/pos-global-adjustment.spec.ts"],planHash="2c701ec1c613647801731f4a46a9756ab792a76170301892a8b36f376adad287";
+export function verify(sha,identity,plan=read('execution-plan-f40.12-report.json')){
+ assert.equal(sha,candidate,'F4012E2E_CANDIDATE_INVALID');
+ assert.equal(git('rev-parse',candidate+'^{tree}').toString().trim(),tree);
+ git('merge-base','--is-ancestor',predecessor,candidate);git('merge-base','--is-ancestor',candidate,'HEAD');
+ assert.deepEqual(git('diff','--name-only',predecessor,candidate).toString().trim().split('\n'),delta,'F4012E2E_SCOPE_INVALID');
+ const prior=JSON.parse(read('f40.12-rootfs-qa-identity.json'));
+ assert.equal(verifyPrior(predecessor,prior,plan).files,45);
+ assert.equal(hash(plan),planHash,'F4012E2E_PLAN_INVALID');
+ for(const row of JSON.parse(plan))assert.equal(hash(git('show',candidate+':'+row.file)),row.sha256,'F4012E2E_TEST_INVALID');
+ git('diff','--exit-code',predecessor,candidate,'--','apps','prisma','package.json','pnpm-lock.yaml','infra/testing/ephemeral-fixtures.ts','infra/release/runtime-artifact-digest.mjs','infra/release/verify-artifact-reproducibility.mjs','.github');
+ assert.equal(identity.candidate,candidate);assert.equal(identity.predecessorImage,prior.imageId);assert.equal(identity.imageId,qa,'F4012E2E_QA_IMAGE_INVALID');
+ assert.equal(identity.playwright,'1.58.2');assert.equal(identity.pnpm,'10.16.0');
+ const paths=[...new Set([...Object.keys(prior.sourceHashes),...delta])].sort();assert.equal(paths.length,29);
+ assert.deepEqual(identity.sourceHashes,Object.fromEntries(paths.map(p=>[p,hash(git('show',candidate+':'+p))])),'F4012E2E_QA_SOURCE_INVALID');
+ return {candidate,tree,files:45,unchanged:45,qaImage:qa};
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)console.log(JSON.stringify(verify(process.argv[2],JSON.parse(readFileSync(process.argv[3])))));
