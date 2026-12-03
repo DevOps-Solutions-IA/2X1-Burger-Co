@@ -1,0 +1,400 @@
+{
+  "schemaVersion": 1,
+  "candidate": "053eedcb6408ca9823852b6d2e9056612ae926d6",
+  "predecessor": "75295fcc9076afd29221543f9c1e64834da42849",
+  "priorEvidenceCommit": "46416a7413b965481dee7149739f2f90174197cc",
+  "priorEvidenceSha256": "080e97b38b09919c8a8e7d24283ef264b237134e24457fe54f6429d93d0d3e23",
+  "historicalReplay": "BLOCKED",
+  "authority": "PENDING_EXACT_OWNER_APPROVAL",
+  "changes": [
+    {
+      "path": "apps/api/src/modules/orders/dto/sync-waiter-order.dto.ts",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "ee0796b73a2e35cad778b51068cdef3ddb99d5f4",
+        "sha256": "7c576aecf807a431c7f3e98cc1688227720342a56bbdb50b476334dfd180c6b1"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "2d0c380edd310a3b1700757f5d36dca95784f6a7",
+        "sha256": "e25228ce46b82466a7dd85fd04c584703e8f5ddd2e20b7476a3abe1af137f368"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json"
+      ],
+      "purpose": "Typed DINE_IN/TAKEAWAY payload; table validation delegated to service."
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.service.ts",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "77328a68d7d7000b2080ed7656b5bbdf069157f6",
+        "sha256": "ced40166c3d620bf900e8fc90880c8835483cf28aaee95af00e5af9310a5b871"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "5975e00b16bd70f45cbc2d8d43719fb8090faef1",
+        "sha256": "6c9f77300f97e3c4a097d0c70fe62316bab4c7a23d5ef59bfb6a37f8884fde46"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.phase11-pos-waiters-20261124.json",
+        "owner-parity.phase5-amendment-20261123.json",
+        "owner-parity.release-20261122.json",
+        "owner-parity.successor-review-20261130.json"
+      ],
+      "purpose": "Waiter ownership, TAKEAWAY without table, receipt identity, cash scope and idempotent synchronization."
+    },
+    {
+      "path": "apps/api/src/modules/orders/orders.waiter-workspace.integration.spec.ts",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "75010dc8c386591aa93f865d99dd25251c0c3c04",
+        "sha256": "d1da9f2fcd32a79b0aa92c9f9af8bf3309a009a71367aafb389b410615d5a476"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "cd3d5499c354e625d5b71632a20e281db5cf6431",
+        "sha256": "677105df9a48ff76acee489f16a0cd8cbfe2858c2d747944beddc3ccb7305c7d"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json"
+      ],
+      "purpose": "Backend regression for exact waiter-owned TAKEAWAY lifecycle."
+    },
+    {
+      "path": "apps/web/src/app/(waiter)/waiter/page.client.tsx",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "c63bd96de34ffb3f728ef2af7c31673078403728",
+        "sha256": "c6af2da0caa74c72df80208aa7fa7534bd2afb575890b8243bc7fc79baca9445"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "6187701615c17768a84dedfb2ebfc14ca82ddca4",
+        "sha256": "8665a57dc1df3a56b4030430948505fd4384919ba31e595dc13974a0c06237f5"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.release-20261122.json",
+        "owner-parity.successor-review-20261130.json"
+      ],
+      "purpose": "Waiter counter composer and saved draft/catalog/selection behavior."
+    },
+    {
+      "path": "apps/web/src/features/kitchen/KitchenTvDisplay.tsx",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "5ec0719ccb1e4f5f2bd38d66c973240928a221a8",
+        "sha256": "6a3df27e5b71293400300addb971bb5fbd70ac07e8a9a6f90039d553cc370944"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "5249673de6735811ad82b9c0c407eb21e6d6ff68",
+        "sha256": "0147ed011a3e9f94a72d3446f2ffb95cee764dba56fe876a5f4b868ffe50ec3a"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.release-20261122.json"
+      ],
+      "purpose": "Show assigned waiter for takeaway in KDS card."
+    },
+    {
+      "path": "apps/web/src/features/kitchen/useKitchenDisplay.ts",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "f9efad00402eb325d0c4ce1b9f16205ea06f5560",
+        "sha256": "3f96e71c4f6bf3f167ea4b30ff38205f2b60a5700fcfb8686e505a668b68a507"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "c746f7f24c2683911431b12ff46412269c6e7261",
+        "sha256": "70db319ae2745bab2bcd16bc1a464ab4856e8a8cccbd09e61e8e7b104e4c0af2"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.release-20261122.json"
+      ],
+      "purpose": "Keep KDS layout measurement aligned with waiter visibility."
+    },
+    {
+      "path": "apps/web/src/features/pos/PosActiveOrdersPanel.tsx",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "fe9be8e4f17613f4a3da7fc7468dd440ffe34a03",
+        "sha256": "50d3f2872c6b5f99bbcd383813134bdaae1a097284bfdba52a820c7e0e0855d8"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "97113e1c86aca167bdaae7945d0adba17813dd2f",
+        "sha256": "cbeaa19381fcc3a917bd4a94a1ffc657b45b6e239bf7a785436d3ea9fc381c42"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.phase13-stable-candidate-20261127.json",
+        "owner-parity.release-20261122.json"
+      ],
+      "purpose": "Show full customer and assigned waiter names without truncation."
+    },
+    {
+      "path": "apps/web/src/features/pos/PosOrderMetadataPanel.tsx",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "03b2da580600a6e5a24704a5c63e85b6b901cc72",
+        "sha256": "35f26eccb48c5e74798d0688dd4a48f91af1c09d3df5ee6116e148f4c258f5a6"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "5df2f100aa58448c2c7c604501e77c851681c1f2",
+        "sha256": "53b3134d599692bce7512812c8578ea061817caedac03e745bf09eb93e7d0316"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.phase11-pos-waiters-20261124.json",
+        "owner-parity.phase13-stable-candidate-20261127.json",
+        "owner-parity.release-20261122.json"
+      ],
+      "purpose": "Present assigned waiter for TAKEAWAY orders."
+    },
+    {
+      "path": "apps/web/src/features/pos/PosPaidOrderDetails.tsx",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "f94ca02a1bb2d6d87bf7b8878ed27a8e27cb02d0",
+        "sha256": "f6a4d4168f9de0db5ee77d9b699e3af154029249eefaf15a4a0bb13145abbba8"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "ee25722c8c159c4ce2a959a00c5180c6e75607da",
+        "sha256": "4adf2b3a69ec7b8100d9fd749f8df584363693450362a909cc986343328ade18"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json"
+      ],
+      "purpose": "Apply display identity rules to paid orders without changing payment."
+    },
+    {
+      "path": "apps/web/src/features/pos/pos-order-presentation.ts",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "f26d8b1415b2b0964270bec4f02ca50a64bcc925",
+        "sha256": "1eda8130896072e6ba89e84baab5682ff58641a8cf30ace322c41e93cdb2cbe1"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "9b420b2679900c727d28d30def2c38270cc335e0",
+        "sha256": "a81f645c1c89bab1dff4275b731d168000a6860ed3edc57f8ce534ec5ea41e37"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [],
+      "purpose": "Route waiter identity through shared POS presentation."
+    },
+    {
+      "path": "apps/web/src/features/waiter/WaiterTakeawayComposer.tsx",
+      "status": "A",
+      "previous": {
+        "mode": "000000",
+        "blob": "0000000000000000000000000000000000000000",
+        "sha256": null
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "0a655d13ddfa54f5e42e0c2a0d2353776d5dfb9a",
+        "sha256": "3df52534356c773bc27dffd6f42914b08fe3775ba7aae0f3e29dd0335bc8dbf0"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [],
+      "purpose": "Counter takeaway form tied to shared waiter state without assigning a table."
+    },
+    {
+      "path": "apps/web/src/features/waiter/waiter-catalog.ts",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "72d9516e95893cdd1143abca98284451757af19d",
+        "sha256": "8d80beba2b95fa7a41fd334d1ea083f24ced8a8333a9891e81a95a6e31451489"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "6008d6d6bae0493ce340c60bf72c6c32d14ebc46",
+        "sha256": "3ddab2d84b4d609f4e8482eee997863a526f9aadc7f89d01f0d2e01f947bcc79"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [],
+      "purpose": "Normalize waiter categories and product selection in the same commercial catalog."
+    },
+    {
+      "path": "apps/web/tests/kitchen-ui.test.mjs",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "8a2bd9c26c960528513cf01f7e247b5e8d4c0a87",
+        "sha256": "633130c9aaa7ceb17a7b5380d17870bb0a437d2f6eb85621cb549ced1624022e"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "e55f1c7db41d9ed82fbd0436b16df6cbe76736c6",
+        "sha256": "aa158c8936abf8f3c04cd9ac7eae6f983a399d633488ce68c8c65fdabf5d19e1"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.release-20261122.json"
+      ],
+      "purpose": "KDS identity and measurement regressions."
+    },
+    {
+      "path": "apps/web/tests/pos-order-presentation.test.mjs",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "b15916081f1d4f12bf900780d1cae6449407b781",
+        "sha256": "7f3618e477af11e88a1c0a0b67e74b6545f5681e2e02f0b3da9c27ed62fb368d"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "9deba9e4e497f69c1ae042bea969464469739071",
+        "sha256": "73e7f1299ffcc0d48ab7e5f4e39b7ef6640c2db91ba0bf4069f4b207f90bce8b"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [],
+      "purpose": "POS presentation regression for waiter takeaway."
+    },
+    {
+      "path": "apps/web/tests/pos-paid-service.test.mjs",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "124f19cc10ceb52ea8f6613c0c5715524a97a604",
+        "sha256": "2eba5f5c479fe382b171ecdb1347a6cf85093dae42956c4b92bb24b116e96c8a"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "95b680aa9956146893fe0058cbfd2257db693139",
+        "sha256": "90c88df1091cf78d837b9b4cf473b6452265716edd28d3d4453eb3db05155e71"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.phase13-stable-candidate-20261127.json",
+        "owner-parity.release-20261122.json",
+        "owner-parity.successor-review-20261130.json"
+      ],
+      "purpose": "Paid-order readonly and service rendering regressions."
+    },
+    {
+      "path": "apps/web/tests/waiter-catalog.test.mjs",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "0839d77ce46f2f38992f69712a4ca47982887d52",
+        "sha256": "eda721226a70c8b9f44fc4cb2635fbc527ab5827ea0ea47e7a82238b01524234"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "58afb5b9c5f9141395d4f5b5dcadc997a711aa26",
+        "sha256": "abd8dc3609ec6a13418aeb138fd683ffc5960e5672b31dc68e72a0425cec7cd3"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [],
+      "purpose": "Catalog classification and selection regressions."
+    },
+    {
+      "path": "apps/web/tests/waiter-served.test.mjs",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "f5141e0bb27db83bff806e94bebe460aad239de4",
+        "sha256": "4bf253f8dd70e8ee4d726b56884204b36eb4da342d235f930ec3753f3618cef3"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "8b3f849a3af88543290cafe4cfd634b622ea24b1",
+        "sha256": "978ef82adaede80a16277264d9f9f85a10a1d9aed01ab27ed569f8f7df61f58c"
+      },
+      "group": "FUNCTIONAL_SUCCESSOR",
+      "priorPolicyFiles": [
+        "owner-parity.fixture.json",
+        "owner-parity.release-20261122.json",
+        "owner-parity.successor-review-20261130.json"
+      ],
+      "purpose": "Waiter UI and service lifecycle regressions."
+    },
+    {
+      "path": "package.json",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "1853be1a001e9242581b8973efb8c1e8c567ba26",
+        "sha256": "a8a204bb47cef217ee4e3bbba977452235d5530dc32e51293b823e7ef13fc188"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "924f9d351b436875ca0e70a3736e49d6605dba92",
+        "sha256": "9c7bf63f49a3f6f644ce5775027a0b378ddf216f25b579ff5a740a75a4f4059c"
+      },
+      "group": "PHASE15_DEPENDENCY_AMENDMENT",
+      "priorPolicyFiles": [
+        "owner-parity.phase15-ws-security-fix-20261201.json"
+      ],
+      "purpose": "Scoped dependency remediations; prior Phase 15 ws manifest pin is preserved."
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "fc57fb2f2c6636453cfda129271f141137f33ae6",
+        "sha256": "1939d44fb5d7cb220090570561322200229686ffcec767abf2765129521a3313"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "ebf390becae9591b65d8d382c1363f920d35a982",
+        "sha256": "4f2bb25e6a33636e0a1b63bdeff35be02dd7f9d2b5891f6065fd4767bd7d90e3"
+      },
+      "group": "PHASE15_DEPENDENCY_AMENDMENT",
+      "priorPolicyFiles": [
+        "owner-parity.phase15-ws-security-fix-20261201.json"
+      ],
+      "purpose": "Exact locked resolution of the reviewed dependencies; prior Phase 15 ws lock pin is preserved."
+    },
+    {
+      "path": "tests/e2e/app.spec.ts",
+      "status": "M",
+      "previous": {
+        "mode": "100644",
+        "blob": "20db75bb94159c7e2faea83ec18958318d64d361",
+        "sha256": "e8246c981c3807a2274fedfa95df848b9ccfaa0ecb4d81dcbadcb66f0087bd48"
+      },
+      "proposed": {
+        "mode": "100644",
+        "blob": "c03d4113adcf488dd986f226c042f2f190398b62",
+        "sha256": "31ec9ce09726a8b6384de45088559114e606ffbb587323dd61287c324b178c81"
+      },
+      "group": "TEST_AMENDMENT",
+      "priorPolicyFiles": [
+        "owner-parity.successor-review-20261130.json"
+      ],
+      "purpose": "Separate exact paid-order response identity from display and service assertions."
+    }
+  ]
+}

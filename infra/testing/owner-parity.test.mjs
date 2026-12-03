@@ -78,7 +78,7 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
 const supplementCount = Object.keys(reviewPolicy.supplements).length;
 
-function readRawRepository(path) {
+function readCheckoutRepository(path) {
   const target = resolve(root, path);
   if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
   const inside = relative(root, realpathSync(target));
@@ -88,6 +88,53 @@ function readRawRepository(path) {
   return readFileSync(target);
 }
 
+// BEGIN F40.3 EXACT OWNER SUCCESSOR
+const f403VerifierPath = 'infra/testing/owner-parity.f40.3-review.mjs';
+const f403VerifierSha = 'bbb901d18864fc7334a40752cb75b2cc5a0b864378ec83609d05350cd86df8f8';
+function verifyF403Verifier(reader = readCheckoutRepository) {
+  assert.equal(sha256(reader(f403VerifierPath)), f403VerifierSha, 'F403_VERIFIER_INVALID');
+}
+verifyF403Verifier();
+const { createF403Review } = await import('./owner-parity.f40.3-review.mjs');
+const f403 = createF403Review(root, readCheckoutRepository);
+function readRawRepository(path) {
+  return f403.readPrevious(path);
+}
+test('F40.3 verifies the exact authorized dossier, modes and source before historical replay', () => {
+  verifyF403Verifier();
+  assert.throws(() => verifyF403Verifier(() => Buffer.from('mutation')), /F403_VERIFIER_INVALID/);
+  assert.throws(() => verifyF403Verifier(() => { throw new Error('MISSING'); }), /MISSING/);
+  assert.equal(f403.verifyAll(), 20);
+  for (const path of f403.paths) {
+    assert.throws(() => f403.verifyCurrent(path, () => Buffer.from('mutation')), /F403_CURRENT_INVALID/);
+    assert.throws(() => f403.verifyCurrent(path, () => { throw new Error('MISSING'); }), /MISSING/);
+    assert.throws(() => f403.verifyCurrent(path, readCheckoutRepository, () => '100755'), /F403_MODE_INVALID/);
+  }
+  const newPath = 'apps/web/src/features/waiter/WaiterTakeawayComposer.tsx';
+  assert.throws(() => f403.readPrevious(newPath), /F403_NO_PREDECESSOR_FILE/);
+  assert.throws(() => f403.verifyCurrent('prisma/seed.ts'), /F403_UNKNOWN_PATH/);
+  assert.deepEqual(f403.readPrevious('prisma/seed.ts'), readCheckoutRepository('prisma/seed.ts'));
+  const dossier = JSON.parse(readCheckoutRepository('infra/testing/owner-parity.f40.3-review.json'));
+  for (const changed of [
+    { ...dossier, historicalReplay: 'APPROVED' },
+    { ...dossier, predecessor: dossier.candidate },
+    { ...dossier, changes: dossier.changes.slice(1) },
+    { ...dossier, changes: [...dossier.changes, dossier.changes[0]] },
+  ]) {
+    assert.throws(() => createF403Review(root, readCheckoutRepository, Buffer.from(JSON.stringify(changed))),
+      /F403_DOSSIER_INVALID/);
+  }
+  const entry = 'infra/testing/owner-parity.test.mjs';
+  for (const rewrite of [
+    bytes => bytes.replace("Buffer.from('mutation')", "Buffer.from('altered')"),
+    bytes => bytes.replace('function readRepository(path)', 'function omittedHistoricalReader(path)'),
+  ]) {
+    assert.throws(() => createF403Review(root, path => path === entry
+      ? Buffer.from(rewrite(readCheckoutRepository(path).toString())) : readCheckoutRepository(path)),
+    /F403_GUARD_(ADAPTER|PREIMAGE)_INVALID/);
+  }
+});
+// END F40.3 EXACT OWNER SUCCESSOR
 const phase16Approval = JSON.parse(readRawRepository('infra/testing/owner-parity.phase16-rollback-frontier-aria-20261201.json'));
 const phase16Paths = new Set([".github/workflows/ci.yml", "infra/release/canary-deploy-config.test.mjs", "apps/web/src/components/sale-counters.tsx", "apps/web/tests/pos-adaptive.browser.test.mjs", "apps/web/src/app/(app)/cash/page.tsx", "tests/e2e/ephemeral/mobile.spec.ts"]);
 function readHistoricalPhase16(commit, path) {
