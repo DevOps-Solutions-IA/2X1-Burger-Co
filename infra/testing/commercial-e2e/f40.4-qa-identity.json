@@ -1,0 +1,14 @@
+{
+  "candidate": "58f9f834bb13be36a0184557edcb9fbe1df7ed69",
+  "baseImage": "sha256:d0f81d4c2aae31889316bf389dcf26dacc9b90281e3f465416d52865097f3b05",
+  "imageId": "sha256:5cc2a7e28a9c149a307923d5690c6bc033fcddec52a290da81ccdbd6b3f283dd",
+  "install": "pnpm install --frozen-lockfile",
+  "playwright": "1.58.2",
+  "pnpm": "10.16.0",
+  "sourceHashes": {
+    "package.json": "9c7bf63f49a3f6f644ce5775027a0b378ddf216f25b579ff5a740a75a4f4059c",
+    "pnpm-lock.yaml": "4f2bb25e6a33636e0a1b63bdeff35be02dd7f9d2b5891f6065fd4767bd7d90e3",
+    "prisma/seed.ts": "a7e5ce7745b04297ffa483a33e9830b5bab0a73cef8cafe79bf942b68c98a1cd",
+    "infra/testing/ephemeral-fixtures.ts": "91ca2dbcdc426bc3d4de9062d0fdd15e00b0d8057bdc8272b3128e6a94cca398"
+  }
+}
