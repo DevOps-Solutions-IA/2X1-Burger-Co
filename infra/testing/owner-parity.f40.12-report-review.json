@@ -1,0 +1,13 @@
+{
+  "predecessor": "190a8ffb74c61999afcf7529a072dc1ed1a70d2a",
+  "patchCommit": "8b4cca87c80bf69cf0d8bef72ffbc6061f9c475f",
+  "patchTree": "e2b65f58ef19fd05acc73af77f3bfc4b6c6218a8",
+  "changes": [
+    {
+      "path": "tests/e2e/app.spec.ts",
+      "previous": "31ec9ce09726a8b6384de45088559114e606ffbb587323dd61287c324b178c81",
+      "current": "796a2315299e90884bf7b6902ac8c66902cb3dabe67111d71461acb03d316338",
+      "mode": "100644"
+    }
+  ]
+}
