@@ -63,7 +63,20 @@ async function expectNoHorizontalOverflow(page: Page) {
 }
 
 async function openPage(page: Page, route: (typeof pagesToCapture)[number]) {
-  await page.goto(route.path);
+  if (route.path === '/pos') {
+    // The POS heading can appear before the availability query has finished.
+    // Let the real read-only POST complete before taking a screenshot or navigating.
+    const [availability] = await Promise.all([
+      page.waitForResponse((response) =>
+        new URL(response.url()).pathname === '/api/catalog/availability/individual'
+        && response.request().method() === 'POST', { timeout: 15000 }),
+      page.goto(route.path),
+    ]);
+    expect(availability.ok(), 'POS individual availability must succeed').toBeTruthy();
+    expect(await availability.finished(), 'POS availability response must finish').toBeNull();
+  } else {
+    await page.goto(route.path);
+  }
   await expect(page.getByRole('heading', { name: route.heading }).first()).toBeVisible({ timeout: 15000 });
 }
 
@@ -160,17 +173,28 @@ test('AUDIT-6C forms expose client-side validation in products, users and recipe
   );
 
   if (options.length > 0) {
-    const recipeResponse = page.waitForResponse(
-      (response) => response.url().includes('/recipes/') && response.request().method() === 'GET',
-      { timeout: 10000 },
-    ).catch(() => null);
-    await productSelect.selectOption(options[0].value);
-    await recipeResponse;
-    await expect(page.getByLabel('Cantidad').first()).toBeVisible({ timeout: 10000 });
-    await page.getByLabel('Cantidad').first().fill('0');
-    await expect(page.getByLabel('Cantidad').first()).toHaveValue('0');
-    await page.getByRole('button', { name: 'Guardar receta' }).click();
-    await expect(page.getByText('Cantidad mínima 0.001 y máximo 3 decimales. No se redondea.', { exact: true })).toBeVisible();
+    const [recipeResponse] = await Promise.all([
+      page.waitForResponse(
+        (response) => new URL(response.url()).pathname.endsWith('/recipes/' + encodeURIComponent(options[0].value))
+          && response.request().method() === 'GET',
+        { timeout: 10000 },
+      ),
+      productSelect.selectOption(options[0].value),
+    ]);
+    expect(recipeResponse.ok(), 'Selected recipe must load successfully').toBeTruthy();
+    expect(await recipeResponse.finished(), 'Selected recipe response must finish').toBeNull();
+    // The bundle editor has its own "Cantidad por combo" field. Never select it
+    // while the recipe form is still loading or its position is changing.
+    const recipeForm = page.locator('form').filter({
+      has: page.getByRole('button', { name: 'Guardar receta', exact: true }),
+    });
+    const quantity = recipeForm.getByRole('spinbutton', { name: 'Cantidad Obligatorio', exact: true }).first();
+    await expect(quantity).toBeVisible({ timeout: 10000 });
+    await expect(quantity).toBeEnabled();
+    await quantity.fill('0');
+    await expect(quantity).toHaveValue('0');
+    await recipeForm.getByRole('button', { name: 'Guardar receta', exact: true }).click();
+    await expect(recipeForm.getByText('Cantidad mínima 0.001 y máximo 3 decimales. No se redondea.', { exact: true })).toBeVisible();
   } else {
     await expect(page.getByText('Selecciona producto')).toBeVisible();
   }
