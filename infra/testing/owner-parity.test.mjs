@@ -78,7 +78,7 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
 const supplementCount = Object.keys(reviewPolicy.supplements).length;
 
-function readF4012ReportPhysicalRepository(path) {
+function readF4012RootfsPhysicalRepository(path) {
   const target = resolve(root, path);
   if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
   const inside = relative(root, realpathSync(target));
@@ -88,6 +88,29 @@ function readF4012ReportPhysicalRepository(path) {
   return readFileSync(target);
 }
 
+// BEGIN F40.12 EXACT ROOTFS SUCCESSOR
+const f4012fsVerifierPath = 'infra/testing/owner-parity.f40.12-rootfs-review.mjs';
+const f4012fsVerifierSha = '4177918f52614781394f4e032bff2e61b5db7cbe1045049e05a78d7901c2e279';
+assert.equal(sha256(readF4012RootfsPhysicalRepository(f4012fsVerifierPath)), f4012fsVerifierSha, 'F4012FS_VERIFIER_INVALID');
+const { createF4012FSReview } = await import('./owner-parity.f40.12-rootfs-review.mjs');
+const f4012fs = createF4012FSReview(root, readF4012RootfsPhysicalRepository);
+function readF4012ReportPhysicalRepository(path) {
+  return f4012fs.readPrevious(path);
+}
+test('F40.12 RootFS successor verifies the exact reviewed test before historical replay', () => {
+  assert.equal(f4012fs.verifyAll(), 3);
+  for (const path of f4012fs.paths) {
+    assert.throws(() => f4012fs.verifyCurrent(path, () => Buffer.from('mutation')), /F4012FS_CURRENT_INVALID/);
+    assert.throws(() => f4012fs.verifyCurrent(path, () => { throw new Error('MISSING'); }), /MISSING/);
+    assert.throws(() => f4012fs.verifyCurrent(path, readF4012RootfsPhysicalRepository, () => '100755'), /F4012FS_MODE_INVALID/);
+  }
+  assert.throws(() => f4012fs.verifyCurrent('prisma/seed.ts'), /F4012FS_UNKNOWN_PATH/);
+  assert.throws(() => createF4012FSReview(root, readF4012RootfsPhysicalRepository, Buffer.from('{}')), /F4012FS_DOSSIER_INVALID/);
+  assert.throws(() => createF4012FSReview(root, path => path === 'infra/testing/owner-parity.test.mjs'
+    ? Buffer.from(readF4012RootfsPhysicalRepository(path).toString().replace('F40.12 RootFS successor verifies', 'F40.12 RootFS altered verifies'))
+    : readF4012RootfsPhysicalRepository(path)), /F4012FS_ADAPTER_INVALID/);
+});
+// END F40.12 EXACT ROOTFS SUCCESSOR
 // BEGIN F40.12 EXACT REPORT SUCCESSOR
 const f4012rVerifierPath = 'infra/testing/owner-parity.f40.12-report-review.mjs';
 const f4012rVerifierSha = '4f801c3196ef483bb4280c7008cf258119f0ec837d927da16fc89154c996765d';

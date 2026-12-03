@@ -13,7 +13,7 @@ RUN set -eu; \
       'f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4  libssl3-3.5.10-r0.apk' \
       '4e3079af6bfb7ff406283fca446100744543defdbae4baa61b1787028e4d7739  ssl_client-1.37.0-r32.apk' | sha256sum -c -; \
     apk verify ./*.apk; \
-    apk add --no-network ./*.apk; \
+    apk add --logfile=no --no-network ./*.apk; \
     cd /; rm -rf "$d"
 RUN corepack enable
 
@@ -68,7 +68,7 @@ RUN set -eu; \
       'f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4  libssl3-3.5.10-r0.apk' \
       '4e3079af6bfb7ff406283fca446100744543defdbae4baa61b1787028e4d7739  ssl_client-1.37.0-r32.apk' | sha256sum -c -; \
     apk verify ./*.apk; \
-    apk add --no-network ./*.apk; \
+    apk add --logfile=no --no-network ./*.apk; \
     cd /; rm -rf "$d"
 ARG OCI_REVISION
 ARG OCI_CREATED

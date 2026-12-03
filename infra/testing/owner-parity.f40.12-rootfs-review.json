@@ -1,0 +1,25 @@
+{
+  "predecessor": "d2954afba4312c4fb5ad750609b0af67fe4afd56",
+  "patchCommit": "1d12b3864f0bb12704d5f17ddda08f12ed8dea59",
+  "patchTree": "1c7199d5bdeebc31a1574b5492aac5dfb27dca4b",
+  "changes": [
+    {
+      "path": "infra/docker/Dockerfile.api",
+      "previous": "c84517ac0f8c61fbce5b1ae544e90b1ebc832652fd65c478ebf7bc845240ae16",
+      "current": "becea796c71949cc843424f0eaf428e1cd34494ac4d60c2b762d52451139a67f",
+      "mode": "100644"
+    },
+    {
+      "path": "infra/docker/Dockerfile.web",
+      "previous": "01f7e072d90524a6c9e9ba90fb426a2628347787ed6617645b216da13ae747af",
+      "current": "270a23e0ec7c41f7443d81fa66f1b3a3cf19ec9f1f687a6de8ff498fce28927f",
+      "mode": "100644"
+    },
+    {
+      "path": "infra/release/container-base-security.test.mjs",
+      "previous": "45808a5c861aa1814a330faa36aa322116ab348b62a5ae06c5468ae0e586ed9e",
+      "current": "607e675c47d51af4b7b3648c0a585e67c06d2fa3f24bff4bca1e4ae3f28b7c05",
+      "mode": "100644"
+    }
+  ]
+}
