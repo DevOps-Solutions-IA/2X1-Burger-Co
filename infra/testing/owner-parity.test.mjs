@@ -78,7 +78,7 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
 const supplementCount = Object.keys(reviewPolicy.supplements).length;
 
-function readF4012PhysicalRepository(path) {
+function readF4012ReportPhysicalRepository(path) {
   const target = resolve(root, path);
   if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
   const inside = relative(root, realpathSync(target));
@@ -88,6 +88,29 @@ function readF4012PhysicalRepository(path) {
   return readFileSync(target);
 }
 
+// BEGIN F40.12 EXACT REPORT SUCCESSOR
+const f4012rVerifierPath = 'infra/testing/owner-parity.f40.12-report-review.mjs';
+const f4012rVerifierSha = '4f801c3196ef483bb4280c7008cf258119f0ec837d927da16fc89154c996765d';
+assert.equal(sha256(readF4012ReportPhysicalRepository(f4012rVerifierPath)), f4012rVerifierSha, 'F4012R_VERIFIER_INVALID');
+const { createF4012RReview } = await import('./owner-parity.f40.12-report-review.mjs');
+const f4012r = createF4012RReview(root, readF4012ReportPhysicalRepository);
+function readF4012PhysicalRepository(path) {
+  return f4012r.readPrevious(path);
+}
+test('F40.12 Report successor verifies the exact reviewed test before historical replay', () => {
+  assert.equal(f4012r.verifyAll(), 1);
+  for (const path of f4012r.paths) {
+    assert.throws(() => f4012r.verifyCurrent(path, () => Buffer.from('mutation')), /F4012R_CURRENT_INVALID/);
+    assert.throws(() => f4012r.verifyCurrent(path, () => { throw new Error('MISSING'); }), /MISSING/);
+    assert.throws(() => f4012r.verifyCurrent(path, readF4012ReportPhysicalRepository, () => '100755'), /F4012R_MODE_INVALID/);
+  }
+  assert.throws(() => f4012r.verifyCurrent('prisma/seed.ts'), /F4012R_UNKNOWN_PATH/);
+  assert.throws(() => createF4012RReview(root, readF4012ReportPhysicalRepository, Buffer.from('{}')), /F4012R_DOSSIER_INVALID/);
+  assert.throws(() => createF4012RReview(root, path => path === 'infra/testing/owner-parity.test.mjs'
+    ? Buffer.from(readF4012ReportPhysicalRepository(path).toString().replace('F40.12 Report successor verifies', 'F40.12 Report altered verifies'))
+    : readF4012ReportPhysicalRepository(path)), /F4012R_ADAPTER_INVALID/);
+});
+// END F40.12 EXACT REPORT SUCCESSOR
 // BEGIN F40.12 EXACT POS SUCCESSOR
 const f4012VerifierPath = 'infra/testing/owner-parity.f40.12-review.mjs';
 const f4012VerifierSha = '623e1f4aa007899b3a639a7ebfab6edd5dcd430808dd55193a1af14d6ef90458';

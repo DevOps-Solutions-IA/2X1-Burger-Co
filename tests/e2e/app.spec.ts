@@ -386,10 +386,19 @@ test.describe.serial('Operational flows', () => {
   test('daily report page is available and PDF opens', async ({ page }) => {
     await observeNativePdfBlobs(page);
     await login(page);
-    const summaryPending = page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/reports/operational' && r.ok());
-    await page.goto('/reports');
+    // The dashboard also fetches this endpoint. Match the request's original
+    // document, not the mutable frame URL, and consume its body immediately.
+    const summaryPending = page.waitForResponse(r => {
+      const request = r.request();
+      const referer = request.headers()['referer'];
+      return request.method() === 'GET' && new URL(r.url()).pathname === '/api/reports/operational' &&
+        r.ok() && Boolean(referer) && new URL(referer).pathname.replace(/\/$/, '') === '/reports';
+    }).then(async response => {
+      expect(await response.finished()).toBeNull();
+      return await response.json() as CashReportPdfSnapshot;
+    });
+    const [summary] = await Promise.all([summaryPending, page.goto('/reports')]);
     await expect(page.getByRole('heading', { name: 'Reportes', exact: true })).toBeVisible();
-    const summary = await (await summaryPending).json() as CashReportPdfSnapshot;
     expect(summary.journey.status).toBe('ABIERTA');
     expect(summary.sales.count).toBeGreaterThan(0);
     await clearObservedPdf(page);
