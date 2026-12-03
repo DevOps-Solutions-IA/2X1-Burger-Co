@@ -1,0 +1,19 @@
+{
+  "predecessor": "c25ce75ba58d594cab19b906e278fc1940931e60",
+  "patchCommit": "ed51e2378815d21562bfa72c5a92aa1534cf48df",
+  "patchTree": "b670cbe2f958356fdc80cd1441bfe9db973cd681",
+  "changes": [
+    {
+      "path": "tests/e2e/ephemeral/kitchen-tv-served.spec.ts",
+      "previous": "5a2a0283447f2ce2287cda189e984dc3e7e37de73984da3e4155f85c8f673dd1",
+      "current": "368b2b8426c93b5fae0b14ffa31ff4cec47c5d7c60ec6a8bce3f26e2199359b3",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/e2e/ephemeral/pos-global-adjustment.spec.ts",
+      "previous": "28f97e34f42a9a3647cd178d8c71229bd6e5cb5d34358f37996cbe781446cb3e",
+      "current": "59ab45af906d0fd4870dd26f994dae79de69967da982509aec6455bd82b16a7e",
+      "mode": "100644"
+    }
+  ]
+}

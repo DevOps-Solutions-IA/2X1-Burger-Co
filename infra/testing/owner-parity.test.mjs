@@ -78,7 +78,7 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
 const supplementCount = Object.keys(reviewPolicy.supplements).length;
 
-function readF4012RootfsPhysicalRepository(path) {
+function readF4012EphemeralPhysicalRepository(path) {
   const target = resolve(root, path);
   if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
   const inside = relative(root, realpathSync(target));
@@ -88,6 +88,29 @@ function readF4012RootfsPhysicalRepository(path) {
   return readFileSync(target);
 }
 
+// BEGIN F40.12 EXACT EPHEMERAL SUCCESSOR
+const f4012e2eVerifierPath = 'infra/testing/owner-parity.f40.12-ephemeral-review.mjs';
+const f4012e2eVerifierSha = 'a2f6ffd65f3c964e935b4aac698239c3a195be8cf8a6093c976e185b5ee7a7d9';
+assert.equal(sha256(readF4012EphemeralPhysicalRepository(f4012e2eVerifierPath)), f4012e2eVerifierSha, 'F4012E2E_VERIFIER_INVALID');
+const { createF4012E2EReview } = await import('./owner-parity.f40.12-ephemeral-review.mjs');
+const f4012e2e = createF4012E2EReview(root, readF4012EphemeralPhysicalRepository);
+function readF4012RootfsPhysicalRepository(path) {
+  return f4012e2e.readPrevious(path);
+}
+test('F40.12 Ephemeral successor verifies the exact reviewed tests before historical replay', () => {
+  assert.equal(f4012e2e.verifyAll(), 2);
+  for (const path of f4012e2e.paths) {
+    assert.throws(() => f4012e2e.verifyCurrent(path, () => Buffer.from('mutation')), /F4012E2E_CURRENT_INVALID/);
+    assert.throws(() => f4012e2e.verifyCurrent(path, () => { throw new Error('MISSING'); }), /MISSING/);
+    assert.throws(() => f4012e2e.verifyCurrent(path, readF4012EphemeralPhysicalRepository, () => '100755'), /F4012E2E_MODE_INVALID/);
+  }
+  assert.throws(() => f4012e2e.verifyCurrent('prisma/seed.ts'), /F4012E2E_UNKNOWN_PATH/);
+  assert.throws(() => createF4012E2EReview(root, readF4012EphemeralPhysicalRepository, Buffer.from('{}')), /F4012E2E_DOSSIER_INVALID/);
+  assert.throws(() => createF4012E2EReview(root, path => path === 'infra/testing/owner-parity.test.mjs'
+    ? Buffer.from(readF4012EphemeralPhysicalRepository(path).toString().replace('F40.12 Ephemeral successor verifies', 'F40.12 Ephemeral altered verifies'))
+    : readF4012EphemeralPhysicalRepository(path)), /F4012E2E_ADAPTER_INVALID/);
+});
+// END F40.12 EXACT EPHEMERAL SUCCESSOR
 // BEGIN F40.12 EXACT ROOTFS SUCCESSOR
 const f4012fsVerifierPath = 'infra/testing/owner-parity.f40.12-rootfs-review.mjs';
 const f4012fsVerifierSha = '4177918f52614781394f4e032bff2e61b5db7cbe1045049e05a78d7901c2e279';
