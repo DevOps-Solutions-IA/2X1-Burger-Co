@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { dirname,resolve } from 'node:path';
+import { fileURLToPath,pathToFileURL } from 'node:url';
+import { verify as verifyPrior, candidate as predecessor } from './verify-f40.6.mjs';
+const here=dirname(fileURLToPath(import.meta.url)), root=resolve(here,'../../..');
+const read=name=>readFileSync(resolve(here,name));
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const git=(...args)=>execFileSync('git',['-C',root,...args],{maxBuffer:32*1024*1024});
+export const candidate='6c0e9fac56b47cc1ba6623ff80cee851cb4f82a8';
+const tree='6f2df43a88501011007ba19a170ee2137538dbd3';
+const qa='sha256:71a205777a5bd8f942387e14147f74f05487d182808f06aef59ef29e47f6ced0';
+const delta=["infra/docker/Dockerfile.api", "infra/docker/Dockerfile.web", "infra/release/container-base-security.test.mjs", "infra/testing/owner-parity.f40.8-review.json", "infra/testing/owner-parity.f40.8-review.mjs", "infra/testing/owner-parity.test.mjs"];
+export function verify(sha,identity,plan=read('execution-plan-f40.6.json')) {
+  assert.equal(sha,candidate,'F408_CANDIDATE_INVALID');
+  assert.equal(git('rev-parse',candidate+'^{tree}').toString().trim(),tree);
+  git('merge-base','--is-ancestor',predecessor,candidate);
+  git('merge-base','--is-ancestor',candidate,'HEAD');
+  assert.deepEqual(git('diff','--name-only',predecessor,candidate).toString().trim().split('\n'),delta,'F408_SCOPE_INVALID');
+  const prior=JSON.parse(read('f40.6-qa-identity.json'));
+  assert.equal(verifyPrior(predecessor,prior,plan).files,45);
+  assert.equal(hash(plan),'caedf03364d1e89c3a709bbdb94b53390fa44a6bc047cb03fa5c17d0dd544f3a','F408_PLAN_INVALID');
+  const entries=JSON.parse(plan);
+  for(const row of entries) assert.equal(hash(git('show',candidate+':'+row.file)),row.sha256,'F408_TEST_INVALID');
+  git('diff','--exit-code',predecessor,candidate,'--','apps','prisma','tests/e2e','package.json','pnpm-lock.yaml','infra/testing/ephemeral-fixtures.ts');
+  assert.equal(identity.candidate,candidate,'F408_QA_CANDIDATE_INVALID');
+  assert.equal(identity.predecessorImage,prior.imageId,'F408_QA_PREDECESSOR_INVALID');
+  assert.equal(identity.imageId,qa,'F408_QA_IMAGE_INVALID');
+  assert.equal(identity.playwright,'1.58.2'); assert.equal(identity.pnpm,'10.16.0');
+  const paths=[...new Set([...Object.keys(prior.sourceHashes),...delta])].sort();
+  assert.equal(paths.length,16);
+  assert.deepEqual(identity.sourceHashes,Object.fromEntries(paths.map(p=>[p,hash(git('show',candidate+':'+p))])),'F408_QA_SOURCE_INVALID');
+  return {candidate,tree,files:45,unchanged:45,qaImage:qa};
+}
+if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) console.log(JSON.stringify(verify(process.argv[2],JSON.parse(readFileSync(process.argv[3])))));
