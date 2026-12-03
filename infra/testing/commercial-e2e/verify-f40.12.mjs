@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { dirname,resolve } from 'node:path';
+import { fileURLToPath,pathToFileURL } from 'node:url';
+import { verify as verifyPrior, candidate as predecessor } from './verify-f40.8.mjs';
+const here=dirname(fileURLToPath(import.meta.url)), root=resolve(here,'../../..');
+const read=name=>readFileSync(resolve(here,name));
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const git=(...args)=>execFileSync('git',['-C',root,...args],{maxBuffer:32*1024*1024});
+export const candidate='190a8ffb74c61999afcf7529a072dc1ed1a70d2a';
+const tree='21ad56356b17d6b373891f80e40aac6ef84b44bb';
+const qa='sha256:3862c282e0613dd90d74443c4f5d0c4a16cd49347e00efbfd9bdc8afddda7d83';
+const delta=["apps/api/src/modules/orders/orders.service.ts", "apps/api/src/modules/orders/orders.waiter-workspace.integration.spec.ts", "infra/testing/owner-parity.f40.12-review.json", "infra/testing/owner-parity.f40.12-review.mjs", "infra/testing/owner-parity.test.mjs"];
+export function verify(sha,identity,plan=read('execution-plan-f40.6.json')) {
+  assert.equal(sha,candidate,'F4012_CANDIDATE_INVALID');
+  assert.equal(git('rev-parse',candidate+'^{tree}').toString().trim(),tree);
+  git('merge-base','--is-ancestor',predecessor,candidate);
+  git('merge-base','--is-ancestor',candidate,'HEAD');
+  assert.deepEqual(git('diff','--name-only',predecessor,candidate).toString().trim().split('\n'),delta,'F4012_SCOPE_INVALID');
+  const prior=JSON.parse(read('f40.8-qa-identity.json'));
+  assert.equal(verifyPrior(predecessor,prior,plan).files,45);
+  assert.equal(hash(plan),'caedf03364d1e89c3a709bbdb94b53390fa44a6bc047cb03fa5c17d0dd544f3a','F4012_PLAN_INVALID');
+  const entries=JSON.parse(plan);
+  for(const row of entries) assert.equal(hash(git('show',candidate+':'+row.file)),row.sha256,'F4012_TEST_INVALID');
+  git('diff','--exit-code',predecessor,candidate,'--','prisma','tests/e2e','package.json','pnpm-lock.yaml','infra/testing/ephemeral-fixtures.ts');
+  assert.equal(identity.candidate,candidate,'F4012_QA_CANDIDATE_INVALID');
+  assert.equal(identity.predecessorImage,prior.imageId,'F4012_QA_PREDECESSOR_INVALID');
+  assert.equal(identity.imageId,qa,'F4012_QA_IMAGE_INVALID');
+  assert.equal(identity.playwright,'1.58.2'); assert.equal(identity.pnpm,'10.16.0');
+  const paths=[...new Set([...Object.keys(prior.sourceHashes),...delta])].sort();
+  assert.equal(paths.length,20);
+  assert.deepEqual(identity.sourceHashes,Object.fromEntries(paths.map(p=>[p,hash(git('show',candidate+':'+p))])),'F4012_QA_SOURCE_INVALID');
+  return {candidate,tree,files:45,unchanged:45,qaImage:qa};
+}
+if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) console.log(JSON.stringify(verify(process.argv[2],JSON.parse(readFileSync(process.argv[3])))));

@@ -48,22 +48,22 @@ done
 # F40.4: preserve exact fixture/schema identity and prove the updated QA
 # image was rebuilt for the exact remediated lockfile, rather than assuming
 # compatibility with the historical image.
-test "$SHA" = 6c0e9fac56b47cc1ba6623ff80cee851cb4f82a8
+test "$SHA" = 190a8ffb74c61999afcf7529a072dc1ed1a70d2a
 git diff --exit-code 0505b34cd9c92366959b393fb1a8b7d980ec7831 "$SHA" -- prisma infra/testing/ephemeral-fixtures.ts
-node "$HERE/verify-f40.8.mjs" "$SHA" "$HERE/f40.8-qa-identity.json"
-QA=$(jq -er '.imageId' "$HERE/f40.8-qa-identity.json")
+node "$HERE/verify-f40.12.mjs" "$SHA" "$HERE/f40.12-qa-identity.json"
+QA=$(jq -er '.imageId' "$HERE/f40.12-qa-identity.json")
 [[ "$QA" =~ ^sha256:[a-f0-9]{64}$ ]]
 test "$(docker image inspect "$QA" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$SHA"
-test "$(docker image inspect "$QA" --format '{{index .Config.Labels "io.2x1.qa.predecessor"}}')" = sha256:341a6217ca4179487a991dafdd191bb256b4535291cb1408a3f0b1e6798f2040
-mapfile -t QA_SOURCE_PATHS < <(jq -r '.sourceHashes | keys[]' "$HERE/f40.8-qa-identity.json")
-test "${#QA_SOURCE_PATHS[@]}" -eq 16
+test "$(docker image inspect "$QA" --format '{{index .Config.Labels "io.2x1.qa.predecessor"}}')" = sha256:71a205777a5bd8f942387e14147f74f05487d182808f06aef59ef29e47f6ced0
+mapfile -t QA_SOURCE_PATHS < <(jq -r '.sourceHashes | keys[]' "$HERE/f40.12-qa-identity.json")
+test "${#QA_SOURCE_PATHS[@]}" -eq 20
 docker run --rm --pull=never --network none --entrypoint sha256sum "$QA" "${QA_SOURCE_PATHS[@]}" > "$OUT/qa-source-observed.sha256"
 for path in "${QA_SOURCE_PATHS[@]}"; do
   printf '%s  %s\n' "$(git show "$SHA:$path" | sha256sum | cut -d' ' -f1)" "$path"
 done > "$OUT/qa-source-expected.sha256"
 cmp "$OUT/qa-source-expected.sha256" "$OUT/qa-source-observed.sha256"
 docker run --rm --pull=never --network none --entrypoint sh "$QA" -ec 'test "$(pnpm exec playwright --version)" = "Version 1.58.2" && test "$(pnpm -v)" = "10.16.0"'
-cp "$HERE/f40.8-qa-identity.json" "$OUT/qa-identity.json"
+cp "$HERE/f40.12-qa-identity.json" "$OUT/qa-identity.json"
 sha256sum "$RUNNER" > "$OUT/runner.sha256"
 COMPLETE=false
 CONTEXT=""
