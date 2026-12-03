@@ -407,9 +407,23 @@ async function checkoutAndReceipt(
   expect((await session.get<Order[]>('/orders?activeOnly=true')).some(entry => entry.id === order.id)).toBe(false);
   const paidCard = page.getByTestId(`order-card-${order.number.toLowerCase()}`);
   await expect(paidCard).toContainText('Pagada');
+  const selectedResponse = page.waitForResponse(response => isResponse(response, 'GET', `/orders/${order.id}`));
   await paidCard.click();
+  const selected = await selectedResponse;
+  expect(selected.status()).toBe(200);
+  const selectedOrder = await selected.json() as Order;
+  expect(selectedOrder).toMatchObject({ id: order.id, number: order.number, status: 'PAID' });
+  expectSnapshots(selectedOrder.items, session, lines);
+  expect(Number(selectedOrder.subtotal)).toBe(values.total);
+  expect(Number(selectedOrder.manualCharge)).toBe(values.charge);
+  expect(Number(selectedOrder.discount)).toBe(values.discount);
   const details = page.getByTestId('pos-paid-order-details');
-  await expect(details).toContainText(order.number);
+  await expect(details.getByRole('heading', { level: 2 })).toHaveText('Mostrador');
+  await expect(details).not.toContainText(order.number);
+  await expect(details).toContainText(money(values.total));
+  for (const line of lines) {
+    await expect(details.getByText(`${line.quantity} ${productFor(session, line.code).name}`, { exact: true })).toBeVisible();
+  }
   await expect(details).toContainText('Solo lectura');
   await expect(details.locator('input')).toHaveCount(0);
   await expect(page.getByTestId('pos-delivery-save')).toHaveCount(0);
