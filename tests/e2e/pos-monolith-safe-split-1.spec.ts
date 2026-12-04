@@ -149,7 +149,14 @@ test('validates extracted cart, delivery and payment panels after refactor', asy
     await expect(page.getByTestId('topbar-items-sold')).toContainText(
       expectedUnits.toLocaleString('es-CO') + ' unidades vendidas hoy', { timeout: 15000 },
     );
-    await page.getByTestId('sale-counters-trigger').click();
+    const desktopViewport = page.viewportSize();
+    expect(desktopViewport).not.toBeNull();
+    const compactTrigger = page.getByTestId('sale-counters-trigger');
+    await expect(compactTrigger).toBeHidden();
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await expect(compactTrigger).toBeVisible();
+    await expect(compactTrigger).toContainText(expectedUnits.toLocaleString('es-CO') + ' unidades');
+    await compactTrigger.click();
     const panel = page.getByTestId('sale-counters-panel');
     await expect(panel).toBeVisible();
     const soldRow = panel.getByTestId('sale-counter-row-' + product.id);
@@ -162,6 +169,11 @@ test('validates extracted cart, delivery and payment panels after refactor', asy
     const expectedProductCount = reportBefore.byProduct.length + (beforeQuantity === 0 ? 1 : 0);
     await expect(panel.locator('[data-testid^="sale-counter-row-"]')).toHaveCount(expectedProductCount);
     await panel.getByRole('button', { name: 'Cerrar detalle de ventas' }).click();
+    await expect(panel).toBeHidden();
+    await page.setViewportSize(desktopViewport!);
+    await expect(page.getByTestId('topbar-items-sold')).toContainText(
+      expectedUnits.toLocaleString('es-CO') + ' unidades vendidas hoy',
+    );
     await page.screenshot({ path: path.join(screenshotsDir, '06-pos-checkout-success-after.png'), fullPage: true });
     await page.screenshot({ path: path.join(screenshotsDir, '08-pos-receipt-after.png'), fullPage: true });
   }
