@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-provider';
 import { hasPermission } from '@/features/auth/access-control';
-import { jornadaSoldProductCounters } from '@/lib/jornada-product-counters';
+import { jornadaProductCounters, jornadaSoldProductCounters } from '@/lib/jornada-product-counters';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -37,8 +37,8 @@ function relativeAge(timestamp: number) {
 /**
  * Jornada sales summary.
  *
- * Desktop keeps inline chips with bounded horizontal scrolling. Every device
- * can open the complete product detail. The paid-sales projection is canonical.
+ * Desktop restores the approved 3301 five-family presentation, including zeroes.
+ * Complete paid-product detail remains available on every viewport.
  */
 export function SaleCounters() {
   const { user, loggingOut } = useAuth();
@@ -56,7 +56,8 @@ export function SaleCounters() {
     // React Query cancels this GET on explicit logout; mutations are unaffected.
     queryFn: async ({ signal }) => {
       const report = saleCountersSchema.parse(await apiFetch<unknown>('/reports/operational', { signal }));
-      return jornadaSoldProductCounters(report.sales.byProduct, report.sales.itemsSold);
+      const paid = jornadaSoldProductCounters(report.sales.byProduct, report.sales.itemsSold);
+      return { ...paid, families: jornadaProductCounters(report.sales.byProduct) };
     },
     refetchInterval: 3000,
   });
@@ -112,11 +113,10 @@ export function SaleCounters() {
   const age = relativeAge(dataUpdatedAt);
   const stale = Boolean(data) && isError;
 
-  const chips = counters.map((counter) => (
+  const chips = (data?.families ?? []).map((counter) => (
     <span
-      key={counter.id}
-      data-testid={`sale-counter-chip-${counter.id}`}
-      title={counter.code}
+      key={counter.label}
+      data-testid={`sale-counter-family-${counter.label}`}
       className="inline-flex shrink-0 items-center gap-2 rounded-full border border-brand-500/40 bg-brand-500/15 px-4 py-2 text-[12px] font-bold shadow-sm backdrop-blur-sm transition hover:border-brand-400 hover:bg-brand-500/25"
     >
       <span className="text-brand-300">{counter.label}</span>
@@ -132,7 +132,7 @@ export function SaleCounters() {
 
   return (
     <>
-      {/* Desktop: complete paid-product counters in a bounded scroll strip. */}
+      {/* Approved 3301 desktop presentation: five persistent family counters. */}
       <div
         className="hidden min-w-0 flex-1 items-center gap-1.5 xl:flex"
         role="region"
@@ -144,12 +144,17 @@ export function SaleCounters() {
           </span>
         ) : (
           <>
-            <span
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-[12px] font-bold text-white shadow-sm"
+            <button
+              type="button"
+              onClick={(event) => { triggerRef.current = event.currentTarget; setOpen(true); }}
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              aria-label="Ver detalle de ventas de la jornada"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-[12px] font-bold text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
               data-testid="topbar-items-sold"
             >
               <span className="text-brand-400">{formatNumber(itemsSold)}</span> unidades vendidas hoy
-            </span>
+            </button>
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto" role="region" aria-label="Productos vendidos" tabIndex={0}>{chips}</div>
             {stale ? <span role="status" className="shrink-0 text-[10px] text-amber-300">Sin actualizar</span> : null}
           </>
@@ -158,16 +163,15 @@ export function SaleCounters() {
 
       {/* Complete detail remains available at every viewport width. */}
       <button
-        ref={triggerRef}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={(event) => { triggerRef.current = event.currentTarget; setOpen(true); }}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="Ver detalle de ventas de la jornada"
         data-testid="sale-counters-trigger"
-        className="group flex h-11 shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] pl-3 pr-2 text-white transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+        className="group flex h-11 shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] pl-3 pr-2 text-white transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 xl:hidden"
       >
-        <span className="flex min-w-0 flex-col items-start leading-none xl:sr-only">
+        <span className="flex min-w-0 flex-col items-start leading-none">
           <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-stone-400">Ventas</span>
           <span
             className={cn(

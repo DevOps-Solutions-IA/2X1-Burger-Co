@@ -87,3 +87,13 @@ test('empty, invalid, duplicate and inconsistent snapshots do not fabricate sale
   }
   assert.throws(() => jornadaSoldProductCounters([], 1));
 });
+
+
+test('approved 3301 family strip retains its five zero counters without inventing paid rows', () => {
+  assert.deepEqual(jornadaProductCounters([]), [
+    { label: '2X1', qty: 0 }, { label: 'Doble todo', qty: 0 },
+    { label: 'Sencilla', qty: 0 }, { label: 'Maxy Family', qty: 0 },
+    { label: 'Combo 1', qty: 0 },
+  ]);
+  assert.deepEqual(jornadaSoldProductCounters([], 0), { counters: [], itemsSold: 0 });
+});
