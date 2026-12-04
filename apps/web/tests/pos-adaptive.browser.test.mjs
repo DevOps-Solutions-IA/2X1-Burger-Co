@@ -380,3 +380,37 @@ for (const [path, heading] of [['/tables', 'Mesas'], ['/cocina', 'Cocina']]) {
     });
   }
 }
+
+
+test('owner desktop jornada has five permanent counters and no sales drawer', { skip: !port }, async (t) => {
+  const page = await openPos(t, 1440, 900);
+  await expectSalesSummary(page);
+  const total = page.getByTestId('topbar-items-sold');
+  await expect(total).not.toHaveAttribute('aria-haspopup', 'dialog');
+  for (const family of ['2X1', 'Doble todo', 'Sencilla', 'Maxy Family', 'Combo 1']) {
+    await expect(page.getByTestId('sale-counter-family-' + family)).toBeVisible();
+  }
+  await total.click();
+  await expect(page.getByRole('dialog', { name: 'Ventas de la jornada' })).toHaveCount(0);
+  await expect(mobileSalesTrigger(page)).toBeHidden();
+});
+
+test('owner mobile jornada closes when switching to desktop and navigation scroll remains functional', { skip: !port }, async (t) => {
+  const page = await openPos(t, 390, 600);
+  await mobileSalesTrigger(page).click();
+  const details = page.getByRole('dialog', { name: 'Ventas de la jornada' });
+  await expect(details).toBeVisible();
+  const panel = await details.boundingBox();
+  expect(Math.abs(panel.y + panel.height - 600)).toBeLessThanOrEqual(2);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(details).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 600 });
+  await expect(details).toHaveCount(0);
+  await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
+  const nav = page.locator('#primary-navigation');
+  await expect(nav).toBeVisible();
+  expect(await nav.evaluate(n => getComputedStyle(n).scrollbarWidth)).toBe('none');
+  const scroll = await nav.evaluate(n => { n.scrollTop = n.scrollHeight; return { top: n.scrollTop, height: n.scrollHeight, client: n.clientHeight }; });
+  expect(scroll.height).toBeGreaterThan(scroll.client);
+  expect(scroll.top).toBeGreaterThan(0);
+});

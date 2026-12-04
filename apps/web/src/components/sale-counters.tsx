@@ -38,7 +38,7 @@ function relativeAge(timestamp: number) {
  * Jornada sales summary.
  *
  * Desktop restores the approved 3301 five-family presentation, including zeroes.
- * Complete paid-product detail remains available on every viewport.
+ * Complete paid-product detail remains available in compact view only.
  */
 export function SaleCounters() {
   const { user, loggingOut } = useAuth();
@@ -63,6 +63,13 @@ export function SaleCounters() {
   });
 
   useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1280px)');
+    const onChange = () => { if (desktop.matches) setOpen(false); };
+    onChange();
+    desktop.addEventListener('change', onChange);
+    return () => desktop.removeEventListener('change', onChange);
+  }, []);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -117,7 +124,7 @@ export function SaleCounters() {
     <span
       key={counter.label}
       data-testid={`sale-counter-family-${counter.label}`}
-      className="inline-flex shrink-0 items-center gap-2 rounded-full border border-brand-500/40 bg-brand-500/15 px-4 py-2 text-[12px] font-bold shadow-sm backdrop-blur-sm transition hover:border-brand-400 hover:bg-brand-500/25"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand-500/40 bg-brand-500/15 px-2.5 py-2 2xl:px-4 text-[12px] font-bold shadow-sm backdrop-blur-sm transition hover:border-brand-400 hover:bg-brand-500/25"
     >
       <span className="text-brand-300">{counter.label}</span>
       <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1.5 text-[11px] font-extrabold text-black">
@@ -144,24 +151,19 @@ export function SaleCounters() {
           </span>
         ) : (
           <>
-            <button
-              type="button"
-              onClick={(event) => { triggerRef.current = event.currentTarget; setOpen(true); }}
-              aria-haspopup="dialog"
-              aria-expanded={open}
-              aria-label="Ver detalle de ventas de la jornada"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-[12px] font-bold text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+            <span
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 py-2 text-[12px] font-bold text-white shadow-sm 2xl:px-4"
               data-testid="topbar-items-sold"
             >
               <span className="text-brand-400">{formatNumber(itemsSold)}</span> unidades vendidas hoy
-            </button>
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto" role="region" aria-label="Productos vendidos" tabIndex={0}>{chips}</div>
+            </span>
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto hide-scrollbar" role="region" aria-label="Productos vendidos" tabIndex={0}>{chips}</div>
             {stale ? <span role="status" className="shrink-0 text-[10px] text-amber-300">Sin actualizar</span> : null}
           </>
         )}
       </div>
 
-      {/* Complete detail remains available at every viewport width. */}
+      {/* Compact view: the approved bottom sheet is opened manually. */}
       <button
         type="button"
         onClick={(event) => { triggerRef.current = event.currentTarget; setOpen(true); }}
@@ -187,7 +189,7 @@ export function SaleCounters() {
 
       {mounted && open
         ? createPortal(
-            <div className="fixed inset-0 z-[70]">
+            <div className="fixed inset-0 z-[70] xl:hidden">
               <div
                 className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
                 onClick={close}
@@ -203,8 +205,8 @@ export function SaleCounters() {
                   'absolute flex flex-col overflow-hidden border border-stone-200 bg-surface shadow-2xl',
                   // Phone: bottom sheet.
                   'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-[1.75rem]',
-                  // Tablet: side panel.
-                  'sm:inset-x-auto sm:inset-y-4 sm:right-4 sm:max-h-none sm:w-[23rem] sm:rounded-[1.75rem]',
+                  // Compact tablet: keep the bottom-sheet pattern, centered.
+                  'sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-[32rem] sm:-translate-x-1/2',
                 )}
                 style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
               >

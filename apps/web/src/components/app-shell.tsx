@@ -175,7 +175,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className={cn(
             'rounded-[2rem] border border-white/[0.06] bg-black px-5 py-5 text-stone-100 shadow-2xl transition-transform duration-200',
             'xl:fixed xl:bottom-4 xl:top-4 xl:flex xl:w-[280px] xl:flex-col xl:[left:max(1.5rem,calc((100vw-1600px)/2+1.5rem))]',
-            'fixed inset-y-4 left-4 right-4 z-[55] max-w-[24rem] overflow-y-auto xl:max-w-none',
+            'fixed inset-y-4 left-4 right-4 z-[55] max-w-[24rem] overflow-y-auto hide-scrollbar xl:max-w-none',
             'max-xl:overscroll-contain max-xl:px-3 max-xl:py-3 motion-reduce:transition-none',
             mobileNavOpen ? 'visible translate-x-0' : 'invisible -translate-x-[calc(100%+2rem)] xl:visible xl:translate-x-0',
           )}
@@ -233,7 +233,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           )}
                         >
                           <Icon className={cn('h-4 w-4 shrink-0 transition-colors', active ? 'text-ink' : 'text-stone-400 group-hover:text-stone-200')} />
-                          <span className="flex-1 truncate">{item.label}</span>
+                          <span className="min-w-0 flex-1 break-words leading-snug">{item.label}</span>
                         </Link>
                       );
                     })}

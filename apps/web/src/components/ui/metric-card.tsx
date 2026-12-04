@@ -20,16 +20,16 @@ export function MetricCard({
   compact?: boolean;
 }) {
   return (
-    <Card className={cn(compact ? 'min-h-[6.9rem] bg-white p-3.5' : 'min-h-[8.15rem] bg-white p-4.5', className)}>
-      <div className={cn('flex h-full items-start justify-between', compact ? 'gap-3' : 'gap-4')}>
+    <Card className={cn(compact ? 'min-h-[6.9rem] bg-white p-3 sm:p-3.5' : 'min-h-[8.15rem] bg-white p-4 sm:p-5', className)}>
+      <div className={cn('flex h-full min-w-0 items-start justify-between', compact ? 'gap-3' : 'gap-4')}>
         <div className={cn('flex min-h-full min-w-0 flex-1 flex-col justify-between', compact ? 'gap-2' : 'gap-3')}>
-          <div>
-            <p className={cn('line-clamp-2 font-semibold uppercase leading-tight text-stone-500', compact ? 'text-[9px] tracking-[0.12em]' : 'text-[10px] tracking-[0.16em]')}>
+          <div className="min-w-0">
+            <p className={cn('break-words [overflow-wrap:anywhere] font-semibold uppercase leading-tight text-stone-500', compact ? 'text-[9px] tracking-[0.12em]' : 'text-[10px] tracking-[0.16em]')}>
               {label}
             </p>
             <p
               className={cn(
-                'numeric-tabular mt-1.5 min-w-0 break-words font-bold tracking-tight text-ink [font-variant-numeric:tabular-nums]',
+                'numeric-tabular mt-1.5 min-w-0 break-words [overflow-wrap:anywhere] font-bold tracking-tight text-ink [font-variant-numeric:tabular-nums]',
                 compact ? 'text-[0.95rem] leading-tight lg:text-[1.02rem]' : 'text-[1.08rem] leading-tight lg:text-[1.2rem]',
               )}
             >
@@ -37,7 +37,7 @@ export function MetricCard({
             </p>
           </div>
           {hint ? (
-            <p className={cn('min-w-0 break-words text-stone-500', compact ? 'hidden text-[11px] leading-4.5 sm:block' : 'text-[12.5px] leading-5')}>
+            <p className={cn('min-w-0 break-words [overflow-wrap:anywhere] text-stone-500', compact ? 'hidden text-[11px] leading-4.5 sm:block' : 'text-[12.5px] leading-5')}>
               {hint}
             </p>
           ) : null}

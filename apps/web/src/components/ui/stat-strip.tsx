@@ -50,13 +50,13 @@ export function StatStrip({
           <div
             key={item.label}
             className={cn(
-              'flex min-w-0 items-center justify-between gap-2 rounded-xl px-2.5 py-2',
+              'flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl px-2.5 py-2',
               toneClasses[tone],
               item.wide && 'col-span-full',
             )}
           >
-            <dt className="min-w-0 line-clamp-2 text-[11px] font-semibold leading-tight">{item.label}</dt>
-            <dd className="numeric-tabular shrink-0 text-[15px] font-extrabold leading-tight">
+            <dt className="min-w-0 break-words text-[11px] font-semibold leading-tight [overflow-wrap:anywhere]">{item.label}</dt>
+            <dd className="numeric-tabular min-w-0 max-w-full break-words text-[15px] font-extrabold leading-tight [overflow-wrap:anywhere]">
               {item.value}
             </dd>
           </div>

@@ -254,33 +254,33 @@ export default function DashboardPage() {
 
       {/* ── Estado del día + Atención requerida ── */}
       <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
-        <Card className="flex min-w-0 flex-col">
+        <Card className="flex min-w-0 flex-col p-4 sm:p-5">
           <h2 className="text-[15px] font-extrabold text-ink">Estado del dia</h2>
           <div className="mt-4 grid min-w-0 flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div className={`flex flex-col justify-center rounded-xl border border-l-[3px] px-4 py-4 ${cashOpen ? 'border-l-emerald-500 bg-emerald-50/60' : journeyClosed ? 'border-l-amber-500 bg-amber-50/60' : 'border-l-red-500 bg-red-50/60'}`}>
+            <div className={`flex min-w-0 flex-col justify-center rounded-xl border border-l-[3px] px-4 py-4 ${cashOpen ? 'border-l-emerald-500 bg-emerald-50/60' : journeyClosed ? 'border-l-amber-500 bg-amber-50/60' : 'border-l-red-500 bg-red-50/60'}`}>
               <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-stone-500">Caja</p>
-              <p className="mt-2 text-[1.3rem] font-extrabold leading-none text-ink">{journeyClosed ? 'Cerrada' : cashOpen ? 'Operativa' : 'Pendiente'}</p>
+              <p className="mt-2 break-words text-[1.2rem] font-extrabold leading-tight [overflow-wrap:anywhere] sm:text-[1.3rem] text-ink">{journeyClosed ? 'Cerrada' : cashOpen ? 'Operativa' : 'Pendiente'}</p>
               <p className="mt-1.5 text-[10px] font-medium text-stone-500">{journeyClosed ? 'Jornada finalizada' : cashOpen ? `Abierta ${formatCurrency(currentCash.data?.openingAmount)}` : 'Abrir caja'}</p>
             </div>
-            <div className="flex flex-col justify-center rounded-xl border border-l-[3px] border-l-brand-500 bg-brand-50/60 px-4 py-4">
+            <div className="flex min-w-0 flex-col justify-center rounded-xl border border-l-[3px] border-l-brand-500 bg-brand-50/60 px-4 py-4">
               <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-stone-500">Ventas</p>
-              <p className="mt-2 text-[1.3rem] font-extrabold leading-none text-ink tabular-nums">{formatCurrency(dailyReport.data?.sales?.total ?? 0)}</p>
+              <p className="mt-2 break-words text-[1.2rem] font-extrabold leading-tight [overflow-wrap:anywhere] sm:text-[1.3rem] text-ink tabular-nums">{formatCurrency(dailyReport.data?.sales?.total ?? 0)}</p>
               <p className="mt-1.5 text-[10px] font-medium text-stone-500">{dailyReport.data?.sales?.count ?? 0} ventas &middot; {dailyReport.data?.sales?.itemsSold ?? 0} uds</p>
             </div>
-            <div className="flex flex-col justify-center rounded-xl border border-l-[3px] border-l-red-500 bg-red-50/60 px-4 py-4">
+            <div className="flex min-w-0 flex-col justify-center rounded-xl border border-l-[3px] border-l-red-500 bg-red-50/60 px-4 py-4">
               <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-stone-500">Gastos</p>
-              <p className="mt-2 text-[1.3rem] font-extrabold leading-none text-ink tabular-nums">{formatCurrency(dailyReport.data?.expenses?.total)}</p>
+              <p className="mt-2 break-words text-[1.2rem] font-extrabold leading-tight [overflow-wrap:anywhere] sm:text-[1.3rem] text-ink tabular-nums">{formatCurrency(dailyReport.data?.expenses?.total)}</p>
               <p className="mt-1.5 text-[10px] font-medium text-stone-500">{dailyReport.data?.expenses?.count ?? 0} egresos</p>
             </div>
-            <div className="flex flex-col justify-center rounded-xl border border-l-[3px] border-l-stone-400 bg-stone-50/80 px-4 py-4">
+            <div className="flex min-w-0 flex-col justify-center rounded-xl border border-l-[3px] border-l-stone-400 bg-stone-50/80 px-4 py-4">
               <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-stone-500">Utilidad</p>
-              <p className="mt-2 text-[1.3rem] font-extrabold leading-none text-ink tabular-nums">{formatCurrency(dailyReport.data?.metrics?.netProfit)}</p>
+              <p className="mt-2 break-words text-[1.2rem] font-extrabold leading-tight [overflow-wrap:anywhere] sm:text-[1.3rem] text-ink tabular-nums">{formatCurrency(dailyReport.data?.metrics?.netProfit)}</p>
               <p className="mt-1.5 text-[10px] font-medium text-stone-500">Resultado neto</p>
             </div>
           </div>
         </Card>
 
-        <Card className="min-w-0">
+        <Card className="min-w-0 p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3 mb-3">
             <h2 className="text-[15px] font-extrabold text-ink">Atencion requerida</h2>
             <Badge tone={alertCount ? 'danger' : 'success'}>{alertCount}</Badge>
@@ -290,7 +290,7 @@ export default function DashboardPage() {
             <AttentionTab label="Productos" count={productAlertCount} active={attentionFilter === 'PRODUCTS'} onClick={() => setAttentionFilter('PRODUCTS')} testId="attention-tab-products" />
             <AttentionTab label="Insumos" count={ingredientAlertCount} active={attentionFilter === 'INGREDIENTS'} onClick={() => setAttentionFilter('INGREDIENTS')} testId="attention-tab-ingredients" />
           </div>
-          <div className="hide-scrollbar max-h-[18rem] space-y-1.5 overflow-y-auto pr-1">
+          <div className="hide-scrollbar min-w-0 space-y-2 md:max-h-[18rem] md:overflow-y-auto md:pr-1">
             {dailyReport.isLoading
               ? Array.from({ length: 3 }).map((_, i) => (<Skeleton key={i} className="h-14 rounded-xl" />))
               : null}
@@ -305,7 +305,7 @@ export default function DashboardPage() {
                   >
                     <AlertTriangle className={`h-3.5 w-3.5 shrink-0 ${isCriticalAttention(alert.severity) ? 'text-red-500' : 'text-amber-500'}`} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[12px] font-extrabold text-ink truncate">{alert.label}</p>
+                      <p className="break-words text-[12px] font-extrabold leading-snug text-ink [overflow-wrap:anywhere]">{alert.label}</p>
                       <p className="mt-0.5 text-[10px] text-stone-500">{alert.type === 'product' ? 'Producto' : 'Insumo'} &middot; {alert.severity === 'OUT_OF_STOCK' ? 'Agotado' : alert.severity === 'CRITICAL' ? 'Critico' : 'Bajo'}</p>
                     </div>
                     <span className="text-[11px] font-bold text-stone-500 shrink-0">{alert.missingQty != null && Number(alert.missingQty) > 0 ? `${Number(alert.missingQty)} uds` : ''}</span>
@@ -331,7 +331,7 @@ export default function DashboardPage() {
 
       {/* ── Lo más vendido + Última actividad ── */}
       <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
-        <Card className="flex min-w-0 flex-col">
+        <Card className="flex min-w-0 flex-col p-4 sm:p-5">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Lo más vendido</h2>
@@ -342,7 +342,7 @@ export default function DashboardPage() {
             <Badge tone="default">{dailyReport.data?.sales?.bestSellers?.length ?? 0}</Badge>
           </div>
           <div
-            className="hide-scrollbar list-scroll-5-rows flex-1 space-y-3 pr-1"
+            className="hide-scrollbar list-scroll-5-rows min-w-0 flex-1 space-y-3 md:pr-1"
             role="region"
             aria-label="Productos mas vendidos"
             tabIndex={0}
@@ -357,13 +357,13 @@ export default function DashboardPage() {
               dailyReport.data.sales.bestSellers.map((item) => (
                 <div
                   key={item.productName}
-                  className="flex items-center justify-between gap-4 rounded-[1.35rem] border border-stone-200/80 border-l-[4px] border-l-brand-500 bg-brand-50/40 px-4 py-3.5 transition hover:shadow-soft"
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[1.35rem] border border-stone-200/80 border-l-[4px] border-l-brand-500 bg-brand-50/40 px-4 py-3.5 transition hover:shadow-soft"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-ink">{item.productName}</p>
+                    <p className="break-words font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{item.productName}</p>
                     <p className="mt-1 text-[13px] text-stone-600">{item.quantity} unidades vendidas</p>
                   </div>
-                  <p className="numeric-tabular shrink-0 font-bold text-ink">{formatCurrency(item.total)}</p>
+                  <p className="numeric-tabular min-w-0 max-w-full break-words font-bold text-ink [overflow-wrap:anywhere]">{formatCurrency(item.total)}</p>
                 </div>
               ))
             ) : null}
@@ -377,7 +377,7 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        <Card className="flex min-w-0 flex-col">
+        <Card className="flex min-w-0 flex-col p-4 sm:p-5">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">Última actividad</h2>
@@ -388,7 +388,7 @@ export default function DashboardPage() {
             <Badge tone="default">{inventoryMovements.data?.length ?? 0}</Badge>
           </div>
           <div
-            className="hide-scrollbar list-scroll-5-rows flex-1 space-y-3 pr-1"
+            className="hide-scrollbar list-scroll-5-rows min-w-0 flex-1 space-y-3 md:pr-1"
             role="region"
             aria-label="Ultimos movimientos de inventario"
             tabIndex={0}
@@ -404,7 +404,7 @@ export default function DashboardPage() {
                 <div key={movement.id} className="rounded-[1.35rem] border border-stone-200/80 bg-stone-50/80 px-3 py-3.5 transition hover:shadow-soft sm:px-4">
                   <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-ink">
+                      <p className="break-words font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
                         {movement.product?.name ?? movement.ingredient?.name ?? 'Movimiento'}
                       </p>
                       <p className="mt-1 text-[13px] text-stone-600">{translateMovementType(movement.type)}</p>
