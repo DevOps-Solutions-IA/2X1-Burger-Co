@@ -165,7 +165,33 @@ export function createF41Owner3354Review(root, reader, scopeBytes = readF41Regul
       }
       assert.equal(git('rev-parse', directOwnerBase + '^{tree}').toString().trim(), directOwnerBaseTree);
       git('merge-base', '--is-ancestor', directOwnerBase, 'HEAD');
-      const approvedDelta = [guard, verifier, directOwnerDecisionPath].sort();
+      const case031Path = 'tests/e2e/pos-monolith-safe-split-1.spec.ts';
+const case031Decision = 'infra/testing/owner-parity.f41-case031-approval.json';
+
+assert.equal(
+  sha(readF41RegularFile(root, case031Decision)),
+  '93fd71d6ffd88b64cf93da65c09f87115873d8816c940ca04e3b4daa0d4b0fb7',
+  'F41_CASE031_DECISION_INVALID'
+);
+
+git('merge-base', '--is-ancestor', 'cb102a07c43979ce0eab7a1e0688667d6dfbf93d', 'HEAD');
+
+historical('b6b78513b3118ae9270e0973ee6996f5ed6c0dfc', case031Path, 'a88215c70f0d1c96d792a0f1c5b7e101735a392e203af15cb4f8bf7d78abf5ea');
+historical('cb102a07c43979ce0eab7a1e0688667d6dfbf93d', case031Path, '77f38f2f8a961dbd737f1bbfaee6129ee3d75c45d65720f70556a6133a264c09');
+
+assert.equal(
+  sha(readF41RegularFile(root, case031Path)),
+  '77f38f2f8a961dbd737f1bbfaee6129ee3d75c45d65720f70556a6133a264c09',
+  'F41_CASE031_SOURCE_INVALID'
+);
+
+const approvedDelta = [
+  guard,
+  verifier,
+  directOwnerDecisionPath,
+  case031Decision,
+  case031Path,
+].sort();
       const actualDelta = git('diff', '--no-renames', '--name-only', '-z', directOwnerBase, 'HEAD').toString().split('\0').slice(0,-1).sort();
       assert.deepEqual(actualDelta, approvedDelta, 'F41_OWNER_GOVERNANCE_SCOPE_INVALID');
       return verifyF41DirectOwnerApproval(readF41RegularFile(root, directOwnerDecisionPath), group);
