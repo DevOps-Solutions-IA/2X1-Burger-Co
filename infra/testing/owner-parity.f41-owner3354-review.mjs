@@ -7,7 +7,7 @@ import { dirname, relative, resolve, sep } from 'node:path';
 const prior = '9ab1001673ba9e33896b6e356604c5edfbfa502c';
 const reference = '7bc19ef9e1cb5cc1a52328e02e1d2ed840e75630';
 const tree = '9da21f0dc5f0b26165953e3b1bb925c5cc7decfd';
-const scopeHash = '68b0f27d567bcd549f6cc8fa9cd62613567dab84b6fa0c1d29eb854a74a01a87';
+const scopeHash = '7e43a8b316d1f7c057defb6b69229fbda6d17100270d30928d550ecfd546ccf6';
 const guardHash = 'c5a2846dfa677156233541f6f398a086e1c617e2e1e54598faed61cf82b156e4';
 const adapterHash = '965a21500bcfdc0c516376201cc15b872f39a597fb9fcf05448e876547e4e0cc';
 const guard = 'infra/testing/owner-parity.test.mjs';

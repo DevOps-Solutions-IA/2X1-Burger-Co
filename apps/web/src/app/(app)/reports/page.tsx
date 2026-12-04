@@ -378,15 +378,15 @@ export default function ReportsPage() {
           {/* Caja fisica — MIRROR CASH STYLE */}
           <div className="rounded-[1.45rem] border border-amber-200 bg-amber-50 p-5 mb-4">
             <div className="flex flex-wrap items-start justify-between gap-4 mb-4 max-sm:min-w-0 sm:flex-nowrap">
-              <div className="max-sm:min-w-0 max-sm:flex-1 max-sm:basis-40">
+              <div className="min-w-0 max-w-full max-sm:flex-1 max-sm:basis-40">
                 <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-700">Caja fisica esperada</p>
-                <p className="mt-2 text-[2rem] font-black leading-snug tracking-tight text-ink tabular-nums max-sm:min-w-0 max-sm:break-words max-sm:text-[1.75rem] max-sm:[overflow-wrap:anywhere]">
+                <p className="mt-2 text-[2rem] font-black leading-snug tracking-tight text-ink tabular-nums max-sm:min-w-0 max-sm:break-words max-sm:text-[1.75rem] [overflow-wrap:anywhere]">
                   {formatCurrency(summary.data?.cash?.expectedAmount)}
                 </p>
               </div>
-              <div className="text-right max-sm:min-w-0 max-sm:max-w-full">
+              <div className="text-right min-w-0 max-w-full">
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-amber-600">Real</p>
-                <p className="mt-1 text-[1.2rem] font-extrabold text-ink tabular-nums max-sm:break-words max-sm:leading-snug max-sm:[overflow-wrap:anywhere]">{formatCurrency(summary.data?.cash?.actualAmount)}</p>
+                <p className="mt-1 text-[1.2rem] font-extrabold text-ink tabular-nums max-sm:break-words max-sm:leading-snug [overflow-wrap:anywhere]">{formatCurrency(summary.data?.cash?.actualAmount)}</p>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3 pt-3 border-t border-amber-200/60 max-[360px]:grid-cols-1">

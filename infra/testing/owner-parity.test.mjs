@@ -90,7 +90,7 @@ function readF41Owner3354PhysicalRepository(path) {
 
 // BEGIN F41 OWNER 3354 SUCCESSOR
 const f41Owner3354VerifierPath = 'infra/testing/owner-parity.f41-owner3354-review.mjs';
-const f41Owner3354VerifierSha = 'e27a2e9f31e3f71e6facbb712b0effc33d21f90983436eec21c9c55b48863598';
+const f41Owner3354VerifierSha = 'c08e139bb58ac9b4d50fd549eaf4a3df9c70767e1a58d379cb2c0883249ee638';
 assert.equal(sha256(readF41Owner3354PhysicalRepository(f41Owner3354VerifierPath)), f41Owner3354VerifierSha, 'F41_VERIFIER_INVALID');
 const { createF41Owner3354Review, readF41RegularFile, verifyF41Approval } = await import('./owner-parity.f41-owner3354-review.mjs');
 const f41Owner3354 = createF41Owner3354Review(root, readF41Owner3354PhysicalRepository);
