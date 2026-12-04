@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, createPublicKey, verify } from 'node:crypto';
-import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 
 const prior = '9ab1001673ba9e33896b6e356604c5edfbfa502c';
@@ -9,7 +9,7 @@ const reference = '7bc19ef9e1cb5cc1a52328e02e1d2ed840e75630';
 const tree = '9da21f0dc5f0b26165953e3b1bb925c5cc7decfd';
 const scopeHash = '7e43a8b316d1f7c057defb6b69229fbda6d17100270d30928d550ecfd546ccf6';
 const guardHash = 'c5a2846dfa677156233541f6f398a086e1c617e2e1e54598faed61cf82b156e4';
-const adapterHash = '965a21500bcfdc0c516376201cc15b872f39a597fb9fcf05448e876547e4e0cc';
+const adapterHash = '497e3c2723c6a0d422590f25d5ffc28b43b21fed2731ac8258156c4c1532cc1d';
 const guard = 'infra/testing/owner-parity.test.mjs';
 const verifier = 'infra/testing/owner-parity.f41-owner3354-review.mjs';
 const scope = 'infra/testing/owner-parity.f41-owner3354-review.json';
@@ -20,7 +20,14 @@ const beforeReader = 'function readF4012CriticalPhysicalRepository(path) {';
 const renamedReader = 'function readF41Owner3354PhysicalRepository(path) {';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
-// Enrollment belongs to the independent technical reviewer, not to the checkout.
+// Explicit OWNER governance amendment; never an independent signature or implicit fallback.
+// Switching the policy or scope requires a new recorded authorization and reviewed pins.
+const authorityPolicy = 'DIRECT_OWNER_APPROVAL';
+const directOwnerDecisionPath = 'infra/testing/owner-parity.f41-owner3354-direct-owner.json';
+const directOwnerDecisionSha = '317d9b912a4b411efea31d9c721d0a8469f632dabbfc315bdee7efa978210065';
+const directOwnerBase = 'b9ba02f91a8561013c9f01f4c5afd2b9fa50b465';
+const directOwnerBaseTree = 'ed2cfe2a4489cf93d90b24c220a363be21d3ced1';
+// Independent mode remains implemented; no test key or signature is enrolled.
 const technicalReviewerSpkiPem = null;
 const receipts = Object.freeze({
   OWNER_3354_EXACT_EIGHT: 'infra/testing/owner-parity.f41-owner3354-exact-eight.approval.json',
@@ -54,6 +61,24 @@ export function verifyF41Approval(bytes, publicKey, payload) {
   const key = createPublicKey(publicKey);
   assert.equal(key.asymmetricKeyType, 'ed25519', 'F41_APPROVAL_KEY_INVALID');
   assert.ok(verify(null, payload, key, signature), 'F41_APPROVAL_SIGNATURE_INVALID');
+}
+
+export function verifyF41DirectOwnerApproval(bytes, group) {
+  assert.equal(sha(bytes), directOwnerDecisionSha, 'F41_OWNER_DECISION_INVALID');
+  const doc = JSON.parse(bytes);
+  assert.equal(doc.version, '2x1-owner-governance-f41-direct-v1');
+  assert.equal(doc.policy, 'DIRECT_OWNER_APPROVAL');
+  assert.equal(doc.independentReview, false);
+  assert.equal(doc.productionGo, false);
+  assert.equal(doc.scopeSha256, scopeHash);
+  assert.equal(doc.adapterSha256, adapterHash);
+  assert.equal(doc.historicalGuardSha256, guardHash);
+  assert.equal(doc.reviewedCandidate, directOwnerBase);
+  assert.equal(doc.reviewedTree, directOwnerBaseTree);
+  assert.equal(doc.reference, reference);
+  assert.deepEqual(doc.groups, ['OWNER_3354_EXACT_EIGHT', 'REPORTS_MOBILE_ONLY']);
+  assert.ok(doc.groups.includes(group), 'F41_OWNER_GROUP_INVALID');
+  return true;
 }
 
 export function createF41Owner3354Review(root, reader, scopeBytes = readF41RegularFile(root, scope)) {
@@ -132,6 +157,20 @@ export function createF41Owner3354Review(root, reader, scopeBytes = readF41Regul
   }
 
   function verifyAuthorization(group) {
+    if (authorityPolicy === 'DIRECT_OWNER_APPROVAL') {
+      assert.equal(technicalReviewerSpkiPem, null, 'F41_MIXED_AUTHORITY');
+      for (const path of Object.values(receipts)) {
+        try { lstatSync(resolve(root, path)); assert.fail('F41_MIXED_AUTHORITY'); }
+        catch (error) { if (error.code !== 'ENOENT') throw error; }
+      }
+      assert.equal(git('rev-parse', directOwnerBase + '^{tree}').toString().trim(), directOwnerBaseTree);
+      git('merge-base', '--is-ancestor', directOwnerBase, 'HEAD');
+      const approvedDelta = [guard, verifier, directOwnerDecisionPath].sort();
+      const actualDelta = git('diff', '--no-renames', '--name-only', '-z', directOwnerBase, 'HEAD').toString().split('\0').slice(0,-1).sort();
+      assert.deepEqual(actualDelta, approvedDelta, 'F41_OWNER_GOVERNANCE_SCOPE_INVALID');
+      return verifyF41DirectOwnerApproval(readF41RegularFile(root, directOwnerDecisionPath), group);
+    }
+    assert.equal(authorityPolicy, 'INDEPENDENT_SIGNATURE', 'F41_AUTHORITY_POLICY_INVALID');
     assert.ok(technicalReviewerSpkiPem, 'F41_INDEPENDENT_AUTHORITY_UNENROLLED: ' + group);
     const payload = Buffer.from(JSON.stringify({
       version: '2x1-owner-parity-f41-v1', group, scopeSha256: scopeHash,

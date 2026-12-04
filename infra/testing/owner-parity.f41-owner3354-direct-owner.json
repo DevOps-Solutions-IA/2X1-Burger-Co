@@ -1,0 +1,29 @@
+{
+  "version": "2x1-owner-governance-f41-direct-v1",
+  "policy": "DIRECT_OWNER_APPROVAL",
+  "independentReview": false,
+  "authorization": "Autorizo formalmente modificar la política de gobernanza para admitir aprobación directa OWNER tras auditoría técnica completa, sin simular firmas independientes. Conserva todas las demás protecciones, pruebas, integridad y trazabilidad. Implementa y certifica el cambio mediante Remote Desktop Commander. Continúa F41–F45 únicamente tras superar los controles restantes. NADA SE PIERDE.",
+  "provenance": "OWNER instruction in current ChatGPT conversation, transcribed by implementer; not a cryptographic signature or independent review",
+  "recordedAt": "2026-12-04T22:03:11.866422+00:00",
+  "reviewedCandidate": "b9ba02f91a8561013c9f01f4c5afd2b9fa50b465",
+  "reviewedTree": "ed2cfe2a4489cf93d90b24c220a363be21d3ced1",
+  "reference": "7bc19ef9e1cb5cc1a52328e02e1d2ed840e75630",
+  "scopeSha256": "7e43a8b316d1f7c057defb6b69229fbda6d17100270d30928d550ecfd546ccf6",
+  "historicalGuardSha256": "c5a2846dfa677156233541f6f398a086e1c617e2e1e54598faed61cf82b156e4",
+  "previousAdapterSha256": "965a21500bcfdc0c516376201cc15b872f39a597fb9fcf05448e876547e4e0cc",
+  "adapterSha256": "497e3c2723c6a0d422590f25d5ffc28b43b21fed2731ac8258156c4c1532cc1d",
+  "previousVerifierSha256": "c08e139bb58ac9b4d50fd549eaf4a3df9c70767e1a58d379cb2c0883249ee638",
+  "groups": [
+    "OWNER_3354_EXACT_EIGHT",
+    "REPORTS_MOBILE_ONLY"
+  ],
+  "evidence": {
+    "implementationAudit": "7b8b9f5eb68a74cc92e07d8775442bac43f3ff1f15ed606cefc88f4442407a34",
+    "implementationBuild": "6c31b7aab2152ac0b24e683855d20ffe2d54a2036db56fee933d84d41edece57",
+    "compiledValidation": "9b0e8a1340ed2e2ff13ad825d11ee482c4deb3b28df292fb4eaed4f0a78f5162",
+    "priorOwnerRequest": "ab922d957f60e097649514e7a99fd9a9cfbbfe30ef4e96583f543059137c06fa",
+    "independentReviewRequest": "3da9a1e57f476b03e28757065a18881de844c06b7ce502ec6113a3cc8a1729cf"
+  },
+  "auditScope": "Exact eight approved responsive paths and Reports correction; compiled Reports 10/10 and five integrity tests; not full production certification",
+  "productionGo": false
+}

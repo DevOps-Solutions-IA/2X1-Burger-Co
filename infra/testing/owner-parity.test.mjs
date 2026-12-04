@@ -90,9 +90,9 @@ function readF41Owner3354PhysicalRepository(path) {
 
 // BEGIN F41 OWNER 3354 SUCCESSOR
 const f41Owner3354VerifierPath = 'infra/testing/owner-parity.f41-owner3354-review.mjs';
-const f41Owner3354VerifierSha = 'c08e139bb58ac9b4d50fd549eaf4a3df9c70767e1a58d379cb2c0883249ee638';
+const f41Owner3354VerifierSha = '4b07b8ef651ef0e6a63a2ce4e4582a2301c8b14b9fca0ee194d5b6f109eeb04a';
 assert.equal(sha256(readF41Owner3354PhysicalRepository(f41Owner3354VerifierPath)), f41Owner3354VerifierSha, 'F41_VERIFIER_INVALID');
-const { createF41Owner3354Review, readF41RegularFile, verifyF41Approval } = await import('./owner-parity.f41-owner3354-review.mjs');
+const { createF41Owner3354Review, readF41RegularFile, verifyF41Approval, verifyF41DirectOwnerApproval } = await import('./owner-parity.f41-owner3354-review.mjs');
 const f41Owner3354 = createF41Owner3354Review(root, readF41Owner3354PhysicalRepository);
 function readF4012CriticalPhysicalRepository(path) {
   return f41Owner3354.readPrevious(path);
@@ -160,6 +160,41 @@ await test('F41 signature validation rejects an untrusted key or approval for an
   assert.throws(() => verifyF41Approval(receipt, otherKey, payload), /F41_APPROVAL_SIGNATURE_INVALID/);
   assert.throws(() => verifyF41Approval(receipt, publicKey, Buffer.from('F41 TEST ONLY: reports')), /F41_APPROVAL_SIGNATURE_INVALID/);
   assert.throws(() => verifyF41Approval(Buffer.from('{}'), publicKey, payload), /F41_APPROVAL_FORMAT_INVALID/);
+});
+await test('F41 direct OWNER governance is explicit, scope-bound and not an independent signature', () => {
+  const path = 'infra/testing/owner-parity.f41-owner3354-direct-owner.json';
+  const bytes = readF41RegularFile(root, path);
+  assert.equal(verifyF41DirectOwnerApproval(bytes, 'OWNER_3354_EXACT_EIGHT'), true);
+  assert.equal(verifyF41DirectOwnerApproval(bytes, 'REPORTS_MOBILE_ONLY'), true);
+  assert.throws(() => verifyF41DirectOwnerApproval(bytes, 'UNAPPROVED_GROUP'), /F41_OWNER_GROUP_INVALID/);
+  for (const mutate of [
+    d => { d.policy = 'INDEPENDENT_SIGNATURE'; },
+    d => { d.independentReview = true; },
+    d => { d.scopeSha256 = '0'.repeat(64); },
+    d => { d.groups.pop(); },
+    d => { d.authorization = ''; },
+    d => { d.evidence = {}; },
+  ]) {
+    const doc = JSON.parse(bytes); mutate(doc);
+    assert.throws(() => verifyF41DirectOwnerApproval(Buffer.from(JSON.stringify(doc)), 'OWNER_3354_EXACT_EIGHT'), /F41_OWNER_DECISION_INVALID/);
+  }
+});
+await test('F41 direct OWNER decision rejects missing, replaced, linked and wrongly permissioned records', async () => {
+  const { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const scratch = mkdtempSync(resolve(tmpdir(), 'owner-direct-f41-'));
+  const path = 'infra/testing/owner-parity.f41-owner3354-direct-owner.json';
+  const target = resolve(scratch, path);
+  try {
+    mkdirSync(dirname(target), { recursive: true });
+    assert.throws(() => readF41RegularFile(scratch, path), { code: 'ENOENT' });
+    writeFileSync(target, '{}'); chmodSync(target, 0o644);
+    assert.throws(() => verifyF41DirectOwnerApproval(readF41RegularFile(scratch, path), 'REPORTS_MOBILE_ONLY'), /F41_OWNER_DECISION_INVALID/);
+    chmodSync(target, 0o600);
+    assert.throws(() => readF41RegularFile(scratch, path), /F41_MODE_INVALID/);
+    unlinkSync(target); symlinkSync(resolve(root, path), target);
+    assert.throws(() => readF41RegularFile(scratch, path), { code: 'ELOOP' });
+  } finally { rmSync(scratch, { recursive: true, force: true }); }
 });
 // END F41 OWNER 3354 SUCCESSOR
 // BEGIN F40.12 EXACT CRITICAL SUCCESSOR
