@@ -218,9 +218,13 @@ export class UsersService {
         hasAccessCode: Boolean(existing.accessCodeHash),
       },
       newValues: {
-        ...dto,
+        email: dto.email,
+        fullName: dto.fullName,
+        roleIds: dto.roleIds,
         accessName: accessData.accessName,
         hasAccessCode: Boolean(accessData.accessCodeHash),
+        accessCodeChanged: dto.accessCode !== undefined && Boolean(dto.accessCode.trim()),
+        passwordChanged: passwordHash !== undefined,
       },
     });
 

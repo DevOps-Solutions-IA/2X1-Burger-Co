@@ -16,6 +16,8 @@ const MAX_STRING_LENGTH = 512;
 const MAX_COLLECTION_LENGTH = 50;
 const MAX_DEPTH = 5;
 const BLOCKED_KEY = /(password|secret|token|cookie|authorization|qr|string|credential|card|cvv|sessionauth|apikey)/i;
+// Operational credentials are secrets; retain non-secret indicators such as hasAccessCode.
+const OPERATIONAL_CREDENTIAL_KEY = /^(?:(?:operational|waiter|delivery|rider)[_-]?)?access[_-]?code(?:[_-]?hash)?$/i;
 const PHONE_KEY = /(phone|telefono|mobile|whatsapp|jid)/i;
 
 @Injectable()
@@ -154,7 +156,7 @@ export class AuditService {
   private sanitizeNode(value: unknown, depth: number, key: string | null): unknown {
     if (depth > MAX_DEPTH) return '[TRUNCATED_DEPTH]';
     if (value === null) return null;
-    if (key && BLOCKED_KEY.test(key)) return '[REDACTED]';
+    if (key && (BLOCKED_KEY.test(key) || OPERATIONAL_CREDENTIAL_KEY.test(key))) return '[REDACTED]';
     if (key && PHONE_KEY.test(key)) return this.maskPhone(value);
     if (typeof value === 'boolean' || typeof value === 'number') return value;
     if (typeof value === 'bigint') return value.toString();

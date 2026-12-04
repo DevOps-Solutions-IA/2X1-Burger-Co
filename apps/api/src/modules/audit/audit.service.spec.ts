@@ -72,6 +72,51 @@ describe('AuditService contract v2', () => {
     expect(JSON.stringify(data)).not.toContain('573001234567');
   });
 
+  it('redacts operational credential fields at every persisted snapshot without hiding indicators', async () => {
+    const fixture = 'M' + '123456';
+    const snapshot = {
+      accessCode: fixture,
+      accessCodeHash: 'synthetic-hash',
+      hasAccessCode: true,
+      accessCodeChanged: true,
+      nested: [{ access_code: fixture, operationalAccessCode: fixture, waiterAccessCodeHash: 'synthetic-hash' }],
+    };
+    await service.log({
+      action: 'UPDATE', module: 'users', entity: 'user', entityId: 'synthetic-user',
+      oldValues: snapshot, newValues: snapshot, metadata: snapshot,
+    });
+    const data = create.mock.calls[0][0].data;
+    for (const key of ['oldValues', 'newValues', 'before', 'after', 'metadata']) {
+      expect(data[key]).toEqual({
+        accessCode: '[REDACTED]', accessCodeHash: '[REDACTED]',
+        hasAccessCode: true, accessCodeChanged: true,
+        nested: [{ access_code: '[REDACTED]', operationalAccessCode: '[REDACTED]', waiterAccessCodeHash: '[REDACTED]' }],
+      });
+    }
+    expect(JSON.stringify(data)).not.toContain(fixture);
+    expect(JSON.stringify(data)).not.toContain('synthetic-hash');
+  });
+
+  it('redacts historical operational credentials when serializing legacy events', async () => {
+    const createdAt = new Date('2026-07-01T00:00:00.000Z');
+    const fixture = 'D' + '654321';
+    findMany.mockResolvedValue([{
+      id: 'legacy-user-update', eventVersion: 1, timestamp: createdAt,
+      action: 'UPDATE', module: 'users', entity: 'user',
+      before: null, after: null, oldValues: { accessCode: fixture },
+      newValues: { accessCode: fixture, hasAccessCode: true },
+      metadata: { deliveryAccessCode: fixture },
+    }]);
+    count.mockResolvedValue(1);
+    const page = await service.list({ page: 1, limit: 10 });
+    expect(page.data[0]).toMatchObject({
+      before: { accessCode: '[REDACTED]' },
+      after: { accessCode: '[REDACTED]', hasAccessCode: true },
+      metadata: { deliveryAccessCode: '[REDACTED]' },
+    });
+    expect(JSON.stringify(page)).not.toContain(fixture);
+  });
+
   it('preserves an absent phone as null instead of implying a hidden value', async () => {
     await service.log({
       action: 'SEND_SKIPPED',
