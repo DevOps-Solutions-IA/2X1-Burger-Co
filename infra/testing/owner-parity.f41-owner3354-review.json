@@ -1,0 +1,23 @@
+{
+  "status": "PROPOSAL_NOT_AUTHORIZATION",
+  "predecessor": "9ab1001673ba9e33896b6e356604c5edfbfa502c",
+  "patchCommit": "7bc19ef9e1cb5cc1a52328e02e1d2ed840e75630",
+  "patchTree": "9da21f0dc5f0b26165953e3b1bb925c5cc7decfd",
+  "guardPreimageSha256": "c5a2846dfa677156233541f6f398a086e1c617e2e1e54598faed61cf82b156e4",
+  "changes": [
+    {"path":"apps/web/src/app/(app)/dashboard/page.tsx","previous":"6e537ff5733f79f8edbe36d6b137a4a44c8df721a760a3e5dd0ec81cb5e586a9","current":"8d7cf7a0b0bf2c28abf651636d9f866838cd30772a4ef533badf1de75f503811","mode":"100644"},
+    {"path":"apps/web/src/components/app-shell.tsx","previous":"8ee76ce7bb1c4f22d6b21cddcbbcf42a4a6c436f27569540186905c8e951232a","current":"4bd1ca5676d91891b32b00210969c1b9f8c932fe0ff7e600662bc9bbf03a7951","mode":"100644"},
+    {"path":"apps/web/src/components/sale-counters.tsx","previous":"c7f3c42b79ace1337464f1ca488217972b4b99a81334cb75bc528ec6e1a729b6","current":"67ceaf9402d2da60aa285631d30083567034846f1fd0d96c7b36cde60942a5d6","mode":"100644"},
+    {"path":"apps/web/src/components/ui/empty-state.tsx","previous":"473ef7a91bf88f98cae7bb3fb2d83b768b792424738089161fa0ccaba75eda88","current":"8659c97662c64d53c6d28f6f92488dad5130a311c9d6f499c5e2c3e8b903ef57","mode":"100644"},
+    {"path":"apps/web/src/components/ui/metric-card.tsx","previous":"9d58b4bc585b5e01e2cd82d87585ed482282d2b3dd287375ef045cb84e00c16c","current":"57b5ce58a7693f6616a89dc4664eb9722f943b39ae5d819869d83eb51d34555b","mode":"100644"},
+    {"path":"apps/web/src/components/ui/stat-strip.tsx","previous":"0a17f15aff642e6d0ebd310c60ba3c5a93144a0516c8a29d8d7d29db7ac5fd58","current":"a70f16618d4115fc66f1fc97a5aaa19552694e7b9fc9644f70e08837a7f1f6df","mode":"100644"},
+    {"path":"apps/web/tests/jornada-product-counters.test.mjs","previous":"25c05736fa6588ba4d5fa23954a872665ba084c567b7bcba4c43870ae193fb6f","current":"0f3f8952dbb42dde89126c5fb9c4b8fb99783660420a6f3a017150b8513559bc","mode":"100644"},
+    {"path":"apps/web/tests/pos-adaptive.browser.test.mjs","previous":"aee3f92e515ec448d1eb7cad540be1d307e25fef300a26b8f17a2a2a609a6d6a","current":"ae787e94faa0e87c37b154bdfb21d13470dd0b8707dd4db61fed4ce4fe6f13bc","mode":"100644"}
+  ],
+  "reports": {
+    "path":"apps/web/src/app/(app)/reports/page.tsx",
+    "previous":"26a0b26cd2d7bae204020845f4bc67da9fd782f05d8610b384e109f314e0d95a",
+    "current":"34c5582289997a07a9cb46f95407b1befc17e8d3790a8dca65097c27bce994f4",
+    "mode":"100644"
+  }
+}

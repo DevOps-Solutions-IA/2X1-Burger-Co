@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash, createPublicKey, verify } from 'node:crypto';
+import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, relative, resolve, sep } from 'node:path';
+
+const prior = '9ab1001673ba9e33896b6e356604c5edfbfa502c';
+const reference = '7bc19ef9e1cb5cc1a52328e02e1d2ed840e75630';
+const tree = '9da21f0dc5f0b26165953e3b1bb925c5cc7decfd';
+const scopeHash = '68b0f27d567bcd549f6cc8fa9cd62613567dab84b6fa0c1d29eb854a74a01a87';
+const guardHash = 'c5a2846dfa677156233541f6f398a086e1c617e2e1e54598faed61cf82b156e4';
+const adapterHash = '965a21500bcfdc0c516376201cc15b872f39a597fb9fcf05448e876547e4e0cc';
+const guard = 'infra/testing/owner-parity.test.mjs';
+const verifier = 'infra/testing/owner-parity.f41-owner3354-review.mjs';
+const scope = 'infra/testing/owner-parity.f41-owner3354-review.json';
+const reports = 'apps/web/src/app/(app)/reports/page.tsx';
+const start = '// BEGIN F41 OWNER 3354 SUCCESSOR\n';
+const end = '// END F41 OWNER 3354 SUCCESSOR\n';
+const beforeReader = 'function readF4012CriticalPhysicalRepository(path) {';
+const renamedReader = 'function readF41Owner3354PhysicalRepository(path) {';
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+
+// Enrollment belongs to the independent technical reviewer, not to the checkout.
+const technicalReviewerSpkiPem = null;
+const receipts = Object.freeze({
+  OWNER_3354_EXACT_EIGHT: 'infra/testing/owner-parity.f41-owner3354-exact-eight.approval.json',
+  REPORTS_MOBILE_ONLY: 'infra/testing/owner-parity.f41-owner3354-reports.approval.json',
+});
+
+export function readF41RegularFile(root, path) {
+  const file = resolve(root, path);
+  const location = relative(root, file);
+  assert.ok(location && location !== '..' && !location.startsWith('..' + sep) && location === path,
+    'F41_PATH_INVALID: ' + path);
+  assert.equal(realpathSync(dirname(file)), dirname(file), 'F41_PATH_LINK: ' + path);
+  const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const st = fstatSync(fd);
+    assert.ok(st.isFile(), 'F41_NOT_REGULAR: ' + path);
+    assert.equal(st.mode & 0o7777, 0o644, 'F41_MODE_INVALID: ' + path);
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+export function verifyF41Approval(bytes, publicKey, payload) {
+  assert.ok(publicKey, 'F41_INDEPENDENT_AUTHORITY_UNENROLLED');
+  const doc = JSON.parse(bytes);
+  assert.deepEqual(Object.keys(doc), ['signature'], 'F41_APPROVAL_FORMAT_INVALID');
+  assert.match(doc.signature, /^[A-Za-z0-9+/]{86}==$/, 'F41_APPROVAL_FORMAT_INVALID');
+  const signature = Buffer.from(doc.signature, 'base64');
+  assert.equal(signature.toString('base64'), doc.signature, 'F41_APPROVAL_FORMAT_INVALID');
+  const key = createPublicKey(publicKey);
+  assert.equal(key.asymmetricKeyType, 'ed25519', 'F41_APPROVAL_KEY_INVALID');
+  assert.ok(verify(null, payload, key, signature), 'F41_APPROVAL_SIGNATURE_INVALID');
+}
+
+export function createF41Owner3354Review(root, reader, scopeBytes = readF41RegularFile(root, scope)) {
+  root = realpathSync(root);
+  assert.equal(sha(scopeBytes), scopeHash, 'F41_DOSSIER_INVALID');
+  const dossier = JSON.parse(scopeBytes);
+  assert.equal(dossier.status, 'PROPOSAL_NOT_AUTHORIZATION');
+  assert.equal(dossier.predecessor, prior);
+  assert.equal(dossier.patchCommit, reference);
+  assert.equal(dossier.patchTree, tree);
+  assert.equal(dossier.guardPreimageSha256, guardHash);
+  assert.equal(dossier.changes.length, 8);
+  assert.equal(dossier.reports.path, reports);
+  const paths = dossier.changes.map(row => row.path);
+  const git = (...args) => execFileSync('git', args, { cwd: root, maxBuffer: 32 * 1024 * 1024 });
+  assert.equal(git('rev-parse', reference + '^{tree}').toString().trim(), tree);
+  git('merge-base', '--is-ancestor', prior, reference);
+  git('merge-base', '--is-ancestor', reference, 'HEAD');
+  assert.deepEqual(git('diff', '--no-renames', '--name-only', '-z', prior, reference).toString().split('\0').slice(0, -1), paths,
+    'F41_GIT_SCOPE_INVALID');
+  assert.ok(!paths.includes(reports), 'F41_REPORTS_MUST_BE_SEPARATE');
+
+  function historical(commit, path, hash) {
+    const entry = git('ls-tree', '-z', commit, '--', path).toString();
+    assert.match(entry, /^100644 blob [0-9a-f]{40}\t/, 'F41_GIT_MODE_INVALID: ' + path);
+    assert.equal(entry.slice(entry.indexOf('\t') + 1), path + '\0', 'F41_GIT_PATH_INVALID: ' + path);
+    const bytes = git('show', commit + ':' + path);
+    assert.equal(sha(bytes), hash, 'F41_GIT_BLOB_INVALID: ' + path);
+    return bytes;
+  }
+
+  const oldGuard = historical(reference, guard, guardHash);
+  historical(prior, guard, guardHash);
+  const previous = new Map();
+  for (const row of dossier.changes) {
+    assert.equal(row.mode, '100644', 'F41_DOSSIER_MODE_INVALID');
+    previous.set(row.path, historical(prior, row.path, row.previous));
+    historical(reference, row.path, row.current);
+  }
+  previous.set(reports, historical(reference, reports, dossier.reports.previous));
+  historical(prior, reports, dossier.reports.previous);
+  assert.equal(dossier.reports.mode, '100644', 'F41_DOSSIER_MODE_INVALID');
+  const rows = new Map([...dossier.changes, dossier.reports].map(row => [row.path, row]));
+
+  function verifyGuard(bytes = readF41RegularFile(root, guard)) {
+    const source = bytes.toString('utf8');
+    assert.ok(Buffer.from(source).equals(bytes), 'F41_GUARD_ENCODING');
+    const begin = source.indexOf(start), finish = source.indexOf(end);
+    assert.ok(begin >= 0 && finish > begin && begin === source.lastIndexOf(start) && finish === source.lastIndexOf(end),
+      'F41_ADAPTER_SCOPE');
+    const after = finish + end.length;
+    const adapter = source.slice(begin, after);
+    const pin = /^const f41Owner3354VerifierSha = '[a-f0-9]{64}';$/gm;
+    const pins = [...adapter.matchAll(pin)];
+    assert.equal(pins.length, 1, 'F41_ADAPTER_SCOPE');
+    assert.equal(pins[0][0], "const f41Owner3354VerifierSha = '" + sha(readF41RegularFile(root, verifier)) + "';",
+      'F41_VERIFIER_INVALID');
+    assert.equal(sha(adapter.replace(pin, "const f41Owner3354VerifierSha = 'F41_VERIFIER_PLACEHOLDER';")),
+      adapterHash, 'F41_ADAPTER_INVALID');
+    const remainder = source.slice(0, begin) + source.slice(after);
+    assert.equal(remainder.split(renamedReader).length, 2, 'F41_READER_SCOPE');
+    assert.ok(Buffer.from(remainder.replace(renamedReader, beforeReader)).equals(oldGuard), 'F41_GUARD_INVALID');
+  }
+
+  function verifyCurrent(path, read = p => readF41RegularFile(root, p)) {
+    const row = rows.get(path);
+    assert.ok(row, 'F41_UNKNOWN_PATH');
+    assert.equal(sha(read(path)), row.current, 'F41_CURRENT_INVALID: ' + path);
+  }
+
+  function verifyIntegrity() {
+    assert.equal(sha(readF41RegularFile(root, scope)), scopeHash, 'F41_DOSSIER_INVALID');
+    verifyGuard();
+    for (const path of rows.keys()) verifyCurrent(path);
+    return { owner: paths.length, reports: 1 };
+  }
+
+  function verifyAuthorization(group) {
+    assert.ok(technicalReviewerSpkiPem, 'F41_INDEPENDENT_AUTHORITY_UNENROLLED: ' + group);
+    const payload = Buffer.from(JSON.stringify({
+      version: '2x1-owner-parity-f41-v1', group, scopeSha256: scopeHash,
+      adapterSha256: adapterHash, verifierSha256: sha(readF41RegularFile(root, verifier)),
+    }));
+    verifyF41Approval(readF41RegularFile(root, receipts[group]), technicalReviewerSpkiPem, payload);
+  }
+
+  function verifyAll() {
+    const count = verifyIntegrity();
+    verifyAuthorization('OWNER_3354_EXACT_EIGHT');
+    verifyAuthorization('REPORTS_MOBILE_ONLY');
+    return count;
+  }
+
+  function readPrevious(path) {
+    if (path === guard) {
+      verifyAll();
+      return Buffer.from(oldGuard);
+    }
+    if (!previous.has(path)) return reader(path);
+    verifyAll();
+    return Buffer.from(previous.get(path));
+  }
+
+  return Object.freeze({ paths: Object.freeze([...rows.keys()]), verifyGuard, verifyCurrent, verifyIntegrity, verifyAll, readPrevious });
+}

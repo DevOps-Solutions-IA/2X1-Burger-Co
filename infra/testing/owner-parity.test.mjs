@@ -78,7 +78,7 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 const exceptionCount = Object.keys(reviewPolicy.exceptions).length;
 const supplementCount = Object.keys(reviewPolicy.supplements).length;
 
-function readF4012CriticalPhysicalRepository(path) {
+function readF41Owner3354PhysicalRepository(path) {
   const target = resolve(root, path);
   if (!lstatSync(target).isFile()) throw new Error('NOT_REGULAR_FILE');
   const inside = relative(root, realpathSync(target));
@@ -88,6 +88,80 @@ function readF4012CriticalPhysicalRepository(path) {
   return readFileSync(target);
 }
 
+// BEGIN F41 OWNER 3354 SUCCESSOR
+const f41Owner3354VerifierPath = 'infra/testing/owner-parity.f41-owner3354-review.mjs';
+const f41Owner3354VerifierSha = 'e27a2e9f31e3f71e6facbb712b0effc33d21f90983436eec21c9c55b48863598';
+assert.equal(sha256(readF41Owner3354PhysicalRepository(f41Owner3354VerifierPath)), f41Owner3354VerifierSha, 'F41_VERIFIER_INVALID');
+const { createF41Owner3354Review, readF41RegularFile, verifyF41Approval } = await import('./owner-parity.f41-owner3354-review.mjs');
+const f41Owner3354 = createF41Owner3354Review(root, readF41Owner3354PhysicalRepository);
+function readF4012CriticalPhysicalRepository(path) {
+  return f41Owner3354.readPrevious(path);
+}
+await test('F41 identifies the exact eight paths and separate Reports proposal', () => {
+  assert.deepEqual(f41Owner3354.verifyIntegrity(), { owner: 8, reports: 1 });
+  assert.throws(() => f41Owner3354.verifyCurrent('prisma/seed.ts'), /F41_UNKNOWN_PATH/);
+});
+await test('F41 rejects changed, deleted, symlinked and wrongly permissioned scoped files', async () => {
+  const { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const scratch = mkdtempSync(resolve(tmpdir(), 'owner-parity-f41-'));
+  try {
+    for (const path of f41Owner3354.paths) {
+      const target = resolve(scratch, path);
+      const reader = p => readF41RegularFile(scratch, p);
+      mkdirSync(dirname(target), { recursive: true });
+      assert.throws(() => f41Owner3354.verifyCurrent(path, reader), { code: 'ENOENT' });
+      writeFileSync(target, 'changed');
+      chmodSync(target, 0o644);
+      assert.throws(() => f41Owner3354.verifyCurrent(path, reader), /F41_CURRENT_INVALID/);
+      chmodSync(target, 0o755);
+      assert.throws(() => f41Owner3354.verifyCurrent(path, reader), /F41_MODE_INVALID/);
+      unlinkSync(target);
+      symlinkSync(resolve(root, path), target);
+      assert.throws(() => f41Owner3354.verifyCurrent(path, reader), { code: 'ELOOP' });
+    }
+  } finally {
+    rmSync(scratch, { recursive: true });
+  }
+});
+await test('F41 rejects fabricated provenance, broadened, duplicated, or omitted scope', () => {
+  const bytes = readF41RegularFile(root, 'infra/testing/owner-parity.f41-owner3354-review.json');
+  for (const mutate of [
+    data => { data.predecessor = '0'.repeat(40); },
+    data => { data.patchTree = '0'.repeat(40); },
+    data => { data.status = 'APPROVED'; },
+    data => { data.changes.push(data.reports); },
+    data => { data.changes[1] = data.changes[0]; },
+    data => { data.changes.pop(); },
+  ]) {
+    const proposal = JSON.parse(bytes);
+    mutate(proposal);
+    assert.throws(() => createF41Owner3354Review(root, readF41Owner3354PhysicalRepository, Buffer.from(JSON.stringify(proposal))), /F41_DOSSIER_INVALID/);
+  }
+});
+await test('F41 protects the adapter, verifier pin and the historical guard bytes', () => {
+  const content = readF41RegularFile(root, 'infra/testing/owner-parity.test.mjs').toString();
+  assert.throws(() => f41Owner3354.verifyGuard(Buffer.from(content.replace(
+    'return f41Owner3354.readPrevious(path);', 'return readF41Owner3354PhysicalRepository(path);'))), /F41_ADAPTER_INVALID/);
+  assert.throws(() => f41Owner3354.verifyGuard(Buffer.from(content.replace(
+    f41Owner3354VerifierSha, 'f'.repeat(64)))), /F41_VERIFIER_INVALID/);
+  assert.throws(() => f41Owner3354.verifyGuard(Buffer.from(content + '\n')), /F41_GUARD_INVALID/);
+});
+await test('F41 signature validation rejects an untrusted key or approval for another group', async () => {
+  const { generateKeyPairSync, sign } = await import('node:crypto');
+  const reviewed = generateKeyPairSync('ed25519');
+  const unrelated = generateKeyPairSync('ed25519');
+  const publicKey = reviewed.publicKey.export({ type: 'spki', format: 'pem' });
+  const otherKey = unrelated.publicKey.export({ type: 'spki', format: 'pem' });
+  const payload = Buffer.from('F41 TEST ONLY: exact eight');
+  const receipt = Buffer.from(JSON.stringify({ signature: sign(null, payload, reviewed.privateKey).toString('base64') }));
+  verifyF41Approval(receipt, publicKey, payload);
+  assert.throws(() => verifyF41Approval(receipt, null, payload), /F41_INDEPENDENT_AUTHORITY_UNENROLLED/);
+  assert.throws(() => verifyF41Approval(receipt, otherKey, payload), /F41_APPROVAL_SIGNATURE_INVALID/);
+  assert.throws(() => verifyF41Approval(receipt, publicKey, Buffer.from('F41 TEST ONLY: reports')), /F41_APPROVAL_SIGNATURE_INVALID/);
+  assert.throws(() => verifyF41Approval(Buffer.from('{}'), publicKey, payload), /F41_APPROVAL_FORMAT_INVALID/);
+});
+// END F41 OWNER 3354 SUCCESSOR
 // BEGIN F40.12 EXACT CRITICAL SUCCESSOR
 const f4012criticalVerifierPath = 'infra/testing/owner-parity.f40.12-critical-review.mjs';
 const f4012criticalVerifierSha = 'e199c923add81403508b22dea36b3ae079b9617557fde61d4575a7ed4963ebb9';
