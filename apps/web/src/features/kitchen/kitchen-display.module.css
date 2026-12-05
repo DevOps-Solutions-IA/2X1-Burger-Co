@@ -74,7 +74,15 @@
 .waiter { margin: 0; font-size: calc(18 * var(--kds-unit)); line-height: calc(24 * var(--kds-unit)); font-weight: 600; overflow-wrap: anywhere; }
 .waiter[hidden] { display: none; }
 .timing { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 calc(8 * var(--kds-unit)); font-size: calc(16 * var(--kds-unit)); line-height: calc(24 * var(--kds-unit)); font-weight: 600; font-variant-numeric: tabular-nums; }
-.elapsed { font-size: calc(18 * var(--kds-unit)); font-weight: 800; white-space: nowrap; }
+/* Status never changes queue priority, service type, or card dimensions by color. */
+.elapsed { font-size: calc(18 * var(--kds-unit)); font-weight: 800; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
+.elapsed[data-timing='normal'] { color: #166534; }
+.elapsed[data-timing='attention'] { color: #854d0e; }
+.elapsed[data-timing='delayed'] { color: #b91c1c; }
+.elapsed[data-timing='unknown'] { color: #57534e; }
+.ticketHeader:has(.elapsed[data-timing='normal']) { background: #f0fdf4; }
+.ticketHeader:has(.elapsed[data-timing='attention']) { background: #fefce8; }
+.ticketHeader:has(.elapsed[data-timing='delayed']) { background: #fef2f2; }
 .blocks { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; font-size: calc(20 * var(--kds-unit)); padding: calc(8 * var(--kds-unit)) calc(12 * var(--kds-unit)) calc(12 * var(--kds-unit)); }
 .blocks::-webkit-scrollbar { display: none; }
 .block { margin: 0; padding: calc(4 * var(--kds-unit)) calc(8 * var(--kds-unit)); font-size: calc(20 * var(--kds-unit)); line-height: calc(28 * var(--kds-unit)); font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -105,7 +113,7 @@
   .ticketTop [data-measure='turn'] { grid-column: 2; grid-row: 3; justify-self: end; }
   .waiter { grid-column: 1 / -1; grid-row: 4; }
   .timing time { grid-column: 1; grid-row: 5; }
-  .elapsed { grid-column: 2; grid-row: 5; justify-self: end; }
+  .elapsed { grid-column: 1 / -1; grid-row: 6; justify-self: end; }
   .waiter, .ticketTop [data-measure='turn'], .timing time, .elapsed { line-height: calc(22 * var(--kds-unit)); }
 }
 

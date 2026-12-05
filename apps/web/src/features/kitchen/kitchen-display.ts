@@ -31,6 +31,20 @@ export function formatKitchenElapsed(order: string | Pick<KitchenTvOrder, 'opene
   return `${days ? `${days} d ` : ''}${hours || days ? `${hours} h ` : ''}${minutes % 60} min`;
 }
 
+// Commercial timing policy: display only; the canonical queue remains authoritative.
+export const KITCHEN_TIMING_MINUTES = { attention: 20, delayed: 25 } as const;
+export function kitchenTimingStatus(openedAt: string, now: number | undefined) {
+  const start = Date.parse(openedAt);
+  if (now === undefined || !Number.isFinite(now) || !Number.isFinite(start) || start > now) {
+    return { state: 'unknown', label: 'SIN TIEMPO', elapsed: '--' } as const;
+  }
+  const elapsed = formatKitchenElapsed(openedAt, now);
+  const minutes = (now - start) / 60000;
+  if (minutes >= KITCHEN_TIMING_MINUTES.delayed) return { state: 'delayed', label: 'RETRASO', elapsed } as const;
+  if (minutes >= KITCHEN_TIMING_MINUTES.attention) return { state: 'attention', label: 'ATENCIÓN', elapsed } as const;
+  return { state: 'normal', label: 'NORMAL', elapsed } as const;
+}
+
 export function kitchenBogotaTime(value: string | Date, seconds = false) {
   return new Date(value).toLocaleTimeString('en-US', {
     hour: 'numeric', minute: '2-digit', ...(seconds ? { second: '2-digit' as const } : {}),

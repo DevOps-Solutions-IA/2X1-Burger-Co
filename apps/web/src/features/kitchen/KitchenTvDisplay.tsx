@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { kitchenQueueOpenedAt, type KitchenTvOrder } from './kitchen-queue';
-import { formatKitchenElapsed, kitchenBogotaTime, kitchenCreationHour, kitchenDestination, kitchenService } from './kitchen-display';
+import { kitchenTimingStatus, kitchenBogotaTime, kitchenCreationHour, kitchenDestination, kitchenService } from './kitchen-display';
 import type { KitchenBoardCard } from './kitchen-card-layout';
 import { useKitchenContentScroll } from './useKitchenContentScroll';
 import { useKitchenDisplay } from './useKitchenDisplay';
@@ -26,10 +26,13 @@ function Elapsed({ openedAt, measuring = false }: { openedAt: string; measuring?
   useEffect(() => {
     if (measuring) return;
     setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 15000);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [measuring]);
-  return <span className={styles.elapsed} data-measure={measuring ? 'elapsed' : undefined} suppressHydrationWarning>{measuring ? '' : formatKitchenElapsed(openedAt, now)}</span>;
+  const timing = kitchenTimingStatus(openedAt, now);
+  return <span className={styles.elapsed} data-measure={measuring ? 'elapsed' : undefined}
+    data-testid={measuring ? undefined : 'kitchen-timing'} data-timing={measuring ? undefined : timing.state}
+    suppressHydrationWarning>{measuring ? '' : `${timing.label} · ${timing.elapsed}`}</span>;
 }
 
 function TicketHeader({ order, position, measuring = false }: {

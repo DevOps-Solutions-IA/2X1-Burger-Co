@@ -189,3 +189,17 @@ test('local display typography scales from 1080p to 4K without shrinking the 720
     assert.deepEqual(sizes[2], [44, 40, 32, 36]);
   } finally { await browser.close(); }
 });
+
+test('restaurant timing boundaries and continuous delayed minutes', () => {
+  const { kitchenTimingStatus } = load('kitchen-display');
+  const start = '2026-11-04T12:00:00Z';
+  const at = seconds => kitchenTimingStatus(start, Date.parse(start) + seconds * 1000);
+  for (const sec of [0, 15 * 60, 20 * 60 - 1]) assert.equal(at(sec).state, 'normal');
+  for (const sec of [20 * 60, 25 * 60 - 1]) assert.equal(at(sec).state, 'attention');
+  assert.deepEqual(at(25 * 60), { state: 'delayed', label: 'RETRASO', elapsed: '25 min' });
+  assert.equal(at(37 * 60).elapsed, '37 min');
+  assert.equal(at(90 * 60).elapsed, '1 h 30 min');
+  assert.equal(at(-1).state, 'unknown');
+  assert.equal(kitchenTimingStatus('invalid', Date.parse(start)).state, 'unknown');
+  assert.equal(kitchenTimingStatus(start, undefined).state, 'unknown');
+});
