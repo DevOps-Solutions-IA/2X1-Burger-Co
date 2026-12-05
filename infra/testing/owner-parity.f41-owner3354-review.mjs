@@ -240,8 +240,40 @@ for (const row of auth.changes) {
   historical(auth.reviewedCandidate, row.path, row.currentSha256);
   assert.equal(sha(readF41RegularFile(root, row.path)), row.currentSha256, 'F41_AUTH_SOURCE_INVALID: ' + row.path);
 }
+// The previous exact authorization remains independently bounded to its own commit.
+const consolidatedDecision = 'infra/testing/owner-parity.f41-consolidated-24-approval.json';
+const consolidatedBase = '3024235a7f6fd9a5d6ef31306ca2e5d71f8bf3a3';
+const consolidatedCandidate = 'd7a158d2b75660911fab37d2c0937f8762899ae4';
+const consolidatedTree = '14f434afd6ea9b69319e80f181cab755b89e3b7c';
+const consolidatedBytes = readF41RegularFile(root, consolidatedDecision);
+assert.equal(sha(consolidatedBytes), 'ef2c5c0aef9ed26b0b331ade7b5b61a61be159e0c2312001bbba8431f31d16c1', 'F41_CONSOLIDATED_DECISION_INVALID');
+const consolidated = JSON.parse(consolidatedBytes);
+assert.equal(consolidated.version, 'F41-CONSOLIDATED-EXACT-24-APPROVAL-V1');
+assert.equal(consolidated.policy, 'DIRECT_OWNER_APPROVAL');
+assert.equal(consolidated.independentReview, false);
+assert.equal(consolidated.runtimeSecurityCertified, false);
+assert.equal(consolidated.productionGo, false);
+assert.equal(consolidated.predecessor, consolidatedBase);
+assert.equal(consolidated.reviewedCandidate, consolidatedCandidate);
+assert.equal(consolidated.reviewedTree, consolidatedTree);
+assert.equal(git('rev-parse', consolidatedCandidate + '^{tree}').toString().trim(), consolidatedTree);
+git('merge-base', '--is-ancestor', consolidatedBase, consolidatedCandidate);
+git('merge-base', '--is-ancestor', consolidatedCandidate, 'HEAD');
+const consolidatedPaths = consolidated.changes.map(row => row.path);
+assert.equal(consolidatedPaths.length, 24);
+assert.equal(new Set(consolidatedPaths).size, 24);
+assert.deepEqual(git('diff', '--no-renames', '--name-only', '-z', consolidatedBase, consolidatedCandidate).toString().split('\0').slice(0,-1).sort(), [...consolidatedPaths].sort(), 'F41_CONSOLIDATED_HISTORICAL_SCOPE_INVALID');
+for (const row of consolidated.changes) {
+  assert.equal(row.mode, '100644');
+  if (row.previousSha256 === null) assert.equal(git('ls-tree', '-z', consolidatedBase, '--', row.path).length, 0);
+  else historical(consolidatedBase, row.path, row.previousSha256);
+  historical(consolidatedCandidate, row.path, row.currentSha256);
+  assert.equal(sha(readF41RegularFile(root, row.path)), row.currentSha256, 'F41_CONSOLIDATED_SOURCE_INVALID: ' + row.path);
+}
+const consolidatedGovernanceDelta = [guard, verifier, consolidatedDecision].sort();
+assert.deepEqual(git('diff', '--no-renames', '--name-only', '-z', consolidatedCandidate, 'HEAD').toString().split('\0').slice(0,-1).sort(), consolidatedGovernanceDelta, 'F41_CONSOLIDATED_GOVERNANCE_SCOPE_INVALID');
 const exactAuthDelta = [guard, verifier, authDecision, ...authPaths].sort();
-assert.deepEqual(git('diff', '--no-renames', '--name-only', '-z', auth.predecessor, 'HEAD').toString().split('\0').slice(0,-1).sort(), exactAuthDelta, 'F41_AUTH_SUCCESSOR_SCOPE_INVALID');
+assert.deepEqual(git('diff', '--no-renames', '--name-only', '-z', auth.predecessor, consolidatedBase).toString().split('\0').slice(0,-1).sort(), exactAuthDelta, 'F41_AUTH_SUCCESSOR_SCOPE_INVALID');
 
 const approvedDelta = [
   guard,
@@ -253,6 +285,8 @@ const approvedDelta = [
   ...auditfixPaths,
   authDecision,
   ...authPaths,
+  consolidatedDecision,
+  ...consolidatedPaths,
 ].sort();
       const actualDelta = git('diff', '--no-renames', '--name-only', '-z', directOwnerBase, 'HEAD').toString().split('\0').slice(0,-1).sort();
       assert.deepEqual(actualDelta, approvedDelta, 'F41_OWNER_GOVERNANCE_SCOPE_INVALID');
@@ -282,6 +316,13 @@ const approvedDelta = [
     if (path === 'apps/web/src/features/auth/auth-provider.tsx') {
       verifyAll();
       return historical('d6d07e6e1b8d9f1da39b99691b212fd11ee06c11', path, '4d847e8ce76e8aacc5e6dfcfa82a8ffdfaca69cd7cacf545106bbc2f61f4fc8c');
+    }
+    // Preserve the historical assertions, never substitute bytes for unreviewed files.
+    const approved = JSON.parse(readF41RegularFile(root, 'infra/testing/owner-parity.f41-consolidated-24-approval.json')).changes.find(row => row.path === path);
+    if (approved) {
+      verifyAll();
+      assert.notEqual(approved.previousSha256, null, 'F41_CONSOLIDATED_NO_PREDECESSOR: ' + path);
+      return historical('3024235a7f6fd9a5d6ef31306ca2e5d71f8bf3a3', path, approved.previousSha256);
     }
     if (!previous.has(path)) return reader(path);
     verifyAll();
