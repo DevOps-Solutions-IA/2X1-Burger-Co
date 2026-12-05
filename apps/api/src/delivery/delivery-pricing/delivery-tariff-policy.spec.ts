@@ -33,7 +33,7 @@ describe('versioned delivery tariffs', () => {
   });
   it('never allows paid local tariff to override distance proof',()=>{
     const p=policy();p.localFees.condados=2000;
-    const context={route:{distanceKm:42,durationMinutes:15,haversineReferenceKm:40},warnings:[]} as unknown as DeliveryContextResult;
+    const context={route:{distanceKm:42,durationMinutes:15,haversineReferenceKm:40},weather:{rainIntensity:'NONE'},geocoding:{},warnings:[]} as unknown as DeliveryContextResult;
     expect(new DeliveryPricingEngine(p).quote({addressText:'Condados',context})).toMatchObject({pricingStatus:'OUT_OF_COVERAGE',canCheckout:false});
   });
   it.each([-1,1.5,1000001])('rejects invalid currency amount %s', v=>{
