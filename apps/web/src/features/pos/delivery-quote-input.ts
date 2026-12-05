@@ -20,7 +20,7 @@ export function savedDeliveryQuote(order: ActiveOrder): DeliveryPricingEstimate 
     canCheckout: order.deliveryPricingStatus === 'LOCAL_FREE' || order.deliveryPricingStatus === 'AUTO_PRICED',
     requiresAddressCorrection: order.deliveryPricingStatus === 'NEEDS_ADDRESS_CORRECTION',
     reasonCode: order.deliveryPricingStatus,
-    humanMessage: order.deliveryPricingStatus === 'LOCAL_FREE' ? 'Domicilio gratis - Condados / Alborada.'
+    humanMessage: order.deliveryPricingStatus === 'LOCAL_FREE' ? 'Domicilio gratuito según la tarifa guardada.'
       : order.deliveryPricingStatus === 'AUTO_PRICED' ? 'Tarifa de domicilio guardada en la comanda.'
       : 'Corrige la dirección para calcular el domicilio.',
     requiresManualQuote: Boolean(order.deliveryRequiresManualQuote),

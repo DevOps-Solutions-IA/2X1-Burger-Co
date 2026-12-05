@@ -70,7 +70,7 @@ function buildRoutingProvider(): RoutingProvider {
   return { providerName: 'mock-route', getRoute };
 }
 
-const auditPrisma = { deliveryPricingAudit: { create: jest.fn(async () => ({ id: 'audit-x' })) } };
+const auditPrisma = { setting: { findUnique: jest.fn().mockResolvedValue(null) }, deliveryPricingAudit: { create: jest.fn(async () => ({ id: 'audit-x' })) } };
 
 describe('RED TEAM: reference-text change discards real coordinates, reopening LOCAL_FREE alias fraud', () => {
   jest.setTimeout(30000);

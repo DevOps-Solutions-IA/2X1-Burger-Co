@@ -21,7 +21,7 @@ function harness() {
   });
   const resolveContext = jest.spyOn(external, 'resolveDeliveryContext');
   const createAudit = jest.fn().mockResolvedValue({ id: 'audit' });
-  const service = new DeliveryPricingService(external, { deliveryPricingAudit: { create: createAudit } } as never);
+  const service = new DeliveryPricingService(external, { setting: { findUnique: jest.fn().mockResolvedValue(null) }, deliveryPricingAudit: { create: createAudit } } as never);
   return { service, external, resolveContext, createAudit };
 }
 

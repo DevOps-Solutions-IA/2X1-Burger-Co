@@ -1,8 +1,9 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DeliveryExternalDataService } from '../providers/delivery-external-data.service';
 import { DeliveryPricingEngine } from './delivery-pricing.engine';
+import { DELIVERY_TARIFF_KEY, resolveDeliveryTariffSnapshot } from './delivery-tariff-policy';
 import { resolveBogotaScheduleMode } from './delivery-pricing.schedule';
 import type { DeliveryPricingRequest, DeliveryPricingResult } from './delivery-pricing.types';
 
@@ -20,6 +21,14 @@ export class DeliveryPricingService {
   }
 
   async estimate(request: DeliveryPricingRequest, includeDestinationEvidence = false) {
+    let tariff;
+    try {
+      tariff = resolveDeliveryTariffSnapshot(this.prisma
+        ? await this.prisma.setting.findUnique({ where: { key: DELIVERY_TARIFF_KEY }, select: { value: true } })
+        : null);
+    } catch {
+      throw new ServiceUnavailableException({ code: 'DELIVERY_TARIFF_UNAVAILABLE', message: 'No se pudo verificar la configuración de tarifas.' });
+    }
     const requestedAt = new Date();
     const operationalRequest: DeliveryPricingRequest = {
       ...request, requestedAt, scheduleMode: resolveBogotaScheduleMode(requestedAt),
@@ -43,7 +52,11 @@ export class DeliveryPricingService {
           requestedAt,
         })
       : null;
-    const result = this.engine.quote({ ...operationalRequest, context });
+    const result = new DeliveryPricingEngine(tariff.policy).quote({ ...operationalRequest, context });
+    if (tariff.revision > 0) {
+      result.breakdown.push({ code: 'TARIFF_POLICY_REVISION', label: 'Versión de tarifas', amount: 0,
+        metadata: { revision: tariff.revision } });
+    }
 
     const auditId = await this.auditEstimate(operationalRequest, result).catch(() => null);
 

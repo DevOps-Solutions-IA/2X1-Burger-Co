@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { type Prisma as PrismaNamespace } from '@prisma/client';
@@ -11,6 +11,7 @@ import { resolveThermalPrinterSettings } from './thermal-printer-settings';
 import { renderThermalPrinterTestPdf } from './thermal-printer-test.renderer';
 import { normalizeDeliveryOriginSetting } from '../../delivery/providers/delivery-origin-settings.service';
 import { normalizeKitchenTiming, resolveKitchenTiming } from './kitchen-timing-settings';
+import { DELIVERY_TARIFF_KEY, resolveDeliveryTariffSnapshot, tariffUpdateSchema } from '../../delivery/delivery-pricing/delivery-tariff-policy';
 import { PUBLIC_SETTING_KEYS, isPublicSettingKey, canUpdatePublicSettingKey } from './public-settings';
 
 const BUSINESS_TIMEZONE = 'America/Bogota';
@@ -46,6 +47,45 @@ export class SettingsService {
         }
         return setting;
       });
+  }
+
+  async getDeliveryTariffPolicy() {
+    try {
+      return resolveDeliveryTariffSnapshot(await this.prisma.setting.findUnique({
+        where: { key: DELIVERY_TARIFF_KEY }, select: { value: true },
+      }));
+    } catch {
+      throw new ServiceUnavailableException('No se pudo verificar la política de tarifas.');
+    }
+  }
+
+  async updateDeliveryTariffPolicy(input: unknown, actorId: string) {
+    const parsed = tariffUpdateSchema.safeParse(input);
+    if (!parsed.success) throw new BadRequestException('Configuración de tarifas inválida.');
+    const { expectedRevision, policy } = parsed.data;
+    // Serializes even the first insert (no row yet). The generic settings
+    // endpoint cannot write this key. Never retry a stale edit automatically.
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(20501205, 38)::text`;
+      const before = resolveDeliveryTariffSnapshot(await tx.setting.findUnique({
+        where: { key: DELIVERY_TARIFF_KEY }, select: { value: true },
+      }));
+      if (before.revision !== expectedRevision || before.revision >= 1000000000) {
+        throw new ConflictException('La configuración cambió. Recarga antes de guardar.');
+      }
+      const after = { revision: before.revision + 1, policy };
+      await tx.setting.upsert({
+        where: { key: DELIVERY_TARIFF_KEY },
+        create: { key: DELIVERY_TARIFF_KEY, category: 'delivery',
+          description: 'Política versionada de tarifas de domicilios',
+          value: after as PrismaNamespace.InputJsonValue },
+        update: { value: after as PrismaNamespace.InputJsonValue },
+      });
+      await this.auditService.log({ userId: actorId, action: 'DELIVERY_TARIFF_POLICY_UPDATED',
+        module: 'settings', entity: 'setting', entityId: DELIVERY_TARIFF_KEY,
+        oldValues: before, newValues: after }, tx);
+      return after;
+    }, { isolationLevel: 'ReadCommitted' });
   }
 
   async getKitchenTiming() {

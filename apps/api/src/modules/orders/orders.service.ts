@@ -5852,9 +5852,14 @@ export class OrdersService {
           typeof item === 'object' &&
           (item as { code?: unknown }).code === 'SPATIAL_REVERIFICATION_REQUIRED',
       );
+    const previousTextualFixedZone = input.existing?.deliveryPricingStatus === 'AUTO_PRICED' &&
+      input.existing?.deliveryLatitude == null && input.existing?.deliveryLongitude == null &&
+      input.existing?.deliveryDistanceKm == null && Array.isArray(previousBreakdown) &&
+      previousBreakdown.some(item => item != null && typeof item === 'object' &&
+        (item as { code?: unknown }).code === 'LOCAL_FIXED_ZONE');
     const priorNonFreeEvidence = Boolean(
       input.existing?.deliveryPricingStatus === 'OUT_OF_COVERAGE' ||
-        input.existing?.deliveryPricingStatus === 'AUTO_PRICED' ||
+        (input.existing?.deliveryPricingStatus === 'AUTO_PRICED' && !previousTextualFixedZone) ||
         (!input.existing?.deliveryPricingStatus &&
           (input.existing?.deliveryLatitude != null ||
             input.existing?.deliveryLongitude != null ||
@@ -5865,7 +5870,7 @@ export class OrdersService {
       coordinateResolution.source !== 'EXPLICIT_PAIR' && priorNonFreeEvidence;
     const localFreeWithoutReverification =
       spatialReverificationMissing &&
-      pricing.pricingStatus === 'LOCAL_FREE' &&
+      (pricing.pricingStatus === 'LOCAL_FREE' || pricing.reasonCode === 'LOCAL_FIXED_ZONE') &&
       !pricing.providerUsage.geocodingProvider;
 
     const effectivePricingStatus = localFreeWithoutReverification ? 'NEEDS_ADDRESS_CORRECTION' : pricing.pricingStatus;
@@ -5930,7 +5935,8 @@ export class OrdersService {
         ? hasGeocodedPair ? 'SERVER_GEOCODING'
           : explicitPair ? pricing.verifiedSelection ?? 'CHECKOUT_COORDINATES'
           : coordinateResolution.source === 'EXISTING_PAIR' ? input.existing?.deliveryDestinationProvenance ?? null
-          : effectivePricingStatus === 'LOCAL_FREE' ? 'FREE_ZONE_TEXT' : null
+          : effectivePricingStatus === 'LOCAL_FREE' ? 'FREE_ZONE_TEXT'
+          : pricing.reasonCode === 'LOCAL_FIXED_ZONE' ? 'CHECKOUT_ADDRESS' : null
         : null,
       deliveryAddressNormalized: normalizedAddress ?? rawReference,
       deliveryLatitude: latitude != null ? new Prisma.Decimal(latitude) : null,

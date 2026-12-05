@@ -59,6 +59,20 @@ export class SettingsController {
     return this.deliveryExternalDataService.getConfiguration();
   }
 
+  @Get('delivery-tariffs')
+  @Roles('admin', 'supervisor')
+  @Permissions('settings.update')
+  getDeliveryTariffPolicy() {
+    return this.settingsService.getDeliveryTariffPolicy();
+  }
+
+  @Patch('delivery-tariffs')
+  @Roles('admin')
+  @Permissions('settings.update')
+  updateDeliveryTariffPolicy(@Body() input: unknown, @CurrentUser('sub') actorId: string) {
+    return this.settingsService.updateDeliveryTariffPolicy(input, actorId);
+  }
+
   @Patch()
   @Roles('admin')
   update(@Body() dto: UpdateSettingsDto, @CurrentUser('sub') actorId: string) {

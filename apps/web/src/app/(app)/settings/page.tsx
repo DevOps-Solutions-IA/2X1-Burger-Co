@@ -14,6 +14,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
 import { openThermalPrinterTestPdf } from '@/lib/sale-receipt-preview';
+import { DeliveryTariffSettingsPanel } from '@/features/settings/DeliveryTariffSettingsPanel';
 import { KitchenTimingSettingsPanel } from '@/features/settings/KitchenTimingSettingsPanel';
 import { WhatsAppSettingsPanel } from '@/features/settings/WhatsAppSettingsPanel';
 
@@ -601,6 +602,7 @@ export default function SettingsPage() {
       </form>
 
       <KitchenTimingSettingsPanel />
+      <DeliveryTariffSettingsPanel />
       <WhatsAppSettingsPanel />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)]">

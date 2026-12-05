@@ -1,6 +1,7 @@
 import { matchLocalZone } from '../providers/local-zone-match';
 import type { DeliveryContextResult, LocalZoneMatchResult } from '../providers/provider-types';
 import { deliveryPricingConfig } from './delivery-pricing.config';
+import { defaultDeliveryTariffPolicy, engineConfig, type DeliveryTariffPolicy } from './delivery-tariff-policy';
 import type {
   DeliveryPricingBreakdownItem,
   DeliveryPricingRequest,
@@ -13,7 +14,10 @@ import type {
 const VERSION = deliveryPricingConfig.calculationVersion;
 
 export class DeliveryPricingEngine {
+  constructor(private readonly policy: DeliveryTariffPolicy = defaultDeliveryTariffPolicy()) {}
+
   quote(request: DeliveryPricingRequest): DeliveryPricingResult {
+    const config = engineConfig(this.policy);
     const context = request.context ?? null;
     const warnings = new Set<string>(context?.warnings ?? []);
     const orderSubtotal = normalizeNonNegative(request.orderSubtotal) ?? 0;
@@ -26,7 +30,12 @@ export class DeliveryPricingEngine {
     const scheduleMode = resolveScheduleMode(request.scheduleMode, request.requestedAt);
     const weatherMode = resolveWeatherMode(request.weatherMode, context);
 
-    if (localZoneMatch.ambiguous) {
+    const fieldZones = [request.neighborhood, request.addressText, request.reference]
+      .map(addressText => matchLocalZone({ addressText }))
+      .filter(m => m.matched).map(m => m.zoneLabel);
+    const conflictingTariffZones = this.policy.localFees.condados !== this.policy.localFees.alborada &&
+      new Set(fieldZones).size > 1;
+    if (localZoneMatch.ambiguous || conflictingTariffZones) {
       warnings.add('LOCAL_ZONE_AMBIGUOUS');
       return this.blockedResult({
         request,
@@ -83,6 +92,25 @@ export class DeliveryPricingEngine {
         (haversineKm != null && haversineKm > deliveryPricingConfig.maxAutoDistanceKm);
 
       if (!realRouteProvesOutOfCoverage) {
+        // Match identity remains independent from monetary policy. A positive fixed
+        // fare is never a LOCAL_FREE result, and the spatial guard above still applies.
+        const zoneFee = localZoneMatch.zoneLabel === 'Condados de la Alborada'
+          ? this.policy.localFees.condados : this.policy.localFees.alborada;
+        if (zoneFee > 0) {
+          return baseResult({
+            pricingStatus: 'AUTO_PRICED', suggestedFee: zoneFee, finalFee: zoneFee,
+            requiresManualQuote: false, confidence: localZoneMatch.confidence,
+            zoneType: 'NEAR', zoneLabel: localZoneMatch.zoneLabel, localZoneMatch, context,
+            weatherMode: 'NONE', weatherSurcharge: 0, scheduleMode: 'NORMAL',
+            scheduleSurcharge: 0, logisticsSurcharge: 0, subtotalBenefit: 0,
+            breakdown: [{ code: 'LOCAL_FIXED_ZONE', label: 'Tarifa fija de zona', amount: zoneFee,
+              metadata: { zone: localZoneMatch.zoneLabel } }],
+            warnings: [...warnings], reasonCode: 'LOCAL_FIXED_ZONE',
+            humanMessage: 'Tarifa fija de domicilio configurada para la zona.',
+          });
+        }
+        const freeLabel = this.policy.localFees.condados === 0 && this.policy.localFees.alborada === 0
+          ? 'Condados / Alborada' : localZoneMatch.zoneLabel ?? 'Zona local';
         return baseResult({
           pricingStatus: 'LOCAL_FREE',
           suggestedFee: 0,
@@ -90,7 +118,7 @@ export class DeliveryPricingEngine {
           requiresManualQuote: false,
           confidence: localZoneMatch.confidence,
           zoneType: 'LOCAL_FREE',
-          zoneLabel: 'Condados / Alborada',
+          zoneLabel: freeLabel,
           localZoneMatch,
           context,
           weatherMode: 'NONE',
@@ -102,13 +130,13 @@ export class DeliveryPricingEngine {
           breakdown: [
             {
               code: 'LOCAL_FREE_ZONE',
-              label: 'Domicilio gratis - Condados / Alborada',
+              label: 'Domicilio gratis - ' + freeLabel,
               amount: 0,
             },
           ],
           warnings: [...warnings],
           reasonCode: 'LOCAL_FREE_ZONE',
-          humanMessage: 'Domicilio gratis - Condados / Alborada.',
+          humanMessage: 'Domicilio gratis - ' + freeLabel + '.',
         });
       }
       // Real coordinates (via a real route OR the provider-independent haversine lower bound)
@@ -250,18 +278,18 @@ export class DeliveryPricingEngine {
       });
     }
 
-    const extraKm = Math.max(0, distanceKm - deliveryPricingConfig.includedKm);
-    const distanceCharge = roundUp(extraKm * deliveryPricingConfig.pricePerExtraKm, deliveryPricingConfig.roundTo);
-    const extraMinutes = Math.max(0, durationMinutes - deliveryPricingConfig.includedMinutes);
-    const timeBlocks = Math.ceil(extraMinutes / deliveryPricingConfig.timeBlockMinutes);
-    const timeCharge = timeBlocks * deliveryPricingConfig.pricePerExtraTimeBlock;
-    const weatherSurcharge = deliveryPricingConfig.weatherSurcharge[weatherMode] ?? 0;
-    const scheduleSurcharge = deliveryPricingConfig.scheduleSurcharge[scheduleMode] ?? 0;
-    const logisticsSurcharge = deliveryPricingConfig.logisticsSurcharge[zoneType] ?? 0;
-    const subtotalBenefit = resolveSubtotalBenefit(orderSubtotal);
+    const extraKm = Math.max(0, distanceKm - config.includedKm);
+    const distanceCharge = roundUp(extraKm * config.pricePerExtraKm, config.roundTo);
+    const extraMinutes = Math.max(0, durationMinutes - config.includedMinutes);
+    const timeBlocks = Math.ceil(extraMinutes / config.timeBlockMinutes);
+    const timeCharge = timeBlocks * config.pricePerExtraTimeBlock;
+    const weatherSurcharge = config.weatherSurcharge[weatherMode] ?? 0;
+    const scheduleSurcharge = config.scheduleSurcharge[scheduleMode] ?? 0;
+    const logisticsSurcharge = config.logisticsSurcharge[zoneType] ?? 0;
+    const subtotalBenefit = resolveSubtotalBenefit(orderSubtotal, this.policy);
 
     const rawFee =
-      deliveryPricingConfig.baseFare +
+      config.baseFare +
       distanceCharge +
       timeCharge +
       weatherSurcharge +
@@ -269,14 +297,14 @@ export class DeliveryPricingEngine {
       logisticsSurcharge -
       subtotalBenefit;
     const suggestedFee = Math.min(
-      deliveryPricingConfig.maxAutoFare,
-      Math.max(deliveryPricingConfig.minFare, roundUp(rawFee, deliveryPricingConfig.roundTo)),
+      config.maxAutoFare,
+      Math.max(config.minFare, roundUp(rawFee, config.roundTo)),
     );
 
     const breakdown: DeliveryPricingBreakdownItem[] = [
-      { code: 'BASE_FARE', label: 'Tarifa base', amount: deliveryPricingConfig.baseFare },
-      { code: 'DISTANCE_CHARGE', label: 'Distancia adicional', amount: distanceCharge, metadata: { distanceKm, includedKm: deliveryPricingConfig.includedKm } },
-      { code: 'TIME_CHARGE', label: 'Tiempo adicional', amount: timeCharge, metadata: { durationMinutes, includedMinutes: deliveryPricingConfig.includedMinutes } },
+      { code: 'BASE_FARE', label: 'Tarifa base', amount: config.baseFare },
+      { code: 'DISTANCE_CHARGE', label: 'Distancia adicional', amount: distanceCharge, metadata: { distanceKm, includedKm: config.includedKm } },
+      { code: 'TIME_CHARGE', label: 'Tiempo adicional', amount: timeCharge, metadata: { durationMinutes, includedMinutes: config.includedMinutes } },
       { code: 'WEATHER_SURCHARGE', label: 'Clima', amount: weatherSurcharge, metadata: { rainIntensity: weatherMode } },
       { code: 'SCHEDULE_SURCHARGE', label: 'Horario', amount: scheduleSurcharge, metadata: { scheduleMode } },
       { code: 'LOGISTICS_SURCHARGE', label: 'Zona logística', amount: logisticsSurcharge, metadata: { zoneType } },
@@ -465,8 +493,8 @@ function resolveZoneType(distanceKm: number, durationMinutes: number): DeliveryZ
   return 'FAR';
 }
 
-function resolveSubtotalBenefit(orderSubtotal: number) {
-  const rule = deliveryPricingConfig.subtotalBenefit.find((item) => orderSubtotal >= item.minSubtotal);
+function resolveSubtotalBenefit(orderSubtotal: number, policy: DeliveryTariffPolicy) {
+  const rule = policy.subtotalBenefit.find((item) => orderSubtotal >= item.minSubtotal);
   return rule?.discount ?? 0;
 }
 
