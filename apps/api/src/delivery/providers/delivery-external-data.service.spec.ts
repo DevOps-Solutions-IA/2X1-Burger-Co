@@ -330,6 +330,15 @@ describe('DeliveryExternalDataService provider architecture', () => {
     expect(result.localZoneMatch.matched).toBe(false);
   });
 
+  it.each(['Condados o Alborada', 'Alborada o Condados'])('does not route explicit local alternatives: %s', async addressText => {
+    const result = await serviceWithProviders().resolveDeliveryContext({
+      addressText, neighborhood: 'Condados / Alborada',
+    });
+    expect(result.localZoneMatch.ambiguous).toBe(true);
+    expect(result.localZoneMatch.matched).toBe(false);
+    expect(result.route.attempted).toBe(false);
+  });
+
   it('requires manual quote when every external provider fails', async () => {
     const providers = buildProviders({
       geocoding: {

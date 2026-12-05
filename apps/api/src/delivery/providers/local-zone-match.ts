@@ -9,6 +9,10 @@ const strongAliases = [
   'condados alborada',
 ];
 
+// Explicit alternatives do not identify a single destination. Keep the
+// canonical compound name and the shared free-zone display label valid.
+const explicitLocalAlternative = /\b(?:condados(?: de la alborada| alborada)?|(?:la )?alborada)\s+(?:o|u)\s+(?:condados(?: de la alborada| alborada)?|(?:la )?alborada)\b/u;
+
 const ambiguousPrefixes = ['cerca de ', 'por ', 'cerca a ', 'al lado de ', 'via '];
 
 // Recovered historical A52 / RULE 11. A structured address may split a
@@ -45,7 +49,7 @@ export function matchLocalZone(input: {
     .filter(Boolean);
 
   for (const candidate of candidates) {
-    if (ambiguousPrefixes.some((prefix) => candidate.includes(`${prefix}alborada`) || candidate.includes(`${prefix}condados`))) {
+    if (explicitLocalAlternative.test(candidate) || ambiguousPrefixes.some((prefix) => candidate.includes(`${prefix}alborada`) || candidate.includes(`${prefix}condados`))) {
       return {
         matched: false,
         zoneLabel: null,

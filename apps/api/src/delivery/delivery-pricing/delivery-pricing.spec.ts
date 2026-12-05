@@ -314,6 +314,26 @@ describe('DeliveryPricingEngine enterprise pricing', () => {
     expect(result.warnings).toContain('LOCAL_ZONE_AMBIGUOUS');
   });
 
+  it.each(['Condados o Alborada', 'Alborada o Condados', 'CÓNDADOS  Ó  ALBORADA', 'Condados de la Alborada o Alborada', 'Condados u Alborada'])(
+    'requires clarification for explicit local alternatives: %s', addressText => {
+      const result = engine.quote({ addressText, neighborhood: 'Condados / Alborada',
+        context: context({ localZoneMatch: { matched: true, zoneLabel: 'Alborada',
+          confidence: 'HIGH', ambiguous: false, reason: 'Previous exact match' } }) });
+      expect(result.pricingStatus).toBe('NEEDS_ADDRESS_CORRECTION');
+      expect(result.canCheckout).toBe(false);
+      expect(result.finalFee).toBeNull();
+      expect(result.reasonCode).toBe('LOCAL_ZONE_AMBIGUOUS');
+    },
+  );
+
+  it.each(['Condados', 'Alborada', 'Alborada, casa 20', 'Condados de la Alborada', 'Condados, casa 15'])(
+    'preserves legitimate free-zone addresses without GPS: %s', addressText => {
+      const result = engine.quote({ addressText });
+      expect(result.finalFee).toBe(0);
+      expect(result.canCheckout).toBe(true);
+    },
+  );
+
   it('A52: ambiguous structured input takes precedence over a precomputed free-zone match', () => {
     const result = engine.quote({
       neighborhood: 'Alborada', reference: 'cerca de',
