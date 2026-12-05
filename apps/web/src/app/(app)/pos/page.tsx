@@ -21,6 +21,7 @@ import { ServeOrderButton } from '@/features/kitchen/ServeOrderButton';
 import { useKitchenTvQueue } from '@/features/kitchen/useKitchenTvQueue';
 import { PosActiveOrdersPanel } from '@/features/pos/PosActiveOrdersPanel';
 import { PosPaidOrderDetails } from '@/features/pos/PosPaidOrderDetails';
+import { PosCustomerNotificationButton } from '@/features/pos/PosCustomerNotificationButton';
 import { PosCartPanel } from '@/features/pos/PosCartPanel';
 import { PosDeliveryPanel } from '@/features/pos/PosDeliveryPanel';
 import { getDeliveryAvailability, getDeliverySearchIssue } from '@/features/pos/delivery-availability';
@@ -1696,6 +1697,14 @@ export default function PosPage() {
             onCancelOrder={() => cancelOrder.mutate()}
             onCheckoutOrder={() => checkoutOrder.mutate()}
           />
+          {storedServiceOrder && activeOrderId === storedServiceOrder.id &&
+            ['TAKEAWAY', 'DELIVERY'].includes(storedServiceOrder.type) && storedServiceOrder.status !== 'CANCELLED' ? (
+            <div className="mt-3">
+              <PosCustomerNotificationButton orderId={storedServiceOrder.id} revision={storedServiceOrder.revision}
+                type={storedServiceOrder.type} disabled={serviceDraftDirty || saveOrder.isPending || checkoutOrder.isPending ||
+                  cancelOrder.isPending || Boolean(orderSaveState.current.reloadRequired) || orderSaveState.current.busy} />
+            </div>
+          ) : null}
           {canServeStoredOrder && serviceDraftDirty ? (
             <p role="status" className="mt-2 text-sm text-stone-600">Guarda los cambios antes de marcar SERVIDA.</p>
           ) : null}

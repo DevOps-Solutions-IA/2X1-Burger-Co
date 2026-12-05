@@ -406,6 +406,53 @@ describe('Customer notification previews and suppressed manual requests (no data
     }
   });
 
+  it('allows the POS departure fact after SERVIDA without fabricating a rider event', async () => {
+    const h = setup(); h.order.type = 'DELIVERY'; h.order.servedAt = new Date();
+    const view = await h.service.getReadiness(h.order.id, actor);
+    expect(view.body).toContain('va en camino');
+    expect(view.blockers).not.toContain('DELIVERY_IN_TRANSIT_EVIDENCE_REQUIRED');
+    await h.service.request(h.order.id, { ...command, eventType: 'IN_TRANSIT' }, actor);
+    expect(h.outbox.enqueue.mock.calls[0]![0]).toMatchObject({
+      eventType: 'IN_TRANSIT', aggregateType: 'ORDER_CUSTOMER_NOTIFICATION', aggregateVersion: 4,
+      factEnvelope: expect.objectContaining({ usage: 'deliveryDispatch', orderRevision: 4 }),
+    });
+    expect(h.order.assignedRiderId).toBeNull();
+    h.delivery();
+    h.tx.notificationIntent.findFirst.mockImplementation(async ({ where }) =>
+      where?.eventType === 'IN_TRANSIT' && !where?.status ? { id: 'intent-1', status: 'SUPPRESSED' } : null);
+    await expect(h.service.request(h.order.id, { ...command, eventType: 'IN_TRANSIT' }, actor))
+      .resolves.toMatchObject({ status: 'ALREADY_REQUESTED', sent: false });
+    expect(h.outbox.enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['DELIVERED', 'ISSUE', 'IN_TRANSIT'])('rejects SERVIDA as a substitute for incompatible workflow %s', async status => {
+    const h = setup(); h.order.type = 'DELIVERY'; h.order.servedAt = new Date();
+    h.order.deliveryWorkflowStatus = status;
+    expect((await h.service.getReadiness(h.order.id, actor)).blockers)
+      .toContain('DELIVERY_IN_TRANSIT_EVIDENCE_REQUIRED');
+    expect(h.outbox.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('automatically registers a departure notice only when the rollout is enabled', async () => {
+    const h = setup(); h.order.type = 'DELIVERY'; h.order.servedAt = new Date();
+    const previous = process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
+    const start = process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
+    try {
+      process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = 'false';
+      expect(await h.service.onDeliveryServed(h.order.id, 4, actor, h.order.servedAt)).toMatchObject({ status: 'DISABLED' });
+      expect(h.outbox.enqueue).not.toHaveBeenCalled();
+      process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = 'true';
+      process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = new Date(h.order.servedAt.getTime() - 1000).toISOString();
+      expect(await h.service.onDeliveryServed(h.order.id, 4, actor, h.order.servedAt)).toMatchObject({ status: 'BLOCKED', sent: false });
+      expect(h.outbox.enqueue).toHaveBeenCalledTimes(1);
+    } finally {
+      if (previous === undefined) delete process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
+      else process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = previous;
+      if (start === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
+      else process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = start;
+    }
+  });
+
   it('returns no factual en-camino body for delivery before persisted dispatch', async () => {
     const h = setup(); h.delivery(); h.order.deliveryWorkflowStatus = 'ASSIGNED';
     expect(await h.service.getReadiness(h.order.id, actor)).toMatchObject({ body: '', status: 'BLOCKED',

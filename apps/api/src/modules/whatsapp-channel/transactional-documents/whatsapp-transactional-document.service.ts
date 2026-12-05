@@ -160,13 +160,14 @@ export class WhatsappTransactionalDocumentService {
     }
     // Last-mile recipient and time fencing: an old preapproved command must
     // never bypass the one-phone pilot or send stale "ready/on the way" messages.
+    const kitchenDeparture = intent.eventType === 'IN_TRANSIT' && intent.aggregateType === 'ORDER_CUSTOMER_NOTIFICATION';
     const canonicalPhone = normalizeTransactionalPhone(order.customerPhone);
     const testHash = process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
     if (!/^[+\d\s().-]+$/.test(order.customerPhone ?? '')
       || !canonicalPhone || !/^[a-f0-9]{64}$/.test(testHash ?? '')
       || !timingSafeEqual(createHash('sha256').update(canonicalPhone).digest(), Buffer.from(testHash!, 'hex'))
       || !orderNoticeRolloutAllows(intent.eventType === 'READY_FOR_PICKUP'
-        ? order.servedAt ?? new Date(0) : order.deliveryDispatchedAt ?? new Date(0))
+        || kitchenDeparture ? order.servedAt ?? new Date(0) : order.deliveryDispatchedAt ?? new Date(0))
       || envelope.body !== (intent.eventType === 'READY_FOR_PICKUP'
         ? pickupCustomerMessage(order.customerName) : deliveryOnTheWayMessage(order.customerName))) {
       throw new Error('NOTIFICATION_PILOT_SOURCE_NOT_CURRENT');
@@ -176,6 +177,12 @@ export class WhatsappTransactionalDocumentService {
         || !(order.status === 'SERVED' || order.servedAt !== null) || order.kitchenPendingSince !== null
         || order.revision !== intent.aggregateVersion || envelope.orderRevision !== order.revision) {
         throw new Error('ORDER_KITCHEN_NOT_READY');
+      }
+    } else if (kitchenDeparture) {
+      if (order.type !== 'DELIVERY' || !order.servedAt || order.kitchenPendingSince !== null
+        || ['DELIVERED', 'ISSUE'].includes(order.deliveryWorkflowStatus ?? '')
+        || order.revision !== intent.aggregateVersion || envelope.orderRevision !== order.revision) {
+        throw new Error('DELIVERY_KITCHEN_DEPARTURE_STALE');
       }
     } else {
       await this.lock(tx, Prisma.sql`SELECT id FROM delivery_workflow_events WHERE order_ticket_id = ${order.id}

@@ -22,7 +22,7 @@ afterAll(() => {
 function setup(existing: unknown) {
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),
-    notificationIntent: { findUnique: jest.fn().mockResolvedValue(existing) },
+    notificationIntent: { findUnique: jest.fn().mockResolvedValue(existing), findFirst: jest.fn().mockResolvedValue(null) },
     orderTicket: { findUnique: jest.fn().mockResolvedValue(null) },
     whatsappConversation: { findUnique: jest.fn() },
     whatsappInboundEvent: { findMany: jest.fn().mockResolvedValue([]) },
@@ -135,4 +135,12 @@ it('does not replay an old IN_TRANSIT event after rollout or with missing explic
     if (oldDate === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
     else process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = oldDate;
   }
+});
+
+it('a prior SERVIDA departure notice prevents a second notice at workflow dispatch', async () => {
+  const h = setup(null); bind(h);
+  h.tx.notificationIntent.findFirst.mockResolvedValue({ id: 'kitchen-notice' } as never);
+  await h.run();
+  expect(h.outbox.enqueue).not.toHaveBeenCalled();
+  expect(h.tx.orderTicket.findUnique).not.toHaveBeenCalled();
 });

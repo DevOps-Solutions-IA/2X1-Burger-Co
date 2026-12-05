@@ -22,8 +22,8 @@ const statusLabels = {
   UNKNOWN_RESULT: 'Resultado sin confirmar', APPROVAL_PENDING: 'Solicitud pendiente de aprobación',
 };
 
-export function PosCustomerNotificationButton({ orderId, revision, type }: {
-  orderId: string; revision: number; type: OrderType;
+export function PosCustomerNotificationButton({ orderId, revision, type, disabled = false }: {
+  orderId: string; revision: number; type: OrderType; disabled?: boolean;
 }) {
   const { user, loading } = useAuth();
   const queryClient = useQueryClient();
@@ -37,7 +37,7 @@ export function PosCustomerNotificationButton({ orderId, revision, type }: {
   const [session, setSession] = useState<{ key: string; token: number; queryKey: typeof queryKey } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [, setAttemptVersion] = useState(0);
-  const active = allowed && session?.key === key;
+  const active = allowed && !disabled && session?.key === key;
   const query = useQuery({
     queryKey,
     enabled: Boolean(active),
@@ -100,7 +100,7 @@ export function PosCustomerNotificationButton({ orderId, revision, type }: {
 
   useEffect(() => {
     if (!session) return;
-    if (!allowed || session.key !== key) {
+    if (!allowed || disabled || session.key !== key) {
       setSession(null);
       setConfirmed(false);
       if (dialogRef.current?.open) dialogRef.current.close();
@@ -111,7 +111,7 @@ export function PosCustomerNotificationButton({ orderId, revision, type }: {
     }
     if (dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
     return () => { void queryClient.cancelQueries({ queryKey: session.queryKey, exact: true }); };
-  }, [allowed, key, queryClient, session]);
+  }, [allowed, disabled, key, queryClient, session]);
 
   if (!allowed) return null;
   const status = attempt?.status ?? preview?.data.status;
@@ -119,7 +119,7 @@ export function PosCustomerNotificationButton({ orderId, revision, type }: {
 
   return <>
     <Button type="button" variant="secondary" size="sm" className="min-h-11 min-w-0 px-3"
-      data-testid="pos-customer-notification-open" aria-haspopup="dialog" aria-controls={dialogId}
+      disabled={disabled} data-testid="pos-customer-notification-open" aria-haspopup="dialog" aria-controls={dialogId}
       onClick={event => {
         triggerRef.current = event.currentTarget;
         setConfirmed(false);

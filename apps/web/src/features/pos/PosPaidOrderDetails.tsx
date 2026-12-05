@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/auth-provider';
 import { canViewKitchenTv, kitchenTypeLabels } from '@/features/kitchen/kitchen-queue';
 import { ServeOrderButton } from '@/features/kitchen/ServeOrderButton';
+import { PosCustomerNotificationButton } from './PosCustomerNotificationButton';
 import { apiFetch } from '@/lib/api';
 import { formatMoney } from '@/lib/money-format';
 
@@ -69,6 +70,10 @@ export function PosPaidOrderDetails({ orderId, onClose }: { orderId: string; onC
             <ServeOrderButton orderId={order.id} expectedRevision={order.revision} disabled={stale || query.isFetching} className="w-full font-bold" />
             {stale ? <p role="alert" className="mt-2 text-sm text-danger">El estado puede estar desactualizado. Actualiza antes de servir.</p> : null}
           </div>}
+          {['TAKEAWAY', 'DELIVERY'].includes(order.type) ? <div className="mt-3">
+            <PosCustomerNotificationButton orderId={order.id} revision={order.revision} type={order.type}
+              disabled={stale || query.isFetching} />
+          </div> : null}
         </>}
     </Card>
   );

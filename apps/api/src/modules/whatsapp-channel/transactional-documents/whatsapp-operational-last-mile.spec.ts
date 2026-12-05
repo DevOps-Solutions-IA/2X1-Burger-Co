@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { deterministicNotificationHash } from '../../notifications/domain';
-import { pickupCustomerMessage } from '../../orders/customer-notifications/customer-notification.copy';
+import { pickupCustomerMessage, deliveryOnTheWayMessage } from '../../orders/customer-notifications/customer-notification.copy';
 import { WhatsappTransactionalDocumentService } from './whatsapp-transactional-document.service';
 
 describe('last mile WhatsApp SERVIDA transport pilot fence', () => {
@@ -77,4 +77,25 @@ describe('last mile WhatsApp SERVIDA transport pilot fence', () => {
   it('reaches the existing recipient-verification fence only when pilot checks pass', async () => {
     await expect(check()).rejects.toThrow('NOTIFICATION_CANONICAL_RECIPIENT_STALE');
   });
+  it('validates the SERVIDA delivery departure without pretending the rider workflow was changed', async () => {
+    const originalOrder = { ...order };
+    const originalIntent = { ...intent };
+    try {
+      Object.assign(order, { type: 'DELIVERY' });
+      intent.eventType = 'IN_TRANSIT';
+      intent.factEnvelope = { usage: 'deliveryDispatch', orderRevision: 4, body: deliveryOnTheWayMessage(order.customerName) };
+      intent.factHash = deterministicNotificationHash(intent.factEnvelope);
+      await expect(check()).rejects.toThrow('NOTIFICATION_CANONICAL_RECIPIENT_STALE');
+      order.revision = 5;
+      await expect(check()).rejects.toThrow('DELIVERY_KITCHEN_DEPARTURE_STALE');
+      order.revision = 4;
+      Object.assign(order, { deliveryWorkflowStatus: 'DELIVERED' });
+      await expect(check()).rejects.toThrow('DELIVERY_KITCHEN_DEPARTURE_STALE');
+    } finally {
+      Reflect.deleteProperty(order, 'deliveryWorkflowStatus');
+      Object.assign(order, originalOrder);
+      Object.assign(intent, originalIntent);
+    }
+  });
+
 });

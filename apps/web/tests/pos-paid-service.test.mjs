@@ -207,6 +207,7 @@ function paidDetails({ data = paid('one', { subtotal: '68000', notes: 'Sin cebol
     '@/features/kitchen/ServeOrderButton': { ServeOrderButton: props => {
       actions.push(props); return React.createElement('button', { disabled: props.disabled }, 'SERVIDA');
     } },
+    './PosCustomerNotificationButton': { PosCustomerNotificationButton: () => null },
     '@/components/ui/card': { Card: ({ children, ...props }) => React.createElement('section', props, children) },
     '@/components/ui/button': { Button: ({ variant, size, ...props }) => React.createElement('button', props) },
     '@/lib/api': { apiFetch: async () => data }, '@/lib/money-format': { formatMoney: value => `COP ${value}` },

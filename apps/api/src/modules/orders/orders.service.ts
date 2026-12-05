@@ -1262,10 +1262,12 @@ export class OrdersService {
     // A kitchen transition and an outbound message have different authorities.
     // SERVIDA is already committed: never let a disconnected WhatsApp account
     // undo kitchen progress or imply a message was sent.
-    if (!result.alreadyServed && result.type === OrderTicketType.TAKEAWAY && this.modules) {
+    if (!result.alreadyServed && (result.type === OrderTicketType.TAKEAWAY || result.type === OrderTicketType.DELIVERY) && this.modules) {
       try {
-        const notification = await this.modules.get(CustomerNotificationService, { strict: false })
-          .onTakeawayServed(result.id, result.revision, actor, result.servedAt!);
+        const notices = this.modules.get(CustomerNotificationService, { strict: false });
+        const notification = result.type === OrderTicketType.TAKEAWAY
+          ? await notices.onTakeawayServed(result.id, result.revision, actor, result.servedAt!)
+          : await notices.onDeliveryServed(result.id, result.revision, actor, result.servedAt!);
         return { ...result, notification };
       } catch {
         return { ...result, notification: {
@@ -3876,8 +3878,9 @@ export class OrdersService {
         AND NOT EXISTS (
           SELECT 1
           FROM notification_intents notification
-          WHERE notification.aggregate_type = 'DELIVERY_WORKFLOW_EVENT'
-            AND notification.source_event_id = event.id
+          WHERE notification.aggregate_type IN ('DELIVERY_WORKFLOW_EVENT', 'ORDER_CUSTOMER_NOTIFICATION')
+            AND notification.aggregate_id = event.order_ticket_id
+            AND notification.event_type = 'IN_TRANSIT'
             AND notification.channel = 'WHATSAPP'
             AND notification.purpose = 'SERVICE'
         )
@@ -3929,6 +3932,11 @@ export class OrdersService {
       }
       return;
     }
+    const priorDeparture = await tx.notificationIntent.findFirst({ where: {
+      aggregateType: { in: ['ORDER_CUSTOMER_NOTIFICATION', 'DELIVERY_WORKFLOW_EVENT'] },
+      aggregateId: result.order.id, eventType: 'IN_TRANSIT', channel: 'WHATSAPP', purpose: 'SERVICE',
+    }, select: { id: true } });
+    if (priorDeparture) return;
     const binding = await tx.orderTicket.findUnique({
       where: { id: result.order.id },
       select: {

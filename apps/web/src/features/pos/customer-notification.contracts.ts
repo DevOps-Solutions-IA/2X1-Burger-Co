@@ -52,7 +52,7 @@ export function parseCustomerNotificationResult(value: unknown, scope: CustomerN
 }
 
 export function canSubmitCustomerNotificationPreview(data: CustomerNotificationReadiness) {
-  const businessBlockers = ['ORDER_CANCELLED', 'ORDER_ALREADY_HANDED_OVER', 'DELIVERY_IN_TRANSIT_EVIDENCE_REQUIRED'];
+  const businessBlockers = ['ORDER_CANCELLED', 'ORDER_ALREADY_HANDED_OVER', 'ORDER_KITCHEN_NOT_READY', 'DELIVERY_IN_TRANSIT_EVIDENCE_REQUIRED'];
   return (data.status === 'READY' ? data.blockers.length === 0 : data.status === 'BLOCKED' && data.blockers.length > 0) && Boolean(data.body.trim()) &&
     !data.blockers.some(code => businessBlockers.includes(code));
 }
@@ -78,6 +78,7 @@ const blockerLabels: Record<string, string> = {
   SECURE_COMMAND_POLICY_DISABLED: 'La política de solicitudes está deshabilitada.',
   SECURE_COMMAND_APPROVAL_REQUIRED: 'La solicitud requiere aprobación.',
   ORDER_CANCELLED: 'El pedido está cancelado.',
+  ORDER_KITCHEN_NOT_READY: 'El pedido aún no está servido.',
   ORDER_ALREADY_HANDED_OVER: 'El pedido ya fue entregado al cliente.',
   DELIVERY_IN_TRANSIT_EVIDENCE_REQUIRED: 'El domicilio aún no tiene una salida a reparto confirmada.',
   NOTIFICATION_ALREADY_REQUESTED: 'Este aviso ya tiene una solicitud registrada.',

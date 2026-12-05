@@ -172,6 +172,18 @@ export class CustomerNotificationService {
     }
   }
 
+  async onDeliveryServed(id: string, expectedRevision: number, actor: AuthUser, servedAt: Date) {
+    if (!orderNoticeRolloutAllows(servedAt)) {
+      return { status: 'DISABLED' as const, sent: false as const, reasonCode: 'WHATSAPP_ORDER_NOTICES_DISABLED' };
+    }
+    try {
+      const result = await this.request(id, { eventType: 'IN_TRANSIT', expectedRevision, confirmed: true }, actor);
+      return { status: result.status, sent: false as const, reasonCode: result.reasonCode };
+    } catch {
+      return { status: 'NOT_REGISTERED' as const, sent: false as const, reasonCode: 'NOTIFICATION_REGISTRATION_UNCONFIRMED' };
+    }
+  }
+
   private async inspect(id: string, client: ReadClient, command?: RequestCustomerNotificationDto) {
     this.assertId(id);
     const order = await client.orderTicket.findUnique({ where: { id }, select: ORDER_SELECT });
@@ -194,9 +206,15 @@ export class CustomerNotificationService {
         where: { orderTicketId_version: { orderTicketId: id, version: order.deliveryWorkflowVersion } },
         select: { id: true, orderTicketId: true, version: true, toStatus: true },
       }) : null;
-    if (order.type === 'DELIVERY' && (order.deliveryWorkflowStatus !== 'IN_TRANSIT'
-      || !order.assignedRiderId || !order.deliveryDispatchedAt || !event
-      || event.orderTicketId !== id || event.version !== order.deliveryWorkflowVersion || event.toStatus !== 'IN_TRANSIT')) {
+    const workflowDispatch = Boolean(order.deliveryWorkflowStatus === 'IN_TRANSIT'
+      && order.assignedRiderId && order.deliveryDispatchedAt && event
+      && event.orderTicketId === id && event.version === order.deliveryWorkflowVersion && event.toStatus === 'IN_TRANSIT');
+    // In the POS, SERVIDA is the operator's confirmation of departure from kitchen.
+    // Do not fabricate rider assignment or overwrite the separate delivery workflow.
+    const kitchenDispatch = order.type === 'DELIVERY' && order.servedAt !== null
+      && order.kitchenPendingSince === null
+      && !['IN_TRANSIT', 'DELIVERED', 'ISSUE'].includes(order.deliveryWorkflowStatus ?? '');
+    if (order.type === 'DELIVERY' && !workflowDispatch && !kitchenDispatch) {
       businessBlockers.push('DELIVERY_IN_TRANSIT_EVIDENCE_REQUIRED');
     }
 
@@ -236,9 +254,9 @@ export class CustomerNotificationService {
     const manualEventId = `pos-notification:${this.hash(JSON.stringify([
       id, eventType, order.revision, event?.id ?? null, this.hash(recipient ?? 'UNBOUND'),
     ]))}`;
-    const aggregateType = order.type === 'DELIVERY' ? 'DELIVERY_WORKFLOW_EVENT' : AGGREGATE_TYPE;
-    const sourceEventId = order.type === 'DELIVERY' && event ? event.id : manualEventId;
-    const aggregateVersion = order.type === 'DELIVERY' ? event?.version ?? order.deliveryWorkflowVersion : order.revision;
+    const aggregateType = order.type === 'DELIVERY' && workflowDispatch ? 'DELIVERY_WORKFLOW_EVENT' : AGGREGATE_TYPE;
+    const sourceEventId = order.type === 'DELIVERY' && workflowDispatch && event ? event.id : manualEventId;
+    const aggregateVersion = order.type === 'DELIVERY' && workflowDispatch && event ? event.version : order.revision;
     const existingAuto = event ? await client.notificationIntent.findFirst({ where: {
       aggregateType: 'DELIVERY_WORKFLOW_EVENT', sourceEventId: event.id, channel: 'WHATSAPP', purpose: 'SERVICE',
     }, select: { id: true, status: true } }) : null;
@@ -254,8 +272,13 @@ export class CustomerNotificationService {
       aggregateType: { in: [AGGREGATE_TYPE, 'DELIVERY_WORKFLOW_EVENT'] }, aggregateId: id, eventType,
       channel: 'WHATSAPP', purpose: 'SERVICE', status: 'UNKNOWN_RESULT',
     }, select: { id: true, status: true } });
+    // One departure notice per order across kitchen and workflow producers.
+    const priorDelivery = order.type === 'DELIVERY' ? await client.notificationIntent.findFirst({ where: {
+      aggregateType: { in: [AGGREGATE_TYPE, 'DELIVERY_WORKFLOW_EVENT'] }, aggregateId: id, eventType: 'IN_TRANSIT',
+      channel: 'WHATSAPP', purpose: 'SERVICE',
+    }, select: { id: true, status: true }, orderBy: { createdAt: 'asc' } }) : null;
     const existing: ExistingIntent | null = (unresolved?.status === 'UNKNOWN_RESULT' ? unresolved : null)
-      ?? existingAuto ?? priorPickup ?? await client.notificationIntent.findUnique({ where: {
+      ?? existingAuto ?? priorPickup ?? priorDelivery ?? await client.notificationIntent.findUnique({ where: {
       aggregateType_sourceEventId_channel_purpose: {
         aggregateType, sourceEventId, channel: 'WHATSAPP', purpose: 'SERVICE',
       },
