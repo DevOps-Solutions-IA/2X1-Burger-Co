@@ -340,3 +340,31 @@ test('exceptional reading reaches the last line, pauses, loops and survives chan
     assert.equal(await page.locator('[role="alert"]').count(), 0);
   }
 });
+
+test('live preparation timer changes status at 20 and 25 minutes without reordering or clipping', async t => {
+  const start = '2026-11-04T12:00:00Z';
+  const orders = [
+    { ...order('first'), kitchenPendingSince: start },
+    { ...order('next'), kitchenPendingSince: '2026-11-04T12:10:00Z' },
+  ];
+  for (const [width,height] of [[1024,768],[1920,1080],[3840,2160]]) {
+    const page = await realDisplay(t,width,height,orders);
+    const timer = page.locator('[data-order-id="first"] [data-testid="kitchen-timing"]');
+    for (const [minutes,state,label] of [[19,'normal','NORMAL'],[20,'attention','ATENCIÓN'],[25,'delayed','RETRASO'],[37,'delayed','RETRASO']]) {
+      await page.clock.setSystemTime(new Date(Date.parse(start)+minutes*60000));
+      await page.clock.runFor(1100);
+      await page.waitForFunction(({state,label,minutes}) => {
+        const element = document.querySelector('[data-order-id="first"] [data-testid="kitchen-timing"]');
+        return element?.dataset.timing === state && element.textContent === label+' · '+minutes+' min';
+      },{state,label,minutes});
+      assert.equal(await timer.textContent(), label+' · '+minutes+' min');
+      assert.ok(await timer.evaluate(el => {
+        const box=el.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(el);
+        return [...r.getClientRects()].every(x=>x.left>=box.left-1&&x.right<=box.right+1&&x.top>=box.top-1&&x.bottom<=box.bottom+1);
+      }), 'timing text must remain inside its visible box');
+      assert.deepEqual(await page.getByTestId('kitchen-ticket').evaluateAll(nodes=>nodes.map(n=>n.dataset.orderId)), ['first','next']);
+    }
+    await page.evaluate(() => window.kitchenRealRender([]));
+    assert.equal(await page.getByTestId('kitchen-ticket').count(),0);
+  }
+});
