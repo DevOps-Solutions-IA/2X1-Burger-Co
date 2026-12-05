@@ -871,8 +871,12 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     this.real.lastErrorCode = null;
 
     const baileys = await import('@whiskeysockets/baileys');
+    const webVersion = await baileys.fetchLatestWaWebVersion({ signal: AbortSignal.timeout(8_000) });
+    if (!webVersion.isLatest || webVersion.error) {
+      throw new Error('WHATSAPP_WEB_CLIENT_VERSION_UNAVAILABLE');
+    }
     const { state, saveCreds } = await baileys.useMultiFileAuthState(authDir);
-    const { version } = await baileys.fetchLatestBaileysVersion();
+    const { version } = webVersion;
     this.real.loggedOutCode = baileys.DisconnectReason.loggedOut;
 
     const socket = baileys.default({
