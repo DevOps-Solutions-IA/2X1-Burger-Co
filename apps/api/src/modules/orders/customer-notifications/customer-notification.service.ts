@@ -12,13 +12,13 @@ import { normalizeTransactionalPhone } from '../../whatsapp-channel/transactiona
 import { CUSTOMER_NOTIFICATION_EVENTS, type CustomerNotificationEvent, type RequestCustomerNotificationDto } from './customer-notification.dto';
 import { deliveryOnTheWayMessage, pickupCustomerMessage } from './customer-notification.copy';
 import { orderNoticeRolloutAllows } from './customer-notification.rollout';
-import { isApprovedOperationalTestRecipient } from './customer-notification.pilot-guard';
+import { allowsManualOrderConversationLookup, isApprovedOperationalTestRecipient } from './customer-notification.pilot-guard';
 
 const TEMPLATE_VERSION = 'POS_SERVICE_V1';
 const AGGREGATE_TYPE = 'ORDER_CUSTOMER_NOTIFICATION';
 const TTL_MS = 15 * 60_000;
 const ORDER_SELECT = {
-  id: true, number: true, type: true, status: true, revision: true, servedAt: true, kitchenPendingSince: true, customerPhone: true, customerName: true,
+  id: true, number: true, type: true, status: true, revision: true, createdAt: true, servedAt: true, kitchenPendingSince: true, customerPhone: true, customerName: true,
   assignedRiderId: true, deliveryDispatchedAt: true, deliveryWorkflowStatus: true, deliveryWorkflowVersion: true,
   whatsappDeliveryOrder: { select: { conversationId: true } },
   orderCheckout: { select: { customerId: true, sofiaDraft: { select: { conversationId: true } } } },
@@ -225,10 +225,11 @@ export class CustomerNotificationService {
     }
     const conversationIds = [...new Set([order.whatsappDeliveryOrder?.conversationId,
       order.orderCheckout?.sofiaDraft?.conversationId].filter((value): value is string => Boolean(value)))];
-    if (conversationIds.length !== 1) blockers.push(conversationIds.length ? 'WHATSAPP_BINDING_AMBIGUOUS' : 'WHATSAPP_CONVERSATION_REQUIRED');
+    const manualLookup = conversationIds.length === 0 && allowsManualOrderConversationLookup(order);
+    if (conversationIds.length !== 1 && !manualLookup) blockers.push(conversationIds.length ? 'WHATSAPP_BINDING_AMBIGUOUS' : 'WHATSAPP_CONVERSATION_REQUIRED');
     const recipient = normalizeTransactionalPhone(order.customerPhone);
     const identity = await resolveTransactionalRecipient(client, { conversationIds,
-      phone: order.customerPhone, customerId: order.orderCheckout?.customerId ?? null });
+      phone: order.customerPhone, customerId: order.orderCheckout?.customerId ?? null }, manualLookup, manualLookup);
     if (!identity.allowed) blockers.push(identity.reasonCode);
     let consentVersion: number | null = null;
     let handoffVersion: number | null = null;

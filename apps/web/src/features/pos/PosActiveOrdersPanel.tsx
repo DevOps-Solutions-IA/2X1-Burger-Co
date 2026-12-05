@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -44,6 +45,7 @@ export function PosActiveOrdersPanel({
   orders,
   isLoading,
   activeOrderId,
+  notificationAction,
   onSelectOrder,
   pendingServiceOrders = [],
   pendingOrderDetails = [],
@@ -55,6 +57,7 @@ export function PosActiveOrdersPanel({
   orders: ActiveOrder[] | undefined;
   isLoading: boolean;
   activeOrderId: string | null;
+  notificationAction?: ReactNode;
   onSelectOrder: (order: ActiveOrder) => void;
   pendingServiceOrders?: KitchenTvOrder[];
   pendingOrderDetails?: PosPendingServiceOrder[];
@@ -171,6 +174,9 @@ export function PosActiveOrdersPanel({
                 <span className="numeric-tabular shrink-0 text-[15px] font-extrabold text-ink">{formatCurrency(order.subtotal)}</span>
               </div>
             </button>
+            {activeOrderId === order.id && notificationAction ? (
+              <div className="mt-2 px-1" data-testid="pos-selected-order-notice">{notificationAction}</div>
+            ) : null}
 
             </div>
               );

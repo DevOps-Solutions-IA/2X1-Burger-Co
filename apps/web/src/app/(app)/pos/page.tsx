@@ -1443,6 +1443,12 @@ export default function PosPage() {
             orders={activeOrders.data}
             isLoading={activeOrders.isLoading}
             activeOrderId={selectedPaidOrderId ?? activeOrderId}
+            notificationAction={!selectedPaidOrderId && storedServiceOrder && activeOrderId === storedServiceOrder.id &&
+              ['TAKEAWAY', 'DELIVERY'].includes(storedServiceOrder.type) && storedServiceOrder.status !== 'CANCELLED' ? (
+                <PosCustomerNotificationButton orderId={storedServiceOrder.id} revision={storedServiceOrder.revision}
+                  type={storedServiceOrder.type} disabled={serviceDraftDirty || saveOrder.isPending || checkoutOrder.isPending ||
+                    cancelOrder.isPending || Boolean(orderSaveState.current.reloadRequired) || orderSaveState.current.busy} />
+              ) : undefined}
             pendingServiceOrders={serviceQueue.data}
             pendingOrderDetails={canReadPendingService && !paidOrderContext.isError ? paidOrderContext.data : undefined}
             serviceQueueUnavailable={serviceQueue.isError || serviceQueue.isStaleData || paidOrderContext.isError}
@@ -1697,14 +1703,6 @@ export default function PosPage() {
             onCancelOrder={() => cancelOrder.mutate()}
             onCheckoutOrder={() => checkoutOrder.mutate()}
           />
-          {storedServiceOrder && activeOrderId === storedServiceOrder.id &&
-            ['TAKEAWAY', 'DELIVERY'].includes(storedServiceOrder.type) && storedServiceOrder.status !== 'CANCELLED' ? (
-            <div className="mt-3">
-              <PosCustomerNotificationButton orderId={storedServiceOrder.id} revision={storedServiceOrder.revision}
-                type={storedServiceOrder.type} disabled={serviceDraftDirty || saveOrder.isPending || checkoutOrder.isPending ||
-                  cancelOrder.isPending || Boolean(orderSaveState.current.reloadRequired) || orderSaveState.current.busy} />
-            </div>
-          ) : null}
           {canServeStoredOrder && serviceDraftDirty ? (
             <p role="status" className="mt-2 text-sm text-stone-600">Guarda los cambios antes de marcar SERVIDA.</p>
           ) : null}

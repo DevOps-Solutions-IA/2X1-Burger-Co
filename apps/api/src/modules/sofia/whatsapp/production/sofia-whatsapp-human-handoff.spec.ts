@@ -144,3 +144,20 @@ describe('Sofia WhatsApp inbound respects human handoff before invoking AI', () 
     );
   });
 });
+
+describe('authorized pilot recovery preserves the SOFIA pause', () => {
+  const base = {id:'conversation-1',status:'HUMAN_REQUIRED',humanStatus:'PILOT_NOT_ALLOWED',assignedToUserId:null,sofiaEnabled:false,handoffVersion:7};
+  function setupRecovery() {
+    const transition = jest.fn().mockResolvedValue({});
+    const service = new SofiaWhatsappService({findSystemActorId:jest.fn().mockResolvedValue('system-actor')} as never,
+      {} as never,{} as never,{} as never,{} as never,{} as never,{} as never,{} as never,{transition} as never,{} as never);
+    return {transition, recover:(state:Record<string,unknown>) => (service as unknown as {restoreAuthorizedPilotConversation(x:Record<string,unknown>):Promise<void>}).restoreAuthorizedPilotConversation(state)};
+  }
+  it('recovers only the former denied pilot into paused, using the exact version', async () => {
+    const h=setupRecovery(); await h.recover(base);
+    expect(h.transition).toHaveBeenCalledWith(expect.objectContaining({target:'SOFIA_PAUSED',expectedVersion:7,actorType:'SYSTEM',reasonCode:'PILOT_RECIPIENT_REAUTHORIZED'}));
+  });
+  it.each([{humanStatus:'HUMAN_TAKEN'},{humanStatus:'HUMAN_REQUIRED'},{assignedToUserId:'operator'},{sofiaEnabled:true},{status:'ARCHIVED'},{handoffVersion:-1}])('preserves other authority states %j', async patch=>{
+    const h=setupRecovery();await h.recover({...base,...patch});expect(h.transition).not.toHaveBeenCalled();
+  });
+});

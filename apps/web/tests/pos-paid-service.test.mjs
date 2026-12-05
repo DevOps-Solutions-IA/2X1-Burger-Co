@@ -267,3 +267,15 @@ test('read-only loader validates paid status, identity, revision and financial r
     assert.equal(view.actions[0].orderId, 'one');
   }
 });
+
+test('selected order notice is adjacent to only the selected card and never nested inside its selection button', () => {
+  const a={...paid('one'),type:'TAKEAWAY',status:'OPEN'};
+  const b={...paid('two'),type:'DELIVERY',status:'OPEN'};
+  const tree=PosActiveOrdersPanel({orders:[a,b],isLoading:false,activeOrderId:'one',onSelectOrder(){},notificationAction:React.createElement('button',{'data-testid':'notice'},'Avisar')});
+  const slots=nodes(tree,n=>n.props?.['data-testid']==='pos-selected-order-notice');
+  assert.equal(slots.length,1);
+  assert.equal(nodes(slots[0],n=>n.props?.['data-testid']==='notice').length,1);
+  const cards=nodes(tree,n=>String(n.props?.['data-testid']??'').startsWith('order-card-'));
+  assert.equal(cards.length,2);
+  assert.equal(cards.flatMap(c=>nodes(c,n=>n.props?.['data-testid']==='notice')).length,0);
+});

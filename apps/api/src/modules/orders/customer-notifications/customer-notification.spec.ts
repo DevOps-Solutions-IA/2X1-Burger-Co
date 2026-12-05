@@ -17,21 +17,22 @@ const command = { eventType: 'READY_FOR_PICKUP' as const, expectedRevision: 4, c
 
 function setup() {
   const order = { id: 'order-1', number: 'CMD-42', type: 'TAKEAWAY', status: 'SERVED', revision: 4,
-    servedAt: null as Date | null, kitchenPendingSince: null as Date | null,
+    createdAt: new Date(), servedAt: null as Date | null, kitchenPendingSince: null as Date | null,
     customerPhone: '3000001999', customerName: 'Carlos Pérez', assignedRiderId: null as string | null,
     deliveryDispatchedAt: null as Date | null, deliveryWorkflowStatus: null as string | null,
     deliveryWorkflowVersion: 0, whatsappDeliveryOrder: null as { conversationId: string } | null,
     orderCheckout: null as { customerId: string; sofiaDraft: { conversationId: string } } | null };
   const event = { id: 'event-1', orderTicketId: order.id, version: 3, toStatus: 'IN_TRANSIT', createdAt: new Date() };
   const conversation = { id: 'conversation-1', customerId: 'customer-1', phone: order.customerPhone,
-    provider: 'qr_gateway', handoffVersion: 2, messages: [],
+    provider: 'qr_gateway', handoffVersion: 2, messages: [] as { provider: string; providerMessageId: string }[],
     outboundMessages: [{ account: { id: 'account-1', provider: 'qr_gateway', status: 'VERIFIED_RECEIVE_ONLY' } }] };
   let existing: ({ id: string; status: string } & Record<string, unknown>) | null = null;
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([{ id: order.id }]),
     orderTicket: { findUnique: jest.fn().mockImplementation(async () => order) },
     deliveryWorkflowEvent: { findUnique: jest.fn().mockImplementation(async () => event) },
-    whatsappConversation: { findUnique: jest.fn().mockImplementation(async () => conversation) },
+    whatsappConversation: { findUnique: jest.fn().mockImplementation(async () => conversation),
+      findMany: jest.fn().mockImplementation(async () => [conversation]) },
     whatsappInboundEvent: { findMany: jest.fn().mockResolvedValue([]) },
     notificationIntent: {
       findFirst: jest.fn().mockResolvedValue(null),
@@ -589,5 +590,48 @@ describe('Customer notification DTO and RBAC', () => {
       if (allowed) await expect(guard.canActivate(context)).resolves.toBe(true);
       else await expect(guard.canActivate(context)).rejects.toMatchObject({ status: 403 });
     }
+  });
+});
+
+describe('fresh POS pilot orders bind only an exact verified inbound conversation', () => {
+  const keys = ['WHATSAPP_ORDER_EVENT_NOTICES_ENABLED', 'WHATSAPP_ORDER_NOTICES_STARTED_AT', 'WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256'] as const;
+  const old = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  beforeEach(() => {
+    process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = 'true';
+    process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = new Date(Date.now() - 60_000).toISOString();
+    process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256 = createHash('sha256').update('573000001999').digest('hex');
+  });
+  afterEach(() => { for (const k of keys) { if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k]; } });
+  function manual() {
+    const h = setup(); h.allowAll(); h.order.whatsappDeliveryOrder = null;
+    h.order.servedAt = new Date();
+    h.conversation.messages = [{ provider: 'qr_gateway', providerMessageId: 'inbound-1' }];
+    h.tx.whatsappInboundEvent.findMany.mockResolvedValue(h.conversation.outboundMessages);
+    return h;
+  }
+  it.each(['TAKEAWAY', 'DELIVERY'])('binds a fresh manual %s order and persists exact identity in its intent', async type => {
+    const h = manual(); h.order.type = type;
+    const eventType = type === 'TAKEAWAY' ? 'READY_FOR_PICKUP' : 'IN_TRANSIT';
+    expect(await h.service.getReadiness(h.order.id, actor)).toMatchObject({status:'READY'});
+    await expect(h.service.request(h.order.id, {...command, eventType} as never, actor)).resolves.toMatchObject({status:'APPROVAL_PENDING', sent:false});
+    expect(h.outbox.enqueue).toHaveBeenCalledWith(expect.objectContaining({
+      conversationId: h.conversation.id, customerId: h.conversation.customerId,
+      factEnvelope: expect.objectContaining({ accountId:'account-1', conversationId:h.conversation.id,
+        expectedConversationVersion: h.conversation.handoffVersion }),
+    }), expect.any(Date), h.tx);
+  });
+  it('does not look up historical orders or another phone', async () => {
+    const h = manual(); h.order.createdAt = new Date(Date.now()-3600_000);
+    expect(await h.service.getReadiness(h.order.id, actor)).toMatchObject({status:'BLOCKED'});
+    h.order.createdAt = new Date(); h.order.customerPhone = '3000002999';
+    expect(await h.service.getReadiness(h.order.id, actor)).toMatchObject({status:'BLOCKED'});
+    expect(h.tx.whatsappConversation.findMany).not.toHaveBeenCalled();
+  });
+  it('blocks ambiguity and outbound-only evidence', async () => {
+    const h = manual();
+    h.tx.whatsappConversation.findMany.mockResolvedValueOnce([h.conversation, {...h.conversation,id:'other'}]);
+    expect(await h.service.getReadiness(h.order.id, actor)).toMatchObject({status:'BLOCKED', blockers:expect.arrayContaining(['WHATSAPP_BINDING_AMBIGUOUS'])});
+    h.tx.whatsappInboundEvent.findMany.mockResolvedValue([]);
+    expect(await h.service.getReadiness(h.order.id, actor)).toMatchObject({status:'BLOCKED',blockers:expect.arrayContaining(['WHATSAPP_ACCOUNT_BINDING_REQUIRED'])});
   });
 });

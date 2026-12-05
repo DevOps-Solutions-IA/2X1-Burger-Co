@@ -23,7 +23,7 @@ const CONVERSATION_SELECT = {
 
 export async function resolveTransactionalRecipient(client: Client, input: Readonly<{
   conversationIds: readonly string[]; customerId: string | null; phone: string | null;
-}>, allowUniquePhoneLookup = false): Promise<TransactionalRecipient> {
+}>, allowUniquePhoneLookup = false, requireInboundEvidence = false): Promise<TransactionalRecipient> {
   const blocked = (reasonCode: string): TransactionalRecipient => ({ allowed: false, reasonCode });
   const ids = [...new Set(input.conversationIds.filter(Boolean))];
   if (ids.length > 1) return blocked('WHATSAPP_BINDING_AMBIGUOUS');
@@ -52,6 +52,9 @@ export async function resolveTransactionalRecipient(client: Client, input: Reado
     provider: conversation.provider, phone: conversation.phone, providerMessageId: { in: messageIds },
     accountId: { not: null }, eventKind: 'INBOUND_MESSAGE', processedAt: { not: null },
   }, distinct: ['accountId'], take: 2, select: { account: { select: ACCOUNT_SELECT } } }) : [];
+  if (requireInboundEvidence && (conversation.provider !== 'qr_gateway' || !inbound.some(row => row.account))) {
+    return blocked('WHATSAPP_ACCOUNT_BINDING_REQUIRED');
+  }
   const accounts = [...conversation.outboundMessages, ...inbound].flatMap(row => row.account ? [row.account] : []);
   const accountIds = [...new Set(accounts.map(account => account.id))];
   if (accountIds.length > 1) return blocked('WHATSAPP_ACCOUNT_BINDING_AMBIGUOUS');

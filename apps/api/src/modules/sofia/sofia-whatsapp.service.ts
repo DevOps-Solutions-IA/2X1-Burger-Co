@@ -243,6 +243,10 @@ export class SofiaWhatsappService {
         idempotencyKey: `inbound:${eventHash}`,
     });
     if (ingress.event.media) await this.mediaSecurity.persist(inboundMessage.id, ingress.event.media);
+    if (effectiveProvider === 'qr_gateway' && mode === 'receive_only'
+      && options.trustedBaileysTransport === true && !options.trustedInternalValidation && allowlist.allowed) {
+      await this.restoreAuthorizedPilotConversation(conversation);
+    }
 
     const result = await this.handleInboundMode({
       mode,
@@ -276,6 +280,18 @@ export class SofiaWhatsappService {
       );
       throw error;
     }
+  }
+
+  private async restoreAuthorizedPilotConversation(conversation: {
+    id: string; status: string; humanStatus: string; assignedToUserId: string | null;
+    sofiaEnabled: boolean; handoffVersion: number;
+  }) {
+    if (conversation.status !== 'HUMAN_REQUIRED' || conversation.humanStatus !== 'PILOT_NOT_ALLOWED'
+      || conversation.assignedToUserId !== null || conversation.sofiaEnabled !== false
+      || !Number.isSafeInteger(conversation.handoffVersion) || conversation.handoffVersion < 0) return;
+    await this.handoffService.transition({ conversationId: conversation.id, actorId: await this.systemActorId(),
+      actorType: 'SYSTEM', target: 'SOFIA_PAUSED', reasonCode: 'PILOT_RECIPIENT_REAUTHORIZED',
+      expectedVersion: conversation.handoffVersion });
   }
 
   async pauseConversation(conversationId: string, actorId: string) {

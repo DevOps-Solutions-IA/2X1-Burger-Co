@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { deterministicNotificationHash } from '../../notifications/domain';
 import { pickupCustomerMessage, deliveryOnTheWayMessage } from '../../orders/customer-notifications/customer-notification.copy';
+import { allowsManualOrderConversationLookup } from '../../orders/customer-notifications/customer-notification.pilot-guard';
 import { orderNoticeRolloutAllows } from '../../orders/customer-notifications/customer-notification.rollout';
 import { timingSafeEqual } from 'node:crypto';
 import { resolveReceiptOperator } from '../../orders/receipt-operator';
@@ -150,7 +151,7 @@ export class WhatsappTransactionalDocumentService {
     this.assertId(intent.aggregateId);
     await this.lock(tx, Prisma.sql`SELECT id FROM order_tickets WHERE id = ${intent.aggregateId} FOR UPDATE NOWAIT`);
     const order = await tx.orderTicket.findUnique({ where: { id: intent.aggregateId }, select: {
-      id: true, type: true, status: true, revision: true, servedAt: true, kitchenPendingSince: true,
+      id: true, type: true, status: true, revision: true, createdAt: true, servedAt: true, kitchenPendingSince: true,
       customerPhone: true, customerName: true, assignedRiderId: true, deliveryDispatchedAt: true, deliveryWorkflowStatus: true, deliveryWorkflowVersion: true,
       whatsappDeliveryOrder: { select: { conversationId: true } },
       orderCheckout: { select: { customerId: true, sofiaDraft: { select: { conversationId: true } } } },
@@ -197,11 +198,12 @@ export class WhatsappTransactionalDocumentService {
         throw new Error('DELIVERY_IN_TRANSIT_EVIDENCE_REQUIRED');
       }
     }
+    const conversationIds = [order.whatsappDeliveryOrder?.conversationId, order.orderCheckout?.sofiaDraft?.conversationId]
+      .filter((id): id is string => Boolean(id));
+    const manualLookup = conversationIds.length === 0 && allowsManualOrderConversationLookup(order);
     const recipient = await resolveTransactionalRecipient(tx, {
-      conversationIds: [order.whatsappDeliveryOrder?.conversationId, order.orderCheckout?.sofiaDraft?.conversationId]
-        .filter((id): id is string => Boolean(id)),
-      customerId: order.orderCheckout?.customerId ?? null, phone: order.customerPhone,
-    });
+      conversationIds, customerId: order.orderCheckout?.customerId ?? null, phone: order.customerPhone,
+    }, manualLookup, manualLookup);
     if (!recipient.allowed || recipient.conversationId !== intent.conversationId || recipient.customerId !== intent.customerId
       || recipient.conversationId !== envelope.conversationId || recipient.accountId !== envelope.accountId
       || recipient.recipientIdentityHash !== envelope.recipientIdentityHash

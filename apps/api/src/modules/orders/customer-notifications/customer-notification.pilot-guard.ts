@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { orderNoticeRolloutAllows } from './customer-notification.rollout';
 import { normalizeTransactionalPhone } from '../../whatsapp-channel/transactional-documents/whatsapp-transactional-document.service';
 
 /**
@@ -20,4 +21,14 @@ export function isApprovedOperationalTestRecipient(phone: string | null | undefi
   if (!normalized) return false;
   const actual = createHash('sha256').update(normalized).digest();
   return timingSafeEqual(actual, Buffer.from(expected, 'hex'));
+}
+
+// Only fresh pilot orders may resolve a missing explicit commercial conversation
+// link. Existing explicit bindings remain authoritative; never guess among matches.
+export function allowsManualOrderConversationLookup(order: {
+  createdAt: Date; customerPhone: string | null;
+}): boolean {
+  return order.createdAt instanceof Date
+    && orderNoticeRolloutAllows(order.createdAt)
+    && isApprovedOperationalTestRecipient(order.customerPhone);
 }
