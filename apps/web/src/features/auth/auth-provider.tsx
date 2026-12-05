@@ -56,13 +56,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void (async () => {
       try {
-        // Reintentar refresh hasta 2 veces con delay para asegurar que la cookie httpOnly esté disponible
-        let refreshed = false;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          refreshed = await tryRefreshToken();
-          if (refreshed) break;
-          if (attempt === 0) await new Promise((r) => setTimeout(r, 500));
-        }
+        // Refresh rotates a single-use credential. Do not replay an
+        // ambiguous or rejected bootstrap request automatically.
+        const refreshed = await tryRefreshToken();
 
         if (!refreshed) {
           setLoading(false);
