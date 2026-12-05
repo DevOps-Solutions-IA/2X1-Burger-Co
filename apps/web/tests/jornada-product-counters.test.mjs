@@ -97,3 +97,31 @@ test('approved 3301 family strip retains its five zero counters without inventin
   ]);
   assert.deepEqual(jornadaSoldProductCounters([], 0), { counters: [], itemsSold: 0 });
 });
+
+test('real catalog SKU fixture reconciles the current 16 paid units and all five chips', () => {
+  const rows = [
+    ['HMB-HAMBURGUESA-2X1-003','Hamburguesa 2x1 🍔',6],
+    ['HMB-HAMBURGUESA-DOBLE-002','DOBLE TODO 🍔',1],
+    ['HMB-HAMBURGUESA-SENCILLA-001','Hamburguesa Sencilla 🍔',2],
+    ['CMB-COMBO-MAXY-FAMILY-007','MAXY FAMILY 🍔',1],
+    ['CMB-COMBO-NO-1-004','COMBO #1 🍔',2],
+    ['BAT-PUL-003','Batido de Maracumango',2],
+    ['BAT-PUL-002','Batido de Maracuyá',1],
+    ['ADI-ADICION-DE-TOCINETA-009','Adición de Tocineta',1],
+  ].map(([productCode,productName,quantity])=>({productId:productCode,productCode,productName,quantity}));
+  assert.deepEqual(jornadaProductCounters(rows).map(c=>c.qty),[6,1,2,1,2]);
+  assert.equal(jornadaSoldProductCounters(rows,16).itemsSold,16);
+});
+test('canonical codes survive all five renames and never count another modern SKU as the same product', () => {
+  const codes=['HMB-HAMBURGUESA-2X1-003','HMB-HAMBURGUESA-DOBLE-002','HMB-HAMBURGUESA-SENCILLA-001','CMB-COMBO-MAXY-FAMILY-007','CMB-COMBO-NO-1-004'];
+  const rows=codes.map((productCode,i)=>({productCode,productName:'Nombre actualizado '+i,quantity:i+1}));
+  rows.push({productCode:'CMB-COMBO-HAMBURGUESA-DOBLE-BEBIDA-005',productName:'DOBLE TODO',quantity:100},
+    {productCode:'CMB-COMBO-TRIPLE-TODO-006',productName:'COMBO 2X1',quantity:100},
+    {productCode:'ADI-ADICION-DE-TOCINETA-009',productName:'SENCILLA',quantity:100});
+  assert.deepEqual(jornadaProductCounters(rows).map(c=>c.qty),[1,2,3,4,5]);
+});
+test('topbar labels the open cash jornada rather than the calendar day',()=>{
+  const source=readFileSync(new URL('../src/components/sale-counters.tsx',import.meta.url),'utf8');
+  assert.match(source,/unidades vendidas en la jornada/);
+  assert.doesNotMatch(source,/unidades vendidas hoy/);
+});

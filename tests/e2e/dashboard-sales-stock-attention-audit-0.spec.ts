@@ -50,7 +50,7 @@ test.describe('CODEX-DASHBOARD-SALES-STOCK-ATTENTION-AUDIT-0', () => {
     await expect(page.getByTestId('app-main')).toBeVisible({ timeout: 15_000 });
 
     await expect(page.getByTestId('topbar-items-sold')).toContainText(
-      `${Number(report.sales.itemsSold ?? 0)} unidades vendidas hoy`,
+      `${Number(report.sales.itemsSold ?? 0)} unidades vendidas en la jornada`,
     );
     await expect(page.getByText(`${Number(report.sales.count ?? 0)} ventas registradas`)).toBeVisible();
     await expect(page.getByText('vendidos hoy')).toHaveCount(0);

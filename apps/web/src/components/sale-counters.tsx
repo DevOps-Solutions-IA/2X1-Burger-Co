@@ -155,7 +155,7 @@ export function SaleCounters() {
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 py-2 text-[12px] font-bold text-white shadow-sm 2xl:px-4"
               data-testid="topbar-items-sold"
             >
-              <span className="text-brand-400">{formatNumber(itemsSold)}</span> unidades vendidas hoy
+              <span className="text-brand-400">{formatNumber(itemsSold)}</span> unidades vendidas en la jornada
             </span>
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto hide-scrollbar" role="region" aria-label="Productos vendidos" tabIndex={0}>{chips}</div>
             {stale ? <span role="status" className="shrink-0 text-[10px] text-amber-300">Sin actualizar</span> : null}

@@ -147,7 +147,7 @@ test('validates extracted cart, delivery and payment panels after refactor', asy
     // The real paid checkout must reconcile the topbar and every SKU detail.
     const expectedUnits = Number(reportBefore.itemsSold) + 1;
     await expect(page.getByTestId('topbar-items-sold')).toContainText(
-      expectedUnits.toLocaleString('es-CO') + ' unidades vendidas hoy', { timeout: 15000 },
+      expectedUnits.toLocaleString('es-CO') + ' unidades vendidas en la jornada', { timeout: 15000 },
     );
     const desktopViewport = page.viewportSize();
     expect(desktopViewport).not.toBeNull();
@@ -172,7 +172,7 @@ test('validates extracted cart, delivery and payment panels after refactor', asy
     await expect(panel).toBeHidden();
     await page.setViewportSize(desktopViewport!);
     await expect(page.getByTestId('topbar-items-sold')).toContainText(
-      expectedUnits.toLocaleString('es-CO') + ' unidades vendidas hoy',
+      expectedUnits.toLocaleString('es-CO') + ' unidades vendidas en la jornada',
     );
     await page.screenshot({ path: path.join(screenshotsDir, '06-pos-checkout-success-after.png'), fullPage: true });
     await page.screenshot({ path: path.join(screenshotsDir, '08-pos-receipt-after.png'), fullPage: true });
