@@ -11,8 +11,8 @@ import { resolveTransactionalRecipient } from '../../whatsapp-channel/transactio
 import { normalizeTransactionalPhone } from '../../whatsapp-channel/transactional-documents/whatsapp-transactional-document.service';
 import { CUSTOMER_NOTIFICATION_EVENTS, type CustomerNotificationEvent, type RequestCustomerNotificationDto } from './customer-notification.dto';
 import { deliveryOnTheWayMessage, pickupCustomerMessage } from './customer-notification.copy';
-import { orderNoticeRolloutAllows } from './customer-notification.rollout';
-import { allowsManualOrderConversationLookup, isApprovedOperationalTestRecipient } from './customer-notification.pilot-guard';
+import { orderCreatedWithinNoticeRollout, orderNoticeRolloutAllows } from './customer-notification.rollout';
+import { allowsManualOrderConversationLookup, commercialOrderNoticeMode, isOperationalOrderNoticeRecipient } from './customer-notification.pilot-guard';
 
 const TEMPLATE_VERSION = 'POS_SERVICE_V1';
 const AGGREGATE_TYPE = 'ORDER_CUSTOMER_NOTIFICATION';
@@ -219,8 +219,9 @@ export class CustomerNotificationService {
     }
 
     const blockers = [...businessBlockers];
+    if (commercialOrderNoticeMode() && !orderCreatedWithinNoticeRollout(order.createdAt)) blockers.push('WHATSAPP_ORDER_BEFORE_ROLLOUT');
     if (process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED === 'true'
-      && !isApprovedOperationalTestRecipient(order.customerPhone)) {
+      && !isOperationalOrderNoticeRecipient(order.customerPhone)) {
       blockers.push('WHATSAPP_PILOT_RECIPIENT_NOT_AUTHORIZED');
     }
     const conversationIds = [...new Set([order.whatsappDeliveryOrder?.conversationId,
@@ -229,7 +230,7 @@ export class CustomerNotificationService {
     if (conversationIds.length !== 1 && !manualLookup) blockers.push(conversationIds.length ? 'WHATSAPP_BINDING_AMBIGUOUS' : 'WHATSAPP_CONVERSATION_REQUIRED');
     const recipient = normalizeTransactionalPhone(order.customerPhone);
     const identity = await resolveTransactionalRecipient(client, { conversationIds,
-      phone: order.customerPhone, customerId: order.orderCheckout?.customerId ?? null }, manualLookup, manualLookup);
+      phone: order.customerPhone, customerId: order.orderCheckout?.customerId ?? null }, manualLookup, manualLookup || commercialOrderNoticeMode());
     if (!identity.allowed) blockers.push(identity.reasonCode);
     let consentVersion: number | null = null;
     let handoffVersion: number | null = null;

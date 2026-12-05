@@ -26,13 +26,15 @@ describe('external transactional authorization (ephemeral host fixtures only)', 
   let privateKey: ReturnType<typeof generateKeyPairSync>['privateKey'];
   let service: WhatsappTransactionalAuthorizationService;
   let realSendEnabled: boolean;
+  let localCanaryEnabled: boolean;
+  let commercialEnabled: boolean;
   const write = (path: string, data: string) => fs.writeFileSync(path, data, { mode: 0o600 });
   const approve = (domain = 'WHATSAPP_TRANSACTIONAL_ACTIVATION_V1\n') => {
     const signature = sign(null, Buffer.from(domain + canonical(payload)), privateKey).toString('base64');
     write(values.WHATSAPP_TRANSACTIONAL_APPROVAL_FILE!, canonical({ payload, signature }));
   };
   const makeService = () => new WhatsappTransactionalAuthorizationService({
-    get: (key: string) => key === 'WHATSAPP_QR_ALLOW_REAL_SEND' ? realSendEnabled : values[key],
+    get: (key: string) => key === 'WHATSAPP_QR_ALLOW_REAL_SEND' ? realSendEnabled : key === 'WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED' ? localCanaryEnabled : key === 'WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED' ? commercialEnabled : values[key],
   } as ConfigService);
 
   beforeEach(() => {
@@ -40,7 +42,9 @@ describe('external transactional authorization (ephemeral host fixtures only)', 
     fs.chmodSync(base, 0o700);
     root = join(base, 'journal');
     fs.mkdirSync(root, { mode: 0o700 });
-    realSendEnabled = true;
+    realSendEnabled = false;
+    localCanaryEnabled = true;
+    commercialEnabled = false;
     const keys = generateKeyPairSync('ed25519');
     privateKey = keys.privateKey;
     const identity = fs.statSync(root);
@@ -84,11 +88,14 @@ describe('external transactional authorization (ephemeral host fixtures only)', 
   });
 
   it.each([
-    ['production runtime', 'production', true],
-    ['real-send gate disabled', 'development', false],
-  ])('blocks a local grant when %s and never invokes the transport callback', async (_label, nodeEnv, allowRealSend) => {
+    ['production runtime', 'production', false, true],
+    ['local canary disabled', 'development', false, false],
+    ['legacy QR send enabled', 'development', true, true],
+    ['test without opt-in', 'test', false, false],
+  ])('blocks a local grant when %s and never invokes the transport callback', async (_label, nodeEnv, allowRealSend, allowCanary) => {
     values.NODE_ENV = nodeEnv;
     realSendEnabled = allowRealSend;
+    localCanaryEnabled = allowCanary;
     service = makeService();
     const callback = jest.fn();
 
@@ -96,6 +103,38 @@ describe('external transactional authorization (ephemeral host fixtures only)', 
     await expect(service.runOnce(context, callback)).rejects.toThrow('TRANSACTIONAL_RUNTIME_GATE_BLOCKED');
     expect(callback).not.toHaveBeenCalled();
     expect(fs.readdirSync(root)).toEqual([]);
+  });
+
+  it('permits a signed, scoped local canary in test without enabling legacy QR sends', async () => {
+    values.NODE_ENV = 'test';
+    expect(await service.inspect('invoice')).toEqual({ allowed: true, blockers: [], accountId: context.accountId });
+    expect(fs.readdirSync(root)).toEqual([]);
+    const callback = jest.fn().mockResolvedValue('synthetic-provider-result');
+    await expect(service.runOnce(context, callback)).resolves.toBe('synthetic-provider-result');
+    expect(callback).toHaveBeenCalledTimes(1);
+    await expect(service.runOnce(context, callback)).rejects.toThrow();
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires a distinct signed commercial grant, never promotes a local grant', async () => {
+    values.NODE_ENV = 'production';
+    localCanaryEnabled = false;
+    commercialEnabled = true;
+    expect((await service.inspect('invoice')).allowed).toBe(false);
+    Object.assign(payload,{version:2,kind:'WHATSAPP_TRANSACTIONAL_COMMERCIAL',environment:'production',
+      recipientIdentityHash:null,maxMessages:50,usages:['orderReady','deliveryDispatch']});
+    approve('WHATSAPP_TRANSACTIONAL_COMMERCIAL_V2\n');
+    expect((await service.inspect('orderReady')).allowed).toBe(true);
+    const cb=jest.fn().mockResolvedValue('accepted-synthetic');
+    const notice={...context,usage:'orderReady' as const,recipientIdentityHash:hash('another-bound-recipient')};
+    await expect(service.runOnce({...notice,accountId:'foreign-account'},cb)).rejects.toThrow('TRANSACTIONAL_CONTEXT_BINDING_INVALID');
+    await expect(service.runOnce(notice,cb)).resolves.toBe('accepted-synthetic');
+    await expect(service.runOnce(notice,cb)).rejects.toThrow();
+    expect(cb).toHaveBeenCalledTimes(1);
+    values.NODE_ENV='test';
+    localCanaryEnabled=true;
+    commercialEnabled=false;
+    expect((await service.inspect('orderReady')).allowed).toBe(false);
   });
 
   it.each([
@@ -186,7 +225,7 @@ describe('external transactional authorization (ephemeral host fixtures only)', 
         .runOnce(context, async () => { process.stdout.write('ALLOWED'); })
         .catch(error => { if (!/^TRANSACTIONAL_/.test(error.message)) process.exitCode = 1; });
     `;
-    const childConfig = { ...values, NODE_ENV: 'development', WHATSAPP_QR_ALLOW_REAL_SEND: true };
+    const childConfig = { ...values, NODE_ENV: 'development', WHATSAPP_QR_ALLOW_REAL_SEND: false, WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED: true };
     const results = await Promise.all(Array.from({ length: 6 }, (_, index) => new Promise<string>((resolve, reject) => {
       const child = spawn(process.execPath, ['-r', require.resolve('ts-node/register/transpile-only'), '-e', script,
         JSON.stringify(childConfig), JSON.stringify({ ...context, commandId: `process-${index}`, outboundMessageId: `process-out-${index}` })],

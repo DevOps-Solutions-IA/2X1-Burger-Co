@@ -1,4 +1,4 @@
-# Transactional Authorization (Local Only)
+# Transactional Authorization (Local Canary and Scoped Commercial)
 
 This module is external owner evidence plus host quota, NOT channel policy,
 provider readiness, RBAC, requested-enabled state or transport authority by itself.
@@ -41,7 +41,7 @@ Transport must compare the DB command under its lock against BOTH fields from th
 full context returned by peek, not merely validate a freshly acquired claim in
 isolation. The five required transport binding fields remain unchanged; execution
 version and claim owner hash are optional extra binding fields, matched exactly
-when supplied. The payload hash domain/owner grant format is unchanged.
+when supplied. The command payload hash domain is unchanged. The commercial owner grant has a separate signature domain.
 
 Transport must compute recipient/body hashes from the actual input and document
 hash from a PRIVATE COPY of its bytes (or explicit null for text), peek for its
@@ -72,7 +72,7 @@ The literal domain separator ends with an actual newline, not backslash-n.
 Old Sofia/canary signature domains are never accepted.
 The key is public SPKI PEM and the pin is SHA-256 of SPKI DER (lowercase hex).
 
-The exact payload fields are:
+The exact V1 local payload fields are:
 
 ```text
 version: 1
@@ -90,6 +90,18 @@ expiresAt: UTC YYYY-MM-DDTHH:mm:ss.sssZ, > notBefore, lifetime <= 900 seconds
 maxMessages: integer 1 or 2
 journalIdentityHash: SHA-256(canonical({ dev: stat.dev, ino: stat.ino, uid: stat.uid }))
 ```
+
+### Runtime profiles
+V1: development/test, WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED=true.
+V2: production, WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED=true. The other profile
+must be disabled and WHATSAPP_QR_ALLOW_REAL_SEND=false in both profiles.
+V2 uses the same exact fields but version=2, kind=WHATSAPP_TRANSACTIONAL_COMMERCIAL,
+environment=production, recipientIdentityHash=null, usages only orderReady and/or
+deliveryDispatch, maxMessages 1..500 and lifetime at most 24 hours.
+Its signature domain is WHATSAPP_TRANSACTIONAL_COMMERCIAL_V2 followed by newline.
+The grant binds one account, exact release/digest, epoch and journal. It never
+replaces the per-command approval, canonical recipient and consent fences.
+The commercial profile is a candidate implementation, not a production GO.
 
 All deployment files and the pre-existing journal must be outside every Git
 worktree, with no symlink at any path component. Files must be regular, single-link,

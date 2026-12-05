@@ -53,6 +53,8 @@ const envSchema = z
     WHATSAPP_QR_RECONNECT_ENABLED: envBoolean.default(true),
     WHATSAPP_QR_MAX_RECONNECT_ATTEMPTS: z.coerce.number().int().positive().default(5),
     WHATSAPP_QR_ALLOW_REAL_SEND: envBoolean.default(false),
+    WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED: envBoolean.default(false),
+    WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED: envBoolean.default(false),
     WHATSAPP_QR_ALLOW_RECEIVE: envBoolean.default(false),
     WHATSAPP_QR_SANDBOX_ONLY: envBoolean.default(true),
     WHATSAPP_QR_DISCOVERY_MODE: envBoolean.default(false),
@@ -193,6 +195,15 @@ const envSchema = z
         path: ['CRM_IDENTITY_HASH_SECRET_PREVIOUS_KEYS'],
       });
     }
+    if (data.WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED && data.NODE_ENV !== 'production') {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED'],
+        message: 'TRANSACTIONAL_COMMERCIAL_PRODUCTION_REQUIRED' });
+    }
+    if ((data.WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED || data.WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED)
+      && data.WHATSAPP_QR_ALLOW_REAL_SEND) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['WHATSAPP_QR_ALLOW_REAL_SEND'],
+        message: 'TRANSACTIONAL_LEGACY_QR_SEND_FORBIDDEN' });
+    }
     if (data.NODE_ENV === 'production') {
       const reject = (path: keyof typeof data, reasonCode: string) => {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: reasonCode, path: [path] });
@@ -217,6 +228,9 @@ const envSchema = z
       }
       if (data.SOFIA_AUTO_SAFE_ENABLED) {
         reject('SOFIA_AUTO_SAFE_ENABLED', 'SOFIA_PROD_AUTO_SAFE_FORBIDDEN');
+      }
+      if (data.WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED) {
+        reject('WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED', 'TRANSACTIONAL_LOCAL_CANARY_PRODUCTION_FORBIDDEN');
       }
       if (data.WHATSAPP_QR_ALLOW_REAL_SEND || data.SOFIA_QR_PILOT_REAL_SEND) {
         reject('WHATSAPP_QR_ALLOW_REAL_SEND', 'SOFIA_PROD_REAL_SEND_FORBIDDEN');

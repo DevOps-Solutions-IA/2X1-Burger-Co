@@ -4,6 +4,7 @@ import { Permissions } from '../../../common/decorators/permissions.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
+import { WhatsappTransactionalAuthorizationService } from '../../whatsapp-channel/transactional-authorization';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { SofiaWhatsappQrGatewayService } from '../../sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.service';
 
@@ -35,14 +36,29 @@ export class OperationalWhatsappReadinessController {
     const sofiaDisabled = process.env.SOFIA_PRODUCTION_ENABLED !== 'true'
       && process.env.SOFIA_AUTO_REPLY_ENABLED !== 'true'
       && process.env.SOFIA_AUTO_SAFE_ENABLED !== 'true';
+    // inspect() is advisory, read-only, and never reserves a slot or sends.
+    // Do not expose accountId, recipient, signature, paths, or arbitrary error text.
+    const authorization = await Promise.all((['orderReady', 'deliveryDispatch'] as const).map(async usage => {
+      try {
+        const service = this.modules.get(WhatsappTransactionalAuthorizationService, { strict: false });
+        const result = await service.inspect(usage);
+        return result.allowed === true && Array.isArray(result.blockers) && result.blockers.length === 0;
+      } catch { return false; }
+    }));
+    const commercialRuntime = process.env.NODE_ENV === 'production';
+    const signedPilotReady = !commercialRuntime && authorization.every(Boolean);
+    const commercialGrantReady = commercialRuntime && authorization.every(Boolean);
     const blockers = [
       ...(!rolloutEnabled ? ['ORDER_NOTICES_DISABLED'] : []),
       ...(!rolloutStarted ? ['ROLLOUT_START_REQUIRED'] : []),
-      ...(!testRecipientConfigured ? ['TEST_RECIPIENT_NOT_CONFIGURED'] : []),
+      ...(!commercialRuntime && !testRecipientConfigured ? ['TEST_RECIPIENT_NOT_CONFIGURED'] : []),
       ...(!socketConnected ? ['LIVE_WHATSAPP_SOCKET_NOT_CONNECTED'] : []),
       ...(!providerAccounts ? ['VERIFIED_PROVIDER_ACCOUNT_REQUIRED'] : []),
       ...(!conversations ? ['BOUND_CONVERSATION_REQUIRED'] : []),
       ...(!workerEnabled ? ['NOTIFICATION_OUTBOX_WORKER_DISABLED'] : []),
+      ...(!commercialRuntime && !signedPilotReady ? ['SIGNED_LOCAL_PILOT_AUTHORIZATION_REQUIRED'] : []),
+      ...(commercialRuntime && !commercialGrantReady ? ['SIGNED_COMMERCIAL_AUTHORIZATION_REQUIRED'] : []),
+      'COMMERCIAL_AUTHORIZATION_NOT_CERTIFIED',
       'ADMIN_APPROVAL_STILL_REQUIRED',
       ...(!sofiaDisabled ? ['SOFIA_SEPARATION_NOT_CONFIRMED'] : []),
     ];
@@ -52,6 +68,7 @@ export class OperationalWhatsappReadinessController {
       rolloutEnabled, rolloutStarted: Boolean(rolloutStarted),
       testRecipientConfigured, socketConnected, verifiedProviderAccountPresent: providerAccounts > 0,
       conversationBindingPresent: conversations > 0, workerEnabled, sofiaDisabled,
+      signedPilotReady, commercialGrantReady, commercialAuthorizationCertified: false as const,
       blockers,
     });
   }

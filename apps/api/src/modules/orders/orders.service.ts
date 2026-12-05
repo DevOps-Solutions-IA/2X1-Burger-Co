@@ -72,8 +72,8 @@ import { DeliveryLocationPolicy } from '../delivery-operations/delivery-location
 import { NotificationOutboxService } from '../notifications/notification-outbox.service';
 import { CustomerNotificationService } from './customer-notifications/customer-notification.service';
 import { deliveryOnTheWayMessage } from './customer-notifications/customer-notification.copy';
-import { orderNoticeRolloutAllows } from './customer-notifications/customer-notification.rollout';
-import { isApprovedOperationalTestRecipient } from './customer-notifications/customer-notification.pilot-guard';
+import { orderCreatedWithinNoticeRollout, orderNoticeRolloutAllows } from './customer-notifications/customer-notification.rollout';
+import { commercialOrderNoticeMode, isOperationalOrderNoticeRecipient } from './customer-notifications/customer-notification.pilot-guard';
 import { assertMoney, calculateOrderTotal, resolveDesiredOrderTotal } from './order-total-adjustment';
 
 const SPATIAL_DESTINATION_PROVENANCE = ['CHECKOUT_COORDINATES', 'SERVER_GEOCODING', 'GOOGLE_PLACE', 'ORS_PLACE'];
@@ -3985,7 +3985,7 @@ export class OrdersService {
     const binding = await tx.orderTicket.findUnique({
       where: { id: result.order.id },
       select: {
-        customerPhone: true,
+        customerPhone: true, createdAt: true,
         whatsappDeliveryOrder: { select: { conversationId: true } },
         orderCheckout: {
           select: {
@@ -3995,15 +3995,16 @@ export class OrdersService {
         },
       },
     });
-    // Do not queue a test dispatch to any customer outside the one explicitly
-    // verified pilot destination, even if a historical conversation resolves.
-    if (!isApprovedOperationalTestRecipient(binding?.customerPhone)) return;
+    // Pilot mode stays single-recipient; commercial staging requires an independently
+    // signed account grant at dispatch, and still requires canonical inbound evidence.
+    if (!isOperationalOrderNoticeRecipient(binding?.customerPhone)) return;
+    if (commercialOrderNoticeMode() && (!binding || !orderCreatedWithinNoticeRollout(binding.createdAt))) return;
     const recipient = await resolveTransactionalRecipient(tx, {
       conversationIds: [binding?.whatsappDeliveryOrder?.conversationId,
         binding?.orderCheckout?.sofiaDraft?.conversationId].filter((id): id is string => Boolean(id)),
       customerId: binding?.orderCheckout?.customerId ?? null,
       phone: binding?.customerPhone ?? null,
-    });
+    }, false, commercialOrderNoticeMode());
     const usage = result.event.toStatus === DeliveryWorkflowStatus.IN_TRANSIT ? { usage: 'deliveryDispatch' } : {};
     const bodyHash = createHash('sha256').update(message.body).digest('hex');
     await this.notificationOutbox.enqueue({

@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { orderNoticeRolloutAllows } from './customer-notification.rollout';
+import { orderCreatedWithinNoticeRollout, orderNoticeRolloutAllows } from './customer-notification.rollout';
 import { normalizeTransactionalPhone } from '../../whatsapp-channel/transactional-documents/whatsapp-transactional-document.service';
 
 /**
@@ -29,6 +29,22 @@ export function allowsManualOrderConversationLookup(order: {
   createdAt: Date; customerPhone: string | null;
 }): boolean {
   return order.createdAt instanceof Date
-    && orderNoticeRolloutAllows(order.createdAt)
-    && isApprovedOperationalTestRecipient(order.customerPhone);
+    && (commercialOrderNoticeMode() ? orderCreatedWithinNoticeRollout(order.createdAt) : orderNoticeRolloutAllows(order.createdAt))
+    && isOperationalOrderNoticeRecipient(order.customerPhone);
+}
+
+
+/** Admission only; the signed account grant, command approval, canonical recipient and
+ * consent are checked independently by the transaction-bound transport. */
+export function commercialOrderNoticeMode(): boolean {
+  return process.env.NODE_ENV === 'production'
+    && process.env.WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED === 'true'
+    && process.env.WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED !== 'true'
+    && process.env.WHATSAPP_QR_ALLOW_REAL_SEND !== 'true';
+}
+
+export function isOperationalOrderNoticeRecipient(phone: string | null | undefined): boolean {
+  if (!commercialOrderNoticeMode()) return isApprovedOperationalTestRecipient(phone);
+  return typeof phone === 'string' && /^[+\d\s().-]+$/.test(phone)
+    && Boolean(normalizeTransactionalPhone(phone));
 }

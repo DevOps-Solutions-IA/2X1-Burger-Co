@@ -1,4 +1,4 @@
-import { orderNoticeRolloutAllows } from './customer-notification.rollout';
+import { orderCreatedWithinNoticeRollout, orderNoticeRolloutAllows } from './customer-notification.rollout';
 
 describe('WhatsApp operator-notice launch fence and historical replay protection', () => {
   const oldEnabled = process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
@@ -26,6 +26,14 @@ describe('WhatsApp operator-notice launch fence and historical replay protection
     expect(orderNoticeRolloutAllows(new Date('2026-11-20T20:00:00Z'), now)).toBe(false);
     expect(orderNoticeRolloutAllows(new Date('2026-11-22T20:40:00Z'), now)).toBe(false);
     expect(orderNoticeRolloutAllows(new Date('invalid'), now)).toBe(false);
+  });
+
+  it('admits an order created after launch even if preparation took over 15 minutes, not a stale event', () => {
+    process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = '2026-11-22T20:00:00.000Z';
+    const created = new Date('2026-11-22T20:25:00Z');
+    expect(orderCreatedWithinNoticeRollout(created, now)).toBe(true);
+    expect(orderNoticeRolloutAllows(created, now)).toBe(false);
+    expect(orderCreatedWithinNoticeRollout(new Date('2026-11-22T19:59:59Z'), now)).toBe(false);
   });
 
   it('fails closed without a valid explicit launch date, even if enabled', () => {

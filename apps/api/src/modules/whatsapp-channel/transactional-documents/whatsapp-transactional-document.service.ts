@@ -5,9 +5,8 @@ import { createHash } from 'node:crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { deterministicNotificationHash } from '../../notifications/domain';
 import { pickupCustomerMessage, deliveryOnTheWayMessage } from '../../orders/customer-notifications/customer-notification.copy';
-import { allowsManualOrderConversationLookup } from '../../orders/customer-notifications/customer-notification.pilot-guard';
-import { orderNoticeRolloutAllows } from '../../orders/customer-notifications/customer-notification.rollout';
-import { timingSafeEqual } from 'node:crypto';
+import { allowsManualOrderConversationLookup, commercialOrderNoticeMode, isOperationalOrderNoticeRecipient } from '../../orders/customer-notifications/customer-notification.pilot-guard';
+import { orderCreatedWithinNoticeRollout, orderNoticeRolloutAllows } from '../../orders/customer-notifications/customer-notification.rollout';
 import { resolveReceiptOperator } from '../../orders/receipt-operator';
 import { resolveTransactionalRecipient } from './transactional-recipient';
 
@@ -162,11 +161,8 @@ export class WhatsappTransactionalDocumentService {
     // Last-mile recipient and time fencing: an old preapproved command must
     // never bypass the one-phone pilot or send stale "ready/on the way" messages.
     const kitchenDeparture = intent.eventType === 'IN_TRANSIT' && intent.aggregateType === 'ORDER_CUSTOMER_NOTIFICATION';
-    const canonicalPhone = normalizeTransactionalPhone(order.customerPhone);
-    const testHash = process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
-    if (!/^[+\d\s().-]+$/.test(order.customerPhone ?? '')
-      || !canonicalPhone || !/^[a-f0-9]{64}$/.test(testHash ?? '')
-      || !timingSafeEqual(createHash('sha256').update(canonicalPhone).digest(), Buffer.from(testHash!, 'hex'))
+    if (!isOperationalOrderNoticeRecipient(order.customerPhone)
+      || (commercialOrderNoticeMode() && !orderCreatedWithinNoticeRollout(order.createdAt))
       || !orderNoticeRolloutAllows(intent.eventType === 'READY_FOR_PICKUP'
         || kitchenDeparture ? order.servedAt ?? new Date(0) : order.deliveryDispatchedAt ?? new Date(0))
       || envelope.body !== (intent.eventType === 'READY_FOR_PICKUP'
@@ -203,7 +199,7 @@ export class WhatsappTransactionalDocumentService {
     const manualLookup = conversationIds.length === 0 && allowsManualOrderConversationLookup(order);
     const recipient = await resolveTransactionalRecipient(tx, {
       conversationIds, customerId: order.orderCheckout?.customerId ?? null, phone: order.customerPhone,
-    }, manualLookup, manualLookup);
+    }, manualLookup, manualLookup || commercialOrderNoticeMode());
     if (!recipient.allowed || recipient.conversationId !== intent.conversationId || recipient.customerId !== intent.customerId
       || recipient.conversationId !== envelope.conversationId || recipient.accountId !== envelope.accountId
       || recipient.recipientIdentityHash !== envelope.recipientIdentityHash

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { isApprovedOperationalTestRecipient } from './customer-notification.pilot-guard';
+import { isApprovedOperationalTestRecipient, isOperationalOrderNoticeRecipient, allowsManualOrderConversationLookup } from './customer-notification.pilot-guard';
 
 describe('WhatsApp operational pilot: only the exact authorized destination', () => {
   const before = process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
@@ -30,5 +30,23 @@ describe('WhatsApp operational pilot: only the exact authorized destination', ()
       '573000001999@g.us', '3000001999x2']) {
       expect(isApprovedOperationalTestRecipient(phone)).toBe(false);
     }
+  });
+});
+
+
+describe('commercial admission does not extend local pilot authority', () => {
+  const keys=['NODE_ENV','WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED','WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED','WHATSAPP_QR_ALLOW_REAL_SEND','WHATSAPP_ORDER_EVENT_NOTICES_ENABLED','WHATSAPP_ORDER_NOTICES_STARTED_AT','WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256'] as const;
+  const previous=Object.fromEntries(keys.map(key=>[key,process.env[key]]));
+  afterEach(()=>{for(const key of keys){const value=previous[key];if(value===undefined)delete process.env[key];else process.env[key]=value;}});
+  it('allows a fresh commercial order, rejects historical orders and never accepts group addresses',()=>{
+    Object.assign(process.env,{NODE_ENV:'production',WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED:'true',WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED:'false',WHATSAPP_QR_ALLOW_REAL_SEND:'false',
+      WHATSAPP_ORDER_EVENT_NOTICES_ENABLED:'true',WHATSAPP_ORDER_NOTICES_STARTED_AT:new Date(Date.now()-3600000).toISOString()});
+    delete process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
+    expect(isOperationalOrderNoticeRecipient('3000002999')).toBe(true);
+    expect(isOperationalOrderNoticeRecipient('573000002999@g.us')).toBe(false);
+    expect(allowsManualOrderConversationLookup({createdAt:new Date(Date.now()-1800000),customerPhone:'3000002999'})).toBe(true);
+    expect(allowsManualOrderConversationLookup({createdAt:new Date(Date.now()-7200000),customerPhone:'3000002999'})).toBe(false);
+    process.env.NODE_ENV='test';
+    expect(isOperationalOrderNoticeRecipient('3000002999')).toBe(false);
   });
 });

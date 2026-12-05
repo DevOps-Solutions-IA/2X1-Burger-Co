@@ -18,6 +18,21 @@ const productionEnv = {
 };
 
 describe('environment boolean parsing', () => {
+  it('defaults both transactional profiles to disabled and forbids their cross-environment use', () => {
+    expect(validateEnv(requiredEnv)).toMatchObject({
+      WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED:false, WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED:false });
+    expect(validateEnv({...requiredEnv,NODE_ENV:'test',WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED:'true'}))
+      .toMatchObject({WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED:true,WHATSAPP_QR_ALLOW_REAL_SEND:false});
+    expect(()=>validateEnv({...requiredEnv,NODE_ENV:'test',WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED:'true'}))
+      .toThrow('TRANSACTIONAL_COMMERCIAL_PRODUCTION_REQUIRED');
+    expect(()=>validateEnv({...productionEnv,WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED:'true'}))
+      .toThrow('TRANSACTIONAL_LOCAL_CANARY_PRODUCTION_FORBIDDEN');
+    expect(()=>validateEnv({...requiredEnv,WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED:'true',WHATSAPP_QR_ALLOW_REAL_SEND:'true'}))
+      .toThrow('TRANSACTIONAL_LEGACY_QR_SEND_FORBIDDEN');
+    expect(validateEnv({...productionEnv,WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED:'true'}))
+      .toMatchObject({WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED:true,WHATSAPP_QR_ALLOW_REAL_SEND:false});
+  });
+
   it('accepts one previous CRM hash key only with a distinct current key', () => {
     const current = 'crm-current-hash-secret-at-least-32-characters';
     const previous = 'crm-previous-hash-secret-at-least-32-characters';

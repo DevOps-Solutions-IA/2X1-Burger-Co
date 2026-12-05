@@ -170,6 +170,9 @@ Estado esperado: `SIGNATURE_VALID_ONLY`. No activa nada.
 Agrega a `app.env` (respalda antes):
 
 ```text
+WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED=true
+WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED=false
+WHATSAPP_QR_ALLOW_REAL_SEND=false
 RELEASE_COMMIT_SHA=<40 hex>
 RELEASE_IMAGE_DIGEST=sha256:<64 hex>
 WHATSAPP_TRANSACTIONAL_EPOCH=<epoch>
@@ -259,3 +262,5 @@ por `grantId`, asi que el grant nuevo tiene su propio cupo.
 - No reutilizar el journal root: su inodo esta atado al grant.
 - No ampliar `maxMessages` ni la ventana sin una nueva firma.
 - No presentar `UNKNOWN_RESULT` como exito ni reintentar automaticamente.
+
+Para el perfil comercial separado V2, consultar provider-isolated-admission-3355.md. No reutilizar el permiso local.

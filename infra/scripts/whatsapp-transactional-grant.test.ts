@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
-  prepareTransactionalGrant, runTransactionalGrantTool, validateContext,
+  prepareTransactionalGrant, runTransactionalGrantTool, validateContext, verifyTransactionalGrant,
   type TransactionalGrantContext,
 } from './whatsapp-transactional-grant';
 
@@ -77,6 +77,9 @@ test('preflight reports READY only when the runtime env matches the signed grant
     runTransactionalGrantTool(['assemble', '--request', prepared.requestPath,
       '--signature', file('signature.bin'), '--output', file('approval.json')]);
     const env = [
+      'NODE_ENV=test',
+      'WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED=true',
+      'WHATSAPP_QR_ALLOW_REAL_SEND=false',
       `RELEASE_COMMIT_SHA=${context.releaseSha}`,
       `RELEASE_IMAGE_DIGEST=${context.releaseDigest}`,
       `WHATSAPP_TRANSACTIONAL_EPOCH=${context.epoch}`,
@@ -130,4 +133,27 @@ test('context validation rejects unsafe quotas and unknown usages', () => {
   assert.throws(() => validateContext({ ...context, usages: ['invoice', 'unknown'] }));
   assert.throws(() => validateContext({ ...context, releaseSha: 'short' }));
   assert.throws(() => validateContext({ ...context, extra: true }));
+});
+
+
+test('commercial grant has distinct domain and exact signed account scope; local grant cannot be promoted', () => {
+  const f=fixture();
+  try {
+    const now=new Date();
+    const commercial=validateContext({...context,environment:'production',recipientIdentityHash:null,usages:['orderReady','deliveryDispatch'],maxMessages:50});
+    const r=prepareTransactionalGrant(commercial,now);
+    assert.equal(r.payload.version,2);
+    assert.equal(r.payload.kind,'WHATSAPP_TRANSACTIONAL_COMMERCIAL');
+    assert.equal(r.payload.environment,'production');
+    assert.equal(r.payload.recipientIdentityHash,null);
+    assert.equal(Date.parse(r.payload.expiresAt)-now.getTime(),86400000);
+    assert.match(r.signingBytes.toString(),/^WHATSAPP_TRANSACTIONAL_COMMERCIAL_V2\n/);
+    const envelope={payload:r.payload,signature:sign(null,r.signingBytes,f.privateKey).toString('base64')};
+    assert.deepEqual(verifyTransactionalGrant(commercial,envelope,f.publicKeyPem,f.fingerprint,now),r.payload);
+    assert.throws(()=>verifyTransactionalGrant(context,envelope,f.publicKeyPem,f.fingerprint,now));
+    assert.throws(()=>validateContext({...commercial,maxMessages:501}));
+    assert.throws(()=>validateContext({...commercial,usages:['invoice']}));
+    assert.throws(()=>validateContext({...commercial,recipientIdentityHash:'a'.repeat(64)}));
+    assert.throws(()=>verifyTransactionalGrant({...commercial,maxMessages:49},envelope,f.publicKeyPem,f.fingerprint,now));
+  } finally {rmSync(f.directory,{recursive:true,force:true});}
 });

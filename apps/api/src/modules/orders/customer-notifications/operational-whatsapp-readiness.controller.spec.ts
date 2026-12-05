@@ -2,10 +2,12 @@ import 'reflect-metadata';
 import { GUARDS_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
+import { WhatsappTransactionalAuthorizationService } from '../../whatsapp-channel/transactional-authorization';
 import { OperationalWhatsappReadinessController } from './operational-whatsapp-readiness.controller';
 
 describe('operator WhatsApp readiness: read-only and fail-closed', () => {
   const initial = {
+    NODE_ENV: process.env.NODE_ENV,
     WHATSAPP_ORDER_EVENT_NOTICES_ENABLED: process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED,
     WHATSAPP_ORDER_NOTICES_STARTED_AT: process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT,
     WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256: process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256,
@@ -22,7 +24,8 @@ describe('operator WhatsApp readiness: read-only and fail-closed', () => {
     whatsappProviderAccount: { count: jest.fn().mockResolvedValue(0) },
     whatsappConversation: { count: jest.fn().mockResolvedValue(0) },
   };
-  const modules = { get: jest.fn().mockReturnValue(gateway) };
+  const authorization = { inspect: jest.fn().mockResolvedValue({allowed:false, blockers:['PRIVATE_UNEXPECTED_DETAIL'],accountId:'PRIVATE_ACCOUNT'}),runOnce:jest.fn() };
+  const modules = { get: jest.fn((token: unknown) => token === WhatsappTransactionalAuthorizationService ? authorization : gateway) };
   const controller = new OperationalWhatsappReadinessController(prisma as never, modules as never);
   afterEach(() => {
     for (const [key, value] of Object.entries(initial)) {
@@ -43,12 +46,42 @@ describe('operator WhatsApp readiness: read-only and fail-closed', () => {
       'ORDER_NOTICES_DISABLED', 'TEST_RECIPIENT_NOT_CONFIGURED',
       'LIVE_WHATSAPP_SOCKET_NOT_CONNECTED', 'ADMIN_APPROVAL_STILL_REQUIRED',
     ]));
-    for (const secret of ['PRIVATE_PHONE', 'PRIVATE_QR', 'QR_NOT_EXPOSE']) {
+    expect(result.signedPilotReady).toBe(false);
+    expect(result.commercialAuthorizationCertified).toBe(false);
+    expect(result.blockers).toContain('SIGNED_LOCAL_PILOT_AUTHORIZATION_REQUIRED');
+    expect(authorization.runOnce).not.toHaveBeenCalled();
+    for (const secret of ['PRIVATE_PHONE', 'PRIVATE_QR', 'QR_NOT_EXPOSE', 'PRIVATE_UNEXPECTED_DETAIL', 'PRIVATE_ACCOUNT']) {
       expect(JSON.stringify(result)).not.toContain(secret);
     }
     expect(gateway.connect).not.toHaveBeenCalled();
     expect(gateway.disconnect).not.toHaveBeenCalled();
     expect(gateway.sendApproved).not.toHaveBeenCalled();
+  });
+
+  it('a valid signed pilot never certifies commercial authorization or automatic sends', async () => {
+    authorization.inspect.mockResolvedValueOnce({allowed:true,blockers:[],accountId:'PRIVATE_ACCOUNT'})
+      .mockResolvedValueOnce({allowed:true,blockers:[],accountId:'PRIVATE_ACCOUNT'});
+    const status = await controller.getReadiness();
+    expect(status.signedPilotReady).toBe(true);
+    expect(status.commercialAuthorizationCertified).toBe(false);
+    expect(status.autoSendingActive).toBe(false);
+    expect(status.blockers).not.toContain('SIGNED_LOCAL_PILOT_AUTHORIZATION_REQUIRED');
+    expect(status.blockers).toContain('COMMERCIAL_AUTHORIZATION_NOT_CERTIFIED');
+    expect(authorization.runOnce).not.toHaveBeenCalled();
+    expect(JSON.stringify(status)).not.toContain('PRIVATE_ACCOUNT');
+  });
+
+  it('reports a signed commercial grant separately without claiming delivery or pilot authorization', async () => {
+    process.env.NODE_ENV = 'production';
+    authorization.inspect.mockResolvedValueOnce({allowed:true,blockers:[],accountId:'PRIVATE_ACCOUNT'})
+      .mockResolvedValueOnce({allowed:true,blockers:[],accountId:'PRIVATE_ACCOUNT'});
+    const status = await controller.getReadiness();
+    expect(status.commercialGrantReady).toBe(true);
+    expect(status.signedPilotReady).toBe(false);
+    expect(status.autoSendingActive).toBe(false);
+    expect(status.blockers).not.toContain('SIGNED_COMMERCIAL_AUTHORIZATION_REQUIRED');
+    expect(status.blockers).not.toContain('TEST_RECIPIENT_NOT_CONFIGURED');
+    expect(JSON.stringify(status)).not.toContain('PRIVATE_ACCOUNT');
   });
 
   it('never reports automatic sending even if flags, account and socket are ready', async () => {

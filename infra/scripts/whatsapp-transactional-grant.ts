@@ -22,12 +22,12 @@ const CONFIG_KEYS = ['WHATSAPP_TRANSACTIONAL_APPROVAL_FILE', 'WHATSAPP_TRANSACTI
 
 export type TransactionalGrantContext = Readonly<{
   releaseSha: string; releaseDigest: string; epoch: string; accountId: string;
-  recipientIdentityHash: string; usages: TransactionalUsage[]; maxMessages: 1 | 2; journalIdentityHash: string;
+  environment?: 'production'; recipientIdentityHash: string | null; usages: TransactionalUsage[]; maxMessages: number; journalIdentityHash: string;
 }>;
 export type TransactionalGrantPayload = Readonly<{
-  version: 1; kind: 'WHATSAPP_TRANSACTIONAL_ACTIVATION'; environment: 'local';
+  version: 1 | 2; kind: 'WHATSAPP_TRANSACTIONAL_ACTIVATION' | 'WHATSAPP_TRANSACTIONAL_COMMERCIAL'; environment: 'local' | 'production';
   releaseSha: string; releaseDigest: string; epoch: string; grantId: string; accountId: string;
-  recipientIdentityHash: string; usages: TransactionalUsage[]; notBefore: string; expiresAt: string;
+  recipientIdentityHash: string | null; usages: TransactionalUsage[]; notBefore: string; expiresAt: string;
   maxMessages: number; journalIdentityHash: string;
 }>;
 
@@ -61,30 +61,38 @@ function instant(value: unknown): number {
 }
 
 export function validateContext(value: unknown): TransactionalGrantContext {
-  const data = plainRecord(value, CONTEXT_KEYS);
+  const commercial = Boolean(value && typeof value === 'object' &&
+    Object.getOwnPropertyDescriptor(value, 'environment')?.value === 'production');
+  const data = plainRecord(value, commercial ? [...CONTEXT_KEYS, 'environment'] : CONTEXT_KEYS);
   requireMatch(data.releaseSha, SHA, 'CONTEXT_INVALID');
   requireMatch(data.releaseDigest, DIGEST, 'CONTEXT_INVALID');
   requireMatch(data.epoch, ID, 'CONTEXT_INVALID');
   requireMatch(data.accountId, ID, 'CONTEXT_INVALID');
-  requireMatch(data.recipientIdentityHash, HASH, 'CONTEXT_INVALID');
+  if (commercial) {
+    if (data.recipientIdentityHash !== null) throw new Error('CONTEXT_INVALID');
+  } else requireMatch(data.recipientIdentityHash, HASH, 'CONTEXT_INVALID');
   requireMatch(data.journalIdentityHash, HASH, 'CONTEXT_INVALID');
   if (!Array.isArray(data.usages) || data.usages.length < 1 || data.usages.length > USAGES.length ||
       new Set(data.usages).size !== data.usages.length ||
-      data.usages.some(usage => !USAGES.includes(usage as TransactionalUsage))) throw new Error('CONTEXT_INVALID');
-  if (data.maxMessages !== 1 && data.maxMessages !== 2) throw new Error('CONTEXT_INVALID');
+      data.usages.some(usage => !USAGES.includes(usage as TransactionalUsage) || (commercial && !['orderReady', 'deliveryDispatch'].includes(usage as string)))) throw new Error('CONTEXT_INVALID');
+  if (!Number.isInteger(data.maxMessages) || Number(data.maxMessages) < 1 || Number(data.maxMessages) > (commercial ? 500 : 2)) throw new Error('CONTEXT_INVALID');
   return Object.freeze({ ...data, usages: Object.freeze([...data.usages]) }) as TransactionalGrantContext;
 }
 
 export function prepareTransactionalGrant(context: TransactionalGrantContext, now = new Date()) {
+  context = validateContext(context);
+  const commercial = context.environment === 'production';
   const payload: TransactionalGrantPayload = Object.freeze({
-    version: 1, kind: 'WHATSAPP_TRANSACTIONAL_ACTIVATION', environment: 'local',
+    version: commercial ? 2 : 1, kind: commercial ? 'WHATSAPP_TRANSACTIONAL_COMMERCIAL' : 'WHATSAPP_TRANSACTIONAL_ACTIVATION',
+    environment: commercial ? 'production' : 'local',
     releaseSha: context.releaseSha, releaseDigest: context.releaseDigest, epoch: context.epoch,
     grantId: randomUUID(), accountId: context.accountId, recipientIdentityHash: context.recipientIdentityHash,
     usages: [...context.usages], notBefore: now.toISOString(),
-    expiresAt: new Date(now.getTime() + 900_000).toISOString(), maxMessages: context.maxMessages,
+    expiresAt: new Date(now.getTime() + (commercial ? 86_400_000 : 900_000)).toISOString(), maxMessages: context.maxMessages,
     journalIdentityHash: context.journalIdentityHash,
   });
-  const signingBytes = Buffer.from(`WHATSAPP_TRANSACTIONAL_ACTIVATION_V1\n${canonical(payload)}`, 'utf8');
+  const domain = commercial ? 'WHATSAPP_TRANSACTIONAL_COMMERCIAL_V2' : 'WHATSAPP_TRANSACTIONAL_ACTIVATION_V1';
+  const signingBytes = Buffer.from(`${domain}\n${canonical(payload)}`, 'utf8');
   return { payload, signingBytes };
 }
 
@@ -117,21 +125,28 @@ function privateDirectory(directory: string) {
 
 export function verifyTransactionalGrant(context: TransactionalGrantContext, envelope: unknown,
   publicKeyPem: string, fingerprint: string, now = new Date()) {
+  context = validateContext(context);
+  const commercial = context.environment === 'production';
   const input = plainRecord(envelope, ['payload', 'signature']);
   const data = plainRecord(input.payload, GRANT_KEYS);
-  if (data.version !== 1 || data.kind !== 'WHATSAPP_TRANSACTIONAL_ACTIVATION' || data.environment !== 'local' ||
+  const profileMatches = commercial
+    ? data.version === 2 && data.kind === 'WHATSAPP_TRANSACTIONAL_COMMERCIAL'
+      && data.environment === 'production' && data.recipientIdentityHash === null
+    : data.version === 1 && data.kind === 'WHATSAPP_TRANSACTIONAL_ACTIVATION'
+      && data.environment === 'local' && requireMatch(data.recipientIdentityHash, HASH, 'GRANT_INVALID');
+  if (!profileMatches ||
       !requireMatch(data.grantId, ID, 'GRANT_INVALID') || !requireMatch(data.accountId, ID, 'GRANT_INVALID') ||
-      !requireMatch(data.recipientIdentityHash, HASH, 'GRANT_INVALID') ||
-      !Number.isInteger(data.maxMessages) || Number(data.maxMessages) < 1 || Number(data.maxMessages) > 2 ||
+      !Number.isInteger(data.maxMessages) || Number(data.maxMessages) < 1 || Number(data.maxMessages) > (commercial ? 500 : 2) ||
       !Array.isArray(data.usages) || data.usages.length < 1 || data.usages.length > USAGES.length ||
       new Set(data.usages).size !== data.usages.length ||
-      data.usages.some(usage => !USAGES.includes(usage as TransactionalUsage)) ||
+      data.usages.some(usage => !USAGES.includes(usage as TransactionalUsage) || (commercial && !['orderReady', 'deliveryDispatch'].includes(usage as string))) ||
       data.releaseSha !== context.releaseSha || data.releaseDigest !== context.releaseDigest ||
       data.epoch !== context.epoch || data.journalIdentityHash !== context.journalIdentityHash ||
-      data.accountId !== context.accountId || data.recipientIdentityHash !== context.recipientIdentityHash)
+      data.accountId !== context.accountId || data.recipientIdentityHash !== context.recipientIdentityHash
+      || data.maxMessages !== context.maxMessages || JSON.stringify(data.usages) !== JSON.stringify(context.usages))
     throw new Error('GRANT_INVALID');
   const start = instant(data.notBefore), end = instant(data.expiresAt), at = now.getTime();
-  if (!Number.isFinite(at) || end <= start || end - start > 900_000 || at < start || at >= end)
+  if (!Number.isFinite(at) || end <= start || end - start > (commercial ? 86_400_000 : 900_000) || at < start || at >= end)
     throw new Error('GRANT_TIME_INVALID');
   const signatureText = requireMatch(input.signature, /^[A-Za-z0-9+/]{86}==$/, 'SIGNATURE_INVALID');
   const signature = Buffer.from(signatureText, 'base64');
@@ -143,7 +158,8 @@ export function verifyTransactionalGrant(context: TransactionalGrantContext, env
   if (publicKey.type !== 'public' || publicKey.asymmetricKeyType !== 'ed25519') throw new Error('OWNER_KEY_INVALID');
   const actual = createHash('sha256').update(publicKey.export({ type: 'spki', format: 'der' })).digest();
   if (!timingSafeEqual(actual, Buffer.from(fingerprint, 'hex'))) throw new Error('OWNER_KEY_INVALID');
-  if (!verify(null, Buffer.from(`WHATSAPP_TRANSACTIONAL_ACTIVATION_V1\n${canonical(data)}`), publicKey, signature))
+  const domain = commercial ? 'WHATSAPP_TRANSACTIONAL_COMMERCIAL_V2' : 'WHATSAPP_TRANSACTIONAL_ACTIVATION_V1';
+  if (!verify(null, Buffer.from(`${domain}\n${canonical(data)}`), publicKey, signature))
     throw new Error('SIGNATURE_INVALID');
   return data as TransactionalGrantPayload;
 }
@@ -172,6 +188,16 @@ function preflight(context: TransactionalGrantContext, payload: TransactionalGra
     if (!value) blockers.push(`MISSING_${key}`);
     else if (expected !== undefined && value !== expected) blockers.push(`MISMATCH_${key}`);
   };
+  if (payload.environment === 'production') {
+    check('NODE_ENV', 'production');
+    check('WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED', 'true');
+    if (env.WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED === 'true') blockers.push('LOCAL_CANARY_MUST_BE_DISABLED');
+  } else {
+    if (env.NODE_ENV !== 'development' && env.NODE_ENV !== 'test') blockers.push('LOCAL_RUNTIME_REQUIRED');
+    check('WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED', 'true');
+    if (env.WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED === 'true') blockers.push('COMMERCIAL_MODE_MUST_BE_DISABLED');
+  }
+  check('WHATSAPP_QR_ALLOW_REAL_SEND', 'false');
   check('RELEASE_COMMIT_SHA', context.releaseSha);
   check('RELEASE_IMAGE_DIGEST', context.releaseDigest);
   check('WHATSAPP_TRANSACTIONAL_EPOCH', context.epoch);
@@ -231,7 +257,7 @@ export function runTransactionalGrantTool(args: string[]) {
       maxMessages: payload.maxMessages, expiresAt: payload.expiresAt };
     const env = values['env-file']
       ? parseEnvFile(protectedFile(required(values, 'env-file')).toString('utf8'))
-      : Object.fromEntries(CONFIG_KEYS.map(key => [key, process.env[key] ?? '']));
+      : Object.fromEntries([...CONFIG_KEYS, 'NODE_ENV', 'WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED', 'WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED', 'WHATSAPP_QR_ALLOW_REAL_SEND'].map(key => [key, process.env[key] ?? '']));
     return preflight(context, payload, fingerprint, env);
   }
   throw new Error('TRANSACTIONAL_COMMAND_UNSUPPORTED');

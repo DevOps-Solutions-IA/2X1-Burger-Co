@@ -21,12 +21,15 @@ const statusSchema = z.object({
 
 const noticeLabels: Record<string, string> = {
   ORDER_NOTICES_DISABLED: 'Los avisos operativos de las comandas siguen desactivados.',
-  ROLLOUT_START_REQUIRED: 'Falta definir la fecha autorizada de inicio de las pruebas.',
+  ROLLOUT_START_REQUIRED: 'Falta definir la fecha autorizada de inicio de los avisos.',
   TEST_RECIPIENT_NOT_CONFIGURED: 'Falta registrar el único número autorizado para recibir pruebas.',
   LIVE_WHATSAPP_SOCKET_NOT_CONNECTED: 'WhatsApp no ha confirmado una conexión real activa.',
   VERIFIED_PROVIDER_ACCOUNT_REQUIRED: 'No existe cuenta proveedora verificada en el sistema.',
   BOUND_CONVERSATION_REQUIRED: 'No existe una conversación vinculada a un destinatario autorizado.',
   NOTIFICATION_OUTBOX_WORKER_DISABLED: 'El procesador de avisos está desactivado.',
+  SIGNED_LOCAL_PILOT_AUTHORIZATION_REQUIRED: 'Falta verificar el permiso firmado del piloto para recogida y reparto.',
+  SIGNED_COMMERCIAL_AUTHORIZATION_REQUIRED: 'Falta un permiso comercial firmado y vigente para esta versión.',
+  COMMERCIAL_AUTHORIZATION_NOT_CERTIFIED: 'La autorización comercial definitiva aún no está certificada; la conexión QR no concede permiso de envío.',
   ADMIN_APPROVAL_STILL_REQUIRED: 'El envío actual todavía exige aprobación administrativa adicional.',
   SOFIA_SEPARATION_NOT_CONFIRMED: 'Debe verificarse que SOFIA y sus automatizaciones estén desactivadas.',
 };
