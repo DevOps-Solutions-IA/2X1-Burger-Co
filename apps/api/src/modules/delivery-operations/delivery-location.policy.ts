@@ -1,16 +1,21 @@
 import { OrderTicketType } from '@prisma/client';
 
 export const LOGISTICS_ONLY_LOCATION_FIELDS = [
-  'deliveryLatitude',
-  'deliveryLongitude',
-  'deliveryLocationSource',
-  'deliveryLocationReceivedAt',
-  'deliveryCustomerId',
+  'deliveryLogisticsLatitude',
+  'deliveryLogisticsLongitude',
+  'deliveryLogisticsReceivedAt',
   'deliveryStatusUpdatedAt',
   'revision',
 ] as const;
 
 export const LOCATION_PROTECTED_FIELDS = [
+  'deliveryLatitude',
+  'deliveryLongitude',
+  'deliveryLocationSource',
+  'deliveryLocationReceivedAt',
+  'deliveryCustomerId',
+  'deliveryDestinationProvenance',
+  'deliveryDestinationRevision',
   'deliveryReference',
   'deliveryAddressNormalized',
   'deliveryDistanceKm',
@@ -84,7 +89,7 @@ export class DeliveryLocationPolicy {
       return { allowed: false, reason: 'UNKNOWN_FIELD', fields: unknownFields };
     }
 
-    const coordinateFields = ['deliveryLatitude', 'deliveryLongitude'];
+    const coordinateFields = ['deliveryLogisticsLatitude', 'deliveryLogisticsLongitude'];
     const missingCoordinates = coordinateFields.filter((field) => !uniqueFields.includes(field));
     if (missingCoordinates.length > 0) {
       return { allowed: false, reason: 'COORDINATES_REQUIRED', fields: missingCoordinates };

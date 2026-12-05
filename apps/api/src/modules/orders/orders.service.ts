@@ -76,12 +76,20 @@ import { orderNoticeRolloutAllows } from './customer-notifications/customer-noti
 import { isApprovedOperationalTestRecipient } from './customer-notifications/customer-notification.pilot-guard';
 import { assertMoney, calculateOrderTotal, resolveDesiredOrderTotal } from './order-total-adjustment';
 
+const SPATIAL_DESTINATION_PROVENANCE = ['CHECKOUT_COORDINATES', 'SERVER_GEOCODING', 'GOOGLE_PLACE', 'ORS_PLACE'];
+const DELIVERY_OBSERVATION_TOLERANCE_METERS = 150;
+
 const ACTIVE_ORDER_STATUSES: OrderTicketStatus[] = [
   OrderTicketStatus.OPEN,
   OrderTicketStatus.IN_PREPARATION,
   OrderTicketStatus.SERVED,
   OrderTicketStatus.PAYMENT_PENDING,
 ];
+
+function isValidDeliveryPoint(latitude: number, longitude: number) {
+  return Number.isFinite(latitude) && Math.abs(latitude) <= 90 &&
+    Number.isFinite(longitude) && Math.abs(longitude) <= 180;
+}
 
 const KITCHEN_MANAGED_STATUSES = new Set<OrderTicketStatus>([
   OrderTicketStatus.OPEN,
@@ -336,6 +344,10 @@ const deliveryOrderSelect = {
   deliveryAddressNormalized: true,
   deliveryLatitude: true,
   deliveryLongitude: true,
+  deliveryLogisticsLatitude: true,
+  deliveryLogisticsLongitude: true,
+  deliveryLogisticsReceivedAt: true,
+  deliveryDestinationProvenance: true,
   deliveryDistanceKm: true,
   deliveryZoneLabel: true,
   deliveryFee: true,
@@ -1537,43 +1549,33 @@ export class OrdersService {
     });
   }
 
-  private deliveryLocationConflicts(
-    currentLatitude: Prisma.Decimal | null | undefined,
-    currentLongitude: Prisma.Decimal | null | undefined,
+  private deliveryLocationReviewReason(
+    order: { deliveryDestinationProvenance?: string | null;
+      deliveryLatitude?: Prisma.Decimal | null; deliveryLongitude?: Prisma.Decimal | null },
     incomingLatitude: number,
     incomingLongitude: number,
   ) {
-    if (currentLatitude == null || currentLongitude == null) return false;
-    const latitudeDeltaKm = (Number(currentLatitude) - incomingLatitude) * 111.32;
-    const longitudeDeltaKm =
-      (Number(currentLongitude) - incomingLongitude) *
-      111.32 *
-      Math.cos((incomingLatitude * Math.PI) / 180);
-    return Math.hypot(latitudeDeltaKm, longitudeDeltaKm) > 0.15;
+    if (!isValidDeliveryPoint(incomingLatitude, incomingLongitude)) return 'INVALID_OBSERVATION';
+    const { deliveryDestinationProvenance, deliveryLatitude, deliveryLongitude } = order;
+    if (!SPATIAL_DESTINATION_PROVENANCE.includes(deliveryDestinationProvenance ?? '') ||
+        deliveryLatitude == null || deliveryLongitude == null) {
+      return 'COMMERCIAL_DESTINATION_WITHOUT_ANCHOR';
+    }
+    const latitudeDeltaMeters = (Number(deliveryLatitude) - incomingLatitude) * 111_320;
+    const longitudeDeltaMeters = (Number(deliveryLongitude) - incomingLongitude) *
+      111_320 * Math.cos((incomingLatitude * Math.PI) / 180);
+    return Math.hypot(latitudeDeltaMeters, longitudeDeltaMeters) > DELIVERY_OBSERVATION_TOLERANCE_METERS
+      ? 'COMMERCIAL_COORDINATES_MISMATCH' : null;
   }
 
   private resolveDeliveryLocationMatch(
     activeDeliveryOrders: Array<{
       id: string;
-      number: string;
       type: OrderTicketType;
       status: OrderTicketStatus;
-      subtotal: Prisma.Decimal;
-      customerName: string | null;
       customerPhone: string | null;
-      deliveryReference: string | null;
-      deliveryCustomerId?: string | null;
-      deliveryLatitude?: Prisma.Decimal | null;
-      deliveryLongitude?: Prisma.Decimal | null;
-      deliveryLocationSource?: string | null;
-      deliveryLocationReceivedAt?: Date | null;
-      deliveryAddressNormalized?: string | null;
-      deliveryDistanceKm?: Prisma.Decimal | null;
-      deliveryZoneLabel?: string | null;
-      deliveryFee?: Prisma.Decimal | null;
-      items: Array<{ totalPrice: Prisma.Decimal }>;
-      updatedAt: Date;
-      openedAt: Date;
+      deliveryCustomerId: string | null;
+      deliveryDestinationRevision: number;
     }>,
     senderPhoneCandidates: string[],
   ) {
@@ -1586,9 +1588,9 @@ export class OrdersService {
         customerPhone: order.customerPhone,
       })),
     );
-    if (decision.status !== 'MATCHED') return null;
+    if (decision.status === 'REQUIRES_REVIEW') return decision;
     const order = activeDeliveryOrders.find((candidate) => candidate.id === decision.orderId);
-    return order ? { order, rule: decision.rule } : null;
+    return order ? { ...decision, order } : { status: 'REQUIRES_REVIEW' as const, reason: 'NO_MATCH' as const };
   }
 
   async findOne(id: string, viewerPermissions?: string[]) {
@@ -2061,6 +2063,8 @@ export class OrdersService {
               customerPhone: dto.customerPhone?.trim() || null,
               deliveryReference: dto.deliveryReference?.trim() || null,
               deliveryAddressNormalized: deliverySnapshot?.deliveryAddressNormalized ?? null,
+              deliveryDestinationProvenance: deliverySnapshot?.deliveryDestinationProvenance ?? null,
+              deliveryDestinationRevision: deliverySnapshot ? 1 : 0,
               deliveryLatitude: deliverySnapshot?.deliveryLatitude ?? null,
               deliveryLongitude: deliverySnapshot?.deliveryLongitude ?? null,
               deliveryDistanceKm: deliverySnapshot?.deliveryDistanceKm ?? null,
@@ -2110,7 +2114,7 @@ export class OrdersService {
           if (deliverySnapshot?.deliveryPricingAuditId) {
             await tx.deliveryPricingAudit.updateMany({
               where: { id: deliverySnapshot.deliveryPricingAuditId, orderTicketId: null },
-              data: { orderTicketId: created.id },
+              data: { orderTicketId: created.id, destinationRevision: created.deliveryDestinationRevision },
             });
           }
 
@@ -2257,6 +2261,8 @@ export class OrdersService {
           customerPhone: null,
           deliveryReference: deliveryAddress,
           deliveryAddressNormalized: deliveryAddress,
+          deliveryDestinationProvenance: checkout.fulfillment === OrderTicketType.DELIVERY ? 'CHECKOUT_ADDRESS' : null,
+          deliveryDestinationRevision: checkout.fulfillment === OrderTicketType.DELIVERY ? 1 : 0,
           deliveryFee: checkout.deliveryFee,
           deliveryWorkflowStatus:
             checkout.fulfillment === OrderTicketType.DELIVERY
@@ -2400,20 +2406,26 @@ export class OrdersService {
       const sameDestination = normalizedNextReference === normalizedCurrentReference ||
         (normalizedNextReference != null && normalizedCurrentReference != null &&
           classifyReferenceTextChange(normalizedCurrentReference, normalizedNextReference).classification === 'NON_SPATIAL');
+      const longitudeProvided = dto.deliveryLongitude !== undefined;
+      const latitudeProvided = dto.deliveryLatitude !== undefined;
+      const unchangedPair = latitudeProvided && longitudeProvided &&
+        current.deliveryLatitude != null && current.deliveryLongitude != null &&
+        dto.deliveryLatitude === Number(current.deliveryLatitude) && dto.deliveryLongitude === Number(current.deliveryLongitude);
+      const newCoordinateEvidence = (latitudeProvided || longitudeProvided) && !unchangedPair;
       const canonicalCheckout = await tx.orderCheckout.findUnique({ where: { orderTicketId: id }, select: { id: true } });
-      if (canonicalCheckout && (nextType !== current.type || nextTableId !== current.tableId ||
-        normalizedNextReference !== normalizedCurrentReference ||
+      if (canonicalCheckout && (nextType !== current.type || nextTableId !== current.tableId || !sameDestination ||
         (dto.customerPhone !== undefined && this.normalizeDeliveryPhone(dto.customerPhone) !== this.normalizeDeliveryPhone(current.customerPhone)) ||
-        dto.deliveryLatitude !== undefined || dto.deliveryLongitude !== undefined)) {
+        newCoordinateEvidence)) {
         throw new ConflictException({ code: 'CANONICAL_CHECKOUT_COMMERCIAL_CHANGE_BLOCKED' });
       }
       const preserveDeliveryQuote = current.type === OrderTicketType.DELIVERY && nextType === current.type &&
-        sameDestination && dto.deliveryLatitude === undefined && dto.deliveryLongitude === undefined &&
-        (dto.deliveryReference === undefined || canonicalCheckout != null || ['LOCAL_FREE', 'AUTO_PRICED'].includes(current.deliveryPricingStatus ?? ''));
+        sameDestination && !newCoordinateEvidence;
       let frozenCustomerId = current.deliveryCustomerId;
-      if (preserveDeliveryQuote) {
-        const phone = this.normalizeDeliveryPhone(dto.customerPhone === undefined ? current.customerPhone : dto.customerPhone);
-        if (!phone) throw new BadRequestException('Los domicilios necesitan un número de teléfono válido.');
+      const phone = this.normalizeDeliveryPhone(dto.customerPhone === undefined ? current.customerPhone : dto.customerPhone);
+      if (preserveDeliveryQuote && !phone && this.normalizeDeliveryPhone(current.customerPhone)) {
+        throw new BadRequestException('Los domicilios necesitan un número de teléfono válido.');
+      }
+      if (preserveDeliveryQuote && phone) {
         const customer = await tx.deliveryCustomer.upsert({
           where: { phone },
           update: {
@@ -2433,7 +2445,6 @@ export class OrdersService {
           ? preserveDeliveryQuote ? {
               ...current,
               deliveryCustomerId: frozenCustomerId,
-              deliveryAddressNormalized: nextReference ? normalizeAddrForCustomer(nextReference) : current.deliveryAddressNormalized,
               deliveryPricingAuditId: null,
               coordinatePairDiscarded: false,
               coordinatePairDiscardedAxis: null,
@@ -2464,6 +2475,12 @@ export class OrdersService {
       // Metadata edits must not silently repair rounding in a historical bill.
       const subtotal = nextFee.equals(oldFee) ? current.subtotal : calculateOrderTotal(itemsSubtotal, nextFee, current);
 
+      const destinationChanged = nextType === OrderTicketType.DELIVERY && !preserveDeliveryQuote;
+      const deliveryContactChanged = nextType === OrderTicketType.DELIVERY &&
+        this.normalizeDeliveryPhone(dto.customerPhone === undefined ? current.customerPhone : dto.customerPhone) !==
+          this.normalizeDeliveryPhone(current.customerPhone);
+      const clearLogistics = destinationChanged || deliveryContactChanged ||
+        (current.type === OrderTicketType.DELIVERY && nextType !== current.type);
       const result = await tx.orderTicket.updateMany({
         where: {
           id,
@@ -2478,6 +2495,13 @@ export class OrdersService {
           deliveryReference:
             dto.deliveryReference === undefined ? undefined : dto.deliveryReference?.trim() || null,
           deliveryAddressNormalized: nextType === OrderTicketType.DELIVERY ? deliverySnapshot?.deliveryAddressNormalized ?? null : null,
+          deliveryDestinationProvenance: deliverySnapshot?.deliveryDestinationProvenance ?? null,
+          ...(destinationChanged ? { deliveryDestinationRevision: { increment: 1 } } : {}),
+          ...(clearLogistics ? {
+            deliveryLogisticsLatitude: null,
+            deliveryLogisticsLongitude: null,
+            deliveryLogisticsReceivedAt: null,
+          } : {}),
           deliveryLatitude: nextType === OrderTicketType.DELIVERY ? deliverySnapshot?.deliveryLatitude ?? null : null,
           deliveryLongitude: nextType === OrderTicketType.DELIVERY ? deliverySnapshot?.deliveryLongitude ?? null : null,
           deliveryDistanceKm: nextType === OrderTicketType.DELIVERY ? deliverySnapshot?.deliveryDistanceKm ?? null : null,
@@ -2522,7 +2546,7 @@ export class OrdersService {
       if (deliverySnapshot?.deliveryPricingAuditId) {
         await tx.deliveryPricingAudit.updateMany({
           where: { id: deliverySnapshot.deliveryPricingAuditId, orderTicketId: null },
-          data: { orderTicketId: id },
+          data: { orderTicketId: id, destinationRevision: current.deliveryDestinationRevision + 1 },
         });
       }
 
@@ -4807,97 +4831,26 @@ export class OrdersService {
     });
   }
 
-  private async applyDeliveryLocationForLogisticsOnly(
-    order: Parameters<OrdersService['applyDeliveryLocationForLogisticsOnlyInTransaction']>[1],
-    latitude: number,
-    longitude: number,
-    actorId?: string,
-  ) {
-    return this.prisma.$transaction((tx) =>
-      this.applyDeliveryLocationForLogisticsOnlyInTransaction(
-        tx,
-        order,
-        latitude,
-        longitude,
-        actorId,
-      ),
-    );
-  }
-
   private async applyDeliveryLocationForLogisticsOnlyInTransaction(
     tx: Prisma.TransactionClient,
     order: {
       id: string;
-      number: string;
-      type: OrderTicketType;
-      status: OrderTicketStatus;
-      subtotal: Prisma.Decimal;
-      customerName: string | null;
       customerPhone: string | null;
-      deliveryReference: string | null;
-      deliveryCustomerId?: string | null;
-      deliveryLatitude?: Prisma.Decimal | null;
-      deliveryLongitude?: Prisma.Decimal | null;
-      deliveryLocationSource?: string | null;
-      deliveryLocationReceivedAt?: Date | null;
-      deliveryAddressNormalized?: string | null;
-      deliveryDistanceKm?: Prisma.Decimal | null;
-      deliveryZoneLabel?: string | null;
-      deliveryFee?: Prisma.Decimal | null;
-      deliveryFeeSuggested?: Prisma.Decimal | null;
-      deliveryFeeEdited?: boolean | null;
-      deliveryFeeEditReason?: string | null;
-      deliveryPricingStatus?: string | null;
-      deliveryPricingConfidence?: string | null;
-      deliveryPricingBreakdown?: Prisma.JsonValue | null;
-      deliveryCalculationVersion?: string | null;
-      deliveryRequiresManualQuote?: boolean | null;
-      deliveryRouteProvider?: string | null;
-      deliveryWeatherProvider?: string | null;
-      deliveryGeocodingProvider?: string | null;
-      deliveryEstimatedMinutes?: Prisma.Decimal | null;
-      items: Array<{ totalPrice: Prisma.Decimal }>;
+      deliveryDestinationRevision: number;
+      deliveryLogisticsLatitude: Prisma.Decimal | null;
+      deliveryLogisticsLongitude: Prisma.Decimal | null;
+      deliveryFee: Prisma.Decimal;
+      subtotal: Prisma.Decimal;
     },
-    latitude: number,
-    longitude: number,
+    observation: { latitude: Prisma.Decimal; longitude: Prisma.Decimal; receivedAt: Date },
     actorId?: string,
   ) {
-    const normalizedPhone = this.normalizeDeliveryPhone(order.customerPhone);
-    let deliveryCustomerId = order.deliveryCustomerId ?? null;
-    if (normalizedPhone) {
-      const deliveryCustomer = await tx.deliveryCustomer.upsert({
-        where: { phone: normalizedPhone },
-        update: {
-          fullName: order.customerName?.trim() || undefined,
-          defaultAddress: order.deliveryReference?.trim() || undefined,
-          defaultReference: order.deliveryReference?.trim() || undefined,
-          lastLatitude: new Prisma.Decimal(latitude),
-          lastLongitude: new Prisma.Decimal(longitude),
-          lastLocationAt: new Date(),
-        },
-        create: {
-          phone: normalizedPhone,
-          fullName: order.customerName?.trim() || null,
-          defaultAddress: order.deliveryReference?.trim() || null,
-          defaultReference: order.deliveryReference?.trim() || null,
-          lastLatitude: new Prisma.Decimal(latitude),
-          lastLongitude: new Prisma.Decimal(longitude),
-          lastZoneLabel: order.deliveryZoneLabel ?? null,
-          lastDistanceKm: order.deliveryDistanceKm ?? null,
-          lastLocationAt: new Date(),
-        },
-      });
-      deliveryCustomerId = deliveryCustomer.id;
-    }
-
     const updatedOrder = await tx.orderTicket.update({
       where: { id: order.id },
       data: {
-        deliveryLatitude: new Prisma.Decimal(latitude),
-        deliveryLongitude: new Prisma.Decimal(longitude),
-        deliveryLocationSource: 'whatsapp_live_location',
-        deliveryLocationReceivedAt: new Date(),
-        deliveryCustomerId,
+        deliveryLogisticsLatitude: observation.latitude,
+        deliveryLogisticsLongitude: observation.longitude,
+        deliveryLogisticsReceivedAt: observation.receivedAt,
         deliveryStatusUpdatedAt: new Date(),
         revision: { increment: 1 },
       },
@@ -4912,14 +4865,15 @@ export class OrdersService {
         entity: 'order_ticket',
         entityId: updatedOrder.id,
         oldValues: {
-          locationPresent: Boolean(order.deliveryLatitude && order.deliveryLongitude),
+          locationPresent: order.deliveryLogisticsLatitude != null && order.deliveryLogisticsLongitude != null,
           subtotal: order.subtotal,
           deliveryFee: order.deliveryFee,
         },
         newValues: {
           phoneMasked: this.maskPhoneForAudit(order.customerPhone),
-          latitude,
-          longitude,
+          latitude: observation.latitude,
+          longitude: observation.longitude,
+          destinationRevision: order.deliveryDestinationRevision,
           locationPresent: true,
           source: 'whatsapp_location',
           pricingPreserved: true,
@@ -4948,6 +4902,9 @@ export class OrdersService {
     rawPayload?: Prisma.InputJsonValue | null;
     actorId?: string | null;
   }) {
+    if (!isValidDeliveryPoint(input.latitude, input.longitude)) {
+      throw new BadRequestException('La ubicación debe contener una pareja válida de coordenadas.');
+    }
     const normalizedCandidates = Array.from(
       new Set(input.senderPhoneCandidates.map((phone) => this.normalizeDeliveryPhone(phone)).filter(Boolean)),
     );
@@ -4985,7 +4942,7 @@ export class OrdersService {
         });
         return {
           inbox: replay,
-          order: replay.matchedOrder,
+          order: replay.matchStatus === DeliveryLocationInboxStatus.APPLIED ? replay.matchedOrder : null,
           alert,
           matchedRule: replay.matchedRule,
         };
@@ -5000,35 +4957,50 @@ export class OrdersService {
           in: ACTIVE_ORDER_STATUSES,
         },
       },
-      include: {
-        items: {
-          select: {
-            totalPrice: true,
-          },
-        },
+      select: {
+        id: true,
+        type: true,
+        status: true,
+        customerPhone: true,
+        deliveryCustomerId: true,
+        deliveryDestinationRevision: true,
       },
       orderBy: { openedAt: 'desc' },
     });
 
     const matched = this.resolveDeliveryLocationMatch(activeDeliveryOrders, normalizedCandidates);
 
-    if (!matched) {
-      const { unresolved, alert } = await this.prisma.$transaction(async (tx) => {
+    if (matched.status === 'REQUIRES_REVIEW') {
+      const { unresolved, order, alert, replayed } = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`
           SELECT pg_advisory_xact_lock(hashtextextended(${`delivery-location:${inbox.id}`}, 0))
         `;
-        const currentInbox = await tx.deliveryLocationInbox.findUniqueOrThrow({ where: { id: inbox.id } });
-        const unresolved = currentInbox.processedAt
-          ? currentInbox
-          : await tx.deliveryLocationInbox.update({
-              where: { id: currentInbox.id, version: currentInbox.version },
-              data: {
-                version: { increment: 1 },
-                matchStatus: DeliveryLocationInboxStatus.REQUIRES_REVIEW,
-                processingNotes: 'No fue posible correlacionar automáticamente la ubicación con una comanda activa.',
-                processedAt: new Date(),
-              },
-            });
+        const currentInbox = await tx.deliveryLocationInbox.findUniqueOrThrow({
+          where: { id: inbox.id },
+          include: { matchedOrder: { include: orderInclude } },
+        });
+        if (currentInbox.processedAt) {
+          const alert = await tx.operationalAlert.findFirst({
+            where: { deliveryLocationInboxId: currentInbox.id },
+            orderBy: { createdAt: 'desc' },
+          });
+          return {
+            unresolved: currentInbox,
+            order: currentInbox.matchStatus === DeliveryLocationInboxStatus.APPLIED ? currentInbox.matchedOrder : null,
+            alert,
+            replayed: true,
+          };
+        }
+        const unresolved = await tx.deliveryLocationInbox.update({
+          where: { id: currentInbox.id, version: currentInbox.version },
+          data: {
+            version: { increment: 1 },
+            matchStatus: DeliveryLocationInboxStatus.REQUIRES_REVIEW,
+            reviewReason: matched.reason,
+            processingNotes: 'No fue posible correlacionar automáticamente la ubicación con una comanda activa.',
+            processedAt: new Date(),
+          },
+        });
         let alert = await tx.operationalAlert.findFirst({
           where: {
             type: 'DELIVERY_LOCATION_PENDING_REVIEW',
@@ -5048,6 +5020,7 @@ export class OrdersService {
               actorId: input.actorId ?? null,
               deliveryLocationInboxId: unresolved.id,
               metadata: {
+                reviewReason: matched.reason,
                 senderIdentitiesMasked: normalizedCandidates
                   .map((candidate) => this.maskPhoneForAudit(candidate))
                   .filter(Boolean),
@@ -5056,10 +5029,11 @@ export class OrdersService {
             },
           });
         }
-        return { unresolved, alert };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+        return { unresolved, order: null, alert, replayed: false };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 
-      this.publishOperationalAlert(alert);
+      if (replayed) return { inbox: unresolved, order, alert, matchedRule: unresolved.matchedRule };
+      if (alert) this.publishOperationalAlert(alert);
 
       this.realtimeService.publishDeliveryLocationPending({
         inboxId: unresolved.id,
@@ -5076,143 +5050,93 @@ export class OrdersService {
       };
     }
 
-    if (
-      this.deliveryLocationConflicts(
-        matched.order.deliveryLatitude,
-        matched.order.deliveryLongitude,
-        input.latitude,
-        input.longitude,
-      )
-    ) {
-      const { conflicted, alert } = await this.prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`
-          SELECT pg_advisory_xact_lock(hashtextextended(${`delivery-location:${inbox.id}`}, 0))
-        `;
-        const currentInbox = await tx.deliveryLocationInbox.findUniqueOrThrow({ where: { id: inbox.id } });
-        const conflicted = currentInbox.processedAt
-          ? currentInbox
-          : await tx.deliveryLocationInbox.update({
-              where: { id: currentInbox.id, version: currentInbox.version },
-              data: {
-                version: { increment: 1 },
-                matchStatus: DeliveryLocationInboxStatus.REQUIRES_REVIEW,
-                matchedOrderId: matched.order.id,
-                matchedCustomerId: matched.order.deliveryCustomerId ?? null,
-                matchedRule: 'coordinate_conflict',
-                processingNotes: 'La ubicación recibida difiere de las coordenadas comerciales confirmadas.',
-                processedAt: new Date(),
-              },
-            });
-        let alert = await tx.operationalAlert.findFirst({
-          where: {
-            type: 'DELIVERY_LOCATION_PENDING_REVIEW',
-            deliveryLocationInboxId: conflicted.id,
-          },
+    const applied = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended(${`delivery-location:${inbox.id}`}, 0))
+      `;
+      const currentInbox = await tx.deliveryLocationInbox.findUniqueOrThrow({
+        where: { id: inbox.id },
+        include: { matchedOrder: { include: orderInclude } },
+      });
+      if (currentInbox.processedAt) {
+        const alert = await tx.operationalAlert.findFirst({
+          where: { deliveryLocationInboxId: currentInbox.id },
+          orderBy: { createdAt: 'desc' },
         });
-        if (!alert) {
-          alert = await tx.operationalAlert.create({
-            data: {
-              type: 'DELIVERY_LOCATION_PENDING_REVIEW',
-              module: 'deliveries',
-              severity: OperationalAlertSeverity.WARNING,
-              title: 'Ubicación distinta a la dirección confirmada',
-              message: 'La ubicación logística no coincide con las coordenadas comerciales. Requiere revisión sin alterar tarifa ni total.',
-              entityType: 'delivery_location_inbox',
-              entityId: conflicted.id,
-              actorId: input.actorId ?? null,
-              deliveryLocationInboxId: conflicted.id,
-              metadata: {
-                matchedOrderId: matched.order.id,
-                conflict: 'COMMERCIAL_COORDINATES_MISMATCH',
-                pricingPreserved: true,
-                feeChanged: false,
-                totalChanged: false,
-              },
-            },
-          });
-        }
-        return { conflicted, alert };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-      this.publishOperationalAlert(alert);
+        return { kind: 'REPLAY' as const, inbox: currentInbox, alert };
+      }
+
+      await tx.$queryRaw`SELECT id FROM order_tickets WHERE id = ${matched.order.id} FOR UPDATE`;
+      const order = await tx.orderTicket.findUniqueOrThrow({ where: { id: matched.order.id } });
+      const recipientChanged = this.normalizeDeliveryPhone(order.customerPhone) !==
+        this.normalizeDeliveryPhone(matched.order.customerPhone);
+      const reviewReason = order.type !== OrderTicketType.DELIVERY || !ACTIVE_ORDER_STATUSES.includes(order.status)
+        ? 'ORDER_NOT_ACTIVE'
+        : recipientChanged ? 'DELIVERY_RECIPIENT_CHANGED'
+          : order.deliveryDestinationRevision !== matched.order.deliveryDestinationRevision ? 'DELIVERY_DESTINATION_CHANGED'
+            : this.deliveryLocationReviewReason(order, Number(currentInbox.latitude), Number(currentInbox.longitude));
+      if (reviewReason) {
+        const review = await this.recordDeliveryLocationReview(tx, currentInbox, matched.order, reviewReason, input.actorId);
+        return { kind: 'CONFLICT' as const, ...review };
+      }
+
+      const updated = await this.applyDeliveryLocationForLogisticsOnlyInTransaction(
+        tx, order, currentInbox, input.actorId ?? undefined,
+      );
+      const appliedInbox = await tx.deliveryLocationInbox.update({
+        where: { id: currentInbox.id, version: currentInbox.version },
+        data: {
+          version: { increment: 1 },
+          matchedDestinationRevision: order.deliveryDestinationRevision,
+          matchStatus: DeliveryLocationInboxStatus.APPLIED,
+          matchedOrderId: updated.id,
+          matchedCustomerId: updated.deliveryCustomerId ?? null,
+          matchedRule: matched.rule,
+          processingNotes: `Ubicación aplicada automáticamente a ${updated.number}.`,
+          processedAt: new Date(),
+        },
+      });
+      const infoAlert = await tx.operationalAlert.create({
+        data: {
+          type: 'DELIVERY_LOCATION_RECEIVED',
+          module: 'deliveries',
+          severity: OperationalAlertSeverity.INFO,
+          title: 'Ubicación en vivo recibida',
+          message: `El pedido ${updated.number} recibió ubicación para logística. Tarifa de domicilio conservada.`,
+          entityType: 'order_ticket',
+          entityId: updated.id,
+          actorId: input.actorId ?? null,
+          deliveryLocationInboxId: appliedInbox.id,
+          metadata: {
+            matchedRule: matched.rule,
+            event: 'DELIVERY_LOCATION_RECEIVED_LOGISTICS_ONLY',
+            source: 'whatsapp_location',
+            pricingPreserved: true,
+            feeChanged: false,
+            totalChanged: false,
+            locationSavedForDelivery: true,
+          },
+        },
+      });
+      return { kind: 'APPLIED' as const, updated, appliedInbox, infoAlert };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+
+    if (applied.kind === 'REPLAY') {
+      return {
+        inbox: applied.inbox,
+        order: applied.inbox.matchStatus === DeliveryLocationInboxStatus.APPLIED ? applied.inbox.matchedOrder : null,
+        alert: applied.alert,
+        matchedRule: applied.inbox.matchedRule,
+      };
+    }
+    if (applied.kind === 'CONFLICT') {
+      this.publishOperationalAlert(applied.alert);
       this.realtimeService.publishDeliveryLocationPending({
-        inboxId: conflicted.id,
+        inboxId: applied.inbox.id,
         reason: 'commercial_coordinates_conflict',
         actorId: input.actorId ?? null,
       });
-      return { inbox: conflicted, order: null, alert, matchedRule: 'coordinate_conflict' };
-    }
-
-    let applied;
-    try {
-      applied = await this.prisma.$transaction(async (tx) => {
-        const claimed = await tx.deliveryLocationInbox.updateMany({
-          where: {
-            id: inbox.id,
-            version: inbox.version,
-            matchStatus: DeliveryLocationInboxStatus.PENDING,
-            processedAt: null,
-          },
-          data: { version: { increment: 1 } },
-        });
-        if (claimed.count !== 1) throw new ConflictException('DELIVERY_LOCATION_EVENT_ALREADY_PROCESSING');
-
-        const order = matched.order!;
-        const updated = await this.applyDeliveryLocationForLogisticsOnlyInTransaction(
-          tx,
-          order,
-          input.latitude,
-          input.longitude,
-          input.actorId ?? undefined,
-        );
-        const appliedInbox = await tx.deliveryLocationInbox.update({
-          where: { id: inbox.id, version: inbox.version + 1 },
-          data: {
-            matchStatus: DeliveryLocationInboxStatus.APPLIED,
-            matchedOrderId: updated.id,
-            matchedCustomerId: updated.deliveryCustomerId ?? null,
-            matchedRule: matched.rule,
-            processingNotes: `Ubicación aplicada automáticamente a ${updated.number}.`,
-            processedAt: new Date(),
-          },
-        });
-        const infoAlert = await tx.operationalAlert.create({
-          data: {
-            type: 'DELIVERY_LOCATION_RECEIVED',
-            module: 'deliveries',
-            severity: OperationalAlertSeverity.INFO,
-            title: 'Ubicación en vivo recibida',
-            message: `El pedido ${updated.number} recibió ubicación para logística. Tarifa de domicilio conservada.`,
-            entityType: 'order_ticket',
-            entityId: updated.id,
-            actorId: input.actorId ?? null,
-            deliveryLocationInboxId: appliedInbox.id,
-            metadata: {
-              matchedRule: matched.rule,
-              event: 'DELIVERY_LOCATION_RECEIVED_LOGISTICS_ONLY',
-              source: 'whatsapp_location',
-              pricingPreserved: true,
-              feeChanged: false,
-              totalChanged: false,
-              locationSavedForDelivery: true,
-            },
-          },
-        });
-        return { updated, appliedInbox, infoAlert };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-    } catch (error) {
-      if (!input.sourceEventKey || !(error instanceof ConflictException || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034'))) {
-        throw error;
-      }
-      const replay = await this.prisma.deliveryLocationInbox.findUniqueOrThrow({
-        where: { sourceEventKey: input.sourceEventKey },
-        include: { matchedOrder: { include: orderInclude } },
-      });
-      if (!replay.processedAt) throw new ConflictException('DELIVERY_LOCATION_EVENT_ALREADY_PROCESSING');
-      const alert = await this.prisma.operationalAlert.findFirst({
-        where: { deliveryLocationInboxId: replay.id },
-        orderBy: { createdAt: 'desc' },
-      });
-      return { inbox: replay, order: replay.matchedOrder, alert, matchedRule: replay.matchedRule };
+      return { inbox: applied.inbox, order: null, alert: applied.alert, matchedRule: applied.inbox.matchedRule };
     }
     const { updated, appliedInbox, infoAlert } = applied;
     this.publishOperationalAlert(infoAlert);
@@ -5304,6 +5228,69 @@ export class OrdersService {
     });
   }
 
+  private async recordDeliveryLocationReview(
+    tx: Prisma.TransactionClient,
+    inbox: { id: string; version: number; matchStatus: DeliveryLocationInboxStatus;
+      matchedOrderId: string | null; matchedDestinationRevision: number | null; reviewReason: string | null },
+    order: { id: string; deliveryCustomerId?: string | null; deliveryDestinationRevision: number },
+    reason: string,
+    actorId?: string | null,
+  ) {
+    const alreadyRecorded = inbox.matchStatus === DeliveryLocationInboxStatus.REQUIRES_REVIEW &&
+      inbox.matchedOrderId === order.id && inbox.matchedDestinationRevision === order.deliveryDestinationRevision &&
+      inbox.reviewReason === reason;
+    const notes = reason === 'COMMERCIAL_COORDINATES_MISMATCH'
+      ? 'La ubicación recibida difiere de las coordenadas comerciales confirmadas.'
+      : 'La ubicación requiere revisar el destino comercial antes de aplicarla.';
+    const review = alreadyRecorded
+      ? await tx.deliveryLocationInbox.findUniqueOrThrow({ where: { id: inbox.id } })
+      : await tx.deliveryLocationInbox.update({
+      where: { id: inbox.id, version: inbox.version },
+      data: {
+        version: { increment: 1 },
+        matchStatus: DeliveryLocationInboxStatus.REQUIRES_REVIEW,
+        matchedOrderId: order.id,
+        matchedCustomerId: order.deliveryCustomerId ?? null,
+        matchedDestinationRevision: order.deliveryDestinationRevision,
+        reviewReason: reason,
+        matchedRule: 'coordinate_conflict',
+        processingNotes: notes,
+        processedAt: new Date(),
+      },
+    });
+    const existingAlert = await tx.operationalAlert.findFirst({
+      where: { type: 'DELIVERY_LOCATION_PENDING_REVIEW', deliveryLocationInboxId: inbox.id },
+    });
+    if (alreadyRecorded && existingAlert) return { inbox: review, alert: existingAlert };
+    const alertData = {
+      title: 'Ubicación de domicilio pendiente de revisión',
+      message: notes,
+      metadata: {
+        matchedOrderId: order.id,
+        destinationRevision: order.deliveryDestinationRevision,
+        conflict: reason,
+        pricingPreserved: true,
+        feeChanged: false,
+        totalChanged: false,
+      },
+    };
+    const alert = existingAlert
+      ? await tx.operationalAlert.update({ where: { id: existingAlert.id }, data: alertData })
+      : await tx.operationalAlert.create({
+          data: {
+            ...alertData,
+            type: 'DELIVERY_LOCATION_PENDING_REVIEW',
+            module: 'deliveries',
+            severity: OperationalAlertSeverity.WARNING,
+            entityType: 'delivery_location_inbox',
+            entityId: inbox.id,
+            actorId: actorId ?? null,
+            deliveryLocationInboxId: inbox.id,
+          },
+        });
+    return { inbox: review, alert };
+  }
+
   async resolveDeliveryLocationInbox(
     id: string,
     input: { orderId?: string; ignore?: boolean; notes?: string },
@@ -5360,17 +5347,14 @@ export class OrdersService {
         return { kind: 'APPLIED' as const, inbox, order, alert, resolvedAlerts: [] };
       }
 
-      if (
-        inbox.matchStatus === DeliveryLocationInboxStatus.REQUIRES_REVIEW &&
-        inbox.matchedRule === 'coordinate_conflict' &&
-        inbox.matchedOrderId === input.orderId
-      ) {
-        const alert = await tx.operationalAlert.findFirst({
-          where: { type: 'DELIVERY_LOCATION_PENDING_REVIEW', deliveryLocationInboxId: inbox.id },
-        });
-        return { kind: 'CONFLICT' as const, inbox, order: null, alert, resolvedAlerts: [] };
+      if (inbox.matchStatus === DeliveryLocationInboxStatus.IGNORED) {
+        throw new ConflictException('La ubicación ya se marcó como ignorada.');
+      }
+      if (inbox.matchedOrderId && inbox.matchedOrderId !== input.orderId) {
+        throw new ConflictException('La ubicación ya fue correlacionada con otra comanda.');
       }
 
+      await tx.$queryRaw`SELECT id FROM order_tickets WHERE id = ${input.orderId!} FOR UPDATE`;
       const order = await tx.orderTicket.findUnique({
         where: { id: input.orderId! },
         include: orderInclude,
@@ -5378,52 +5362,20 @@ export class OrdersService {
       if (!order) throw new NotFoundException('No se encontró la comanda seleccionada.');
       this.assertDeliveryOrder(order);
 
-      if (
-        this.deliveryLocationConflicts(
-          order.deliveryLatitude,
-          order.deliveryLongitude,
-          Number(inbox.latitude),
-          Number(inbox.longitude),
-        )
-      ) {
-        const conflicted = await tx.deliveryLocationInbox.update({
-          where: { id: inbox.id, version: inbox.version },
-          data: {
-            version: { increment: 1 },
-            matchStatus: DeliveryLocationInboxStatus.REQUIRES_REVIEW,
-            matchedOrderId: order.id,
-            matchedCustomerId: order.deliveryCustomerId ?? null,
-            matchedRule: 'coordinate_conflict',
-            processingNotes: 'La ubicación recibida difiere de las coordenadas comerciales confirmadas.',
-            processedAt: new Date(),
-          },
-        });
-        let alert = await tx.operationalAlert.findFirst({
-          where: { type: 'DELIVERY_LOCATION_PENDING_REVIEW', deliveryLocationInboxId: inbox.id },
-        });
-        if (!alert) {
-          alert = await tx.operationalAlert.create({
-            data: {
-              type: 'DELIVERY_LOCATION_PENDING_REVIEW',
-              module: 'deliveries',
-              severity: OperationalAlertSeverity.WARNING,
-              title: 'Ubicación distinta a la dirección confirmada',
-              message: 'La ubicación requiere revisión y no modificó la tarifa ni el total comercial.',
-              entityType: 'delivery_location_inbox',
-              entityId: inbox.id,
-              actorId: actor.sub,
-              deliveryLocationInboxId: inbox.id,
-              metadata: {
-                matchedOrderId: order.id,
-                conflict: 'COMMERCIAL_COORDINATES_MISMATCH',
-                pricingPreserved: true,
-                feeChanged: false,
-                totalChanged: false,
-              },
-            },
-          });
-        }
-        return { kind: 'CONFLICT' as const, inbox: conflicted, order: null, alert, resolvedAlerts: [] };
+      const previouslyMatched = inbox.matchedOrderId === order.id && inbox.matchedDestinationRevision != null;
+      const matchedEvidence = previouslyMatched ? {
+        id: order.id,
+        deliveryCustomerId: inbox.matchedCustomerId,
+        deliveryDestinationRevision: inbox.matchedDestinationRevision!,
+      } : order;
+      const reviewReason = previouslyMatched && matchedEvidence.deliveryDestinationRevision !== order.deliveryDestinationRevision
+        ? 'DELIVERY_DESTINATION_CHANGED'
+        : previouslyMatched && matchedEvidence.deliveryCustomerId !== order.deliveryCustomerId
+          ? 'DELIVERY_RECIPIENT_CHANGED'
+          : this.deliveryLocationReviewReason(order, Number(inbox.latitude), Number(inbox.longitude));
+      if (reviewReason) {
+        const review = await this.recordDeliveryLocationReview(tx, inbox, matchedEvidence, reviewReason, actor.sub);
+        return { kind: 'CONFLICT' as const, ...review, order: null, resolvedAlerts: [] };
       }
 
       const claimed = await tx.deliveryLocationInbox.updateMany({
@@ -5439,8 +5391,7 @@ export class OrdersService {
       const updatedOrder = await this.applyDeliveryLocationForLogisticsOnlyInTransaction(
         tx,
         order,
-        Number(inbox.latitude),
-        Number(inbox.longitude),
+        inbox,
         actor.sub,
       );
       const resolvedInbox = await tx.deliveryLocationInbox.update({
@@ -5449,7 +5400,9 @@ export class OrdersService {
           matchStatus: DeliveryLocationInboxStatus.APPLIED,
           matchedOrderId: updatedOrder.id,
           matchedCustomerId: updatedOrder.deliveryCustomerId ?? null,
+          matchedDestinationRevision: order.deliveryDestinationRevision,
           matchedRule: 'manual_resolution',
+          reviewReason: null,
           processingNotes: input.notes?.trim() || `Ubicación aplicada manualmente a ${updatedOrder.number}.`,
           processedAt: new Date(),
         },
@@ -5654,6 +5607,7 @@ export class OrdersService {
       locationConfidence?: 'HIGH' | 'MEDIUM' | 'LOW' | null;
       existing?: {
         deliveryCustomerId?: string | null;
+        deliveryDestinationProvenance?: string | null;
         deliveryLatitude?: Prisma.Decimal | number | null;
         deliveryLongitude?: Prisma.Decimal | number | null;
         deliveryLocationSource?: string | null;
@@ -5719,12 +5673,14 @@ export class OrdersService {
 
     const explicitLatitude = input.latitude ?? null;
     const explicitLongitude = input.longitude ?? null;
+    const canReuseAnchor = !referenceChanged &&
+      SPATIAL_DESTINATION_PROVENANCE.includes(input.existing?.deliveryDestinationProvenance ?? '');
     const existingLatitude =
-      !referenceChanged && input.existing?.deliveryLatitude != null
+      canReuseAnchor && input.existing?.deliveryLatitude != null
         ? Number(input.existing.deliveryLatitude)
         : null;
     const existingLongitude =
-      !referenceChanged && input.existing?.deliveryLongitude != null
+      canReuseAnchor && input.existing?.deliveryLongitude != null
         ? Number(input.existing.deliveryLongitude)
         : null;
 
@@ -5741,8 +5697,9 @@ export class OrdersService {
       existingLatitude,
       existingLongitude,
     });
-    const latitude = coordinateResolution.latitude;
-    const longitude = coordinateResolution.longitude;
+    const submittedLatitude = coordinateResolution.latitude;
+    const submittedLongitude = coordinateResolution.longitude;
+    const explicitPair = coordinateResolution.source === 'EXPLICIT_PAIR';
     // RULE 1 fail-closed path: the partial axis is never silently combined with the other axis's
     // existing value. Surfaced on the returned snapshot (`coordinatePairDiscarded`/
     // `coordinatePairDiscardedAxis`) so both call sites (`create`/`update`) can write an audit
@@ -5751,20 +5708,24 @@ export class OrdersService {
       orderSubtotal: input.orderSubtotal,
       addressText: rawReference,
       reference: rawReference,
-      latitude,
-      longitude,
+      latitude: submittedLatitude,
+      longitude: submittedLongitude,
       location:
-        latitude != null && longitude != null
+        submittedLatitude != null && submittedLongitude != null
           ? {
-              provider: input.locationProvider ?? input.locationSource ?? null,
+              provider: explicitPair ? input.locationProvider ?? input.locationSource ?? null : null,
               placeId: input.locationPlaceId ?? null,
               formattedAddress: input.locationFormattedAddress ?? rawReference,
-              latitude,
-              longitude,
+              latitude: submittedLatitude,
+              longitude: submittedLongitude,
               confidence: input.locationConfidence ?? 'HIGH',
             }
           : null,
-    });
+    }, true);
+    const geocoded = pricing.geocodedDestination;
+    const hasGeocodedPair = geocoded?.latitude != null && geocoded.longitude != null;
+    const latitude = hasGeocodedPair ? geocoded.latitude : submittedLatitude;
+    const longitude = hasGeocodedPair ? geocoded.longitude : submittedLongitude;
     assertExpectedDeliveryFee(input.expectedDeliveryFee, pricing.finalFee);
     // RULE 1/2 fix (fix/delivery-destination-rule1-rule2-reintegration-20261007): RULE 3 above
     // correctly discards stale coordinates when the reference-text change is classified
@@ -5935,6 +5896,12 @@ export class OrdersService {
 
     return {
       deliveryCustomerId: deliveryCustomer.id,
+      deliveryDestinationProvenance: pricing.canCheckout && !effectiveRequiresManualQuote
+        ? hasGeocodedPair ? 'SERVER_GEOCODING'
+          : explicitPair ? pricing.verifiedSelection ?? 'CHECKOUT_COORDINATES'
+          : coordinateResolution.source === 'EXISTING_PAIR' ? input.existing?.deliveryDestinationProvenance ?? null
+          : effectivePricingStatus === 'LOCAL_FREE' ? 'FREE_ZONE_TEXT' : null
+        : null,
       deliveryAddressNormalized: normalizedAddress ?? rawReference,
       deliveryLatitude: latitude != null ? new Prisma.Decimal(latitude) : null,
       deliveryLongitude: longitude != null ? new Prisma.Decimal(longitude) : null,
@@ -5956,7 +5923,10 @@ export class OrdersService {
       deliveryPricingAuditId: pricing.auditId ?? null,
       deliveryLocationSource:
         latitude != null && longitude != null
-          ? input.locationSource ?? input.locationProvider ?? input.existing?.deliveryLocationSource ?? 'whatsapp_live_location'
+          ? hasGeocodedPair ? pricing.providerUsage.geocodingProvider ?? 'server_geocoding'
+            : explicitPair ? pricing.verifiedSelection === 'GOOGLE_PLACE' ? 'google'
+              : pricing.verifiedSelection === 'ORS_PLACE' ? 'openrouteservice' : 'checkout_coordinates'
+            : input.existing?.deliveryLocationSource ?? null
           : 'address_zone_estimate',
       // RULE 2 fix (fix/delivery-destination-rule1-rule2-reintegration-20261007): the previous
       // ternary stamped `new Date()` whenever ANY pair was present — including a pair CARRIED
@@ -5970,7 +5940,7 @@ export class OrdersService {
       //   EXISTING_PAIR -> unchanged evidence carried forward -> PRESERVE the original timestamp.
       //   NONE          -> no usable pair this revision -> no anchor may survive -> null.
       deliveryLocationReceivedAt:
-        coordinateResolution.source === 'EXPLICIT_PAIR'
+        explicitPair || hasGeocodedPair
           ? new Date()
           : coordinateResolution.source === 'EXISTING_PAIR'
             ? input.existing?.deliveryLocationReceivedAt

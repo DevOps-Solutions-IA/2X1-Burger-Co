@@ -154,6 +154,7 @@ export type LocalZoneMatchResult = {
 export type DeliveryContextResult = {
   origin: DeliveryOriginContext;
   destination: DeliveryDestinationContext;
+  verifiedSelection?: 'GOOGLE_PLACE' | 'ORS_PLACE';
   geocoding: {
     attempted: boolean;
     result: GeocodeResult | null;

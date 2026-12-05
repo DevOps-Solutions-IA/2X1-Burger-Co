@@ -2857,19 +2857,24 @@ describe('Critical business flows', () => {
     );
     expect(Number(createResponse.body.subtotal)).toBe(20000 + Number(createResponse.body.deliveryFee));
 
-    const updatedOrder = await ordersService.applyDeliveryLocationFromWhatsapp('3001234567', 3.2556, -76.5417);
-
-    expect(updatedOrder).not.toBeNull();
-    expect(updatedOrder?.deliveryFeeEdited).toBe(false);
-    expect(Number(updatedOrder?.deliveryFee)).not.toBe(123456);
-    expect(Number(updatedOrder?.subtotal)).toBe(20000 + Number(updatedOrder?.deliveryFee));
+    const received = await ordersService.captureDeliveryLocationFromWhatsapp({
+      senderPhoneCandidates: ['3001234567'], latitude: 3.2556, longitude: -76.5417,
+    });
+    expect(received.inbox).toMatchObject({
+      matchStatus: 'REQUIRES_REVIEW',
+      reviewReason: 'COMMERCIAL_DESTINATION_WITHOUT_ANCHOR',
+    });
+    const unchanged = await prisma.orderTicket.findUniqueOrThrow({ where: { id: createResponse.body.id } });
+    expect(unchanged.deliveryFeeEdited).toBe(false);
+    expect(Number(unchanged.deliveryFee)).not.toBe(123456);
+    expect(Number(unchanged.subtotal)).toBe(20000 + Number(unchanged.deliveryFee));
 
     const savedCustomer = await prisma.deliveryCustomer.findUniqueOrThrow({
       where: { phone: '573001234567' },
     });
     expect(savedCustomer.fullName).toBe('Cliente Domicilio');
-    expect(Number(savedCustomer.lastLatitude)).toBeCloseTo(3.2556, 4);
-    expect(Number(savedCustomer.lastLongitude)).toBeCloseTo(-76.5417, 4);
+    expect(savedCustomer.lastLatitude).toBeNull();
+    expect(savedCustomer.lastLongitude).toBeNull();
     expect(savedCustomer.lastDistanceKm?.toString() ?? null).toBe(
       createResponse.body.deliveryDistanceKm == null
         ? null
@@ -3153,6 +3158,11 @@ describe('Critical business flows', () => {
       })
       .expect(201);
 
+    await prisma.orderTicket.update({
+      where: { id: created.body.id },
+      data: { deliveryLatitude: 3.2685, deliveryLongitude: -76.5516, deliveryDestinationProvenance: 'CHECKOUT_COORDINATES' },
+    });
+
     const capture = await ordersService.captureDeliveryLocationFromWhatsapp({
       rawSenderJid: '137271701463201@lid',
       remoteJid: '137271701463201@lid',
@@ -3307,6 +3317,10 @@ describe('Critical business flows', () => {
       })
       .expect(201);
 
+    await prisma.orderTicket.update({
+      where: { id: created.body.id },
+      data: { deliveryLatitude: 3.2685, deliveryLongitude: -76.5516, deliveryDestinationProvenance: 'CHECKOUT_COORDINATES' },
+    });
     await ordersService.applyDeliveryLocationFromWhatsapp('3215550303', 3.2686, -76.5516);
 
     const patched = await request(app.getHttpServer())
@@ -3317,10 +3331,11 @@ describe('Critical business flows', () => {
       })
       .expect(200);
 
-    expect(patched.body.deliveryLocationSource).toBe('whatsapp_live_location');
-    expect(patched.body.deliveryLocationReceivedAt).toBeTruthy();
-    expect(patched.body.deliveryLatitude).toBeTruthy();
-    expect(patched.body.deliveryLongitude).toBeTruthy();
+    expect(Number(patched.body.deliveryLogisticsLatitude)).toBe(3.2686);
+    expect(Number(patched.body.deliveryLogisticsLongitude)).toBe(-76.5516);
+    expect(patched.body.deliveryLogisticsReceivedAt).toBeTruthy();
+    expect(Number(patched.body.deliveryLatitude)).toBe(3.2685);
+    expect(Number(patched.body.deliveryLongitude)).toBe(-76.5516);
   });
 
   it('refreshes delivery account after commercial item changes while preserving persisted delivery fee', async () => {
