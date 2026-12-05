@@ -185,12 +185,42 @@ assert.equal(
   'F41_CASE031_SOURCE_INVALID'
 );
 
+// Exact successor authorization from the owner; no independent signature or runtime GO.
+const auditfixDecision = 'infra/testing/owner-parity.f41-auditfix-approval.json';
+const auditfixBytes = readF41RegularFile(root, auditfixDecision);
+assert.equal(sha(auditfixBytes), '0ce99c3919f0c454da6855e1cd12b1589b5218cca65bd62df27c571dc66e931d', 'F41_AUDITFIX_DECISION_INVALID');
+const auditfix = JSON.parse(auditfixBytes);
+assert.equal(auditfix.policy, 'DIRECT_OWNER_APPROVAL');
+assert.equal(auditfix.independentReview, false);
+assert.equal(auditfix.runtimeSecurityCertified, false);
+assert.equal(auditfix.productionGo, false);
+assert.equal(auditfix.predecessor, 'c7b0f48b3cad6d62952daa22e650ba42400d69b2');
+assert.equal(auditfix.reviewedCandidate, '69578b72c6db91cd5cf6b3a959d51219f0f5c3b2');
+assert.equal(auditfix.reviewedTree, '7c7bf5ca14125ba9ace5ab3b73f8db69268ef769');
+assert.equal(git('rev-parse', auditfix.reviewedCandidate + '^{tree}').toString().trim(), auditfix.reviewedTree);
+git('merge-base', '--is-ancestor', auditfix.predecessor, auditfix.reviewedCandidate);
+git('merge-base', '--is-ancestor', auditfix.reviewedCandidate, 'HEAD');
+const auditfixPaths = [
+  'apps/api/src/modules/audit/audit.service.spec.ts',
+  'apps/api/src/modules/audit/audit.service.ts',
+  'apps/api/src/modules/users/users.service.ts',
+];
+assert.deepEqual(auditfix.changes.map(row => row.path), auditfixPaths, 'F41_AUDITFIX_PATHS_INVALID');
+assert.deepEqual(git('diff', '--no-renames', '--name-only', '-z', auditfix.predecessor, auditfix.reviewedCandidate).toString().split('\0').slice(0,-1).sort(), auditfixPaths, 'F41_AUDITFIX_GIT_SCOPE_INVALID');
+for (const row of auditfix.changes) {
+  historical(auditfix.predecessor, row.path, row.previousSha256);
+  historical(auditfix.reviewedCandidate, row.path, row.currentSha256);
+  assert.equal(sha(readF41RegularFile(root, row.path)), row.currentSha256, 'F41_AUDITFIX_SOURCE_INVALID: ' + row.path);
+}
+
 const approvedDelta = [
   guard,
   verifier,
   directOwnerDecisionPath,
   case031Decision,
   case031Path,
+  auditfixDecision,
+  ...auditfixPaths,
 ].sort();
       const actualDelta = git('diff', '--no-renames', '--name-only', '-z', directOwnerBase, 'HEAD').toString().split('\0').slice(0,-1).sort();
       assert.deepEqual(actualDelta, approvedDelta, 'F41_OWNER_GOVERNANCE_SCOPE_INVALID');

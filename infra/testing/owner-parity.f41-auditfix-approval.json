@@ -1,0 +1,29 @@
+{
+  "version": "F41-AUDITFIX-EXACT-APPROVAL-V1",
+  "policy": "DIRECT_OWNER_APPROVAL",
+  "authorizationSource": "User instruction in chat: lisot entonces modificalos y tu ewres quien owner que hace todo listo para cerrar ahora mismo todo",
+  "recordedAt": "2026-12-05T00:22:47.147013+00:00",
+  "predecessor": "c7b0f48b3cad6d62952daa22e650ba42400d69b2",
+  "reviewedCandidate": "69578b72c6db91cd5cf6b3a959d51219f0f5c3b2",
+  "reviewedTree": "7c7bf5ca14125ba9ace5ab3b73f8db69268ef769",
+  "changes": [
+    {
+      "path": "apps/api/src/modules/audit/audit.service.spec.ts",
+      "previousSha256": "66e88b4a033f151abc0573774ccfb2c269d4c07b8780cba1107ebe0e2f0c818d",
+      "currentSha256": "4255552a7a47563c158800c2168f59f8ce0f9ad299c96d3aec53737d4465619b"
+    },
+    {
+      "path": "apps/api/src/modules/audit/audit.service.ts",
+      "previousSha256": "57a145c04e3bb6ff4274ec59ec15f6eb59ed8cce34eb59081d7907573c176fa4",
+      "currentSha256": "806c10432e7dac53b12475d1558d7b629e8abb7a58482261383ad3803f4d4ff5"
+    },
+    {
+      "path": "apps/api/src/modules/users/users.service.ts",
+      "previousSha256": "5bebb3518ea57719b33d08e4f572037bdb6e95a6e4f9bd9d8503b6ca6222cc69",
+      "currentSha256": "79b43674af1c553a2ea5fa255812099bdb7933255da7adafc11a01dad14a761e"
+    }
+  ],
+  "independentReview": false,
+  "runtimeSecurityCertified": false,
+  "productionGo": false
+}
