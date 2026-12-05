@@ -176,9 +176,23 @@ async function handleUnauthorizedResponse(): Promise<RefreshSessionResult> {
   return refreshResult;
 }
 
+// The rotating HttpOnly refresh cookie is shared by tabs on this origin.
+// Single-flight alone only protects one JavaScript realm. Serialize the actual
+// refresh HTTP exchange across tabs; each tab receives its own access token.
+// Do not persist or broadcast tokens, and do not retry ambiguous exchanges.
+async function refreshAcrossTabs(): Promise<RefreshSessionResult> {
+  const locks = typeof window !== 'undefined' ? window.navigator?.locks : undefined;
+  if (!locks) return executeRefreshSession();
+  try {
+    return await locks.request('2x1-auth-refresh-v1', { mode: 'exclusive' }, () => executeRefreshSession());
+  } catch {
+    return { refreshed: false, failureReason: 'transient', status: 0 };
+  }
+}
+
 async function refreshSessionSingleFlight(): Promise<RefreshSessionResult> {
   if (!refreshInFlight) {
-    refreshInFlight = executeRefreshSession().finally(() => {
+    refreshInFlight = refreshAcrossTabs().finally(() => {
       refreshInFlight = null;
     });
   }
