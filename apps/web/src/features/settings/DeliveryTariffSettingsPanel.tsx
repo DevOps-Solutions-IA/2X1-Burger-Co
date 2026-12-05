@@ -65,7 +65,7 @@ function TariffEditor() {
     onError: () => toast.error('No se guardaron las tarifas. Verifica los valores o recarga si otra persona modificó la configuración.'),
   });
   const stale = Boolean(draft && query.data && query.data.revision !== draft.revision);
-  const field = (path: string, label: string, step = 1, min = 0, max = 1000000) => (
+  const field = (path: string, label: string, step: number | 'any' = 1, min = 0, max = 1000000) => (
     <Field key={path} label={label}>
       <Input type="number" min={min} max={max} step={step} required value={numberAt(path)}
         disabled={save.isPending || stale} onChange={e => edit(path, e.target.value)} />
@@ -80,7 +80,7 @@ function TariffEditor() {
       <p className="text-xs text-stone-600">Revisión {active.revision} {active.revision === 0 ? '· Valores iniciales' : ''}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {field('baseFare','Tarifa base (COP)')}{field('minFare','Tarifa mínima (COP)')}{field('maxAutoFare','Tarifa máxima automática (COP)')}
-        {field('includedKm','Kilómetros incluidos',0.1,0,8)}{field('pricePerExtraKm','Kilómetro adicional (COP)')}
+        {field('includedKm','Kilómetros incluidos','any',0,8)}{field('pricePerExtraKm','Kilómetro adicional (COP)')}
         {field('includedMinutes','Minutos incluidos',1,0,45)}{field('timeBlockMinutes','Minutos por bloque adicional',1,1,60)}
         {field('pricePerExtraTimeBlock','Precio por bloque (COP)')}{field('roundTo','Redondeo (COP)',1,1,10000)}
       </div>
