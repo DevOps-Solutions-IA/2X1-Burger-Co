@@ -7,10 +7,9 @@ describe('DeliveryLocationPolicy', () => {
   it('allows an atomic coordinates update with logistics metadata', () => {
     expect(
       policy.evaluateMutation([
-        'deliveryLatitude',
-        'deliveryLongitude',
-        'deliveryLocationSource',
-        'deliveryLocationReceivedAt',
+        'deliveryLogisticsLatitude',
+        'deliveryLogisticsLongitude',
+        'deliveryLogisticsReceivedAt',
         'deliveryStatusUpdatedAt',
         'revision',
       ]),
@@ -18,6 +17,11 @@ describe('DeliveryLocationPolicy', () => {
   });
 
   it.each([
+    'deliveryLatitude',
+    'deliveryLongitude',
+    'deliveryDestinationProvenance',
+    'deliveryDestinationRevision',
+    'deliveryCustomerId',
     'deliveryFee',
     'deliveryDistanceKm',
     'deliveryPricingBreakdown',
@@ -26,7 +30,7 @@ describe('DeliveryLocationPolicy', () => {
     'items',
     'commercialVersion',
   ])('rejects logistics updates that include protected field %s', (field) => {
-    expect(policy.evaluateMutation(['deliveryLatitude', 'deliveryLongitude', field])).toEqual({
+    expect(policy.evaluateMutation(['deliveryLogisticsLatitude', 'deliveryLogisticsLongitude', field])).toEqual({
       allowed: false,
       reason: 'PROTECTED_FIELD',
       fields: [field],
@@ -34,15 +38,15 @@ describe('DeliveryLocationPolicy', () => {
   });
 
   it('fails closed for unknown fields and partial coordinates', () => {
-    expect(policy.evaluateMutation(['deliveryLatitude', 'customerName'])).toEqual({
+    expect(policy.evaluateMutation(['deliveryLogisticsLatitude', 'customerName'])).toEqual({
       allowed: false,
       reason: 'UNKNOWN_FIELD',
       fields: ['customerName'],
     });
-    expect(policy.evaluateMutation(['deliveryLatitude'])).toEqual({
+    expect(policy.evaluateMutation(['deliveryLogisticsLatitude'])).toEqual({
       allowed: false,
       reason: 'COORDINATES_REQUIRED',
-      fields: ['deliveryLongitude'],
+      fields: ['deliveryLogisticsLongitude'],
     });
   });
 

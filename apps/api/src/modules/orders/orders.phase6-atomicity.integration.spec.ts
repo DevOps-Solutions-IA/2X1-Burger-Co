@@ -8,6 +8,7 @@ import {
   OrderTicketStatus,
   OrderTicketType,
 } from '@prisma/client';
+import { DeliveryExternalDataService } from '../../delivery/providers/delivery-external-data.service';
 import type { AuthUser } from '../../common/types/auth-user.type';
 import { DeliveryWorkflowService } from '../delivery-operations/delivery-workflow.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -81,6 +82,9 @@ describe('OrdersService Phase 6 delivery/location atomicity', () => {
         customerName: 'Cliente Atomicidad',
         customerPhone: '3215550199',
         deliveryReference: 'Dirección comercial confirmada',
+        deliveryDestinationProvenance:
+          options?.latitude != null && options.longitude != null ? 'CHECKOUT_COORDINATES' : null,
+        deliveryDestinationRevision: 1,
         deliveryLatitude: options?.latitude,
         deliveryLongitude: options?.longitude,
         deliveryLocationSource:
@@ -385,7 +389,7 @@ describe('OrdersService Phase 6 delivery/location atomicity', () => {
   });
 
   it('coordinates concurrent manual inbox resolution with one order mutation and one alert', async () => {
-    const fixture = await createDeliveryOrder({ latitude: null, longitude: null });
+    const fixture = await createDeliveryOrder({ latitude: 3.2686, longitude: -76.5516 });
     const inbox = await prisma.deliveryLocationInbox.create({
       data: {
         sourceEventKey: `manual:${fixture.order.id}`,
@@ -434,7 +438,7 @@ describe('OrdersService Phase 6 delivery/location atomicity', () => {
   });
 
   it('keeps an applied location alert recoverable and unique across source-event replay', async () => {
-    const fixture = await createDeliveryOrder({ latitude: null, longitude: null });
+    const fixture = await createDeliveryOrder({ latitude: 3.2686, longitude: -76.5516 });
     const input = {
       sourceEventKey: `location-event:${fixture.order.id}`,
       payloadHash: 'location-event-payload-hash',
@@ -456,7 +460,7 @@ describe('OrdersService Phase 6 delivery/location atomicity', () => {
   });
 
   it('rolls back inbox/order/audit when alert persistence fails and completes on replay', async () => {
-    const fixture = await createDeliveryOrder({ latitude: null, longitude: null });
+    const fixture = await createDeliveryOrder({ latitude: 3.2686, longitude: -76.5516 });
     const input = {
       sourceEventKey: `location-alert-fault:${fixture.order.id}`,
       payloadHash: 'location-alert-fault-payload-hash',
@@ -491,8 +495,10 @@ describe('OrdersService Phase 6 delivery/location atomicity', () => {
         version: 0,
       });
       expect(await prisma.orderTicket.findUniqueOrThrow({ where: { id: fixture.order.id } })).toMatchObject({
-        deliveryLatitude: null,
-        deliveryLongitude: null,
+        deliveryLatitude: fixture.order.deliveryLatitude,
+        deliveryLongitude: fixture.order.deliveryLongitude,
+        deliveryLogisticsLatitude: null,
+        deliveryLogisticsLongitude: null,
         revision: 0,
       });
       expect(await prisma.auditLog.count({
@@ -512,6 +518,309 @@ describe('OrdersService Phase 6 delivery/location atomicity', () => {
       where: { entityId: fixture.order.id, action: 'DELIVERY_LOCATION_RECEIVED_LOGISTICS_ONLY' },
     })).toBe(1);
     expect((await prisma.orderTicket.findUniqueOrThrow({ where: { id: fixture.order.id } })).revision).toBe(1);
+  });
+
+  it('freezes the commercial anchor, customer and receipt across repeated observations and metadata edits', async () => {
+    const fixture = await createDeliveryOrder({ latitude: 3.2686, longitude: -76.5516 });
+    const { order } = fixture;
+    const commercialVersion = await orders.getDeliveryCommercialVersion(order.id);
+    const pricingAudits = await prisma.deliveryPricingAudit.count();
+    const customerCount = await prisma.deliveryCustomer.count();
+    const input = { senderPhoneCandidates: ['3215550199'], longitude: -76.5516 };
+
+    const first = await orders.captureDeliveryLocationFromWhatsapp({
+      ...input, sourceEventKey: `first:${order.id}`, latitude: 3.2696,
+    });
+    expect(first.inbox.matchStatus).toBe(DeliveryLocationInboxStatus.APPLIED);
+    expect(await prisma.deliveryCustomer.count()).toBe(customerCount);
+
+    const updated = await orders.update(order.id, { notes: 'Nota operativa', customerName: 'Nombre actualizado' }, fixture.actor);
+    expect(updated).toMatchObject({
+      deliveryLatitude: order.deliveryLatitude,
+      deliveryLongitude: order.deliveryLongitude,
+      deliveryLocationSource: order.deliveryLocationSource,
+      deliveryLocationReceivedAt: order.deliveryLocationReceivedAt,
+      deliveryDestinationRevision: 1,
+      deliveryFee: order.deliveryFee,
+      subtotal: order.subtotal,
+    });
+    expect(await prisma.deliveryPricingAudit.count()).toBe(pricingAudits);
+    expect(await orders.getDeliveryCommercialVersion(order.id)).toBe(commercialVersion);
+
+    const second = await orders.captureDeliveryLocationFromWhatsapp({
+      ...input, sourceEventKey: `second:${order.id}`, latitude: 3.2706,
+    });
+    expect(second.order).toBeNull();
+    expect(second.inbox).toMatchObject({
+      matchStatus: DeliveryLocationInboxStatus.REQUIRES_REVIEW,
+      matchedDestinationRevision: 1,
+    });
+    const persisted = await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id } });
+    expect(Number(persisted.deliveryLogisticsLatitude)).toBe(3.2696);
+    expect(persisted.deliveryLogisticsReceivedAt).toEqual(first.inbox.receivedAt);
+    expect(persisted.deliveryLatitude).toEqual(order.deliveryLatitude);
+  });
+
+  it('serializes concurrent receipt replay with a metadata edit in PostgreSQL', async () => {
+    const fixture = await createDeliveryOrder({ latitude: 3.2686, longitude: -76.5516 });
+    const { order } = fixture;
+    const input = {
+      sourceEventKey: `concurrent:${order.id}`, payloadHash: 'same-content',
+      senderPhoneCandidates: ['3215550199'], latitude: 3.2696, longitude: -76.5516,
+    };
+    const [first, second] = await Promise.all([
+      orders.captureDeliveryLocationFromWhatsapp(input),
+      orders.captureDeliveryLocationFromWhatsapp(input),
+      orders.update(order.id, { notes: 'Concurrente' }, fixture.actor),
+    ]);
+    expect(first.inbox.id).toBe(second.inbox.id);
+    expect(first.inbox.matchStatus).toBe(DeliveryLocationInboxStatus.APPLIED);
+    expect(second.inbox.matchStatus).toBe(DeliveryLocationInboxStatus.APPLIED);
+    expect(await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({
+      deliveryLatitude: order.deliveryLatitude, deliveryDestinationRevision: 1,
+      notes: 'Concurrente', revision: 2,
+    });
+    expect(await prisma.auditLog.count({
+      where: { entityId: order.id, action: 'DELIVERY_LOCATION_RECEIVED_LOGISTICS_ONLY' },
+    })).toBe(1);
+  });
+
+  it('requires review for historical coordinates of unknown provenance without rewriting them', async () => {
+    const { order } = await createDeliveryOrder({ latitude: 3.2686, longitude: -76.5516 });
+    await prisma.orderTicket.update({
+      where: { id: order.id }, data: { deliveryDestinationProvenance: null, deliveryDestinationRevision: 0 },
+    });
+    await prisma.orderTicket.update({ where: { id: order.id }, data: { deliveryPricingStatus: 'NEEDS_ADDRESS_CORRECTION' } });
+    const previousAudits = await prisma.deliveryPricingAudit.count();
+    const operator = await prisma.user.findUniqueOrThrow({ where: { id: order.createdById! } });
+    await orders.update(order.id, { deliveryReference: order.deliveryReference!, notes: 'Entregar en portería' }, actor(operator));
+    expect(await prisma.deliveryPricingAudit.count()).toBe(previousAudits);
+    const result = await orders.captureDeliveryLocationFromWhatsapp({
+      sourceEventKey: `historical:${order.id}`,
+      senderPhoneCandidates: ['3215550199'], latitude: 3.2686, longitude: -76.5516,
+    });
+    expect(result.order).toBeNull();
+    expect(result.inbox).toMatchObject({ matchStatus: DeliveryLocationInboxStatus.REQUIRES_REVIEW });
+    expect(result.alert?.metadata).toMatchObject({ conflict: 'COMMERCIAL_DESTINATION_WITHOUT_ANCHOR' });
+    expect(await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({
+      deliveryLatitude: order.deliveryLatitude, deliveryLongitude: order.deliveryLongitude,
+      deliveryFee: order.deliveryFee, subtotal: order.subtotal, deliveryLogisticsLatitude: null,
+    });
+  });
+
+  it.each(['Condados', 'Alborada'])('retains free checkout without GPS for %s after a location review', async (zone) => {
+    const seed = await seedTestData(prisma);
+    await prisma.cashSession.create({ data: { openedById: seed.adminUser.id, openingAmount: 0 } });
+    const operator = actor(seed.adminUser);
+    const order = await orders.create({
+      type: 'DELIVERY', customerPhone: '3215550199', deliveryReference: zone,
+      expectedDeliveryFee: 0, items: [{ productId: seed.burger.id, quantity: 1 }],
+    }, operator);
+    expect(order).toMatchObject({
+      deliveryPricingStatus: 'LOCAL_FREE', deliveryDestinationProvenance: 'FREE_ZONE_TEXT',
+      deliveryLatitude: null, deliveryLongitude: null,
+    });
+    const received = await orders.captureDeliveryLocationFromWhatsapp({
+      senderPhoneCandidates: ['3215550199'], latitude: 3.2686, longitude: -76.5516,
+    });
+    expect(received.inbox.matchStatus).toBe(DeliveryLocationInboxStatus.REQUIRES_REVIEW);
+    await orders.checkout(order.id, {
+      payments: [{ paymentMethodId: seed.paymentCash.id, amount: Number(order.subtotal) }],
+    }, operator.sub, operator.permissions);
+    const after = await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id }, include: {
+      sale: { include: { payments: true } },
+    } });
+    expect(after.status).toBe('PAID');
+    expect(Number(after.deliveryFee)).toBe(0);
+    expect(after.sale?.payments).toHaveLength(1);
+    expect(Number(after.sale?.payments[0]?.amount)).toBe(Number(order.subtotal));
+  });
+
+  it('persistently anchors a typed address to server geocoding and clears logistics on repricing', async () => {
+    const seed = await seedTestData(prisma);
+    await prisma.cashSession.create({ data: { openedById: seed.adminUser.id, openingAmount: 0 } });
+    const geocodeAddress = jest.fn(async (request: { addressText?: string }) => ({
+      provider: 'google', latitude: request.addressText?.includes('Calle 20') ? 3.2806 : 3.2686,
+      longitude: -76.5516, confidence: 'HIGH' as const, matchQuality: 'EXACT' as const, warnings: [],
+    }));
+    const localProvider = DeliveryExternalDataService.createForTesting({
+      origin: { latitude: 3.2601, longitude: -76.5405 },
+      geocodingProvider: { providerName: 'google', geocodeAddress, reverseGeocode: jest.fn() },
+      routingProvider: { providerName: 'fixture-route', getRoute: jest.fn().mockResolvedValue({
+        provider: 'fixture-route', distanceKm: 4, durationMinutes: 12, routeConfidence: 'HIGH', warnings: [],
+      }) },
+    });
+    const external = app.get(DeliveryExternalDataService);
+    const provider = jest.spyOn(external, 'resolveDeliveryContext')
+      .mockImplementation(localProvider.resolveDeliveryContext.bind(localProvider));
+    try {
+      const operator = actor(seed.adminUser);
+      const order = await orders.create({
+        type: 'DELIVERY', customerPhone: '3215550199', deliveryReference: 'Calle 10 # 10-11',
+        items: [{ productId: seed.burger.id, quantity: 1 }],
+      }, operator);
+      expect(order).toMatchObject({
+        deliveryDestinationProvenance: 'SERVER_GEOCODING', deliveryLocationSource: 'google',
+        deliveryDestinationRevision: 1, deliveryPricingStatus: 'AUTO_PRICED',
+      });
+      expect(Number(order.deliveryLatitude)).toBe(3.2686);
+      expect(Number(order.deliveryFee)).toBeGreaterThan(0);
+      const receipt = await orders.captureDeliveryLocationFromWhatsapp({
+        senderPhoneCandidates: ['3215550199'], latitude: 3.2696, longitude: -76.5516,
+      });
+      expect(receipt.inbox.matchStatus).toBe(DeliveryLocationInboxStatus.APPLIED);
+      const updated = await orders.update(order.id, { deliveryReference: 'Calle 20 # 20-21' }, operator);
+      expect(updated).toMatchObject({
+        deliveryDestinationProvenance: 'SERVER_GEOCODING', deliveryDestinationRevision: 2,
+        deliveryLogisticsLatitude: null, deliveryLogisticsLongitude: null, deliveryLogisticsReceivedAt: null,
+      });
+      expect(Number(updated.deliveryLatitude)).toBe(3.2806);
+      const audits = await prisma.deliveryPricingAudit.findMany({
+        where: { orderTicketId: order.id }, orderBy: { destinationRevision: 'asc' },
+      });
+      expect(audits.map(audit => audit.destinationRevision)).toEqual([1, 2]);
+      expect(geocodeAddress).toHaveBeenCalledTimes(2);
+    } finally {
+      provider.mockRestore();
+    }
+  });
+
+  it('persists Google selection provenance from the verified candidate and links the pricing revision', async () => {
+    const seed = await seedTestData(prisma);
+    await prisma.cashSession.create({ data: { openedById: seed.adminUser.id, openingAmount: 0 } });
+    const address = 'Calle 10 # 10-11, Jamundí, Colombia';
+    const point = { latitude: 3.2686, longitude: -76.5516 };
+    const localProvider = DeliveryExternalDataService.createForTesting({
+      origin: { latitude: 3.2601, longitude: -76.5405 },
+      routingProvider: { providerName: 'fixture-route', getRoute: jest.fn().mockResolvedValue({
+        provider: 'fixture-route', distanceKm: 4, durationMinutes: 12, routeConfidence: 'HIGH', warnings: [],
+      }) },
+    });
+    await localProvider['cache'].set({ provider: 'google', cacheType: 'PLACE_DETAILS', cacheKey: 'details-v1:fixture-place' }, {
+      provider: 'google', placeId: 'fixture-place', formattedAddress: address, ...point, confidence: 'HIGH',
+    }, 1800);
+    const flags = {
+      DELIVERY_PLACES_PROVIDER: 'google',
+      DELIVERY_GOOGLE_PLACES_ENABLED: 'true',
+      DELIVERY_GOOGLE_GEOCODING_ENABLED: 'true',
+      GOOGLE_MAPS_API_KEY: 'fixture-only',
+    };
+    const previous = Object.entries(flags).map(([name]) => [name, process.env[name]] as const);
+    Object.assign(process.env, flags);
+    const provider = jest.spyOn(app.get(DeliveryExternalDataService), 'resolveDeliveryContext')
+      .mockImplementation(localProvider.resolveDeliveryContext.bind(localProvider));
+    try {
+      const dto = {
+        type: 'DELIVERY' as const, customerPhone: '3215550199', deliveryReference: address,
+        deliveryLatitude: point.latitude, deliveryLongitude: point.longitude,
+        deliveryLocationProvider: 'google' as const, deliveryLocationPlaceId: 'fixture-place',
+        deliveryLocationFormattedAddress: address,
+        items: [{ productId: seed.burger.id, quantity: 1 }],
+      };
+      await expect(orders.create({ ...dto, deliveryReference: 'Calle 20 # 20-21' }, actor(seed.adminUser)))
+        .rejects.toMatchObject({ response: { code: 'DELIVERY_LOCATION_EXPIRED' } });
+      const order = await orders.create(dto, actor(seed.adminUser));
+      expect(order).toMatchObject({
+        deliveryDestinationProvenance: 'GOOGLE_PLACE', deliveryDestinationRevision: 1,
+        deliveryLocationSource: 'google', deliveryPricingStatus: 'AUTO_PRICED',
+      });
+      expect(Number(order.deliveryLatitude)).toBe(point.latitude);
+      expect(await prisma.deliveryPricingAudit.findFirstOrThrow({ where: { orderTicketId: order.id } }))
+        .toMatchObject({ destinationRevision: 1, requestJson: { location: { placeId: 'fixture-place' } } });
+    } finally {
+      provider.mockRestore();
+      for (const [name, value] of previous) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  });
+
+  it('applies the inclusive 150 m boundary and rejects the first stored point beyond it', async () => {
+    const { order, actor: operator } = await createDeliveryOrder({ latitude: 0, longitude: 0 });
+    const exactLatitude = 150 / 111_320;
+    const belowBoundary = Math.floor(exactLatitude * 1e7) / 1e7;
+    const aboveBoundary = (Math.floor(exactLatitude * 1e7) + 1) / 1e7;
+    expect(belowBoundary * 111_320).toBeLessThan(150);
+    expect(aboveBoundary * 111_320).toBeGreaterThan(150);
+    expect(orders['deliveryLocationReviewReason'](order, exactLatitude, 0)).toBeNull();
+
+    const valid = await orders.captureDeliveryLocationFromWhatsapp({
+      senderPhoneCandidates: ['3215550199'], latitude: belowBoundary, longitude: 0,
+    });
+    expect(valid.inbox.matchStatus).toBe(DeliveryLocationInboxStatus.APPLIED);
+    const outside = await orders.captureDeliveryLocationFromWhatsapp({
+      senderPhoneCandidates: ['3215550199'], latitude: aboveBoundary, longitude: 0,
+    });
+    expect(outside.inbox).toMatchObject({
+      matchStatus: DeliveryLocationInboxStatus.REQUIRES_REVIEW,
+      reviewReason: 'COMMERCIAL_COORDINATES_MISMATCH',
+    });
+    await expect(orders.resolveDeliveryLocationInbox(outside.inbox.id, { orderId: order.id }, operator))
+      .resolves.toMatchObject({ order: null });
+    const row = await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id } });
+    expect(Number(row.deliveryLogisticsLatitude)).toBe(belowBoundary);
+    expect(row).toMatchObject({ deliveryLatitude: order.deliveryLatitude, deliveryFee: order.deliveryFee, subtotal: order.subtotal });
+    expect(await prisma.operationalAlert.count({ where: { deliveryLocationInboxId: outside.inbox.id } })).toBe(1);
+  });
+
+  it('does not rebind an old pending observation to a new commercial revision', async () => {
+    const { order, actor: operator } = await createDeliveryOrder({ latitude: 3.2686, longitude: -76.5516 });
+    const receipt = await orders.captureDeliveryLocationFromWhatsapp({
+      senderPhoneCandidates: ['3215550199'], latitude: 3.272, longitude: -76.5516,
+    });
+    expect(receipt.inbox).toMatchObject({ matchStatus: DeliveryLocationInboxStatus.REQUIRES_REVIEW, matchedDestinationRevision: 1 });
+    await prisma.orderTicket.update({ where: { id: order.id }, data: {
+      deliveryDestinationRevision: { increment: 1 },
+      deliveryLatitude: receipt.inbox.latitude,
+      deliveryLongitude: receipt.inbox.longitude,
+    } });
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(orders.resolveDeliveryLocationInbox(receipt.inbox.id, { orderId: order.id }, operator))
+        .resolves.toMatchObject({ order: null, inbox: {
+          matchedDestinationRevision: 1, reviewReason: 'DELIVERY_DESTINATION_CHANGED',
+        } });
+    }
+    expect(await prisma.operationalAlert.count({ where: { deliveryLocationInboxId: receipt.inbox.id } })).toBe(1);
+    expect(await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({
+      deliveryDestinationRevision: 2, deliveryLogisticsLatitude: null, deliveryFee: order.deliveryFee, subtotal: order.subtotal,
+    });
+  });
+
+  it('fences a receipt that matched while a new destination revision was being committed', async () => {
+    const { order } = await createDeliveryOrder({ latitude: 3.2686, longitude: -76.5516 });
+    let notifyMatch!: () => void;
+    const matched = new Promise<void>(resolve => { notifyMatch = resolve; });
+    const resolveMatch = orders['resolveDeliveryLocationMatch'].bind(orders);
+    const hook = jest.spyOn(orders as unknown as {
+      resolveDeliveryLocationMatch: typeof resolveMatch;
+    }, 'resolveDeliveryLocationMatch').mockImplementationOnce((...args) => {
+      const decision = resolveMatch(...args);
+      notifyMatch();
+      return decision;
+    });
+    let receipt!: ReturnType<OrdersService['captureDeliveryLocationFromWhatsapp']>;
+    try {
+      await prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM order_tickets WHERE id = ${order.id} FOR UPDATE`;
+        receipt = orders.captureDeliveryLocationFromWhatsapp({
+          senderPhoneCandidates: ['3215550199'], latitude: 3.2687, longitude: -76.5516,
+        });
+        await Promise.race([matched, receipt]);
+        await tx.orderTicket.update({ where: { id: order.id }, data: {
+          deliveryDestinationRevision: { increment: 1 }, deliveryLatitude: 3.2687,
+        } });
+      });
+      await expect(receipt).resolves.toMatchObject({ order: null, inbox: {
+        reviewReason: 'DELIVERY_DESTINATION_CHANGED', matchedDestinationRevision: 1,
+      } });
+      expect(await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({
+        deliveryDestinationRevision: 2, deliveryLogisticsLatitude: null,
+        deliveryFee: order.deliveryFee, subtotal: order.subtotal,
+      });
+    } finally {
+      hook.mockRestore();
+    }
   });
 
   it('routes conflicting coordinates to review without changing commercial pricing or coordinates', async () => {

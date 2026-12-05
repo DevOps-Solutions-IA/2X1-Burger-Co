@@ -19,7 +19,7 @@ export class DeliveryPricingService {
     return this.engine.quote(request);
   }
 
-  async estimate(request: DeliveryPricingRequest) {
+  async estimate(request: DeliveryPricingRequest, includeDestinationEvidence = false) {
     const requestedAt = new Date();
     const operationalRequest: DeliveryPricingRequest = {
       ...request, requestedAt, scheduleMode: resolveBogotaScheduleMode(requestedAt),
@@ -47,7 +47,16 @@ export class DeliveryPricingService {
 
     const auditId = await this.auditEstimate(operationalRequest, result).catch(() => null);
 
-    return { ...result, auditId };
+    const geocodedDestination = includeDestinationEvidence && context?.geocoding.attempted
+      ? context.destination
+      : undefined;
+    const verifiedSelection = includeDestinationEvidence ? context?.verifiedSelection : undefined;
+    return {
+      ...result,
+      auditId,
+      ...(geocodedDestination && { geocodedDestination }),
+      ...(verifiedSelection && { verifiedSelection }),
+    };
   }
 
   private async auditEstimate(request: DeliveryPricingRequest, result: DeliveryPricingResult) {

@@ -21,6 +21,9 @@ export type DeliveryOrder = {
   deliveryReference: string | null;
   deliveryLatitude: number | string | null;
   deliveryLongitude: number | string | null;
+  deliveryLogisticsLatitude?: number | string | null;
+  deliveryLogisticsLongitude?: number | string | null;
+  deliveryDestinationProvenance?: string | null;
   notes: string | null;
   subtotal: number | string;
   deliveryFee: number | string;
@@ -75,7 +78,9 @@ export function getDeliveryActions(order: DeliveryOrder, actor: DeliveryActor | 
   return [];
 }
 
-export function deliveryContact(order: DeliveryOrder) {
+export function deliveryContact(order: Pick<DeliveryOrder, 'deliveryReference' | 'customerPhone' |
+  'deliveryLatitude' | 'deliveryLongitude' | 'deliveryLogisticsLatitude' | 'deliveryLogisticsLongitude'> &
+  Partial<Pick<DeliveryOrder, 'deliveryAddressNormalized' | 'deliveryDestinationProvenance'>>) {
   const address = order.deliveryAddressNormalized?.trim() || order.deliveryReference?.trim() || null;
   const rawReference = order.deliveryReference?.trim();
   const reference = rawReference && rawReference !== address ? rawReference : null;
@@ -88,11 +93,17 @@ export function deliveryContact(order: DeliveryOrder) {
     const parsed = Number(value);
     return Number.isFinite(parsed) && Math.abs(parsed) <= bound ? parsed : null;
   };
-  const latitude = coordinate(order.deliveryLatitude, 90);
-  const longitude = coordinate(order.deliveryLongitude, 180);
+  const logisticsLat = coordinate(order.deliveryLogisticsLatitude ?? null, 90);
+  const logisticsLng = coordinate(order.deliveryLogisticsLongitude ?? null, 180);
+  const hasLogistics = logisticsLat !== null && logisticsLng !== null;
+  const latitude = hasLogistics ? logisticsLat : coordinate(order.deliveryLatitude, 90);
+  const longitude = hasLogistics ? logisticsLng : coordinate(order.deliveryLongitude, 180);
   const destination = latitude !== null && longitude !== null ? `${latitude},${longitude}` : address;
   const mapHref = destination ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination)}` : null;
-  return { address, reference, phoneHref, mapHref };
+  const mapSource: 'LOGISTICS' | 'COMMERCIAL' | 'HISTORICAL' | 'ADDRESS' = hasLogistics ? 'LOGISTICS'
+    : latitude === null || longitude === null ? 'ADDRESS'
+      : order.deliveryDestinationProvenance ? 'COMMERCIAL' : 'HISTORICAL';
+  return { address, reference, phoneHref, mapHref, mapSource };
 }
 
 export function isDeliverySnapshotFresh(updatedAt: number, now = Date.now()) {

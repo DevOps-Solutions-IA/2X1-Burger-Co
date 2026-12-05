@@ -70,6 +70,7 @@ describe('OrdersService RULE 3 — delivery destination coordinate preservation'
         // (see `resolveDeliverySnapshot`); mirror that exactly so `existing.deliveryAddressNormalized`
         // is realistic.
         deliveryAddressNormalized: normalizeAddressText(reference),
+        deliveryDestinationProvenance: 'CHECKOUT_COORDINATES',
         deliveryLatitude: TRUSTED_LAT,
         deliveryLongitude: TRUSTED_LNG,
         deliveryLocationSource: 'commercial_quote',

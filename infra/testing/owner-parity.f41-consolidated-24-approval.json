@@ -1,0 +1,254 @@
+{
+  "version": "F41-CONSOLIDATED-EXACT-24-APPROVAL-V1",
+  "policy": "DIRECT_OWNER_APPROVAL",
+  "authorizationSource": "User requested correction of the 24 reconciliations, preserving approved functionality and same 3355, no production.",
+  "recordedAt": "2026-12-05T03:28:39.364638+00:00",
+  "predecessor": "3024235a7f6fd9a5d6ef31306ca2e5d71f8bf3a3",
+  "reviewedCandidate": "d7a158d2b75660911fab37d2c0937f8762899ae4",
+  "reviewedTree": "14f434afd6ea9b69319e80f181cab755b89e3b7c",
+  "changes": [
+    {
+      "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.spec.ts",
+      "mode": "100644",
+      "previousSha256": "e68c23bb62428ad374ba146cc9d63a9fcd128b488d5636c5749953759b48b718",
+      "currentSha256": "8defce4451d06d168e564974ef82e241873222c4dccf60b5e81d5cc8fa245ba6",
+      "group": "DELIVERY_AMBIGUITY",
+      "kind": "TEST",
+      "evidenceSha256": "f09e83cd2b93df01356bd593ae5a98b4a7f648852004d44d644b4e09e4d749df",
+      "qualification": "220/220; five expected failures before fix; no network"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/delivery-external-data.service.spec.ts",
+      "mode": "100644",
+      "previousSha256": "09ce1845973252619e7036a973032ef4eb4731b3b40326d3b1c442af0b272cc1",
+      "currentSha256": "f43c71f4da553c1c5659a33a671450c1d1d05ce2ea12dc5f779f2254d3d77b8d",
+      "group": "DELIVERY_AMBIGUITY",
+      "kind": "TEST",
+      "evidenceSha256": "f09e83cd2b93df01356bd593ae5a98b4a7f648852004d44d644b4e09e4d749df",
+      "qualification": "220/220; five expected failures before fix; no network"
+    },
+    {
+      "path": "apps/api/src/delivery/providers/local-zone-match.ts",
+      "mode": "100644",
+      "previousSha256": "078f305e937ca0c6086b3dfad25e238f52bfcb2e5e902ae34db83ef1bebf0f6e",
+      "currentSha256": "dd4c602b56bf97145ae42683b53d6cf1383737fdff4197e2f48cccc462afb72b",
+      "group": "DELIVERY_AMBIGUITY",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "f09e83cd2b93df01356bd593ae5a98b4a7f648852004d44d644b4e09e4d749df",
+      "qualification": "220/220; five expected failures before fix; no network"
+    },
+    {
+      "path": "apps/api/src/modules/settings/kitchen-timing-settings.spec.ts",
+      "mode": "100644",
+      "previousSha256": null,
+      "currentSha256": "bb4d2231654828a9c6e22d639f81377fba7766ac0523bd14ced2630622442e45",
+      "group": "KITCHEN_SETTINGS",
+      "kind": "TEST",
+      "evidenceSha256": "623350dfa21db98bddb6dad6b6219da1b7e16a27e8e3752b9159fe42681600fa",
+      "qualification": "56 API + 100 web on predecessor; exact candidate retest required"
+    },
+    {
+      "path": "apps/api/src/modules/settings/kitchen-timing-settings.ts",
+      "mode": "100644",
+      "previousSha256": null,
+      "currentSha256": "28058181e20adca980f622b12a90f700cc5bea3745e89a32857bfd926160d2eb",
+      "group": "KITCHEN_SETTINGS",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "623350dfa21db98bddb6dad6b6219da1b7e16a27e8e3752b9159fe42681600fa",
+      "qualification": "56 API + 100 web on predecessor; exact candidate retest required"
+    },
+    {
+      "path": "apps/api/src/modules/settings/public-settings.ts",
+      "mode": "100644",
+      "previousSha256": "daf111e45af2235a1685203fb9ce676d9ff55bc97eee3becb7965767709fd7f1",
+      "currentSha256": "c5306805c1c4bf0f0d64987d2aeb036f879d06bc0b7d17ddf59fe30a86b78b41",
+      "group": "KITCHEN_SETTINGS",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "623350dfa21db98bddb6dad6b6219da1b7e16a27e8e3752b9159fe42681600fa",
+      "qualification": "56 API + 100 web on predecessor; exact candidate retest required"
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.controller.spec.ts",
+      "mode": "100644",
+      "previousSha256": "c1ed513e3e47acd042fa9423bb0f8c7ca565423ad9889375c1673cb93b7de32f",
+      "currentSha256": "e5b80ecbd723db8471bb49ed757563d06ad62666da8c7c6f74a8bc157f72f0eb",
+      "group": "KITCHEN_SETTINGS",
+      "kind": "TEST",
+      "evidenceSha256": "623350dfa21db98bddb6dad6b6219da1b7e16a27e8e3752b9159fe42681600fa",
+      "qualification": "56 API + 100 web on predecessor; exact candidate retest required"
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.controller.ts",
+      "mode": "100644",
+      "previousSha256": "476cbf173a1badb96054bd110b5f23845bfd233e81169a1cbbdcce9b4b6eb1bb",
+      "currentSha256": "061f612cf85b3b373d0f0fb6cc66f64a7a0a5d18d968b58fd2e3746f47d1e3b7",
+      "group": "KITCHEN_SETTINGS",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "623350dfa21db98bddb6dad6b6219da1b7e16a27e8e3752b9159fe42681600fa",
+      "qualification": "56 API + 100 web on predecessor; exact candidate retest required"
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.service.spec.ts",
+      "mode": "100644",
+      "previousSha256": "f60aede4ec14f744215c223e6978a3b36d95febd3fa816a4b9592ca266ee9240",
+      "currentSha256": "8e5eda2a6cd8fdc4710bee63caf6481c47bbe5019385f62981461c814dff15f1",
+      "group": "KITCHEN_SETTINGS",
+      "kind": "TEST",
+      "evidenceSha256": "623350dfa21db98bddb6dad6b6219da1b7e16a27e8e3752b9159fe42681600fa",
+      "qualification": "56 API + 100 web on predecessor; exact candidate retest required"
+    },
+    {
+      "path": "apps/api/src/modules/settings/settings.service.ts",
+      "mode": "100644",
+      "previousSha256": "78daf32a123f8b4aecf1611e10c5ebb6c601d746899afc4bf73435a4b0fed625",
+      "currentSha256": "2cc6bd0b7962564eb9e3012cd9de7a5ca5e5c885484de0967188eec731ccbd34",
+      "group": "KITCHEN_SETTINGS",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "623350dfa21db98bddb6dad6b6219da1b7e16a27e8e3752b9159fe42681600fa",
+      "qualification": "56 API + 100 web on predecessor; exact candidate retest required"
+    },
+    {
+      "path": "apps/web/src/app/(app)/settings/page.tsx",
+      "mode": "100644",
+      "previousSha256": "813f6d2d47188e460eb8fa2488d03d1ac160341504f0cdea879d433788d9faf1",
+      "currentSha256": "402dd2537f14810a7ef4a0494e6e6ae4d7e28ffc8dae6ccec60c7590eba2a5bb",
+      "group": "KITCHEN_SETTINGS",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "623350dfa21db98bddb6dad6b6219da1b7e16a27e8e3752b9159fe42681600fa",
+      "qualification": "56 API + 100 web on predecessor; exact candidate retest required"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/KitchenTvDisplay.tsx",
+      "mode": "100644",
+      "previousSha256": "0147ed011a3e9f94a72d3446f2ffb95cee764dba56fe876a5f4b868ffe50ec3a",
+      "currentSha256": "543a918a5734a5e75d20437a882feceaa22cdfa3938b30d808fcb11655c42823",
+      "group": "KITCHEN_TIMING_LAYOUT",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "65e735388b27f69175cb49e2670cd54196784cd2de0036bcd2ad3db8db95c30c",
+      "qualification": "63/63 incl geometry and live clock"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/KitchenTvPage.tsx",
+      "mode": "100644",
+      "previousSha256": "52d17c585317fb338f34f86b0eed2104943d1bc6d86ed248df832599b9d0eb65",
+      "currentSha256": "b2d52d9601c54aea12fb0ce705e5ebb4a949bfff74bf747003594b825e89972a",
+      "group": "KITCHEN_STANDBY_AND_POLICY",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "65e735388b27f69175cb49e2670cd54196784cd2de0036bcd2ad3db8db95c30c",
+      "qualification": "63/63; full E2E modified but not executed"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-display.module.css",
+      "mode": "100644",
+      "previousSha256": "5a0057d0d722424c491cdbb544d2a2e365376c9494abcb62e121e4c0919fe96e",
+      "currentSha256": "b5618e818e7506907111182518a04624946d3b652679fdfeca79e02d0e90f912",
+      "group": "KITCHEN_TIMING_LAYOUT",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "65e735388b27f69175cb49e2670cd54196784cd2de0036bcd2ad3db8db95c30c",
+      "qualification": "63/63 incl geometry and live clock"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/kitchen-display.ts",
+      "mode": "100644",
+      "previousSha256": "80d3e95137d9ba11090f5a190f57e39f0119ff4bc5d682a2d4c5f5e28acbf920",
+      "currentSha256": "9e1ab3f229af2b84aad1277cfc83ede40f5694f42160e6fe617d366acade2d7d",
+      "group": "KITCHEN_TIMING_LAYOUT",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "65e735388b27f69175cb49e2670cd54196784cd2de0036bcd2ad3db8db95c30c",
+      "qualification": "63/63 incl geometry and live clock"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/useKitchenDisplay.ts",
+      "mode": "100644",
+      "previousSha256": "70db319ae2745bab2bcd16bc1a464ab4856e8a8cccbd09e61e8e7b104e4c0af2",
+      "currentSha256": "ebb8966e40a74d428a7b237d832befdcb067a30c56007fcb7151c9a169a5fb43",
+      "group": "KITCHEN_TIMING_LAYOUT",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "65e735388b27f69175cb49e2670cd54196784cd2de0036bcd2ad3db8db95c30c",
+      "qualification": "63/63 incl geometry and live clock"
+    },
+    {
+      "path": "apps/web/src/features/kitchen/useKitchenTiming.ts",
+      "mode": "100644",
+      "previousSha256": null,
+      "currentSha256": "d9972bf9ea2a74d935f9296e2247d5ae93a57de6a97459eee12fe40266a73b58",
+      "group": "KITCHEN_SETTINGS",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "623350dfa21db98bddb6dad6b6219da1b7e16a27e8e3752b9159fe42681600fa",
+      "qualification": "56 API + 100 web on predecessor; exact candidate retest required"
+    },
+    {
+      "path": "apps/web/src/features/settings/KitchenTimingSettingsPanel.tsx",
+      "mode": "100644",
+      "previousSha256": null,
+      "currentSha256": "6abf6481973259afd69af401d399b06bf491ea33992013efc05e977b82c0f4db",
+      "group": "KITCHEN_SETTINGS",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "623350dfa21db98bddb6dad6b6219da1b7e16a27e8e3752b9159fe42681600fa",
+      "qualification": "56 API + 100 web on predecessor; exact candidate retest required"
+    },
+    {
+      "path": "apps/web/src/lib/api.ts",
+      "mode": "100644",
+      "previousSha256": "a5c5401781657c76d22d4220a2ce2a076c45ef1746ef89d8104b79bc5f7d76a2",
+      "currentSha256": "dd355df4b21296e3779312265c04e83508701896c9a8795359c7140eb4b9306e",
+      "group": "SESSION_CONTINUITY",
+      "kind": "FUNCTIONAL",
+      "evidenceSha256": "ea275135635f27b73c4f3ff63610033d9066be0550b6b639f55a3de8f55544f5",
+      "qualification": "10/10; controlled Chromium concurrency; runtime pending"
+    },
+    {
+      "path": "apps/web/tests/auth-cross-tab-refresh.test.mjs",
+      "mode": "100644",
+      "previousSha256": null,
+      "currentSha256": "829bc93f829e4fcd7be3ccf5229098635dd0f1b0ae623038de4e5141e07368d5",
+      "group": "SESSION_CONTINUITY",
+      "kind": "TEST",
+      "evidenceSha256": "ea275135635f27b73c4f3ff63610033d9066be0550b6b639f55a3de8f55544f5",
+      "qualification": "10/10; controlled Chromium concurrency; runtime pending"
+    },
+    {
+      "path": "apps/web/tests/kitchen-board-hook.test.mjs",
+      "mode": "100644",
+      "previousSha256": "b075d93b996e553ce89c972064cc8508888fde2014de6c087f23ea2cf3db5bcd",
+      "currentSha256": "c7103f59509a2acbbf4cfaddf8c2e84696eaa9c2cedf71c26f6b4cec711efc70",
+      "group": "KITCHEN_TIMING_LAYOUT",
+      "kind": "TEST",
+      "evidenceSha256": "65e735388b27f69175cb49e2670cd54196784cd2de0036bcd2ad3db8db95c30c",
+      "qualification": "63/63 incl geometry and live clock"
+    },
+    {
+      "path": "apps/web/tests/kitchen-display.test.mjs",
+      "mode": "100644",
+      "previousSha256": "481342274e31307a0b77dc994c65f455c0f31a848843e4a31074a79d14e62226",
+      "currentSha256": "c942e9889027333d63fbff1a1245fc10aa761f08a3d1b23b952333d004031f44",
+      "group": "KITCHEN_TIMING_LAYOUT",
+      "kind": "TEST",
+      "evidenceSha256": "65e735388b27f69175cb49e2670cd54196784cd2de0036bcd2ad3db8db95c30c",
+      "qualification": "63/63 incl geometry and live clock"
+    },
+    {
+      "path": "apps/web/tests/kitchen-ui.test.mjs",
+      "mode": "100644",
+      "previousSha256": "aa158c8936abf8f3c04cd9ac7eae6f983a399d633488ce68c8c65fdabf5d19e1",
+      "currentSha256": "41d87d7878ff225f909dad2aecb0e37f1a7f6a3e6c92d43889a905a857414f5a",
+      "group": "KITCHEN_STANDBY_AND_POLICY",
+      "kind": "TEST",
+      "evidenceSha256": "65e735388b27f69175cb49e2670cd54196784cd2de0036bcd2ad3db8db95c30c",
+      "qualification": "63/63; full E2E modified but not executed"
+    },
+    {
+      "path": "tests/e2e/ephemeral/kitchen-tv-served.spec.ts",
+      "mode": "100644",
+      "previousSha256": "368b2b8426c93b5fae0b14ffa31ff4cec47c5d7c60ec6a8bce3f26e2199359b3",
+      "currentSha256": "e91377ac36a576385242f56b4af3c8b5de838e3addf74dacfd17be0cb449283e",
+      "group": "KITCHEN_STANDBY_AND_POLICY",
+      "kind": "TEST",
+      "evidenceSha256": "65e735388b27f69175cb49e2670cd54196784cd2de0036bcd2ad3db8db95c30c",
+      "qualification": "63/63; full E2E modified but not executed"
+    }
+  ],
+  "independentReview": false,
+  "runtimeSecurityCertified": false,
+  "productionGo": false
+}

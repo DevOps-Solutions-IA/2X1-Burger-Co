@@ -14,7 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { StatusBanner } from '@/components/ui/status-banner';
 import { useAuth } from '@/features/auth/auth-provider';
-import { canReadDeliveryWorkspace, deliveryErrorMessage, isDeliveryOrderReady, isDeliverySnapshotFresh } from '@/features/delivery/delivery-workspace';
+import { canReadDeliveryWorkspace, deliveryContact, deliveryErrorMessage, isDeliveryOrderReady, isDeliverySnapshotFresh } from '@/features/delivery/delivery-workspace';
 import { matchesDeliverySearch } from './operations-presentation';
 import { apiFetch, apiFetchBlob, subscribeOperationalStream } from '@/lib/api';
 import { formatCurrency, formatDateTime } from '@/lib/format';
@@ -74,10 +74,13 @@ type DeliveryOrder = {
   deliveryReference: string | null;
   deliveryLatitude: number | string | null;
   deliveryLongitude: number | string | null;
+  deliveryLogisticsLatitude?: number | string | null;
+  deliveryLogisticsLongitude?: number | string | null;
+  deliveryLogisticsReceivedAt?: string | null;
+  deliveryDestinationProvenance?: string | null;
   deliveryDistanceKm: number | string | null;
   deliveryZoneLabel: string | null;
   deliveryFee: number | string;
-  deliveryLocationReceivedAt: string | null;
   assignedRiderId: string | null;
   assignedRider: { id: string; fullName: string } | null;
   deliveryWorkflowStatus: DeliveryWorkflowStatus | null;
@@ -472,6 +475,13 @@ export default function DeliveriesPage() {
     return true;
   };
   const selectedOrder = (deliveries.data ?? []).find((o) => o.id === selectedOrderId) ?? null;
+  const selectedContact = selectedOrder ? deliveryContact(selectedOrder) : null;
+  const mapTitles = {
+    LOGISTICS: 'Ubicación compartida para la entrega',
+    COMMERCIAL: 'Destino de la cotización',
+    HISTORICAL: 'Ubicación histórica de procedencia desconocida',
+    ADDRESS: 'Dirección escrita del pedido',
+  };
   const canOperateSelected = canUpdate && (privileged || selectedOrder?.assignedRiderId === user?.sub);
   const canClaimSelected = canUpdate && !privileged && user?.roles.includes('delivery') && selectedOrder &&
     !selectedOrder.assignedRiderId && (!selectedOrder.deliveryWorkflowStatus || selectedOrder.deliveryWorkflowStatus === 'PENDING_ASSIGNMENT');
@@ -565,7 +575,7 @@ export default function DeliveriesPage() {
         }
       }
 
-      if (!previous.deliveryLocationReceivedAt && order.deliveryLocationReceivedAt) {
+      if (order.deliveryLogisticsReceivedAt && previous.deliveryLogisticsReceivedAt !== order.deliveryLogisticsReceivedAt) {
         toast.success(`${order.number} recibió ubicación en vivo.`);
       }
     }
@@ -837,7 +847,7 @@ export default function DeliveriesPage() {
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-1 text-xs">
                 <div><dt className="text-stone-500">Zona</dt><dd className="mt-1 break-words font-semibold text-ink">{selectedOrder.deliveryZoneLabel || '—'}</dd></div>
                 <div><dt className="text-stone-500">Distancia</dt><dd className="mt-1 font-semibold text-ink">{selectedOrder.deliveryDistanceKm != null ? Number(selectedOrder.deliveryDistanceKm).toFixed(1) + ' km' : '—'}</dd></div>
-                <div><dt className="text-stone-500">Ubicación</dt><dd className="mt-1 font-semibold text-ink">{selectedOrder.deliveryLocationReceivedAt ? 'Confirmada' : 'Pendiente'}</dd></div>
+                <div><dt className="text-stone-500">Ubicación</dt><dd className="mt-1 font-semibold text-ink">{selectedContact?.mapHref ? mapTitles[selectedContact.mapSource] : 'Pendiente'}</dd></div>
                 <div><dt className="text-stone-500">Actualizado</dt><dd className="mt-1 font-semibold text-ink">{formatDateTime(selectedOrder.updatedAt)}</dd></div>
               </dl>
             </section>
@@ -890,8 +900,8 @@ export default function DeliveriesPage() {
               </div> : null}
               <p className="text-xs leading-5 text-stone-500">Entregar no registra un pago. La salida requiere confirmación de cocina.</p>
               <div className="grid gap-2 sm:grid-cols-2">
-                {selectedOrder.deliveryLatitude && selectedOrder.deliveryLongitude ? <Button asChild variant="secondary" className="min-w-0 px-3">
-                  <a href={'https://www.google.com/maps/search/?api=1&query=' + selectedOrder.deliveryLatitude + ',' + selectedOrder.deliveryLongitude} target="_blank" rel="noreferrer"><MapPinned className="h-4 w-4" />Mapa</a>
+                {selectedContact?.mapHref ? <Button asChild variant="secondary" className="min-w-0 px-3">
+                  <a href={selectedContact.mapHref} title={mapTitles[selectedContact.mapSource]} target="_blank" rel="noreferrer"><MapPinned className="h-4 w-4" />Mapa</a>
                 </Button> : null}
                 <Button variant="secondary" className="min-w-0 px-3" data-testid="deliveries-confirm-assignment"
                   disabled={!actionsReady || mutationPending || (!canClaimSelected && (!canOperateSelected || !selectedOrder.assignedRiderId || selectedOrder.deliveryWorkflowStatus !== 'PENDING_ASSIGNMENT'))}

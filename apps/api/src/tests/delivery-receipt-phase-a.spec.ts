@@ -230,13 +230,14 @@ describe('Delivery receipt versioning (Phase A)', () => {
     const token = await login();
     const { order } = await createDeliveryOrder(token);
 
-    await (ordersService as unknown as {
-      applyDeliveryLocationForLogisticsOnly: (order: unknown, lat: number, lng: number, actorId?: string) => Promise<unknown>;
-    }).applyDeliveryLocationForLogisticsOnly(
-      await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id }, include: { items: true } }),
-      3.2611,
-      -76.5385,
-    );
+    await prisma.orderTicket.update({
+      where: { id: order.id },
+      data: { deliveryLatitude: 3.261, deliveryLongitude: -76.5385, deliveryDestinationProvenance: 'CHECKOUT_COORDINATES' },
+    });
+    const result = await ordersService.captureDeliveryLocationFromWhatsapp({
+      senderPhoneCandidates: ['3009990001'], latitude: 3.2611, longitude: -76.5385,
+    });
+    expect(result.inbox.matchStatus).toBe('APPLIED');
 
     const after = await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id } });
     expect(after.revision).toBe(order.revision + 1);

@@ -5,6 +5,7 @@ import { resetDatabase, seedTestData } from './helpers/test-data';
 import { PrismaService } from '../prisma/prisma.service';
 import { OrdersService } from '../modules/orders/orders.service';
 import { DeliveryPricingService } from '../delivery/delivery-pricing/delivery-pricing.service';
+import { DeliveryExternalDataService } from '../delivery/providers/delivery-external-data.service';
 import { WhatsappService } from '../modules/whatsapp/whatsapp.service';
 import { SofiaWhatsappService } from '../modules/sofia/sofia-whatsapp.service';
 import { Prisma, SaleChannel, SaleStatus } from '@prisma/client';
@@ -2857,19 +2858,24 @@ describe('Critical business flows', () => {
     );
     expect(Number(createResponse.body.subtotal)).toBe(20000 + Number(createResponse.body.deliveryFee));
 
-    const updatedOrder = await ordersService.applyDeliveryLocationFromWhatsapp('3001234567', 3.2556, -76.5417);
-
-    expect(updatedOrder).not.toBeNull();
-    expect(updatedOrder?.deliveryFeeEdited).toBe(false);
-    expect(Number(updatedOrder?.deliveryFee)).not.toBe(123456);
-    expect(Number(updatedOrder?.subtotal)).toBe(20000 + Number(updatedOrder?.deliveryFee));
+    const received = await ordersService.captureDeliveryLocationFromWhatsapp({
+      senderPhoneCandidates: ['3001234567'], latitude: 3.2556, longitude: -76.5417,
+    });
+    expect(received.inbox).toMatchObject({
+      matchStatus: 'REQUIRES_REVIEW',
+      reviewReason: 'COMMERCIAL_DESTINATION_WITHOUT_ANCHOR',
+    });
+    const unchanged = await prisma.orderTicket.findUniqueOrThrow({ where: { id: createResponse.body.id } });
+    expect(unchanged.deliveryFeeEdited).toBe(false);
+    expect(Number(unchanged.deliveryFee)).not.toBe(123456);
+    expect(Number(unchanged.subtotal)).toBe(20000 + Number(unchanged.deliveryFee));
 
     const savedCustomer = await prisma.deliveryCustomer.findUniqueOrThrow({
       where: { phone: '573001234567' },
     });
     expect(savedCustomer.fullName).toBe('Cliente Domicilio');
-    expect(Number(savedCustomer.lastLatitude)).toBeCloseTo(3.2556, 4);
-    expect(Number(savedCustomer.lastLongitude)).toBeCloseTo(-76.5417, 4);
+    expect(savedCustomer.lastLatitude).toBeNull();
+    expect(savedCustomer.lastLongitude).toBeNull();
     expect(savedCustomer.lastDistanceKm?.toString() ?? null).toBe(
       createResponse.body.deliveryDistanceKm == null
         ? null
@@ -3153,6 +3159,11 @@ describe('Critical business flows', () => {
       })
       .expect(201);
 
+    await prisma.orderTicket.update({
+      where: { id: created.body.id },
+      data: { deliveryLatitude: 3.2685, deliveryLongitude: -76.5516, deliveryDestinationProvenance: 'CHECKOUT_COORDINATES' },
+    });
+
     const capture = await ordersService.captureDeliveryLocationFromWhatsapp({
       rawSenderJid: '137271701463201@lid',
       remoteJid: '137271701463201@lid',
@@ -3307,6 +3318,10 @@ describe('Critical business flows', () => {
       })
       .expect(201);
 
+    await prisma.orderTicket.update({
+      where: { id: created.body.id },
+      data: { deliveryLatitude: 3.2685, deliveryLongitude: -76.5516, deliveryDestinationProvenance: 'CHECKOUT_COORDINATES' },
+    });
     await ordersService.applyDeliveryLocationFromWhatsapp('3215550303', 3.2686, -76.5516);
 
     const patched = await request(app.getHttpServer())
@@ -3317,10 +3332,11 @@ describe('Critical business flows', () => {
       })
       .expect(200);
 
-    expect(patched.body.deliveryLocationSource).toBe('whatsapp_live_location');
-    expect(patched.body.deliveryLocationReceivedAt).toBeTruthy();
-    expect(patched.body.deliveryLatitude).toBeTruthy();
-    expect(patched.body.deliveryLongitude).toBeTruthy();
+    expect(Number(patched.body.deliveryLogisticsLatitude)).toBe(3.2686);
+    expect(Number(patched.body.deliveryLogisticsLongitude)).toBe(-76.5516);
+    expect(patched.body.deliveryLogisticsReceivedAt).toBeTruthy();
+    expect(Number(patched.body.deliveryLatitude)).toBe(3.2685);
+    expect(Number(patched.body.deliveryLongitude)).toBe(-76.5516);
   });
 
   it('refreshes delivery account after commercial item changes while preserving persisted delivery fee', async () => {
@@ -5651,41 +5667,79 @@ describe('Critical business flows', () => {
       expect(audio.body.sofiaResult.deliveryOrder).toBeNull();
 
       const orderPhone = '+57 316 888 0009';
-      await whatsappWebhook('mock', {
+      const orderContext = DeliveryExternalDataService.createForTesting({
+        origin: { latitude: 3.2601, longitude: -76.5405 },
+        geocodingProvider: {
+          providerName: 'fixture-geocoder',
+          geocodeAddress: jest.fn().mockResolvedValue({
+            provider: 'fixture-geocoder', latitude: 3.2686, longitude: -76.5516,
+            confidence: 'HIGH', matchQuality: 'EXACT', warnings: [],
+          }),
+          reverseGeocode: jest.fn(),
+        },
+        routingProvider: {
+          providerName: 'fixture-router',
+          getRoute: jest.fn().mockResolvedValue({
+            provider: 'fixture-router', distanceKm: 4, durationMinutes: 12,
+            routeConfidence: 'HIGH', warnings: [],
+          }),
+        },
+      });
+      const contextSpy = jest.spyOn(app.get(DeliveryExternalDataService), 'resolveDeliveryContext')
+        .mockImplementation(orderContext.resolveDeliveryContext.bind(orderContext));
+      try {
+        const orderItem = await whatsappWebhook('mock', {
           providerEventId: 'phase8-order-item-event',
           providerMessageId: 'phase8-order-item-message',
           phone: orderPhone,
           body: 'quiero una hamburguesa 2x1 con domicilio',
           sandboxNow: '2026-07-01T23:00:00.000Z',
-        })
-        .expect(201);
-      await whatsappWebhook('mock', {
+        }).expect(201);
+        expect(orderItem.body).toMatchObject({
+          processingStatus: 'PROCESSED',
+          sofiaResult: { nextAction: 'ASK_MISSING', missingFields: expect.arrayContaining(['paymentPreference', 'deliveryAddress']) },
+        });
+
+        const orderName = await whatsappWebhook('mock', {
           providerEventId: 'phase8-order-name-event',
           providerMessageId: 'phase8-order-name-message',
           phone: orderPhone,
           body: 'soy Cliente Hermes',
           sandboxNow: '2026-07-01T23:00:00.000Z',
-        })
-        .expect(201);
-      await whatsappWebhook('mock', {
+        }).expect(201);
+        expect(orderName.body).toMatchObject({ processingStatus: 'PROCESSED', sofiaResult: { nextAction: 'ASK_MISSING' } });
+
+        const orderAddress = await whatsappWebhook('mock', {
           providerEventId: 'phase8-order-address-event',
           providerMessageId: 'phase8-order-address-message',
           phone: orderPhone,
-          body: 'mi direccion es Calle 8 # 9-10 barrio Centro',
+          body: 'mi dirección es Calle 8 # 9-10 barrio Centro y pago cuando llegue',
           sandboxNow: '2026-07-01T23:00:00.000Z',
-        })
-        .expect(201);
-      const confirmed = await whatsappWebhook('mock', {
+        }).expect(201);
+        expect(orderAddress.body).toMatchObject({
+          processingStatus: 'PROCESSED',
+          sofiaResult: { nextAction: 'READY_TO_CONFIRM', missingFields: [], currentItems: [{ quantity: 1 }], draft: { status: 'PENDING' } },
+        });
+        expect(contextSpy).toHaveBeenCalledTimes(1);
+
+        const confirmed = await whatsappWebhook('mock', {
           providerEventId: 'phase8-order-confirm-event',
           providerMessageId: 'phase8-order-confirm-message',
           phone: orderPhone,
           body: 'si confirmo',
           sandboxNow: '2026-07-01T23:00:00.000Z',
-        })
-        .expect(201);
-      expect(confirmed.body.sofiaResult.deliveryOrder).toBeNull();
-      expect(confirmed.body.sofiaResult.paymentLinkUrl).toBeNull();
-      expect(confirmed.body.sofiaResult.safeguards.productiveActionBlocked).toBeTruthy();
+        }).expect(201);
+        expect(confirmed.body).toMatchObject({
+          processingStatus: 'PROCESSED',
+          sofiaResult: { nextAction: 'DRAFT_CONFIRMED', draft: { status: 'CONFIRMED' } },
+          outbound: { status: 'QUEUED', providerMessageId: null },
+        });
+        expect(confirmed.body.sofiaResult.deliveryOrder).toBeNull();
+        expect(confirmed.body.sofiaResult.paymentLinkUrl).toBeNull();
+        expect(confirmed.body.sofiaResult.safeguards.productiveActionBlocked).toBeTruthy();
+      } finally {
+        contextSpy.mockRestore();
+      }
 
       const activeDeliveries = await request(app.getHttpServer())
         .get('/orders/delivery-active')

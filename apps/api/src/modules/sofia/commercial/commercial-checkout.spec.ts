@@ -133,6 +133,18 @@ describe('commercial intent and checkout', () => {
     expect(repository.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ deliveryFee: 5000, deliveryQuoteAuditId: 'q1', deliveryQuoteVersion: 1 }));
   });
 
+  it('preserves item quantity when a later message includes a numbered delivery address and COD', async () => {
+    const { service, actor } = fixture();
+    await service.process({ conversationId: 'conv', phone: '573001112233', message: 'Dame un combo 2x1 con domicilio', actor });
+    const result = await service.process({
+      conversationId: 'conv', phone: '573001112233',
+      message: 'mi dirección es Calle 8 # 9-10 barrio Centro y pago cuando llegue', actor,
+    });
+    expect(result.nextAction).toBe('READY_TO_CONFIRM');
+    expect(result.state.items).toMatchObject([{ quantity: 1 }]);
+    expect(result.state).toMatchObject({ subtotal: 25000, deliveryFee: 5000, total: 30000, paymentPreference: 'CASH_ON_DELIVERY' });
+  });
+
   it('asks only for a genuinely missing payment preference', async () => {
     const { service, actor } = fixture();
     const result = await service.process({ conversationId: 'conv', phone: '573001112233', message: 'Dame un combo 2x1 y lo recojo', actor });

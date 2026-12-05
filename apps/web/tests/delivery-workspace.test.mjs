@@ -703,3 +703,11 @@ test('rider search filters only the current view and preserves original order de
   elements(view.render(), node => node.type === 'button' && /Limpiar búsqueda/.test(textOf(node)))[0].props.onClick();
   assert.equal(elements(view.render(), node => node.type === 'delivery-card').length, 2);
 });
+
+test('maps prefer a complete logistics pair and never combine axes with commercial coordinates', () => {
+  const { deliveryContact: contact } = load('delivery-workspace.ts');
+  const base = order({deliveryLatitude: 3.25, deliveryLongitude: -76.54});
+  const mapped = input => new URL(contact(input).mapHref).searchParams.get('query');
+  assert.equal(mapped({...base, deliveryLogisticsLatitude: 3.2505, deliveryLogisticsLongitude: -76.54}), '3.2505,-76.54');
+  assert.equal(mapped({...base, deliveryLogisticsLatitude: 3.2505, deliveryLogisticsLongitude: null}), '3.25,-76.54');
+});

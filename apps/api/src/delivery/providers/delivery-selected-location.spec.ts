@@ -102,6 +102,9 @@ describe('selected ORS location authority', () => {
     };
     const context = await service.resolveDeliveryContext(request);
     expect(context.destination).toMatchObject({ latitude: selected.latitude, longitude: selected.longitude, confidence: 'HIGH' });
+    expect(context.verifiedSelection).toBe('GOOGLE_PLACE');
+    await expect(service.resolveDeliveryContext({ ...request, addressText: 'Otra dirección con el mismo Place ID' }))
+      .rejects.toMatchObject({ response: { code: 'DELIVERY_LOCATION_EXPIRED' } });
 
     await expect(service.resolveDeliveryContext({ ...request, latitude: 40, longitude: -74 }))
       .rejects.toMatchObject({ response: { code: 'DELIVERY_LOCATION_EXPIRED' } });

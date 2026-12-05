@@ -95,6 +95,7 @@ export class DeliveryExternalDataService {
 
   async resolveDeliveryContext(request: DeliveryContextRequest): Promise<DeliveryContextResult> {
     const warnings = new Set<string>();
+    let verifiedSelection: DeliveryContextResult['verifiedSelection'];
     const configuredOrigin = await this.resolveOrigin();
     const origin = toDeliveryOriginContext(configuredOrigin);
     if (request.locationProvider === 'openrouteservice') {
@@ -109,6 +110,7 @@ export class DeliveryExternalDataService {
       }
       request = { ...request, latitude: candidate.latitude!, longitude: candidate.longitude!,
         locationConfidence: candidate.confidence };
+      verifiedSelection = 'ORS_PLACE';
     }
     if (request.locationProvider === 'google') {
       if (!this.providersEnabled || process.env.DELIVERY_PLACES_PROVIDER !== 'google' ||
@@ -131,6 +133,7 @@ export class DeliveryExternalDataService {
       if (!candidate || candidate.provider !== 'google' || candidate.placeId !== placeId ||
           !candidate.formattedAddress?.trim() ||
           candidate.formattedAddress.trim() !== request.locationFormattedAddress?.trim() ||
+          candidate.formattedAddress.trim() !== request.addressText?.trim() ||
           !isValidCoordinate(candidate.latitude, candidate.longitude) ||
           !['HIGH', 'MEDIUM', 'LOW'].includes(candidate.confidence) ||
           candidate.latitude !== request.latitude || candidate.longitude !== request.longitude) {
@@ -138,6 +141,7 @@ export class DeliveryExternalDataService {
       }
       request = { ...request, latitude: candidate.latitude!, longitude: candidate.longitude!,
         locationConfidence: candidate.confidence };
+      verifiedSelection = 'GOOGLE_PLACE';
     }
     const localZoneMatch = matchLocalZone(request);
 
@@ -173,6 +177,7 @@ export class DeliveryExternalDataService {
         origin,
         destination,
         geocodingAttempted,
+        verifiedSelection,
         geocodingResult,
         routeAttempted: false,
         routeResult: null,
@@ -242,6 +247,7 @@ export class DeliveryExternalDataService {
       origin,
       destination,
       geocodingAttempted,
+      verifiedSelection,
       geocodingResult,
       routeAttempted,
       routeResult,
@@ -388,6 +394,7 @@ export class DeliveryExternalDataService {
     origin: DeliveryOriginContext;
     destination: DeliveryDestinationContext;
     geocodingAttempted: boolean;
+    verifiedSelection?: DeliveryContextResult['verifiedSelection'];
     geocodingResult: GeocodeResult | null;
     routeAttempted: boolean;
     routeResult: RouteResult | null;
@@ -411,6 +418,7 @@ export class DeliveryExternalDataService {
     return {
       origin: input.origin,
       destination: input.destination,
+      ...(input.verifiedSelection && { verifiedSelection: input.verifiedSelection }),
       geocoding: {
         attempted: input.geocodingAttempted,
         result: input.geocodingResult,
