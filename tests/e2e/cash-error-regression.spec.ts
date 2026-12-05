@@ -43,7 +43,11 @@ test.describe('AUDIT-3C: Cash Error Zero Tolerance', () => {
 
     // Establish the actual precondition: the legacy seed need not open a cash session.
     const openButton = page.getByTestId('cash-open-submit');
-    await expect(page.getByTestId('cash-current-status')).toBeVisible();
+    const status = page.getByTestId('cash-current-status');
+    const openCashDetails = status.getByRole('heading', { name: 'Caja operativa', exact: true });
+    // Wait for the opening form or open session details. The loading card shares the status test ID.
+    await expect(openButton.or(openCashDetails)).toBeVisible();
+    await expect(status).toBeVisible();
     await expect(page.getByText(/Caja abierta|Caja cerrada/).first()).toBeVisible();
     if (await openButton.isVisible()) {
       await page.getByTestId('cash-open-amount').fill('100000');

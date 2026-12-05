@@ -14,12 +14,17 @@ test.describe('AUDIT-8F.2: POS + Tables Evidence', () => {
     await page.waitForURL('**/dashboard', { timeout: 15000 });
 
     // Establish an open cash session through the real UI before saving.
+    // Route the real request without browser caching and select only the cash document's read.
+    await page.route('**/api/cash-register/current', route => route.continue());
     const cashRead = page.waitForResponse(r =>
       r.request().method() === 'GET' &&
-      new URL(r.url()).pathname === '/api/cash-register/current' && r.status() === 200);
+      new URL(r.url()).pathname === '/api/cash-register/current' &&
+      new URL(r.request().headers().referer ?? BASE).pathname === '/cash' &&
+      r.status() === 200).then(r => r.json() as Promise<{ id: string; status: string } | null>);
     await page.goto('/cash', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('cash-page')).toBeVisible();
-    const current = await (await cashRead).json() as { id: string; status: string } | null;
+    const current = await cashRead;
+    await page.unroute('**/api/cash-register/current');
     if (current === null) {
       const open = page.getByTestId('cash-open-submit');
       await expect(open).toBeVisible();
