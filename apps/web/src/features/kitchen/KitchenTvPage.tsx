@@ -1,7 +1,5 @@
 'use client';
 
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-provider';
 import { canViewKitchenTv } from './kitchen-queue';
 import { useKitchenTvQueue } from './useKitchenTvQueue';
@@ -10,39 +8,22 @@ import { useKitchenAlerts } from './useKitchenAlerts';
 import { KitchenClock, KitchenTvDisplay } from './KitchenTvDisplay';
 import styles from './kitchen-display.module.css';
 
+function KitchenStandby() {
+  return (
+    <main id="main-content" data-testid="kitchen-login-shell"
+      className="grid h-dvh w-full place-items-center overflow-hidden bg-black p-6">
+      {/* Official identity only; no login prompt, data or controls in standby. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/sidebar-logo.png" alt="2X1 Burger Co." width={500} height={180}
+        className="h-auto w-full max-w-[480px] object-contain" />
+    </main>
+  );
+}
+
 export function KitchenTvPage() {
   const { user, loading } = useAuth();
   if (loading || !user || !canViewKitchenTv(user)) {
-    return (
-      <main id="main-content" data-testid="kitchen-login-shell"
-        className="relative min-h-screen overflow-x-hidden bg-black px-4 py-5 text-stone-50 sm:px-6 lg:py-6">
-        <div className="relative mx-auto grid min-h-[calc(100vh-2.5rem)] max-w-6xl items-center gap-8 lg:grid-cols-[1fr_420px] lg:gap-12">
-          <section className="flex items-center justify-center px-4 py-8 lg:py-0" aria-label="2X1 Burger Co">
-            <div className="w-full max-w-[480px]">
-              {/* Same official asset and proportions as the existing login. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/sidebar-logo.png" alt="2X1 Burger Co." width={500} height={180}
-                className="h-auto w-full object-contain" />
-            </div>
-          </section>
-          <div className="flex items-center justify-center px-4">
-            <section className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-brand-500/20 bg-black p-8 text-stone-50 shadow-soft lg:p-10">
-              <p className="text-sm font-bold uppercase tracking-[0.28em] text-brand-500">2X1 / Cocina</p>
-              <h1 className="mt-3 text-[1.9rem] font-bold text-white">
-                {loading ? 'Cargando sesion...' : !user ? 'Inicia sesion para ver cocina' : 'Acceso restringido'}
-              </h1>
-              {!loading ? <>
-                <p className="mt-4 text-stone-300">
-                  {!user ? 'Inicia sesion y vuelve a /cocina en esta pantalla.' :
-                    'Se requiere un rol de administracion, caja o supervision y el permiso orders.read.'}
-                </p>
-                <Button asChild className="mt-6"><Link href={user ? '/' : '/login'}>{user ? 'Volver al inicio' : 'Iniciar sesion'}</Link></Button>
-              </> : null}
-            </section>
-          </div>
-        </div>
-      </main>
-    );
+    return <KitchenStandby />;
   }
   return <KitchenTvBoard />;
 }
@@ -56,10 +37,7 @@ function KitchenTvBoard() {
   });
   const status = queue.error && typeof queue.error === 'object' && 'status' in queue.error ? queue.error.status : null;
   if (queue.authorizationLost || status === 401 || status === 403) {
-    return <main id="main-content" className={styles.board}><section className={styles.empty} role="alert">
-      <h1>Acceso de cocina no disponible</h1><p>La sesion o el permiso ya no son validos. Inicia sesion de nuevo.</p>
-      <Link href="/login">Iniciar sesion</Link>
-    </section></main>;
+    return <KitchenStandby />;
   }
   const hasSnapshot = queue.data !== undefined;
   const unavailable = queue.isError || queue.isStaleData;

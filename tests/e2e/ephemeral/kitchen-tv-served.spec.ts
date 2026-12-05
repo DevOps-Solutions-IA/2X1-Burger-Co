@@ -818,11 +818,11 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
     });
     await page.goto('/TV');
     await expect(page).toHaveURL(/\/cocina$/);
-    await expect(page.getByRole('heading', { name: 'Inicia sesion para ver cocina' })).toBeVisible();
     const access = page.getByTestId('kitchen-login-shell');
     await expect(access).toHaveCSS('background-color', 'rgb(0, 0, 0)');
     await expect(access.getByRole('img', { name: '2X1 Burger Co.', exact: true })).toBeVisible();
-    await expect(access).toContainText('Inicia sesion y vuelve a /cocina en esta pantalla.');
+    await expect(access).toHaveText('');
+    await expect(access.locator('a, button, form, input')).toHaveCount(0);
     for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
       await expect(access).toBeVisible();
@@ -833,7 +833,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
     await page.setViewportSize({ width: 1920, height: 1080 });
     await expect(page.getByRole('article')).toHaveCount(0);
     expect(unauthenticatedReads).toEqual([]);
-    await page.getByRole('link', { name: 'Iniciar sesion', exact: true }).click();
+    await page.goto('/login');
     await expect(page).toHaveURL(/\/login$/);
     await login(page, 'admin');
     await openTv(page);

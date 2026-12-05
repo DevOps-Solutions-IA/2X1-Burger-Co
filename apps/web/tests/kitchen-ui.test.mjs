@@ -80,20 +80,20 @@ test('TV requires a session, allowed role and orders.read before mounting queue 
     const html = screen.render('KitchenTvPage');
     assert.equal(screen.queueCalls(), 0);
     assert.ok(!html.includes('Burger doble'));
-    assert.match(html, /sesion|sesión|Acceso restringido/i);
+    assert.match(html, /data-testid="kitchen-login-shell"/);
+    assert.match(html, /\/brand\/sidebar-logo\.png/);
+    assert.doesNotMatch(html, /<a\b|<button\b|<form\b|<h[1-6]\b|<p\b/);
   }
 });
 
-test('kitchen access reuses the black login identity and official logo without reading orders', () => {
+test('kitchen standby is only the official centered logo on black, with no order reads', () => {
   const screen = view({ user: null });
   const html = screen.render('KitchenTvPage');
   assert.match(html, /data-testid="kitchen-login-shell"/);
   assert.match(html, /bg-black/);
+  assert.match(html, /place-items-center/);
   assert.match(html, /\/brand\/sidebar-logo\.png/);
-  assert.match(html, /Inicia sesion para ver cocina/);
-  assert.match(html, /Inicia sesion y vuelve a \/cocina en esta pantalla\./);
-  assert.match(html, /href="\/login"/);
-  assert.doesNotMatch(html, /bg-white|vuelve a \/TV/);
+  assert.doesNotMatch(html, /<a\b|<button\b|<form\b|<h[1-6]\b|<p\b|>[^<]*[a-zA-Z][^<]*</);
   assert.equal(screen.queueCalls(), 0);
 });
 
@@ -314,7 +314,9 @@ test('TV hides cached tickets on an unauthorized or revoked queue response', () 
     const html = view({ query: { data: [order('private')], isError: true, error: { status } } }).render('KitchenTvPage');
     assert.ok(!html.includes('CMD-private'));
     assert.ok(!html.includes('Burger doble'));
-    assert.match(html, /sesion|acceso|permiso/i);
+    assert.match(html, /data-testid="kitchen-login-shell"/);
+    assert.match(html, /\/brand\/sidebar-logo\.png/);
+    assert.doesNotMatch(html, /<a\b|<button\b|<form\b|<h[1-6]\b|<p\b/);
   }
 });
 
