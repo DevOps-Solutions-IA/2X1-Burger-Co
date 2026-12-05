@@ -1,0 +1,24 @@
+{
+  "version": "F41-AUTH-BOOTSTRAP-EXACT-APPROVAL-V1",
+  "policy": "DIRECT_OWNER_APPROVAL",
+  "authorizationSource": "User request in chat: Continúa con la certificación del correctivo de autenticación, completa la reconciliación de cobertura histórica y prepara el sucesor productivo exacto. Encadena las pruebas necesarias y actualiza el monitor. Preserva todo y no intervengas producción.",
+  "recordedAt": "2026-12-05T01:41:54.277100+00:00",
+  "predecessor": "d6d07e6e1b8d9f1da39b99691b212fd11ee06c11",
+  "reviewedCandidate": "f6f50fad3251ca6147460708d66f800c0f5f3821",
+  "reviewedTree": "6dfe9d8f70a290a5c045c20afd2af42b2960c254",
+  "changes": [
+    {
+      "path": "apps/web/src/features/auth/auth-provider.tsx",
+      "previousSha256": "4d847e8ce76e8aacc5e6dfcfa82a8ffdfaca69cd7cacf545106bbc2f61f4fc8c",
+      "currentSha256": "95c67a3bac308121c1473621ea337ef5237292aed9f20bb5be6270dc7562e850"
+    },
+    {
+      "path": "apps/web/tests/auth-bootstrap-single-attempt.test.mjs",
+      "previousSha256": null,
+      "currentSha256": "0a738b7685adca2501efb89058aa32366d5bf5e1850bbcbb6562c2c545458fdd"
+    }
+  ],
+  "independentReview": false,
+  "runtimeSecurityCertified": false,
+  "productionGo": false
+}

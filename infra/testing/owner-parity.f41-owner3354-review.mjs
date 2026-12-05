@@ -213,6 +213,36 @@ for (const row of auditfix.changes) {
   assert.equal(sha(readF41RegularFile(root, row.path)), row.currentSha256, 'F41_AUDITFIX_SOURCE_INVALID: ' + row.path);
 }
 
+const authDecision = 'infra/testing/owner-parity.f41-auth-bootstrap-approval.json';
+const authBytes = readF41RegularFile(root, authDecision);
+assert.equal(sha(authBytes), '9f8aef9b31b735bca1cd14ffb1749ba7c74a4d1a8a80dbf280b4cbf3ba29283c', 'F41_AUTH_DECISION_INVALID');
+const auth = JSON.parse(authBytes);
+assert.equal(auth.version, 'F41-AUTH-BOOTSTRAP-EXACT-APPROVAL-V1');
+assert.equal(auth.policy, 'DIRECT_OWNER_APPROVAL');
+assert.equal(auth.independentReview, false);
+assert.equal(auth.runtimeSecurityCertified, false);
+assert.equal(auth.productionGo, false);
+assert.equal(auth.predecessor, 'd6d07e6e1b8d9f1da39b99691b212fd11ee06c11');
+assert.equal(auth.reviewedCandidate, 'f6f50fad3251ca6147460708d66f800c0f5f3821');
+assert.equal(auth.reviewedTree, '6dfe9d8f70a290a5c045c20afd2af42b2960c254');
+assert.equal(git('rev-parse', auth.reviewedCandidate + '^{tree}').toString().trim(), auth.reviewedTree);
+git('merge-base', '--is-ancestor', auth.predecessor, auth.reviewedCandidate);
+git('merge-base', '--is-ancestor', auth.reviewedCandidate, 'HEAD');
+const authPaths = ["apps/web/src/features/auth/auth-provider.tsx", "apps/web/tests/auth-bootstrap-single-attempt.test.mjs"];
+assert.deepEqual(auth.changes.map(row => row.path), authPaths, 'F41_AUTH_PATHS_INVALID');
+assert.deepEqual(git('diff', '--no-renames', '--name-only', '-z', auth.predecessor, auth.reviewedCandidate).toString().split('\0').slice(0,-1).sort(), authPaths, 'F41_AUTH_GIT_SCOPE_INVALID');
+for (const row of auth.changes) {
+  if (row.path === authPaths[0]) historical(auth.predecessor, row.path, row.previousSha256);
+  else {
+    assert.equal(row.previousSha256, null);
+    assert.equal(git('ls-tree', '-z', auth.predecessor, '--', row.path).length, 0);
+  }
+  historical(auth.reviewedCandidate, row.path, row.currentSha256);
+  assert.equal(sha(readF41RegularFile(root, row.path)), row.currentSha256, 'F41_AUTH_SOURCE_INVALID: ' + row.path);
+}
+const exactAuthDelta = [guard, verifier, authDecision, ...authPaths].sort();
+assert.deepEqual(git('diff', '--no-renames', '--name-only', '-z', auth.predecessor, 'HEAD').toString().split('\0').slice(0,-1).sort(), exactAuthDelta, 'F41_AUTH_SUCCESSOR_SCOPE_INVALID');
+
 const approvedDelta = [
   guard,
   verifier,
@@ -221,6 +251,8 @@ const approvedDelta = [
   case031Path,
   auditfixDecision,
   ...auditfixPaths,
+  authDecision,
+  ...authPaths,
 ].sort();
       const actualDelta = git('diff', '--no-renames', '--name-only', '-z', directOwnerBase, 'HEAD').toString().split('\0').slice(0,-1).sort();
       assert.deepEqual(actualDelta, approvedDelta, 'F41_OWNER_GOVERNANCE_SCOPE_INVALID');
@@ -246,6 +278,10 @@ const approvedDelta = [
     if (path === guard) {
       verifyAll();
       return Buffer.from(oldGuard);
+    }
+    if (path === 'apps/web/src/features/auth/auth-provider.tsx') {
+      verifyAll();
+      return historical('d6d07e6e1b8d9f1da39b99691b212fd11ee06c11', path, '4d847e8ce76e8aacc5e6dfcfa82a8ffdfaca69cd7cacf545106bbc2f61f4fc8c');
     }
     if (!previous.has(path)) return reader(path);
     verifyAll();
