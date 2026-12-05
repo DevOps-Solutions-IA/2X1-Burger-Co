@@ -37,6 +37,7 @@ function view({ user = actor, loading = false, query = {}, audioStatus = 'ready'
       if (dependency === './useKitchenTvQueue') return { useKitchenTvQueue: (options) => {
         queueCalls++; queueOptions.push(options); return snapshot;
       } };
+      if (dependency === './useKitchenTiming') return { useKitchenTiming: () => ({ data: { attention: 20, delayed: 25 }, isError: false }) };
       if (dependency === './useKitchenAlerts') return { useKitchenAlerts: () => ({ status: audioStatus, enableAudio: async () => {} }) };
       // Static React cannot measure DOM. Exercise the real paginator with deterministic sizes;
       // browser geometry is a separate integration gate, not implied by this renderer.

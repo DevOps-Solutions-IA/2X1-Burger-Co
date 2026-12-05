@@ -203,3 +203,12 @@ test('restaurant timing boundaries and continuous delayed minutes', () => {
   assert.equal(kitchenTimingStatus('invalid', Date.parse(start)).state, 'unknown');
   assert.equal(kitchenTimingStatus(start, undefined).state, 'unknown');
 });
+
+test('custom administration thresholds override display defaults only', () => {
+  const { kitchenTimingStatus } = load('kitchen-display');
+  const start='2026-11-04T12:00:00Z';
+  const at=m=>kitchenTimingStatus(start,Date.parse(start)+m*60000,{attention:10,delayed:18});
+  assert.equal(at(9).state,'normal');
+  assert.equal(at(10).state,'attention');
+  assert.equal(at(18).state,'delayed');
+});

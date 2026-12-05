@@ -19,6 +19,13 @@ describe('thermal printer settings route boundaries', () => {
     expect(Reflect.getMetadata(ROLES_KEY, handler('findAll'))).toEqual(['admin', 'supervisor']);
   });
 
+  it('exposes timing only to kitchen-authorized roles with orders.read', () => {
+    const method = handler('getKitchenTiming');
+    expect(Reflect.getMetadata(PATH_METADATA, method)).toBe('kitchen-timing');
+    expect(Reflect.getMetadata(ROLES_KEY, method)).toEqual(['admin','cashier','supervisor']);
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, method)).toEqual(['orders.read']);
+  });
+
   it('requires sales.read for the safe configuration endpoint', () => {
     const method = handler('getThermalPrinterSettings');
     expect(Reflect.getMetadata(PATH_METADATA, method)).toBe('thermal-printer');

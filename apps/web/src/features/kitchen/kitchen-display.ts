@@ -33,15 +33,16 @@ export function formatKitchenElapsed(order: string | Pick<KitchenTvOrder, 'opene
 
 // Commercial timing policy: display only; the canonical queue remains authoritative.
 export const KITCHEN_TIMING_MINUTES = { attention: 20, delayed: 25 } as const;
-export function kitchenTimingStatus(openedAt: string, now: number | undefined) {
+export type KitchenTiming = { attention: number; delayed: number };
+export function kitchenTimingStatus(openedAt: string, now: number | undefined, policy: KitchenTiming = KITCHEN_TIMING_MINUTES) {
   const start = Date.parse(openedAt);
   if (now === undefined || !Number.isFinite(now) || !Number.isFinite(start) || start > now) {
     return { state: 'unknown', label: 'SIN TIEMPO', elapsed: '--' } as const;
   }
   const elapsed = formatKitchenElapsed(openedAt, now);
   const minutes = (now - start) / 60000;
-  if (minutes >= KITCHEN_TIMING_MINUTES.delayed) return { state: 'delayed', label: 'RETRASO', elapsed } as const;
-  if (minutes >= KITCHEN_TIMING_MINUTES.attention) return { state: 'attention', label: 'ATENCIÓN', elapsed } as const;
+  if (minutes >= policy.delayed) return { state: 'delayed', label: 'RETRASO', elapsed } as const;
+  if (minutes >= policy.attention) return { state: 'attention', label: 'ATENCIÓN', elapsed } as const;
   return { state: 'normal', label: 'NORMAL', elapsed } as const;
 }
 

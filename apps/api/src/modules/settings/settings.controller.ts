@@ -23,6 +23,13 @@ export class SettingsController {
     return this.settingsService.findAll();
   }
 
+  @Get('kitchen-timing')
+  @Roles('admin', 'cashier', 'supervisor')
+  @Permissions('orders.read')
+  getKitchenTiming() {
+    return this.settingsService.getKitchenTiming();
+  }
+
   @Get('thermal-printer')
   @Permissions('sales.read')
   getThermalPrinterSettings() {

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { kitchenQueueOpenedAt, type KitchenTvOrder } from './kitchen-queue';
-import { kitchenTimingStatus, kitchenBogotaTime, kitchenCreationHour, kitchenDestination, kitchenService } from './kitchen-display';
+import { type KitchenTiming, kitchenTimingStatus, kitchenBogotaTime, kitchenCreationHour, kitchenDestination, kitchenService } from './kitchen-display';
 import type { KitchenBoardCard } from './kitchen-card-layout';
 import { useKitchenContentScroll } from './useKitchenContentScroll';
 import { useKitchenDisplay } from './useKitchenDisplay';
@@ -21,7 +21,7 @@ export function KitchenClock() {
   </time>;
 }
 
-function Elapsed({ openedAt, measuring = false }: { openedAt: string; measuring?: boolean }) {
+function Elapsed({ openedAt, measuring = false, policy }: { openedAt: string; measuring?: boolean; policy?: KitchenTiming }) {
   const [now, setNow] = useState<number | undefined>(undefined);
   useEffect(() => {
     if (measuring) return;
@@ -29,14 +29,14 @@ function Elapsed({ openedAt, measuring = false }: { openedAt: string; measuring?
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [measuring]);
-  const timing = kitchenTimingStatus(openedAt, now);
+  const timing = kitchenTimingStatus(openedAt, now, policy);
   return <span className={styles.elapsed} data-measure={measuring ? 'elapsed' : undefined}
     data-testid={measuring ? undefined : 'kitchen-timing'} data-timing={measuring ? undefined : timing.state}
     suppressHydrationWarning>{measuring ? '' : `${timing.label} · ${timing.elapsed}`}</span>;
 }
 
-function TicketHeader({ order, position, measuring = false }: {
-  order: KitchenTvOrder; position: number; measuring?: boolean;
+function TicketHeader({ order, position, measuring = false, policy }: {
+  order: KitchenTvOrder; position: number; measuring?: boolean; policy?: KitchenTiming;
 }) {
   return <header className={styles.ticketHeader} data-measure="header" data-testid={measuring ? undefined : 'kitchen-ticket-header'}>
     <div className={styles.titleRow}>
@@ -54,18 +54,18 @@ function TicketHeader({ order, position, measuring = false }: {
     </div>
     <div className={styles.timing}>
       <time dateTime={order.openedAt} data-measure="created">{measuring ? '' : `Creada ${kitchenCreationHour(order.openedAt)}`}</time>
-      <Elapsed openedAt={kitchenQueueOpenedAt(order)} measuring={measuring} />
+      <Elapsed openedAt={kitchenQueueOpenedAt(order)} measuring={measuring} policy={policy} />
     </div>
   </header>;
 }
 
-function Ticket({ order, position, blocks, autoScroll }: KitchenBoardCard) {
+function Ticket({ order, position, blocks, autoScroll, policy }: KitchenBoardCard & { policy?: KitchenTiming }) {
   const contentRef = useRef<HTMLDivElement>(null);
   useKitchenContentScroll(contentRef, autoScroll, `${order.id}:${order.kitchenRoundId ?? ''}`);
   return <li className={styles.ticket} data-testid="kitchen-ticket" data-order-id={order.id}
     data-service={kitchenService(order).kind} data-auto-scroll={autoScroll} data-position={position}>
     <article aria-label={`Comanda ${kitchenDestination(order)}, turno ${position}`}>
-      <TicketHeader order={order} position={position} />
+      <TicketHeader order={order} position={position} policy={policy} />
       <div className={styles.blocks} ref={contentRef} data-testid="kitchen-ticket-content">
         {blocks.map((block) => <p className={styles.block} data-kind={block.kind}
           data-source-id={block.sourceId} data-offset={block.offset} key={`${block.sourceId}:${block.offset}`}>{block.text}</p>)}
@@ -74,7 +74,7 @@ function Ticket({ order, position, blocks, autoScroll }: KitchenBoardCard) {
   </li>;
 }
 
-export function KitchenTvDisplay({ orders, warning }: { orders: KitchenTvOrder[]; warning?: string }) {
+export function KitchenTvDisplay({ orders, warning, policy }: { orders: KitchenTvOrder[]; warning?: string; policy?: KitchenTiming }) {
   const { cards, columns, rows, capacity, waitingCount, contentWarning, viewportRef, measurementRef, ready, error } = useKitchenDisplay(orders);
   const boardRef = useRef<HTMLOListElement>(null);
   useKitchenBoardMotion(boardRef, cards.map((card) => card.order.id));
@@ -87,7 +87,7 @@ export function KitchenTvDisplay({ orders, warning }: { orders: KitchenTvOrder[]
         gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
       }} data-testid="kitchen-page" data-columns={columns} data-rows={rows} data-capacity={capacity}
         data-waiting={waitingCount} aria-label="Comandas pendientes por orden de llegada">
-        {cards.map((card) => <Ticket key={card.order.id} {...card} />)}
+        {cards.map((card) => <Ticket key={card.order.id} {...card} policy={policy} />)}
       </ol> : null}
     </div>
     <footer className={styles.pageFooter} data-testid="kitchen-page-status" aria-hidden={!ready || !!error || (waitingCount === 0 && !warning && !contentWarning)}>

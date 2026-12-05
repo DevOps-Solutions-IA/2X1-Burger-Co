@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-provider';
 import { canViewKitchenTv } from './kitchen-queue';
 import { useKitchenTvQueue } from './useKitchenTvQueue';
+import { useKitchenTiming } from './useKitchenTiming';
 import { useKitchenAlerts } from './useKitchenAlerts';
 import { KitchenClock, KitchenTvDisplay } from './KitchenTvDisplay';
 import styles from './kitchen-display.module.css';
@@ -48,6 +49,7 @@ export function KitchenTvPage() {
 
 function KitchenTvBoard() {
   const queue = useKitchenTvQueue({ preparationOnly: true });
+  const timing = useKitchenTiming();
   const audio = useKitchenAlerts({
     orders: queue.data ?? [], snapshotAt: queue.dataUpdatedAt,
     healthy: !queue.isError && !queue.isStaleData, continuityKey: queue.continuityKey ?? 0,
@@ -90,8 +92,8 @@ function KitchenTvBoard() {
       {hasSnapshot && queue.data?.length === 0 && !unavailable ? <section className={styles.empty}>
         <h2>Sin comandas pendientes</h2>
       </section> : null}
-      {queue.data && queue.data.length > 0 ? <KitchenTvDisplay orders={queue.data}
-        warning={unavailable ? 'Vista desactualizada. Reintentando.' : undefined} /> : null}
+      {queue.data && queue.data.length > 0 ? <KitchenTvDisplay orders={queue.data} policy={timing.data}
+        warning={unavailable ? 'Vista desactualizada. Reintentando.' : timing.isError ? 'Tiempos: no se pudo actualizar la configuración.' : undefined} /> : null}
     </main>
   );
 }

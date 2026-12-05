@@ -10,6 +10,7 @@ import { loadBrandLogo } from '../orders/delivery-receipt.renderer';
 import { resolveThermalPrinterSettings } from './thermal-printer-settings';
 import { renderThermalPrinterTestPdf } from './thermal-printer-test.renderer';
 import { normalizeDeliveryOriginSetting } from '../../delivery/providers/delivery-origin-settings.service';
+import { normalizeKitchenTiming, resolveKitchenTiming } from './kitchen-timing-settings';
 import { PUBLIC_SETTING_KEYS, isPublicSettingKey, canUpdatePublicSettingKey } from './public-settings';
 
 const BUSINESS_TIMEZONE = 'America/Bogota';
@@ -45,6 +46,11 @@ export class SettingsService {
         }
         return setting;
       });
+  }
+
+  async getKitchenTiming() {
+    const row = await this.prisma.setting.findUnique({ where: { key: 'kitchen.timing' }, select: { value: true } });
+    return resolveKitchenTiming(row?.value);
   }
 
   async getThermalPrinterSettings() {
@@ -120,6 +126,9 @@ export class SettingsService {
     const items = dto.items.map(item => {
       if (item.key === 'printing.thermal') {
         return { ...item, value: { ...resolveThermalPrinterSettings(item.value) } };
+      }
+      if (item.key === 'kitchen.timing') {
+        return { ...item, value: normalizeKitchenTiming(item.value) };
       }
       if (item.key === 'delivery.origin') {
         return { ...item, value: normalizeDeliveryOriginSetting(item.value) };

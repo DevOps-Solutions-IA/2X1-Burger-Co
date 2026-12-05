@@ -66,6 +66,21 @@ describe('SettingsService reserved internal settings', () => {
     expect(auditLog).not.toHaveBeenCalled();
   });
 
+  it('reads kitchen timing only and audits valid updates transactionally', async () => {
+    findUnique.mockResolvedValue({ value: { attention: 18, delayed: 24 } });
+    expect(await service.getKitchenTiming()).toEqual({ attention: 18, delayed: 24, source: 'settings' });
+    expect(findUnique).toHaveBeenCalledWith({ where: { key: 'kitchen.timing' }, select: { value: true } });
+    await service.update({ items: [{ key: 'kitchen.timing', value: { attention:20, delayed:25 } }] }, 'operator-1');
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { key: 'kitchen.timing' } }));
+    expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({ userId: 'operator-1', action:'UPDATE' }), tx);
+  });
+
+  it('rejects invalid kitchen timing before any write in a mixed batch', async () => {
+    await expect(service.update({items:[{key:'business.profile',value:{name:'Test'}},{key:'kitchen.timing',value:{attention:25,delayed:20}}]},'operator-1')).rejects.toBeInstanceOf(BadRequestException);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
   it('keeps ordinary settings updates available', async () => {
     await service.update({
       items: [{ key: 'business.profile', value: { name: '2X1 Burger Co' } }],
