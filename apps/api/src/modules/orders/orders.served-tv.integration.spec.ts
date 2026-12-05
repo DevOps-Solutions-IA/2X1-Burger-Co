@@ -178,6 +178,28 @@ describe('Kitchen TV and served handover use the original ticket (isolated PG)',
     expect((await tv()).items).toHaveLength(0);
   });
 
+  it('reconciles service read-only with exact revision and without exposing financial or customer data', async () => {
+    const f = await fixture('TAKEAWAY', true);
+    const initial = await orders.getKitchenServiceOutcome(f.order.id, f.cashier);
+    expect(initial).toEqual({ id: f.order.id, revision: f.order.revision, status: 'PAID',
+      servedAt: null, kitchenPendingSince: f.order.kitchenPendingSince });
+    await expect(orders.getKitchenServiceOutcome(f.order.id, f.waiter)).rejects.toThrow();
+    await orders.transitionKitchen(f.order.id, serveDto(f.order.revision), f.cashier);
+    const before = await adjustmentOperationSnapshot(prisma);
+    const outcome = await orders.getKitchenServiceOutcome(f.order.id, f.cashier);
+    expect(outcome).toEqual({ id: f.order.id, revision: f.order.revision + 1, status: 'PAID',
+      servedAt: expect.any(Date), kitchenPendingSince: null });
+    expect(await adjustmentOperationSnapshot(prisma)).toEqual(before);
+    expect(await prisma.auditLog.count({ where: { action: 'KITCHEN_TRANSITION', entityId: f.order.id } })).toBe(1);
+  });
+
+  it('waiter reconciliation cannot read another waiters table service outcome', async () => {
+    const f = await fixture('DINE_IN');
+    const other = await createGlobalAdjustmentActor(prisma, 'waiter');
+    await expect(orders.getKitchenServiceOutcome(f.order.id, other)).rejects.toThrow();
+    expect(await orders.getKitchenServiceOutcome(f.order.id, f.waiter)).toMatchObject({ id: f.order.id });
+  });
+
   it('keeps a paid unserved table ticket available to its waiter', async () => {
     const f = await fixture('DINE_IN', true);
     expect((await orders.findWaiterActive(f.waiter)).map(x => x.id)).toContain(f.order.id);

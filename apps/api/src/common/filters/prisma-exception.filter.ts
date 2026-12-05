@@ -61,6 +61,9 @@ export class PrismaExceptionFilter implements ExceptionFilter {
       path: request.url?.split('?')[0]?.replace(/[A-Za-z0-9_-]{17,}/g, ':id') ?? '',
       statusCode: 500,
       errorClass: exception instanceof Error ? exception.constructor.name : 'UnknownError',
+      // Record the bounded Prisma code only, never SQL, parameters or meta.
+      ...(exception instanceof Prisma.PrismaClientKnownRequestError && /^P[0-9]{4}$/.test(exception.code)
+        ? { prismaCode: exception.code } : {}),
     }));
 
     response.status(500).json(

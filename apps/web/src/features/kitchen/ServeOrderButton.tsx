@@ -26,6 +26,18 @@ const servedResultSchema = z.object({
   }).optional(),
 });
 
+const servedOutcomeSchema = z.object({
+  id: z.string(), revision: z.number().int().nonnegative(),
+  status: z.enum(['SERVED', 'PAID', 'PAYMENT_PENDING']),
+  servedAt: z.string().datetime({ offset: true }),
+  kitchenPendingSince: z.null(),
+});
+
+function canReconcileService(error: unknown) {
+  const status = error && typeof error === 'object' && 'status' in error ? error.status : 0;
+  return status === 0 || (typeof status === 'number' && status >= 500);
+}
+
 function serveErrorMessage(error: unknown) {
   const status = error && typeof error === 'object' && 'status' in error ? error.status : 0;
   if (status === 409) return 'La comanda cambio. Actualiza la comanda antes de marcar SERVIDA.';
@@ -81,6 +93,26 @@ export function ServeOrderButton({
       await refresh();
       await onServed?.();
     } catch (caught) {
+      if (!confirmed && canReconcileService(caught)) {
+        // A lost response is not a failed commit. Read the authoritative
+        // state once; never replay MARK_SERVED or infer WhatsApp delivery.
+        try {
+          const observed = servedOutcomeSchema.parse(await apiFetch<unknown>(
+            `/orders/${encodeURIComponent(orderId)}/kitchen-service-outcome`,
+            { method: 'GET', cache: 'no-store' },
+          ));
+          if (observed.id === orderId && observed.revision === expectedRevision + 1) {
+            confirmed = true;
+            setOutcome({ key, error: null });
+            toast.info('Comanda servida. Estado confirmado en el servidor; verifica WhatsApp por separado.');
+            await refresh();
+            await onServed?.();
+            return;
+          }
+        } catch {
+          // A failed read cannot authorize another mutation.
+        }
+      }
       setOutcome({ key, error: confirmed
         ? 'La comanda fue servida, pero la vista no se pudo actualizar. Recarga la comanda.'
         : serveErrorMessage(caught) });

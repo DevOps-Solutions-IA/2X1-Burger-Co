@@ -1215,6 +1215,27 @@ export class OrdersService {
     };
   }
 
+  // Read-only outcome reconciliation. Never repeats a kitchen mutation or
+  // notification, and exposes only the same operator's service authority.
+  async getKitchenServiceOutcome(id: string, actor: AuthUser) {
+    const privileged = this.isPrivilegedOrderOperator(actor);
+    if ((!privileged && !actor.roles.includes('waiter')) || !actor.permissions.includes('orders.update')) {
+      throw new ForbiddenException({ code: 'KITCHEN_TRANSITION_FORBIDDEN' });
+    }
+    const current = await this.prisma.orderTicket.findUnique({ where: { id }, select: {
+      id: true, revision: true, status: true, servedAt: true, kitchenPendingSince: true,
+      type: true, tableId: true, createdById: true, assignedWaiterId: true,
+    } });
+    if (!current) throw new NotFoundException({ code: 'ORDER_TICKET_NOT_FOUND' });
+    if (!privileged) {
+      if (current.type !== OrderTicketType.DINE_IN) throw new ForbiddenException({ code: 'WAITER_TABLE_ONLY' });
+      this.assertWaiterOrderWriteAccess(current, actor);
+      await this.tablesService.assertWaiterCanOperateTable(actor, current.tableId);
+    }
+    return { id: current.id, revision: current.revision, status: current.status,
+      servedAt: current.servedAt, kitchenPendingSince: current.kitchenPendingSince };
+  }
+
   private async markOrderServed(id: string, expectedRevision: number, actor: AuthUser) {
     const privileged = this.isPrivilegedOrderOperator(actor);
     if ((!privileged && !actor.roles.includes('waiter')) || !actor.permissions.includes('orders.update')) {

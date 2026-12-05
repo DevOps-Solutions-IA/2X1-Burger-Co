@@ -106,7 +106,8 @@ for (const status of [0, 409, 403, 500]) {
     assert.match(view.alerts().join(' '), /actualiza|recarga/i);
     assert.ok(view.invalidations.some((key) => key[0] === 'orders-active'));
     await view.button().props.onClick();
-    assert.equal(view.calls.length, 1);
+    assert.equal(view.calls.filter(call => call.init.method === 'POST').length, 1);
+    assert.equal(view.calls.filter(call => call.init.method === 'GET').length, status === 0 || status >= 500 ? 1 : 0);
     assert.ok(!view.alerts().join(' ').includes('backend detail'));
   });
 }
@@ -191,4 +192,37 @@ test('serving remains one click without extra WhatsApp dialog or approval button
   assert.equal(view.calls.length, 1);
   assert.equal(view.notices.length, 0);
   assert.deepEqual(view.alerts(), []);
+});
+
+
+test('committed SERVIDA with HTTP 500 reconciles through a single read, never repeats the mutation', async () => {
+  let served = 0;
+  const view = buttonView({ request: async (url, init) => {
+    if (init.method === 'POST') throw Object.assign(new Error('Prisma error after commit'), { status: 500 });
+    assert.equal(url, '/orders/order%2F1/kitchen-service-outcome');
+    assert.equal(init.cache, 'no-store');
+    return { id: 'order/1', revision: 5, status: 'SERVED', servedAt: '2026-12-05T17:33:03.324Z', kitchenPendingSince: null };
+  }, onServed: async () => { served++; } });
+  await view.button().props.onClick();
+  assert.equal(served, 1);
+  assert.deepEqual(view.alerts(), []);
+  assert.match(view.notices[0].message, /Estado confirmado/);
+  assert.match(view.notices[0].message, /WhatsApp por separado/);
+  await view.button().props.onClick();
+  assert.deepEqual(view.calls.map(call => call.init.method), ['POST', 'GET']);
+});
+
+test('ambiguous outcome fails closed for wrong identity, revision, pending kitchen work or cancellation', async () => {
+  const base = { id: 'order/1', revision: 5, status: 'PAID', servedAt: '2026-12-05T17:33:03.324Z', kitchenPendingSince: null };
+  for (const change of [{id:'other'}, {revision:4}, {revision:6}, {kitchenPendingSince:'2026-12-05T17:34:00Z'}, {servedAt:null}, {status:'CANCELLED'}]) {
+    let served = 0;
+    const view = buttonView({ request: async (_, init) => {
+      if (init.method === 'POST') throw Object.assign(new Error('lost response'), {status:500});
+      return {...base,...change};
+    }, onServed: () => { served++; } });
+    await view.button().props.onClick();
+    assert.equal(served,0);
+    assert.match(view.alerts().join(' '), /Resultado incierto/);
+    assert.equal(view.calls.filter(x=>x.init.method==='POST').length,1);
+  }
 });

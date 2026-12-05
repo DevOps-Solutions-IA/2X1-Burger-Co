@@ -122,6 +122,13 @@ export class OrdersController {
     return this.ordersService.listKitchenQueue(query);
   }
 
+  @Get(':id/kitchen-service-outcome')
+  @Roles('admin', 'cashier', 'supervisor', 'waiter')
+  @Permissions('orders.update')
+  getKitchenServiceOutcome(@Param('id') id: string, @CurrentUser() actor: AuthUser) {
+    return this.ordersService.getKitchenServiceOutcome(id, actor);
+  }
+
   @Post(':id/kitchen-transition')
   @Roles('admin', 'cashier', 'supervisor', 'waiter')
   @Permissions('orders.update')
