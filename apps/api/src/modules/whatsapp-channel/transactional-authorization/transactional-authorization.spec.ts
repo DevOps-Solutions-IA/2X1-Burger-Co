@@ -137,6 +137,41 @@ describe('external transactional authorization (ephemeral host fixtures only)', 
     expect((await service.inspect('orderReady')).allowed).toBe(false);
   });
 
+  it('accepts V3 for four individual usages on one verified recipient and preserves the journal fence', async () => {
+    values.NODE_ENV = 'production';
+    localCanaryEnabled = false;
+    commercialEnabled = true;
+    const usages = ['invoice', 'paymentReceipt', 'orderReady', 'deliveryDispatch'] as const;
+    Object.assign(payload, { version: 3, kind: 'WHATSAPP_TRANSACTIONAL_SCOPED_INDIVIDUAL', environment: 'production', usages, maxMessages: 4 });
+    approve('WHATSAPP_TRANSACTIONAL_SCOPED_INDIVIDUAL_V3\n');
+    const callback = jest.fn().mockResolvedValue('fixture-only');
+    await expect(service.runOnce({ ...context, recipientIdentityHash: hash('foreign-recipient') }, callback)).rejects.toThrow('TRANSACTIONAL_CONTEXT_BINDING_INVALID');
+    expect((await service.inspect('cashClose')).allowed).toBe(false);
+    for (const [index, usage] of usages.entries()) {
+      expect((await service.inspect(usage)).allowed).toBe(true);
+      await expect(service.runOnce({ ...context, usage, commandId: `v3-command-${index}`, outboundMessageId: `v3-message-${index}` }, callback)).resolves.toBe('fixture-only');
+    }
+    expect((await service.inspect('invoice')).allowed).toBe(false);
+    expect(callback).toHaveBeenCalledTimes(4);
+  });
+
+  it('rejects V3 with group usage, invalid recipient, excessive quota, or old signature domain', async () => {
+    values.NODE_ENV = 'production';
+    localCanaryEnabled = false;
+    commercialEnabled = true;
+    Object.assign(payload, { version: 3, kind: 'WHATSAPP_TRANSACTIONAL_SCOPED_INDIVIDUAL', environment: 'production', usages: ['invoice'], maxMessages: 4 });
+    const original = { ...payload };
+    for (const invalid of [{ usages: ['invoice', 'cashClose'] }, { recipientIdentityHash: null }, { maxMessages: 5 }, { expiresAt: new Date(Date.now() + 901000).toISOString() }]) {
+      Object.assign(payload, original, invalid);
+      approve('WHATSAPP_TRANSACTIONAL_SCOPED_INDIVIDUAL_V3\n');
+      expect((await service.inspect('invoice')).allowed).toBe(false);
+    }
+    Object.assign(payload, original);
+    approve('WHATSAPP_TRANSACTIONAL_COMMERCIAL_V2\n');
+    expect((await service.inspect('invoice')).allowed).toBe(false);
+    expect(fs.readdirSync(root)).toEqual([]);
+  });
+
   it.each([
     ['executionVersion', -1], ['executionVersion', 1.5], ['executionVersion', Number.MAX_SAFE_INTEGER + 1],
     ['executionVersion', NaN], ['executionVersion', Infinity], ['executionVersion', '1'],

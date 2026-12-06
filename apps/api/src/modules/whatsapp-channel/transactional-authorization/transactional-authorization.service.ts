@@ -20,7 +20,7 @@ declare const permitBrand: unique symbol;
 export type TransactionalSendPermit = Readonly<{ [permitBrand]: true }>;
 
 type Grant = {
-  version: 1 | 2; kind: 'WHATSAPP_TRANSACTIONAL_ACTIVATION' | 'WHATSAPP_TRANSACTIONAL_COMMERCIAL'; environment: 'local' | 'production';
+  version: 1 | 2 | 3; kind: 'WHATSAPP_TRANSACTIONAL_ACTIVATION' | 'WHATSAPP_TRANSACTIONAL_COMMERCIAL' | 'WHATSAPP_TRANSACTIONAL_SCOPED_INDIVIDUAL'; environment: 'local' | 'production';
   releaseSha: string; releaseDigest: string; epoch: string; grantId: string; accountId: string;
   recipientIdentityHash: string | null; usages: TransactionalUsage[]; notBefore: string; expiresAt: string;
   maxMessages: number; journalIdentityHash: string;
@@ -278,25 +278,28 @@ export class WhatsappTransactionalAuthorizationService {
       deny('OWNER_KEY_INVALID');
     const envelope = record(strictJSON(readBounded(config.WHATSAPP_TRANSACTIONAL_APPROVAL_FILE as string)), ['payload', 'signature']);
     const data = record(envelope.payload, GRANT_KEYS);
+    const scopedIndividual = commercial && data.version === 3;
     const profileMatches = commercial
-      ? data.version === 2 && data.kind === 'WHATSAPP_TRANSACTIONAL_COMMERCIAL'
-        && data.environment === 'production' && data.recipientIdentityHash === null
+      ? scopedIndividual
+        ? data.kind === 'WHATSAPP_TRANSACTIONAL_SCOPED_INDIVIDUAL' && data.environment === 'production' && matches(data.recipientIdentityHash, HASH)
+        : data.version === 2 && data.kind === 'WHATSAPP_TRANSACTIONAL_COMMERCIAL'
+          && data.environment === 'production' && data.recipientIdentityHash === null
       : data.version === 1 && data.kind === 'WHATSAPP_TRANSACTIONAL_ACTIVATION'
         && data.environment === 'local' && matches(data.recipientIdentityHash, HASH);
     if (!profileMatches ||
         !matches(data.grantId, ID) || !matches(data.accountId, ID) ||
-        !Number.isInteger(data.maxMessages) || Number(data.maxMessages) < 1 || Number(data.maxMessages) > (commercial ? 500 : 2) ||
+        !Number.isInteger(data.maxMessages) || Number(data.maxMessages) < 1 || Number(data.maxMessages) > (scopedIndividual ? 4 : commercial ? 500 : 2) ||
         !Array.isArray(data.usages) || data.usages.length < 1 || data.usages.length > USAGES.length ||
-        new Set(data.usages).size !== data.usages.length || data.usages.some(value => !USAGES.includes(value) || (commercial && !['orderReady', 'deliveryDispatch'].includes(value))) ||
+        new Set(data.usages).size !== data.usages.length || data.usages.some(value => !USAGES.includes(value) || (scopedIndividual ? value === 'cashClose' : commercial && !['orderReady', 'deliveryDispatch'].includes(value))) ||
         !data.usages.includes(usage) || data.releaseSha !== config.RELEASE_COMMIT_SHA || data.releaseDigest !== config.RELEASE_IMAGE_DIGEST ||
         data.epoch !== config.WHATSAPP_TRANSACTIONAL_EPOCH || data.journalIdentityHash !== identity) deny('GRANT_INVALID');
     if (context && (data.accountId !== context.accountId ||
-      (!commercial && data.recipientIdentityHash !== context.recipientIdentityHash))) deny('CONTEXT_BINDING_INVALID');
+      ((!commercial || scopedIndividual) && data.recipientIdentityHash !== context.recipientIdentityHash))) deny('CONTEXT_BINDING_INVALID');
     const start = instant(data.notBefore), end = instant(data.expiresAt), at = Date.now();
-    if (!Number.isFinite(at) || end <= start || end - start > (commercial ? 86400000 : 900000) || at < start || at >= end) deny('GRANT_TIME_INVALID');
+    if (!Number.isFinite(at) || end <= start || end - start > (commercial && !scopedIndividual ? 86400000 : 900000) || at < start || at >= end) deny('GRANT_TIME_INVALID');
     if (!matches(envelope.signature, /^[A-Za-z0-9+/]{86}==$/)) deny('SIGNATURE_INVALID');
     const signature = Buffer.from(envelope.signature, 'base64');
-    const domain = commercial ? 'WHATSAPP_TRANSACTIONAL_COMMERCIAL_V2' : 'WHATSAPP_TRANSACTIONAL_ACTIVATION_V1';
+    const domain = scopedIndividual ? 'WHATSAPP_TRANSACTIONAL_SCOPED_INDIVIDUAL_V3' : commercial ? 'WHATSAPP_TRANSACTIONAL_COMMERCIAL_V2' : 'WHATSAPP_TRANSACTIONAL_ACTIVATION_V1';
     if (signature.length !== 64 || signature.toString('base64') !== envelope.signature ||
         !verify(null, Buffer.from(`${domain}\n${canonical(data)}`), publicKey, signature)) deny('SIGNATURE_INVALID');
     return { grant: data as Grant, approvalHash: digest(canonical(envelope)), configHash: digest(canonical(config)), root, at };
@@ -305,7 +308,7 @@ export class WhatsappTransactionalAuthorizationService {
   private slotNames(evidence: Evidence): string[] {
     // grantId, NOT approval signature/hash/epoch, owns the quota across resigning and restarts.
     const prefix = `slot-${digest(evidence.grant.grantId)}`;
-    return Array.from({ length: evidence.grant.version === 2 ? 500 : 2 }, (_, index) => `${prefix}-${index + 1}.json`);
+    return Array.from({ length: evidence.grant.version === 2 ? 500 : evidence.grant.version === 3 ? 4 : 2 }, (_, index) => `${prefix}-${index + 1}.json`);
   }
 
   private available(evidence: Evidence, locked = false): string {

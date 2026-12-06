@@ -51,6 +51,27 @@ export class WhatsappClosingGroupService {
     return row ? this.parseStored(row.value) : null;
   }
 
+  /** Internal selection evidence only: not a transport permit or member-consent grant.
+   * A selection changed during the live membership lookup is rejected. A future
+   * sender must additionally lock/revalidate its revision at the final I/O fence.
+   */
+  async resolveVerifiedSelection(expectedRevision: number, expectedGroupHash: string): Promise<Readonly<{
+    revision: number; groupHash: string; accountHash: string; groupJid: string;
+  }> | null> {
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1 || !groupToken.test(expectedGroupHash)) return null;
+    try {
+      const before = await this.stored();
+      if (!before || before.revision !== expectedRevision || before.groupHash !== expectedGroupHash) return null;
+      const live = await this.channel.listConnectedGroupsReadOnly();
+      if (!live || live.accountHash !== before.accountHash || !live.groups.some(group => group.jid === before.groupJid)) return null;
+      const after = await this.stored();
+      if (!after || after.revision !== before.revision || after.groupHash !== before.groupHash
+        || after.accountHash !== before.accountHash || after.groupJid !== before.groupJid
+        || after.selectedAt !== before.selectedAt) return null;
+      return Object.freeze({ revision: after.revision, groupHash: after.groupHash, accountHash: after.accountHash, groupJid: after.groupJid });
+    } catch { return null; }
+  }
+
   /**
    * Solo grupos del socket verificado y conectado. Devuelve identificadores opacos
    * (hash), nunca JID, números, participantes ni códigos de invitación.

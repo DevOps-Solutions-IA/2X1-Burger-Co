@@ -108,6 +108,28 @@ describe('Selector seguro del grupo para cierre de caja', () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
+  it('resuelve evidencia interna solo de una selección vigente y una membresía real, sin autorizar envío', async () => {
+    find.mockResolvedValue({ value: selection });
+    const evidence = await service.resolveVerifiedSelection(1, id);
+    expect(evidence).toEqual({ revision: 1, groupHash: id, accountHash, groupJid: jid });
+    expect(Object.isFrozen(evidence)).toBe(true);
+    expect((await service.list()).sendingAuthorized).toBe(false);
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rechaza cambios durante consulta, revisión antigua, otra cuenta y pérdida de membresía', async () => {
+    find.mockResolvedValue({ value: selection });
+    expect(await service.resolveVerifiedSelection(2, id)).toBeNull();
+    expect(await service.resolveVerifiedSelection(1, 'f'.repeat(64))).toBeNull();
+    connectedGroups.mockResolvedValueOnce({ accountHash, groups: [] });
+    expect(await service.resolveVerifiedSelection(1, id)).toBeNull();
+    connectedGroups.mockResolvedValueOnce({ ...live, accountHash: 'a'.repeat(64) });
+    expect(await service.resolveVerifiedSelection(1, id)).toBeNull();
+    find.mockResolvedValueOnce({ value: selection }).mockResolvedValueOnce({ value: { ...selection, revision: 2 } });
+    expect(await service.resolveVerifiedSelection(1, id)).toBeNull();
+    expect(audit).not.toHaveBeenCalled();
+  });
+
   it('no afirma selección actual si el dispositivo cambió o dejó el grupo', async () => {
     find.mockResolvedValue({ value: selection });
     connectedGroups.mockResolvedValue({ accountHash: 'a'.repeat(64), groups: [{ jid, label: 'Cierre nocturno' }] });

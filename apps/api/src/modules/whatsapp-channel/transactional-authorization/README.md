@@ -103,6 +103,22 @@ The grant binds one account, exact release/digest, epoch and journal. It never
 replaces the per-command approval, canonical recipient and consent fences.
 The commercial profile is a candidate implementation, not a production GO.
 
+V3 is a distinct bounded commercial acceptance grant for the SAME verified QR
+account and session. It runs under the production runtime profile, with the
+same deployment inputs and legacy send disabled. Its kind is
+`WHATSAPP_TRANSACTIONAL_SCOPED_INDIVIDUAL`, version 3, environment production,
+and its signature domain is `WHATSAPP_TRANSACTIONAL_SCOPED_INDIVIDUAL_V3` plus
+newline. It requires the exact individual recipient hash, allows only invoice,
+paymentReceipt, orderReady and deliveryDispatch, limits quota to 1..4 messages
+and lifetime to 900 seconds. The offline tool selects this profile with
+`environment: production` and `profile: scoped-individual-v3` in its context.
+V1 and V2 retain their original semantics. No signature may be promoted between
+profiles. V3 does not authorize cashClose or group sending. Group membership,
+selected-group revision and a separate signed group-recipient scope must be
+bound to the canonical closure document and final transport fence before that
+capability is enabled. One linked account can ultimately serve both paths.
+
+
 All deployment files and the pre-existing journal must be outside every Git
 worktree, with no symlink at any path component. Files must be regular, single-link,
 0600; journal must be 0700. Custody is current OS uid or root. Ancestors must be

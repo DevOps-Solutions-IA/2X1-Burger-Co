@@ -157,3 +157,23 @@ test('commercial grant has distinct domain and exact signed account scope; local
     assert.throws(()=>verifyTransactionalGrant({...commercial,maxMessages:49},envelope,f.publicKeyPem,f.fingerprint,now));
   } finally {rmSync(f.directory,{recursive:true,force:true});}
 });
+
+
+test('V3 is individually scoped, compatible with the production runtime, and excludes group closure', () => {
+  const f = fixture();
+  try {
+    const scoped = validateContext({ ...context, environment: 'production', profile: 'scoped-individual-v3', usages: ['invoice', 'paymentReceipt', 'orderReady', 'deliveryDispatch'], maxMessages: 4 });
+    const now = new Date();
+    const request = prepareTransactionalGrant(scoped, now);
+    assert.equal(request.payload.version, 3);
+    assert.equal(request.payload.recipientIdentityHash, context.recipientIdentityHash);
+    assert.equal(Date.parse(request.payload.expiresAt) - now.getTime(), 900000);
+    assert.match(request.signingBytes.toString(), /^WHATSAPP_TRANSACTIONAL_SCOPED_INDIVIDUAL_V3\n/);
+    const envelope = { payload: request.payload, signature: sign(null, request.signingBytes, f.privateKey).toString('base64') };
+    assert.deepEqual(verifyTransactionalGrant(scoped, envelope, f.publicKeyPem, f.fingerprint, now), request.payload);
+    assert.throws(() => validateContext({ ...scoped, usages: ['cashClose'] }));
+    assert.throws(() => validateContext({ ...scoped, maxMessages: 5 }));
+    assert.throws(() => validateContext({ ...scoped, recipientIdentityHash: null }));
+    assert.throws(() => verifyTransactionalGrant({ ...scoped, recipientIdentityHash: 'e'.repeat(64) }, envelope, f.publicKeyPem, f.fingerprint, now));
+  } finally { rmSync(f.directory, { recursive: true, force: true }); }
+});
