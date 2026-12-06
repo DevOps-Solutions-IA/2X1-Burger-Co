@@ -54,26 +54,21 @@ export class CommandIdempotencyService {
         status: received.command.status,
         hasResult: Boolean(received.command.result),
       }));
-      return { command: received.command, replayed: true };
+      if (!['RECEIVED','VALIDATED'].includes(received.command.status)) return { command: received.command, replayed: true };
+      // Recover a crash during initial registration without replacing the command or extending expiry.
+      if (received.command.expiresAt<=new Date()) throw new SecureCommandError('SOFIA_COMMAND_EXPIRED');
     }
 
-    assertCommandTransition(received.command.status, 'VALIDATED');
-    const validated = await this.repository.transition({
-      commandId: received.command.id,
-      expectedVersion: received.command.version,
-      from: ['RECEIVED'],
-      to: 'VALIDATED',
-      audit: this.audit.evidence(received.command, 'SOFIA_COMMAND_VALIDATED', 'SUCCESS', 'SOFIA_COMMAND_VALIDATED'),
-    });
-    assertCommandTransition(validated.status, 'APPROVAL_REQUIRED');
-    const awaitingApproval = await this.repository.transition({
-      commandId: validated.id,
-      expectedVersion: validated.version,
-      from: ['VALIDATED'],
-      to: 'APPROVAL_REQUIRED',
-      audit: this.audit.evidence(validated, 'SOFIA_COMMAND_APPROVAL_REQUIRED', 'SUCCESS', 'SOFIA_COMMAND_APPROVAL_REQUIRED'),
-    });
-    return { command: awaitingApproval, replayed: false };
+    let current=received.command;
+    if(current.status==='RECEIVED') {
+      assertCommandTransition(current.status,'VALIDATED');
+      current=await this.repository.transition({commandId:current.id,expectedVersion:current.version,from:['RECEIVED'],to:'VALIDATED',
+        audit:this.audit.evidence(current,'SOFIA_COMMAND_VALIDATED','SUCCESS','SOFIA_COMMAND_VALIDATED')});
+    }
+    assertCommandTransition(current.status,'APPROVAL_REQUIRED');
+    const awaitingApproval=await this.repository.transition({commandId:current.id,expectedVersion:current.version,from:['VALIDATED'],to:'APPROVAL_REQUIRED',
+      audit:this.audit.evidence(current,'SOFIA_COMMAND_APPROVAL_REQUIRED','SUCCESS','SOFIA_COMMAND_APPROVAL_REQUIRED')});
+    return {command:awaitingApproval,replayed:!received.created};
   }
 
   private async assertPolicy(record: NewCommandRecord, actor: ReceiveCommandInput['context']['actor'], expiresAt: Date) {
@@ -89,7 +84,7 @@ export class CommandIdempotencyService {
   private async assertSameBinding(existing: CommandRecord, incoming: NewCommandRecord) {
     const conflict = existing.actorId !== incoming.actorId || existing.actorType !== incoming.actorType
       ? 'SOFIA_COMMAND_ACTOR_CONFLICT'
-      : existing.source !== incoming.source
+      : existing.source !== incoming.source || existing.scope !== incoming.scope || existing.commandType !== incoming.commandType
         ? 'SOFIA_COMMAND_SOURCE_CONFLICT'
         : existing.targetType !== incoming.targetType || existing.targetId !== incoming.targetId || existing.expectedVersion !== incoming.expectedVersion
           ? 'SOFIA_COMMAND_TARGET_CONFLICT'

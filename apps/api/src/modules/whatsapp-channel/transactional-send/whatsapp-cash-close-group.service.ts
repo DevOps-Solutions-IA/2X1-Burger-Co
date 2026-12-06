@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { NotificationIntent } from '@prisma/client';
+import type { NotificationIntent, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditService } from '../../audit/audit.service';
@@ -50,31 +50,40 @@ export class WhatsappCashCloseGroupService {
     } catch { return {ready:false as const, reason:'WHATSAPP_ACTIVATION_STATE_UNAVAILABLE'}; }
   }
 
-  /** Only new, actually closed sessions may enter this channel. Never manufacture a CRM conversation. */
-  async enqueue(cashSessionId: string, actorId: string): Promise<TransactionalDocumentRequestResult> {
-    const existing = await this.prisma.notificationIntent.findUnique({where:{aggregateType_sourceEventId_channel_purpose:{
-      aggregateType:CASH_CLOSE_GROUP_AGGREGATE,sourceEventId:`cash-close:${cashSessionId}`,channel:'WHATSAPP',purpose:'SERVICE'}}});
-    if (existing) return result(existing.status === 'UNKNOWN_RESULT' ? 'UNKNOWN_RESULT' : 'ALREADY_REQUESTED',
-      existing.status === 'UNKNOWN_RESULT' ? 'NOTIFICATION_RECONCILIATION_REQUIRED' : 'NOTIFICATION_ALREADY_REQUESTED',existing.id);
-    try {
-      await assertTransactionalChannelRequested(this.prisma,'cashClose');
-      const ready = await this.readiness();
-      if (!ready.ready) return result('BLOCKED',ready.reason);
-      const source = await this.documents.describe(cashSessionId);
-      const now = new Date();
-      if (Date.parse(source.closedAt)>now.getTime() || Date.parse(source.closedAt)+TTL_MS<=now.getTime()) return result('BLOCKED','CASH_CLOSE_SOURCE_NOT_RECENT');
-      const facts = cashCloseGroupFactsSchema.parse({schemaVersion:1,usage:'cashClose',source,selection:ready.selection,accountId:ready.accountId,body:CASH_CLOSE_GROUP_BODY});
-      const intent = await this.prisma.$transaction(async tx=>{
-        const row = await this.outbox.enqueue({eventType:'CASH_CLOSE',sourceEventId:`cash-close:${cashSessionId}`,
-          aggregateType:CASH_CLOSE_GROUP_AGGREGATE,aggregateId:cashSessionId,aggregateVersion:facts.selection.revision,
-          channel:'WHATSAPP',purpose:'SERVICE',policyOutcome:'ALLOWED',factEnvelope:facts,
-          expiresAt:new Date(Date.parse(source.closedAt)+TTL_MS)},now,tx);
-        await this.audit.log({actorId,action:'WHATSAPP_CASH_CLOSE_GROUP_REQUESTED',module:'whatsapp-channel',entity:'cash_session',entityId:cashSessionId,
-          result:'SUCCESS',metadata:{intentId:row.id,groupHash:facts.selection.groupHash}},tx);
-        return row;
-      });
-      return result('APPROVAL_PENDING','NOTIFICATION_APPROVAL_REQUIRED',intent.id);
-    } catch { return result('BLOCKED','CASH_CLOSE_GROUP_REQUEST_UNAVAILABLE'); }
+  private identity(cashSessionId: string) {
+    return {aggregateType:CASH_CLOSE_GROUP_AGGREGATE,sourceEventId:`cash-close:${cashSessionId}`,channel:'WHATSAPP' as const,purpose:'SERVICE' as const};
+  }
+
+  /** Never reconstruct a missing historical intent after commit, or retarget a saved closure. */
+  async enqueue(cashSessionId: string, _actorId: string): Promise<TransactionalDocumentRequestResult> {
+    const existing=await this.prisma.notificationIntent.findUnique({where:{aggregateType_sourceEventId_channel_purpose:this.identity(cashSessionId)}});
+    if (!existing) return result('BLOCKED','CASH_CLOSE_ATOMIC_CAPTURE_REQUIRED');
+    if (existing.status==='SUPPRESSED') return result('BLOCKED',existing.policyReason??'CASH_CLOSE_GROUP_REQUEST_UNAVAILABLE',existing.id);
+    return result(existing.status==='UNKNOWN_RESULT'?'UNKNOWN_RESULT':'ALREADY_REQUESTED',existing.status==='UNKNOWN_RESULT'?'NOTIFICATION_RECONCILIATION_REQUIRED':'NOTIFICATION_ALREADY_REQUESTED',existing.id);
+  }
+
+  /** Financial transaction only: capture intent and immutable destination before commit.
+   * No network, no provider calls, no grant consumption, no worker dependency.
+   * An actual persistence failure propagates so the financial transaction rolls back.
+   */
+  async captureAtClose(cashSessionId:string, actorId:string, tx:Prisma.TransactionClient):Promise<TransactionalDocumentRequestResult> {
+    const existing=await tx.notificationIntent.findUnique({where:{aggregateType_sourceEventId_channel_purpose:this.identity(cashSessionId)}});
+    if(existing) return result(existing.status==='SUPPRESSED'?'BLOCKED':existing.status==='UNKNOWN_RESULT'?'UNKNOWN_RESULT':'ALREADY_REQUESTED',existing.policyReason??'NOTIFICATION_ALREADY_REQUESTED',existing.id);
+    // Serialize with configuration changes. Only persisted settings are read here.
+    await tx.$queryRaw`SELECT key FROM settings WHERE key IN ('WHATSAPP_CLOSING_GROUP_SELECTION_V1','whatsapp.channel.v1','whatsapp.control-plane.v1') ORDER BY key FOR SHARE`;
+    try { await assertTransactionalChannelRequested(tx,'cashClose'); }
+    catch(error) { if(error instanceof ForbiddenException) return result('BLOCKED','WHATSAPP_TRANSACTIONAL_CHANNEL_BLOCKED'); throw error; }
+    const source=await this.documents.describe(cashSessionId,tx);
+    const now=new Date();
+    if(Date.parse(source.closedAt)>now.getTime()||Date.parse(source.closedAt)+TTL_MS<=now.getTime()) throw Error('CASH_CLOSE_SOURCE_NOT_RECENT');
+    const selection=await this.groups.selectionForCashClose(tx);
+    const account=selection?await tx.whatsappProviderAccount.findUnique({where:{provider_externalAccountHash:{provider:'qr_gateway',externalAccountHash:selection.accountHash}},select:{id:true,status:true,lastVerifiedAt:true}}):null;
+    const reason=!selection?'CASH_CLOSE_GROUP_SELECTION_REQUIRED':!account||account.status!=='VERIFIED_RECEIVE_ONLY'||!account.lastVerifiedAt?'WHATSAPP_VERIFIED_BINDING_REQUIRED':null;
+    const eligible=selection&&account&&!reason;
+    const facts=eligible?cashCloseGroupFactsSchema.parse({schemaVersion:1,usage:'cashClose',source,selection,accountId:account.id,body:CASH_CLOSE_GROUP_BODY}):{schemaVersion:1,usage:'cashClose',source,reason};
+    const intent=await this.outbox.enqueue({...this.identity(cashSessionId),eventType:'CASH_CLOSE',aggregateId:cashSessionId,aggregateVersion:eligible?selection.revision:0,policyOutcome:eligible?'ALLOWED':'SUPPRESSED',policyReason:reason,factEnvelope:facts,expiresAt:new Date(Date.parse(source.closedAt)+TTL_MS)},now,tx);
+    await this.audit.log({actorId,action:eligible?'WHATSAPP_CASH_CLOSE_GROUP_REQUESTED':'WHATSAPP_CASH_CLOSE_GROUP_SUPPRESSED',module:'whatsapp-channel',entity:'cash_session',entityId:cashSessionId,result:eligible?'SUCCESS':'BLOCKED',reasonCode:reason,metadata:{intentId:intent.id,groupHash:eligible?selection.groupHash:null}},tx);
+    return eligible?result('APPROVAL_PENDING','NOTIFICATION_APPROVAL_REQUIRED',intent.id):result('BLOCKED',reason??'CASH_CLOSE_GROUP_REQUEST_UNAVAILABLE',intent.id);
   }
 
   /** Existing worker calls this explicitly. It does not consume individual intents. */

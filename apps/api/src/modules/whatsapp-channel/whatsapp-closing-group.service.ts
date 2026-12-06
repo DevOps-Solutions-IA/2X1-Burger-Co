@@ -51,6 +51,16 @@ export class WhatsappClosingGroupService {
     return row ? this.parseStored(row.value) : null;
   }
 
+  /** Capture a stable configured destination without provider I/O during financial commit. */
+  async selectionForCashClose(tx: Prisma.TransactionClient): Promise<Readonly<{revision:number;groupHash:string;accountHash:string}> | null> {
+    const row=await tx.setting.findUnique({where:{key:KEY},select:{value:true}});
+    if (!row) return null;
+    let stored: Stored | null;
+    try { stored=this.parseStored(row.value); } catch { return null; }
+    if (!stored || stored.revision>2147483647) return null;
+    return Object.freeze({revision:stored.revision,groupHash:stored.groupHash,accountHash:stored.accountHash});
+  }
+
   async currentSelectionForDispatch(): Promise<{ selection: Readonly<{ revision: number; groupHash: string; accountHash: string }> | null; reason: string }> {
     try {
       const stored = await this.stored();

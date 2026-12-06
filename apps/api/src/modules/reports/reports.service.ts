@@ -974,7 +974,7 @@ export class ReportsService {
     const id = `${CASH_SESSION_SNAPSHOT_PREFIX}${session.id}`;
     const inserted = await tx.reportSnapshot.createMany({
       data: [{ id, name: `Cierre diario ${dateLabel}`, type: DAILY_CLOSURE_TYPE,
-        periodStart: start, periodEnd: end, payload: payload as Prisma.InputJsonValue, generatedById: actorId }],
+        periodStart: start, periodEnd: end, payload: payload as Prisma.InputJsonValue, generatedById: actorId, createdAt: new Date() }],
       skipDuplicates: true,
     });
     const snapshot = await tx.reportSnapshot.findUniqueOrThrow({ where: { id } });

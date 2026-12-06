@@ -22,15 +22,15 @@ function harness() {
   const settings=[{key:'whatsapp.channel.v1',value:{schemaVersion:1,revision:1,enabled:true,paused:false}},
     {key:'whatsapp.control-plane.v1',value:{schemaVersion:1,revision:1,requested:{invoice:false,paymentReceipt:false,orderReady:false,deliveryDispatch:false,cashClose:true,sofia:false}}}];
   const prisma={notificationIntent:{findUnique:jest.fn().mockResolvedValue(null),findMany:jest.fn().mockResolvedValue([intent]),updateMany:jest.fn().mockResolvedValue({count:1})},
-    sofiaCommand:{findUnique:jest.fn().mockResolvedValue(command)},whatsappProviderAccount:{findUnique:jest.fn().mockResolvedValue({externalAccountHash:selection.accountHash})},
-    setting:{findMany:jest.fn().mockResolvedValue(settings)},$transaction:jest.fn()};
+    sofiaCommand:{findUnique:jest.fn().mockResolvedValue(command)},whatsappProviderAccount:{findUnique:jest.fn().mockResolvedValue({externalAccountHash:selection.accountHash,id:facts.accountId,status:'VERIFIED_RECEIVE_ONLY',lastVerifiedAt:now})},
+    setting:{findMany:jest.fn().mockResolvedValue(settings)},$queryRaw:jest.fn().mockResolvedValue([]),$transaction:jest.fn()};
   prisma.$transaction.mockImplementation(async cb=>cb(prisma));
   const config={get:jest.fn().mockReturnValue(true)},audit={log:jest.fn().mockResolvedValue({})};
   const outbox={enqueue:jest.fn().mockResolvedValue(intent)};
   const commands={receive:jest.fn().mockResolvedValue({command}),execute:jest.fn().mockResolvedValue({})};
   const qr={getVerifiedTransactionalAccountId:jest.fn().mockResolvedValue(facts.accountId),sendApprovedCashClose:jest.fn().mockResolvedValue({code:'WHATSAPP_SENT',unknownResult:false,providerMessageId:'fixture-id',acceptedAt:now})};
   const channel={runtimeGate:jest.fn().mockResolvedValue({allowed:true})};
-  const groups={currentSelectionForDispatch:jest.fn().mockResolvedValue({selection,reason:'READY'})};
+  const groups={selectionForCashClose:jest.fn().mockResolvedValue(selection),currentSelectionForDispatch:jest.fn().mockResolvedValue({selection,reason:'READY'})};
   const authorization={inspectGroupRecipient:jest.fn().mockResolvedValue({allowed:true,blockers:[]}),runOnce:jest.fn(async (_ctx,cb)=>cb({}))};
   const bytes=Buffer.from('%PDF-fixture');const document={bytes,fileName:'cierre-cash-fixture.pdf',sha256:sha256(bytes)};
   const documents={describe:jest.fn().mockResolvedValue(source),render:jest.fn().mockResolvedValue(document)};
@@ -40,19 +40,33 @@ function harness() {
 
 describe('cash close group orchestration (fixture only, no provider calls)',()=>{
   it('enqueues a canonical recent closure with no CRM conversation and atomic audit',async()=>{
-    const h=harness();await expect(h.service.enqueue(h.source.cashSessionId,'operator')).resolves.toMatchObject({status:'APPROVAL_PENDING',sent:false});
+    const h=harness();await expect(h.service.captureAtClose(h.source.cashSessionId,'operator',h.prisma as never)).resolves.toMatchObject({status:'APPROVAL_PENDING',sent:false});
     expect(h.outbox.enqueue).toHaveBeenCalledWith(expect.objectContaining({aggregateType:CASH_CLOSE_GROUP_AGGREGATE,factEnvelope:h.facts,policyOutcome:'ALLOWED'}),expect.any(Date),h.prisma);
     expect(h.audit.log).toHaveBeenCalledWith(expect.objectContaining({action:'WHATSAPP_CASH_CLOSE_GROUP_REQUESTED'}),h.prisma);
     expect(h.qr.sendApprovedCashClose).not.toHaveBeenCalled();
   });
-  it.each(['socket','group','grant','worker','history'] as const)('blocks %s before queueing',async kind=>{
+  it.each(['socket','group','grant','worker'] as const)('blocks dispatch readiness for %s',async kind=>{
     const h=harness();if(kind==='socket')h.qr.getVerifiedTransactionalAccountId.mockResolvedValue(null);
     if(kind==='group')h.groups.currentSelectionForDispatch.mockResolvedValue({selection:null,reason:'CASH_CLOSE_GROUP_SELECTION_REQUIRED'});
     if(kind==='grant')h.authorization.inspectGroupRecipient.mockResolvedValue({allowed:false,blockers:['TRANSACTIONAL_GROUP_BINDING_INVALID']});
     if(kind==='worker')h.config.get.mockReturnValue(false);
-    if(kind==='history')h.source.closedAt=new Date(h.now.getTime()-901000).toISOString();
-    await expect(h.service.enqueue(h.source.cashSessionId,'operator')).resolves.toMatchObject({status:'BLOCKED',sent:false});
-    expect(h.outbox.enqueue).not.toHaveBeenCalled();
+    expect((await h.service.readiness()).ready).toBe(false);
+    await h.service.drainOnce(h.now);expect(h.commands.receive).not.toHaveBeenCalled();
+  });
+  it('captures while disconnected with no live lookup or grant consumption',async()=>{
+    const h=harness();h.qr.getVerifiedTransactionalAccountId.mockResolvedValue(null);h.config.get.mockReturnValue(false);
+    await expect(h.service.captureAtClose(h.source.cashSessionId,'operator',h.prisma as never)).resolves.toMatchObject({status:'APPROVAL_PENDING'});
+    expect(h.qr.getVerifiedTransactionalAccountId).not.toHaveBeenCalled();expect(h.authorization.inspectGroupRecipient).not.toHaveBeenCalled();
+  });
+  it('records suppression without a selected group and never invents a recipient',async()=>{
+    const h=harness();h.groups.selectionForCashClose.mockResolvedValue(null);
+    await expect(h.service.captureAtClose(h.source.cashSessionId,'operator',h.prisma as never)).resolves.toMatchObject({status:'BLOCKED',reasonCode:'CASH_CLOSE_GROUP_SELECTION_REQUIRED'});
+    expect(h.outbox.enqueue).toHaveBeenCalledWith(expect.objectContaining({policyOutcome:'SUPPRESSED',aggregateVersion:0}),expect.any(Date),h.prisma);
+  });
+  it('propagates actual persistence faults and blocks historical reconstruction',async()=>{
+    const h=harness();h.outbox.enqueue.mockRejectedValue(Error('database failure'));
+    await expect(h.service.captureAtClose(h.source.cashSessionId,'operator',h.prisma as never)).rejects.toThrow('database failure');
+    await expect(h.service.enqueue(h.source.cashSessionId,'operator')).resolves.toMatchObject({status:'BLOCKED',reasonCode:'CASH_CLOSE_ATOMIC_CAPTURE_REQUIRED'});
   });
   it('does not re-enqueue an uncertain result',async()=>{
     const h=harness();h.prisma.notificationIntent.findUnique.mockResolvedValue({...h.intent,status:'UNKNOWN_RESULT'});

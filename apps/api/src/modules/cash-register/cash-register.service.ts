@@ -168,7 +168,7 @@ export class CashRegisterService {
       throw new BadRequestException('No hay una sesión de caja abierta.');
     }
 
-    const { closedSession, closureSnapshot } = await this.prisma.$transaction(async (tx) => {
+    const { closedSession, closureSnapshot, whatsappDispatch } = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM cash_sessions WHERE id = ${session.id} FOR UPDATE`;
       // Reuse the canonical reconciler, bound to this transaction rather than the root client.
       const reconciliation = await new CashReconciliationService(tx as PrismaService)
@@ -222,19 +222,16 @@ export class CashRegisterService {
       }, tx);
       const closureSnapshot = await this.reportsService.captureDailyClosure(closed.id, actorId, dto.notes, tx);
       await this.invalidateAllWaiterSessions(actorId, closed.id, tx);
-      return { closedSession: closed, closureSnapshot };
-    });
-
-    let whatsappDispatch: {success:boolean;skipped:boolean;reason:string;status?:string;notificationIntentId?:string|null} = {
-      success: false, skipped: true, reason: 'WHATSAPP_LEGACY_TRANSPORT_RETIRED',
-    };
-    if (this.moduleRef) {
-      try {
-        const { WhatsappTransactionalDocumentProducer } = await import('../whatsapp-channel/transactional-documents/whatsapp-transactional-document-producer.service');
-        const request=await this.moduleRef.get(WhatsappTransactionalDocumentProducer,{strict:false}).enqueueCashClose(closedSession.id,actorId);
+      let whatsappDispatch: {success:boolean;skipped:boolean;reason:string;status?:string;notificationIntentId?:string|null} = {
+        success:false,skipped:true,reason:'WHATSAPP_LEGACY_TRANSPORT_RETIRED',
+      };
+      if(this.moduleRef) {
+        const { WhatsappCashCloseGroupService }=await import('../whatsapp-channel/transactional-send/whatsapp-cash-close-group.service');
+        const request=await this.moduleRef.get(WhatsappCashCloseGroupService,{strict:false}).captureAtClose(closed.id,actorId,tx);
         whatsappDispatch={success:false,skipped:request.status==='BLOCKED',reason:request.reasonCode,status:request.status,notificationIntentId:request.notificationIntentId};
-      } catch { whatsappDispatch={success:false,skipped:true,reason:'CASH_CLOSE_GROUP_REQUEST_UNAVAILABLE'}; }
-    }
+      }
+      return { closedSession: closed, closureSnapshot, whatsappDispatch };
+    });
 
     return {
       ...closedSession,
