@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { promises as fs } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { type Prisma as PrismaNamespace } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -15,7 +16,7 @@ import { DELIVERY_TARIFF_KEY, resolveDeliveryTariffSnapshot, tariffUpdateSchema 
 import { PUBLIC_SETTING_KEYS, isPublicSettingKey, canUpdatePublicSettingKey } from './public-settings';
 
 const BUSINESS_TIMEZONE = 'America/Bogota';
-const BACKUP_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}\.dump$/;
+const BACKUP_FILE_NAME = /^backup-[a-z][a-z0-9_-]{1,31}-[0-9]{8}-[0-9]{6}\.dump\.gpg$/;
 
 @Injectable()
 export class SettingsService {
@@ -144,7 +145,10 @@ export class SettingsService {
       backup: {
         cronExpression,
         nextRunAt: this.estimateNextRun(cronExpression)?.toISOString() ?? null,
-        latest: lastBackup,
+        latest: lastBackup.latest,
+        detectionStatus: lastBackup.status,
+        scheduleTimezone: 'UTC',
+        scheduleVerified: false,
       },
       catalogSyncEvents: catalogSyncEvents.map((entry) => ({
         id: entry.id,
@@ -216,38 +220,45 @@ export class SettingsService {
   }
 
   private async readLatestBackup() {
-    const backupDir = this.resolveBackupDir();
-
     try {
-      // BACKUP_DIR is normalized below; entries are subsequently filename- and containment-checked.
+      const backupDir = this.resolveBackupDir();
+      // A directory entry is only a candidate. The API reports detection, not cryptographic recovery certification.
       // eslint-disable-next-line security/detect-non-literal-fs-filename
       const files = await fs.readdir(backupDir, { withFileTypes: true });
-      const dumps = await Promise.all(
-        files
-          .filter((entry) => entry.isFile() && BACKUP_FILE_NAME.test(entry.name))
-          .map(async (entry) => {
-            const absolutePath = this.resolveBackupEntry(backupDir, entry.name);
-            // The directory entry is a regular file and resolveBackupEntry enforces containment.
+      const candidates = files.filter(entry => entry.isFile() && BACKUP_FILE_NAME.test(entry.name));
+      const complete = await Promise.all(candidates.map(async entry => {
+        try {
+          const file = this.resolveBackupEntry(backupDir, entry.name);
+          const suffixes = ['', '.sha256', '.sig', '.metadata.json', '.metadata.json.sha256', '.metadata.json.sig'];
+          const stats = await Promise.all(suffixes.map(async suffix => {
             // eslint-disable-next-line security/detect-non-literal-fs-filename
-            const stats = await fs.lstat(absolutePath);
-            if (!stats.isFile() || stats.isSymbolicLink()) return null;
-
-            return {
-              fileName: entry.name,
-              absolutePath,
-              sizeBytes: stats.size,
-              createdAt: stats.mtime.toISOString(),
-            };
-          }),
-      );
-
-      const latest = dumps
-        .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
-        .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
-      return latest ?? null;
-    } catch {
-      return null;
-    }
+            return fs.lstat(file + suffix);
+          }));
+          if (stats.some(stat => !stat.isFile() || stat.isSymbolicLink() || stat.size <= 0) || stats[3]!.size > 16384 || stats[1]!.size > 1024 || stats[4]!.size > 1024) return null;
+          // eslint-disable-next-line security/detect-non-literal-fs-filename
+          const metadataBytes = await fs.readFile(file + '.metadata.json');
+          // eslint-disable-next-line security/detect-non-literal-fs-filename
+          const metadataChecksum = await fs.readFile(file + '.metadata.json.sha256', 'utf8');
+          // eslint-disable-next-line security/detect-non-literal-fs-filename
+          const archiveChecksum = await fs.readFile(file + '.sha256', 'utf8');
+          const metadata = JSON.parse(metadataBytes.toString('utf8'));
+          const expectedEnvironment = process.env.BACKUP_ENVIRONMENT?.trim();
+          if (metadataChecksum.trim() !== `${createHash('sha256').update(metadataBytes).digest('hex')}  ${entry.name}.metadata.json`
+            || metadata.formatVersion !== 2 || metadata.encryptedFile !== entry.name || metadata.encryptedSizeBytes !== stats[0]!.size
+            || !/^[a-f0-9]{64}$/.test(metadata.encryptedSha256 ?? '') || archiveChecksum.trim() !== `${metadata.encryptedSha256}  ${entry.name}`
+            || !/^[a-f0-9]{40}$/.test(metadata.sourceSha ?? '') || !/^[a-z][a-z0-9_-]{1,31}$/.test(metadata.environment ?? '')
+            || (expectedEnvironment && metadata.environment !== expectedEnvironment)
+            || !Number.isSafeInteger(metadata.migrationCount) || metadata.migrationCount < 1
+            || !/^[a-f0-9]{64}$/.test(metadata.migrationDigest ?? '') || !/^sha256:[a-f0-9]{64}$/.test(metadata.databaseIdentityHash ?? '')
+            || !/^[A-F0-9]{40}$/.test(metadata.recipientFingerprint ?? '') || !/^[A-F0-9]{40}$/.test(metadata.signingFingerprint ?? '')
+            || typeof metadata.createdAt !== 'string' || !Number.isFinite(Date.parse(metadata.createdAt)) || Date.parse(metadata.createdAt) > Date.now() + 60_000) return null;
+          return { fileName: entry.name, sizeBytes: stats[0]!.size, createdAt: new Date(metadata.createdAt).toISOString() };
+        } catch { return null; }
+      }));
+      const latest = complete.filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+        .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0] ?? null;
+      return { latest, status: latest ? 'DETECTED_NOT_RESTORE_VERIFIED' : candidates.length ? 'INCOMPLETE' : 'NOT_DETECTED' };
+    } catch { return { latest: null, status: 'STORAGE_UNAVAILABLE' }; }
   }
 
   private resolveBackupDir() {
@@ -276,7 +287,7 @@ export class SettingsService {
   private estimateNextRun(cronExpression: string) {
     const [minuteToken, hourToken, dayToken, monthToken, weekDayToken] = cronExpression.trim().split(/\s+/);
 
-    if (!minuteToken || !hourToken || !dayToken || !monthToken || !weekDayToken) {
+    if (!/^\d{1,2} \d{1,2} \* \* \*$/.test(cronExpression.trim()) || !minuteToken || !hourToken || !dayToken || !monthToken || !weekDayToken) {
       return null;
     }
 
@@ -287,17 +298,16 @@ export class SettingsService {
     const minute = Number(minuteToken);
     const hour = Number(hourToken);
 
-    if (!Number.isInteger(minute) || !Number.isInteger(hour)) {
+    if (!Number.isInteger(minute) || !Number.isInteger(hour) || minute < 0 || minute > 59 || hour < 0 || hour > 23) {
       return null;
     }
 
     const now = new Date();
     const next = new Date(now);
-    next.setSeconds(0, 0);
-    next.setHours(hour, minute, 0, 0);
+    next.setUTCHours(hour, minute, 0, 0);
 
     if (next <= now) {
-      next.setDate(next.getDate() + 1);
+      next.setUTCDate(next.getUTCDate() + 1);
     }
 
     return next;

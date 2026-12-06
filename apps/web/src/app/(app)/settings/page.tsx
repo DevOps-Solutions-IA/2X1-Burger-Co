@@ -83,9 +83,11 @@ type OperationsStatus = {
   backup: {
     cronExpression: string;
     nextRunAt: string | null;
+    detectionStatus?: string;
+    scheduleTimezone?: string;
+    scheduleVerified?: boolean;
     latest: {
       fileName: string;
-      absolutePath: string;
       sizeBytes: number;
       createdAt: string;
     } | null;
@@ -380,14 +382,14 @@ export default function SettingsPage() {
         icon: DatabaseBackup,
         label: 'Último backup',
         value: operationsStatus.data?.backup.latest
-          ? new Date(operationsStatus.data.backup.latest.createdAt).toLocaleString('es-CO')
-          : 'Sin backup detectado',
+          ? new Date(operationsStatus.data.backup.latest.createdAt).toLocaleString('es-CO', { timeZone: 'America/Bogota' })
+          : operationsStatus.isError ? 'No se pudo consultar' : operationsStatus.data?.backup.detectionStatus === 'STORAGE_UNAVAILABLE' ? 'Almacenamiento no disponible' : operationsStatus.data?.backup.detectionStatus === 'INCOMPLETE' ? 'Respaldo incompleto' : 'Sin backup detectado',
       },
       {
         icon: Clock3,
-        label: 'Próximo backup',
+        label: 'Próximo horario estimado',
         value: operationsStatus.data?.backup.nextRunAt
-          ? new Date(operationsStatus.data.backup.nextRunAt).toLocaleString('es-CO')
+          ? new Date(operationsStatus.data.backup.nextRunAt).toLocaleString('es-CO', { timeZone: 'America/Bogota' })
           : operationsStatus.data?.backup.cronExpression ?? 'No configurado',
       },
       {
@@ -403,7 +405,7 @@ export default function SettingsPage() {
           : 'Sin envío habilitado',
       },
     ],
-    [operationsStatus.data, form.closingSummaryEnabled],
+    [operationsStatus.data, operationsStatus.isError, form.closingSummaryEnabled],
   );
 
   return (
@@ -733,10 +735,11 @@ export default function SettingsPage() {
           <div className="rounded-xl border border-stone-200 bg-stone-50/60 px-3 py-2.5">
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-stone-400">Detalle tecnico</p>
-              <span className="rounded-full border border-stone-200 bg-white px-2 py-0.5 text-[10px] font-bold text-stone-500">Automatico</span>
+              <span className="rounded-full border border-stone-200 bg-white px-2 py-0.5 text-[10px] font-bold text-stone-500">Programación estimada</span>
             </div>
+            <p className="mb-2 text-[11px] text-stone-500">La detección de archivos no certifica su restauración ni confirma que el programador esté activo. Horas mostradas en Colombia.</p>
             <div className="grid gap-1 text-[11px]">
-              <div className="flex justify-between gap-2"><span className="text-stone-500">Cron</span><span className="font-bold text-ink">{operationsStatus.data?.backup.cronExpression ?? '—'}</span></div>
+              <div className="flex justify-between gap-2"><span className="text-stone-500">Cron (UTC)</span><span className="font-bold text-ink">{operationsStatus.data?.backup.cronExpression ?? '—'}</span></div>
               <div className="flex justify-between gap-2"><span className="text-stone-500">Archivo</span><span className="font-bold text-ink truncate">{operationsStatus.data?.backup.latest?.fileName ?? '—'}</span></div>
               <div className="flex justify-between gap-2"><span className="text-stone-500">Tamano</span><span className="font-bold text-ink">{operationsStatus.data?.backup.latest ? `${(operationsStatus.data.backup.latest.sizeBytes / 1024 / 1024).toFixed(2)} MB` : '—'}</span></div>
             </div>
