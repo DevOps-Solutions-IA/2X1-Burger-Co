@@ -273,10 +273,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="operational-column min-h-0 min-w-0 lg:h-[calc(100dvh-2rem)] xl:ml-[296px]" inert={mobileNavOpen}>
-          <div className="operational-scroll min-h-0 min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1">
-            <header className="sticky top-0 z-30 pb-3 max-xl:pb-2">
-              <div className="absolute inset-x-0 inset-y-0 rounded-[2rem] bg-surface" />
-              <div className="relative flex items-center gap-2 rounded-[1.6rem] border border-white/[0.08] bg-black px-2.5 py-2 shadow-2xl sm:gap-3 sm:px-4 sm:py-2.5 xl:rounded-[2rem] xl:px-6 xl:py-3">
+          <div className="operational-stack min-h-0 min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1">
+            <header data-testid="operational-header" className="operational-header sticky top-0 z-30 pb-3 max-xl:pb-2">
+              <div className="operational-header-backdrop absolute inset-x-0 inset-y-0 rounded-[2rem] bg-surface" />
+              <div className="operational-header-bar relative flex items-center gap-2 rounded-[1.6rem] border border-white/[0.08] bg-black px-2.5 py-2 shadow-2xl sm:gap-3 sm:px-4 sm:py-2.5 xl:rounded-[2rem] xl:px-6 xl:py-3">
                 <button
                   ref={menuButton}
                   type="button"
@@ -298,6 +298,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </header>
 
+            <div className="operational-scroll min-w-0">
             <main
               id="main-content"
               data-testid="app-main"
@@ -306,6 +307,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               {children}
             </main>
+            </div>
           </div>
         </div>
       </div>
