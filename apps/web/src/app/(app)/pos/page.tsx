@@ -505,6 +505,11 @@ export default function PosPage() {
     ) {
       return 'Incluye recargo por lluvia';
     }
+    if (deliveryAvailability.quoteAvailable) {
+      if (deliveryWarnings.includes('WEATHER_UNAVAILABLE')) return 'Clima no disponible; tarifa calculada sin verificación meteorológica.';
+      if (deliveryWarnings.some((warning) => warning !== 'EXTERNAL_PROVIDERS_DISABLED')) return 'Tarifa calculada; hay advertencias de servicios auxiliares.';
+      return null;
+    }
     const warning =
       deliveryWarnings.find((value) => value === 'LOCAL_ZONE_AMBIGUOUS') ??
       deliveryWarnings.find((value) => value.includes('DESTINATION') || value.includes('GEOCODING')) ??

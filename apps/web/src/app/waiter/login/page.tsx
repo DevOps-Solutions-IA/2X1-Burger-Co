@@ -44,9 +44,9 @@ export default function WaiterLoginPage() {
   return (
     <div
       data-testid="waiter-login-shell"
-      className="relative min-h-screen overflow-x-hidden bg-black px-4 py-5 text-stone-50 sm:px-6 lg:py-6"
+      className="relative min-h-dvh overflow-x-hidden bg-black px-4 py-5 text-stone-50 sm:px-6 lg:py-6"
     >
-      <div className="relative mx-auto grid min-h-[calc(100vh-2.5rem)] max-w-6xl items-start lg:items-center gap-6 lg:gap-12 lg:grid-cols-[1fr_420px]">
+      <div className="relative mx-auto grid min-h-[calc(100dvh-2.5rem)] max-w-6xl items-start lg:items-center gap-6 lg:gap-12 lg:grid-cols-[1fr_420px]">
         <section className="flex items-center justify-center px-4 pt-6 pb-2 lg:py-0" aria-labelledby="waiter-login-brand">
           <div className="w-full max-w-[480px]">
             <Image src="/brand/sidebar-logo.png" alt="2X1 Burger Co." width={500} height={180} priority className="h-auto w-full object-contain" />

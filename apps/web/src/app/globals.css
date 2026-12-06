@@ -14,6 +14,7 @@ html {
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   background:
     radial-gradient(circle at top left, rgba(224, 159, 62, 0.12), transparent 28%),
     linear-gradient(180deg, #fbfbfb 0%, #f8f8f8 55%, #f3f3f3 100%);
@@ -74,6 +75,7 @@ body {
   max-height: min(22rem, 55dvh);
   overflow-y: auto;
   scrollbar-width: thin;
+  overscroll-behavior-y: contain;
 }
 
 /* Long unbreakable strings (codes, emails, references) wrap instead of
@@ -95,7 +97,7 @@ body {
 }
 
 @media (min-width: 1024px) {
-  body {
+  body:has(.operational-shell) {
     overflow: hidden;
   }
 }
@@ -157,5 +159,31 @@ body {
   select,
   textarea {
     @apply transition-colors;
+  }
+}
+
+/* Mobile browsers must use device width and keep normal user-controlled pinch zoom.
+   16px editable controls prevent Safari's automatic focus magnification.
+   Do not use maximum-scale, user-scalable=no, or global touch-action:none. */
+@media (max-width: 1023px), (pointer: coarse) {
+  html, body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea, [contenteditable='true'] {
+    font-size: max(16px, 1rem) !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .operational-frame {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    padding-left: max(0.5rem, env(safe-area-inset-left));
+    padding-right: max(0.5rem, env(safe-area-inset-right));
   }
 }

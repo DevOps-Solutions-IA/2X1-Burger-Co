@@ -11,15 +11,22 @@ export const metadata: Metadata = {
   description: 'Inventario, punto de venta, caja y cierre diario para operación de restaurante.',
   applicationName: '2X1 Burger Co',
   manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [{ url: '/pwa/brand-icon-192.png', sizes: '192x192', type: 'image/png' }],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: '2X1 Meseros',
+    title: '2X1 Burger Co',
   },
 };
 
 export const viewport: Viewport = {
   themeColor: '#E09F3E',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

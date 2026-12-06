@@ -58,6 +58,8 @@ describe('FC02 commercial Google configuration readiness', () => {
     const request = {addressText:place.formattedAddress,locationFormattedAddress:place.formattedAddress,locationProvider:'google',locationPlaceId:place.id,latitude:3.26,longitude:-76.54};
     const context = await external.resolveDeliveryContext(request);
     expect(context).toMatchObject({verifiedSelection:'GOOGLE_PLACE',route:{distanceKm:2,durationMinutes:5}});
+    expect(context.weather.attempted).toBe(false);
+    expect(context.warnings).not.toContain('EXTERNAL_PROVIDERS_DISABLED');
     expect(new DeliveryPricingEngine().quote({addressText:place.formattedAddress,context,weatherMode:'NONE',scheduleMode:'NORMAL'})).toMatchObject({pricingStatus:'AUTO_PRICED',canCheckout:true});
     await expect(external.resolveDeliveryContext({...request,latitude:40})).rejects.toMatchObject({response:{code:'DELIVERY_LOCATION_EXPIRED'}});
     const typed = await external.resolveDeliveryContext({addressText:place.formattedAddress});

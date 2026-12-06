@@ -23,7 +23,7 @@ export default function WaiterLayoutClient({ children }: { children: React.React
 
   if (loading || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface">
+      <div className="flex min-h-dvh items-center justify-center bg-surface">
         <div className="rounded-[1.75rem] border border-stone-200 bg-white px-6 py-5 text-center shadow-soft">
           <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-brand-600">Meseros</p>
           <p className="mt-2 text-[15px] font-semibold text-ink">Cargando sesión...</p>
@@ -33,7 +33,7 @@ export default function WaiterLayoutClient({ children }: { children: React.React
   }
   if (!canAccess) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface px-4 py-6">
+      <div className="flex min-h-dvh items-center justify-center bg-surface px-4 py-6">
         <div className="w-full max-w-xl rounded-[2rem] border border-stone-200 bg-white p-8 text-center shadow-soft">
           <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-brand-600">Acceso restringido</p>
           <h1 className="mt-3 text-[1.9rem] font-bold text-ink">No tienes permisos para tomar pedidos</h1>
@@ -48,9 +48,9 @@ export default function WaiterLayoutClient({ children }: { children: React.React
     );
   }
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-dvh bg-surface">
       <div
-        className="mx-auto flex min-h-screen w-full max-w-[1180px] flex-col px-2.5 py-2.5 sm:px-4 lg:px-5"
+        className="mx-auto flex min-h-dvh w-full max-w-[1180px] flex-col px-2.5 py-2.5 sm:px-4 lg:px-5"
         style={{
           paddingTop: 'max(0.65rem, env(safe-area-inset-top))',
           paddingBottom: 'max(0.65rem, env(safe-area-inset-bottom))',

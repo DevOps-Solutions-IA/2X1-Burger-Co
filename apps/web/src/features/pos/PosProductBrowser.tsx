@@ -51,7 +51,7 @@ export function PosProductBrowser({
           </div>
         </div>
 
-        <div className="grid gap-3 max-sm:gap-2 min-[440px]:max-xl:grid-cols-[minmax(0,1fr)_minmax(13rem,40%)] xl:grid-cols-[1fr_220px]">
+        <div className="grid gap-3 max-sm:gap-2 min-[440px]:max-xl:grid-cols-[minmax(0,1fr)_minmax(14.5rem,40%)] xl:grid-cols-[minmax(0,1fr)_240px]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
             <Input

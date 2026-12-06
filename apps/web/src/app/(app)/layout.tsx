@@ -29,7 +29,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (loading || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface" data-testid="protected-route-loading">
+      <div className="flex min-h-dvh items-center justify-center bg-surface" data-testid="protected-route-loading">
         <div className="rounded-[1.75rem] border border-stone-200 bg-white px-6 py-5 text-center shadow-soft">
           <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-brand-900">Acceso</p>
           <p className="mt-2 text-[15px] font-semibold text-ink">Cargando sesión...</p>

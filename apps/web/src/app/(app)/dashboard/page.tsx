@@ -290,7 +290,7 @@ export default function DashboardPage() {
             <AttentionTab label="Productos" count={productAlertCount} active={attentionFilter === 'PRODUCTS'} onClick={() => setAttentionFilter('PRODUCTS')} testId="attention-tab-products" />
             <AttentionTab label="Insumos" count={ingredientAlertCount} active={attentionFilter === 'INGREDIENTS'} onClick={() => setAttentionFilter('INGREDIENTS')} testId="attention-tab-ingredients" />
           </div>
-          <div className="hide-scrollbar min-w-0 space-y-2 md:max-h-[18rem] md:overflow-y-auto md:pr-1">
+          <div className="dashboard-bounded-list min-w-0 space-y-2 pr-1">
             {dailyReport.isLoading
               ? Array.from({ length: 3 }).map((_, i) => (<Skeleton key={i} className="h-14 rounded-xl" />))
               : null}

@@ -226,7 +226,7 @@ export class DeliveryExternalDataService {
 
     let weatherAttempted = false;
     let weatherResult: WeatherResult | null = null;
-    if (hasDestinationCoordinates(destination)) {
+    if (hasDestinationCoordinates(destination) && this.providersEnabled && this.weatherProvider) {
       weatherAttempted = true;
       weatherResult = await this.resolveWeather(destination, request, warnings);
     }

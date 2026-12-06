@@ -45,9 +45,9 @@ export default function LoginPage() {
   return (
     <div
       data-testid="login-total-black-shell"
-      className="relative min-h-screen overflow-x-hidden bg-black px-4 py-5 text-stone-50 sm:px-6 lg:py-6"
+      className="relative min-h-dvh overflow-x-hidden bg-black px-4 py-5 text-stone-50 sm:px-6 lg:py-6"
     >
-      <div className="relative mx-auto grid min-h-[calc(100vh-2.5rem)] max-w-6xl items-center gap-8 lg:grid-cols-[1fr_420px] lg:gap-12">
+      <div className="relative mx-auto grid min-h-[calc(100dvh-2.5rem)] max-w-6xl items-center gap-8 lg:grid-cols-[1fr_420px] lg:gap-12">
         <section
           data-testid="login-brand-panel"
           className="flex items-center justify-center px-4 py-8 lg:py-0"

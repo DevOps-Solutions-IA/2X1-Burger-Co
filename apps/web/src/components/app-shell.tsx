@@ -154,7 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     : 'Sesión activa';
 
   return (
-    <div className="min-h-screen bg-surface text-ink">
+    <div className="operational-shell min-h-dvh min-w-0 bg-surface text-ink">
       {/* Backdrop overlay para móvil */}
       {mobileNavOpen ? (
         <div
@@ -164,7 +164,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       ) : null}
 
-      <div className="mx-auto min-h-screen w-full max-w-[1600px] px-2 py-3 sm:px-4 sm:py-4 lg:h-screen lg:overflow-hidden xl:px-6">
+      <div className="operational-frame mx-auto min-h-dvh min-w-0 w-full max-w-[1600px] px-2 py-3 sm:px-4 sm:py-4 lg:h-dvh lg:overflow-hidden xl:px-6">
         {/* Sidebar: overlay en móvil, fijo en desktop */}
         <aside
           ref={drawer}
@@ -272,7 +272,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
 
-        <div className="min-h-0 min-w-0 lg:h-[calc(100vh-2rem)] xl:ml-[296px]" inert={mobileNavOpen}>
+        <div className="min-h-0 min-w-0 lg:h-[calc(100dvh-2rem)] xl:ml-[296px]" inert={mobileNavOpen}>
           <div className="min-h-0 min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1">
             <header className="sticky top-0 z-30 pb-3 max-xl:pb-2">
               <div className="absolute inset-x-0 inset-y-0 rounded-[2rem] bg-surface" />
