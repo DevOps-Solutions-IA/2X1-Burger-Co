@@ -234,6 +234,7 @@ type CloseCashResponse = {
       success: boolean;
       skipped?: boolean;
       reason?: string;
+      status?: string;
     } | null;
   };
 };
@@ -389,17 +390,22 @@ export default function CashPage() {
       }),
     onSuccess: async (response) => {
       const whatsappNotification = response?.notifications?.whatsapp;
+      toast.success('Caja cerrada e informe guardado');
       if (whatsappNotification?.success) {
-        toast.success('Caja cerrada, snapshot guardado y cierre enviado por WhatsApp');
-      } else if (whatsappNotification?.skipped) {
-        toast.success('Caja cerrada y snapshot del día guardado');
-        if (whatsappNotification?.reason) {
-          toast.warning(whatsappNotification.reason);
-        }
-      } else if (whatsappNotification?.reason) {
-        toast.warning(`Caja cerrada, pero el envío automático falló: ${whatsappNotification.reason}`);
-      } else {
-        toast.success('Caja cerrada y snapshot del día guardado');
+        toast.success('Cierre enviado por WhatsApp');
+      } else if (whatsappNotification?.status === 'APPROVAL_PENDING') {
+        toast.info('Cierre de WhatsApp pendiente de aprobación.');
+      } else if (whatsappNotification?.status === 'UNKNOWN_RESULT') {
+        toast.warning('No se pudo confirmar el envío. Revisa las notificaciones antes de repetirlo.');
+      } else if (whatsappNotification?.status === 'ALREADY_REQUESTED') {
+        toast.info('La solicitud de cierre ya está registrada.');
+      } else if (whatsappNotification?.reason && whatsappNotification.reason !== 'WHATSAPP_LEGACY_TRANSPORT_RETIRED') {
+        const labels: Record<string,string> = {
+          CASH_CLOSE_GROUP_SELECTION_REQUIRED: 'Selecciona un grupo en Configuración de WhatsApp.',
+          CASH_CLOSE_GROUP_MEMBERSHIP_REQUIRED: 'Verifica que WhatsApp pertenece al grupo seleccionado.',
+          WHATSAPP_VERIFIED_BINDING_REQUIRED: 'Conecta WhatsApp para enviar cierres.',
+        };
+        toast.info(labels[whatsappNotification.reason] ?? 'Cierre guardado; el envío por WhatsApp no está disponible.');
       }
       setClosingNotes('');
       setClosingBreakdown(createBreakdownState());

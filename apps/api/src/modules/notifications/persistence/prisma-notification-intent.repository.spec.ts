@@ -141,6 +141,15 @@ describe('PrismaNotificationIntentRepository', () => {
     });
   });
 
+  it('never claims or expires a dedicated cash-close group intent through the individual worker', async () => {
+    const { repository, notificationIntent } = harness();
+    const group = intent({ aggregateType: 'CASH_CLOSE_GROUP', status: NotificationIntentStatus.PENDING });
+    notificationIntent.updateMany.mockResolvedValue({count:0});
+    notificationIntent.findUnique.mockResolvedValue(group);
+    await expect(repository.claim({notificationIntentId:group.id,claimOwnerHash:'c'.repeat(64),leaseExpiresAt:new Date(now.getTime()+30000),maxAttempts:3,now})).resolves.toEqual({state:'NOT_CLAIMABLE',intent:group});
+    for(const [call] of notificationIntent.updateMany.mock.calls) expect(call.where.aggregateType).toEqual({not:'CASH_CLOSE_GROUP'});
+  });
+
   it('renews only a live claim owned by the expected fenced worker', async () => {
     const { repository, notificationIntent } = harness();
     notificationIntent.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
@@ -203,6 +212,7 @@ describe('PrismaNotificationIntentRepository', () => {
 
     expect(notificationIntent.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
+        aggregateType: { not: 'CASH_CLOSE_GROUP' },
         OR: expect.arrayContaining([expect.objectContaining({
           status: { in: [NotificationIntentStatus.COMMAND_PENDING, NotificationIntentStatus.DISPATCHED] },
           attempts: { lt: 3 },

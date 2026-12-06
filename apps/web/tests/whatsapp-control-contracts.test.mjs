@@ -42,8 +42,24 @@ test('settings uses the dedicated revisioned endpoint, never toggles env or send
   assert.match(source, /key=\{scope\}/);
   assert.doesNotMatch(source, /test-send|sendTextMessage|ALLOW_REAL_SEND|effective: true/);
   assert.match(source, /status === 409/);
-  assert.match(source, /Preferencias guardadas\. No se activaron envíos/);
+  assert.match(source, /Preferencias guardadas\. Estado actualizado/);
   const settings = readFileSync(new URL('../src/app/(app)/settings/page.tsx', import.meta.url), 'utf8');
   assert.match(settings, /<WhatsAppSettingsPanel/);
   assert.doesNotMatch(settings, /Integración de grupo retirada|data-testid="settings-whatsapp-group-retired"/);
+});
+
+
+test('usage labels distinguish unsaved, disabled, disconnected, missing group, expired and ready', () => {
+  const show = loaded.exports.whatsappUsagePresentation;
+  const blocked = (...blockers) => ({enabled:false,state:'BLOCKED',blockers});
+  assert.equal(show('cashClose', blocked('WHATSAPP_VERIFIED_BINDING_REQUIRED'), true, false).label, 'Conexión requerida');
+  assert.equal(show('cashClose', blocked('CASH_CLOSE_GROUP_SELECTION_REQUIRED'), true, false).label, 'Elige un grupo');
+  assert.equal(show('cashClose', blocked('CASH_CLOSE_GROUP_MEMBERSHIP_REQUIRED'), true, false).label, 'Verifica el grupo');
+  assert.equal(show('invoice', blocked('TRANSACTIONAL_GRANT_TIME_INVALID'), true, false).label, 'Permiso no vigente');
+  assert.equal(show('invoice', blocked('TRANSACTIONAL_QUOTA_EXHAUSTED'), true, false).label, 'Límite alcanzado');
+  const ready = {enabled:true,state:'READY',blockers:[]};
+  assert.equal(show('invoice', ready, false, true).label, 'Sin guardar');
+  assert.equal(show('invoice', ready, false, false).label, 'Desactivado');
+  assert.equal(show('invoice', ready, true, false).label, 'Disponible');
+  assert.equal(show('cashClose', ready, true, false).description, 'Cierre disponible para el grupo verificado.');
 });

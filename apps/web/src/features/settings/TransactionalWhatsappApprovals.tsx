@@ -24,7 +24,7 @@ function Approvals() {
   const [notice, setNotice] = useState<string | null>(null);
   const attempted = useRef(new Set<string>());
   const query = useQuery({
-    queryKey, enabled: canReadWhatsAppChannel(user), retry: false, gcTime: 0, refetchOnWindowFocus: false,
+    queryKey, enabled: canReadWhatsAppChannel(user), retry: false, gcTime: 0, refetchOnWindowFocus: true, refetchInterval: 10_000, refetchIntervalInBackground: false,
     queryFn: async ({ signal }) => approvalsSchema.parse(await apiFetch<unknown>('/settings/whatsapp/approvals', {
       signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
     })),
@@ -47,7 +47,7 @@ function Approvals() {
     },
     onSuccess: async () => {
       setConfirmed(null);
-      setNotice('Respuesta recibida. Consulta el estado actualizado; no acredita envío ni activa funciones automáticas.');
+      setNotice('Aprobación registrada. El envío se confirmará por separado.');
       await client.invalidateQueries({ queryKey });
     },
     onError: () => {
@@ -57,16 +57,16 @@ function Approvals() {
   });
   return <Card className="space-y-4" data-testid="transactional-whatsapp-approvals">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4">
-      <h2 className="text-lg font-extrabold text-ink">Aprobaciones de mensajes transaccionales</h2>
-      <Badge tone="warning">Aprobación no es envío</Badge>
+      <h2 className="text-lg font-extrabold text-ink">Mensajes pendientes</h2>
+      <Badge tone={query.isError ? "warning" : "neutral"}>{query.isError ? "No disponible" : query.data ? `${query.data.length} solicitudes` : "Consultando…"}</Badge>
     </header>
-    <p className="text-sm leading-6 text-stone-600">Las solicitudes pendientes no están enviadas. Aprobar solo actualiza la aprobación existente de SecureCommand: no envía mensajes ni activa funciones automáticas. La autorización externa del owner se requiere por separado.</p>
+    <p className="text-sm leading-6 text-stone-600">{query.data?.some(row => row.status === 'APPROVAL_REQUIRED' || row.status === 'APPROVAL_PENDING') ? 'Revisa y aprueba los mensajes pendientes. La aprobación no confirma la entrega.' : query.data?.some(row => row.status === 'APPROVED') ? 'Las solicitudes aprobadas esperan confirmación de envío.' : 'Las nuevas solicitudes aparecerán aquí.'}</p>
     <Button type="button" variant="secondary" disabled={query.isFetching || approve.isPending}
       onClick={() => { setConfirmed(null); void query.refetch(); }}>Actualizar aprobaciones</Button>
     {query.isPending || query.isFetching ? <p role="status" className="text-sm text-stone-600">Consultando aprobaciones…</p> : null}
     {query.isError ? <p role="alert" className="text-sm text-red-800">No se pudieron verificar las aprobaciones. No se habilitó ninguna acción.</p> : null}
     {notice ? <p role="status" className="text-sm text-stone-600">{notice}</p> : null}
-    {!query.isError && !query.isFetching && query.data?.length === 0 ? <p className="text-sm text-stone-600">No hay aprobaciones registradas.</p> : null}
+    {!query.isError && !query.isFetching && query.data?.length === 0 ? <p className="text-sm text-stone-600">No hay mensajes pendientes.</p> : null}
     {!query.isError && query.data?.map(row => {
       const key = JSON.stringify([row.id, row.version]);
       const eligible = !query.isFetching && !approve.isPending && !attempted.current.has(key) && canApproveTransactional(user, row, Date.now());

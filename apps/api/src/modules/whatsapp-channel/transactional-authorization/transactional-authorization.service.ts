@@ -27,7 +27,7 @@ type Grant = {
 };
 type Evidence = { grant: Grant; approvalHash: string; configHash: string; root: string; at: number };
 type Proof = {
-  active: boolean; claimed: boolean; context: TransactionalAuthorizationContext;
+  active: boolean; claimed: boolean; context: TransactionalAuthorizationContext; grantVersion: Grant['version'];
   deadline: number; expiresAt: number; revalidate: () => void;
 };
 const proofs = new WeakMap<object, Proof>();
@@ -104,6 +104,14 @@ function proofFor(permit: TransactionalSendPermit, binding: TransactionalPermitB
 export function peekTransactionalPermit(permit: TransactionalSendPermit,
   binding: TransactionalPermitBinding): TransactionalAuthorizationContext {
   return proofFor(permit, binding).context;
+}
+
+/** Group transport requires the distinct V4 signed recipient scope, never a V1/V2/V3 permit. */
+export function peekGroupTransactionalPermit(permit: TransactionalSendPermit,
+  binding: TransactionalPermitBinding): TransactionalAuthorizationContext {
+  const proof = proofFor(permit, binding);
+  if (proof.grantVersion !== 4 || proof.context.usage !== 'cashClose') deny('PERMIT_INVALID');
+  return proof.context;
 }
 
 /** One claim only, including failure: reserve before async gates, re-read evidence immediately before I/O. */
@@ -221,6 +229,19 @@ export class WhatsappTransactionalAuthorizationService {
     }
   }
 
+  /** Advisory only; no reservation, no signing and no group identifier exposure. */
+  async inspectGroupRecipient(accountId: string, groupHash: string): Promise<{ allowed: boolean; blockers: string[] }> {
+    try {
+      const evidence = this.evidence('cashClose');
+      if (evidence.grant.version !== 4 || evidence.grant.accountId !== accountId
+        || !matches(groupHash, HASH) || evidence.grant.groupRecipientIdentityHash !== groupHash) deny('GROUP_BINDING_INVALID');
+      this.available(evidence);
+      return { allowed: true, blockers: [] };
+    } catch (error) {
+      return { allowed: false, blockers: [error instanceof Denied ? error.message : 'TRANSACTIONAL_EVIDENCE_UNAVAILABLE'] };
+    }
+  }
+
   async runOnce<T>(input: TransactionalAuthorizationContext, callback: (permit: TransactionalSendPermit) => Promise<T>): Promise<T> {
     const context = snapshotContext(input);
     let evidence: Evidence;
@@ -237,7 +258,7 @@ export class WhatsappTransactionalAuthorizationService {
     }
     const permit = Object.freeze(Object.create(null)) as TransactionalSendPermit;
     const proof: Proof = {
-      active: true, claimed: false, context, expiresAt: instant(evidence.grant.expiresAt),
+      active: true, claimed: false, context, grantVersion: evidence.grant.version, expiresAt: instant(evidence.grant.expiresAt),
       deadline: performance.now() + Math.max(0, instant(evidence.grant.expiresAt) - Date.now()),
       revalidate: () => this.revalidate(evidence, context, reservation),
     };

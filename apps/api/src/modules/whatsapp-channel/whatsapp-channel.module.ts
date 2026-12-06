@@ -19,6 +19,6 @@ import { WhatsappInboundConsumer, WhatsappInboundRouter } from './whatsapp-inbou
     SofiaWhatsappQrGatewayProvider,
     SofiaWhatsappQrGatewayService,
   ],
-  exports: [WhatsappInboundRouter, SofiaWhatsappQrGatewayService, SofiaWhatsappQrGatewayProvider],
+  exports: [WhatsappClosingGroupService, WhatsappInboundRouter, SofiaWhatsappQrGatewayService, SofiaWhatsappQrGatewayProvider],
 })
 export class WhatsappChannelModule {}

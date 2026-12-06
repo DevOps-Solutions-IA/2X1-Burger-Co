@@ -25,7 +25,7 @@ import { PrismaService } from '../../../../prisma/prisma.service';
 import { AuditService } from '../../../audit/audit.service';
 import { WhatsappInboundConsumer } from '../../../whatsapp-channel/whatsapp-inbound-consumer';
 import { safeWhatsappGroupLabel } from '../../../whatsapp-channel/whatsapp-group-label';
-import { assertTransactionalPermit, peekTransactionalPermit, type TransactionalSendPermit } from '../../../whatsapp-channel/transactional-authorization';
+import { assertTransactionalPermit, peekTransactionalPermit, peekGroupTransactionalPermit, type TransactionalSendPermit } from '../../../whatsapp-channel/transactional-authorization';
 import { assertTransactionalChannelRequested } from '../../../whatsapp-channel/transactional-send/transactional-send.gates';
 import { sha256, transactionalPayloadHash, type ApprovedWhatsappSendInput, type ApprovedWhatsappSendResult } from '../../../whatsapp-channel/transactional-send/transactional-send.types';
 import { deterministicNotificationHash } from '../../../notifications/domain';
@@ -376,6 +376,88 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       if (invoked) return unknown();
       throw error;
     }
+  }
+
+  /** Group-only transport: destination is read from locked, verified selection, never caller-supplied JID. */
+  async sendApprovedCashClose(input: Readonly<{commandId:string;intentId:string;groupHash:string;document:NonNullable<ApprovedWhatsappSendInput['document']>}>,
+    permit: TransactionalSendPermit): Promise<ApprovedWhatsappSendResult> {
+    const { commandId, intentId, groupHash }=input;
+    const document={...input.document,bytes:Buffer.from(input.document.bytes)};
+    const { CASH_CLOSE_GROUP_BODY, WhatsappCashCloseSourceService }=await import('../../../whatsapp-channel/transactional-documents/whatsapp-cash-close-source.service');
+    const { CASH_CLOSE_GROUP_SCOPE,CASH_CLOSE_GROUP_TARGET,cashCloseGroupFacts,cashCloseGroupCommandPayload }=await import('../../../whatsapp-channel/transactional-send/whatsapp-cash-close-group.contract');
+    const { WhatsappClosingGroupService }=await import('../../../whatsapp-channel/whatsapp-closing-group.service');
+    const { CommandRedactionService }=await import('../../../secure-command/command-redaction.service');
+    const body=CASH_CLOSE_GROUP_BODY;
+    const binding={commandId,outboundMessageId:intentId,recipientIdentityHash:groupHash,bodyHash:sha256(body),documentHash:sha256(document.bytes)};
+    const context=peekGroupTransactionalPermit(permit,binding);
+    if (!document.bytes.length || document.bytes.length>10*1024*1024 || document.bytes.subarray(0,5).toString('ascii')!=='%PDF-'
+      || document.sha256!==binding.documentHash || !/^[A-Za-z0-9._-]{1,120}\.pdf$/.test(document.fileName)) throw new ForbiddenException('CASH_CLOSE_GROUP_DOCUMENT_INVALID');
+    const socket=this.real.socket, fencingToken=this.activeLease?.fencingToken;
+    if(!socket || fencingToken===undefined || this.real.connectionStatus!=='CONNECTED' || this.intentionalShutdown) throw new ForbiddenException('WHATSAPP_APPROVED_SOCKET_UNAVAILABLE');
+    const unknown=():ApprovedWhatsappSendResult=>({code:'WHATSAPP_UNKNOWN_RESULT',providerMessageId:null,acceptedAt:null,retryable:false,unknownResult:true});
+    let invoked=false;
+    try {
+      const result=await this.runFencedOwnerEffect(socket,fencingToken,()=>this.prisma.$transaction(async tx=>{
+        if(!(await this.getQrRuntimeGate()).allowed) throw new ForbiddenException('WHATSAPP_APPROVED_CHANNEL_BLOCKED');
+        const approvals=await tx.$queryRaw<Array<{id:string}>>`SELECT a.id FROM sofia_command_approvals a JOIN sofia_command_attempts t ON t.approval_id=a.id
+          WHERE t.command_id=${commandId} ORDER BY t.attempt_number DESC LIMIT 1 FOR UPDATE OF a`;
+        await tx.$queryRaw`SELECT id FROM sofia_commands WHERE id=${commandId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM notification_intents WHERE id=${intentId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM whatsapp_provider_accounts WHERE id=${context.accountId} FOR SHARE NOWAIT`;
+        const settings=await tx.$queryRaw<Array<{key:string}>>`SELECT key FROM settings WHERE key IN ('whatsapp.channel.v1','whatsapp.control-plane.v1') ORDER BY key FOR SHARE NOWAIT`;
+        if(settings.length!==2) throw new ForbiddenException('CASH_CLOSE_GROUP_CHANNEL_REQUIRED');
+        const intent=await tx.notificationIntent.findUnique({where:{id:intentId}});
+        const command=await tx.sofiaCommand.findUnique({where:{id:commandId},include:{attempts:{orderBy:{attemptNumber:'desc'},take:1,include:{approval:true}}}});
+        const attempt=command?.attempts[0], approval=attempt?.approval;
+        const account=await tx.whatsappProviderAccount.findUnique({where:{id:context.accountId}});
+        const verified=this.real.verifiedBinding, live=this.connectedAccountBinding(socket,fencingToken), now=new Date();
+        if(!intent || intent.status!=='COMMAND_PENDING'||intent.secureCommandId!==commandId||!intent.expiresAt||intent.expiresAt<=now
+          ||!command||command.commandType!=='WHATSAPP_SEND_TRANSACTIONAL'||command.scope!==CASH_CLOSE_GROUP_SCOPE||command.targetType!==CASH_CLOSE_GROUP_TARGET
+          ||command.targetId!==intent.id||command.source!=='notification_outbox'||command.actorId!=='notification-outbox'||command.actorType!=='SYSTEM'
+          ||command.status!=='EXECUTING'||command.version!==context.executionVersion||command.claimOwnerHash!==context.claimOwnerHash
+          ||command.payloadHash!==context.payloadHash||command.expiresAt<=now||!command.leaseExpiresAt||command.leaseExpiresAt<=now
+          ||!attempt||attempt.outcome!=='CLAIMED'||attempt.finishedAt||attempt.leaseExpiresAt<=now||attempt.claimOwnerHash!==command.claimOwnerHash
+          ||!approval||approvals.length!==1||approval.id!==approvals[0]?.id||approval.status!=='APPROVED'||approval.revokedAt||approval.expiresAt<=now
+          ||approval.grantedAt>now||approval.approverActorId===command.actorId||approval.payloadHash!==command.payloadHash
+          ||approval.expectedVersion!==command.expectedVersion||approval.targetId!==command.targetId||approval.targetType!==command.targetType||approval.source!==command.source
+          ||!account||!verified||!live.ok||!this.sameVerifiedTransactionalBinding(live.value,verified)||!this.matchesVerifiedTransactionalAccount(account,verified)) {
+          throw new ForbiddenException('CASH_CLOSE_GROUP_COMMAND_FENCE_INVALID');
+        }
+        const facts=cashCloseGroupFacts(intent);
+        if(facts.accountId!==context.accountId||facts.selection.groupHash!==groupHash||facts.selection.accountHash!==account.externalAccountHash
+          ||command.expectedVersion!==String(facts.selection.revision)||new CommandRedactionService().payloadHash(cashCloseGroupCommandPayload(intent))!==context.payloadHash
+          ||document.fileName!==`cierre-${facts.source.cashSessionId}.pdf`) throw new ForbiddenException('CASH_CLOSE_GROUP_FACTS_INVALID');
+        const source=this.moduleRef?.get(WhatsappCashCloseSourceService,{strict:false});
+        const groups=this.moduleRef?.get(WhatsappClosingGroupService,{strict:false});
+        if(!source||!groups) throw new ForbiddenException('CASH_CLOSE_GROUP_AUTHORITY_UNAVAILABLE');
+        await source.assertCurrent(facts.source,tx);
+        const destination=await groups.assertSelectionForTransport(facts.selection,tx);
+        if(destination.groupHash!==groupHash||sha256(destination.groupJid)!==groupHash||!/^[0-9]{5,40}(?:-[0-9]{1,20})?@g\.us$/.test(destination.groupJid)) throw new ForbiddenException('CASH_CLOSE_GROUP_DESTINATION_INVALID');
+        await assertTransactionalChannelRequested(tx,'cashClose');
+        await assertTransactionalPermit(permit,binding);
+        if(this.intentionalShutdown||this.real.socket!==socket||this.activeLease?.fencingToken!==fencingToken||this.real.connectionStatus!=='CONNECTED'||this.real.verifiedBinding!==verified
+          ||command.leaseExpiresAt<=new Date()||command.expiresAt<=new Date()||approval.expiresAt<=new Date()||attempt.leaseExpiresAt<=new Date()||intent.expiresAt<=new Date()) throw new ForbiddenException('CASH_CLOSE_GROUP_FENCE_LOST');
+        let timeout:NodeJS.Timeout|undefined;
+        let outcome=unknown();
+        try {
+          invoked=true;
+          const sent=await Promise.race([socket.sendMessage(destination.groupJid,{document:document.bytes,mimetype:'application/pdf',fileName:document.fileName,caption:body}),
+            new Promise<never>((_,reject)=>{timeout=setTimeout(()=>reject(Error('WHATSAPP_SEND_TIMEOUT')),15_000);})]);
+          const providerMessageId=sent?.key?.id;
+          if(providerMessageId&&/^[A-Za-z0-9_-]{1,256}$/.test(providerMessageId)) outcome={code:'WHATSAPP_SENT',providerMessageId,acceptedAt:new Date(),retryable:false,unknownResult:false};
+        } catch { /* Never retry a provider invocation with an uncertain result. */ }
+        finally {if(timeout)clearTimeout(timeout);}
+        const updated=await tx.notificationIntent.updateMany({where:{id:intent.id,status:'COMMAND_PENDING',version:intent.version,secureCommandId:command.id},
+          data:{status:outcome.unknownResult?'UNKNOWN_RESULT':'DISPATCHED',lastErrorCode:outcome.unknownResult?outcome.code:null,completedAt:outcome.unknownResult?new Date():null,version:{increment:1}}});
+        if(updated.count!==1) throw Error('CASH_CLOSE_GROUP_RESULT_CONFLICT');
+        await this.auditService.log({action:'WHATSAPP_CASH_CLOSE_GROUP_TRANSPORT',module:'whatsapp-channel',entity:'notification_intent',entityId:intent.id,
+          actorType:'SYSTEM',result:outcome.unknownResult?'FAILED':'SUCCESS',reasonCode:outcome.code,
+          metadata:{commandId,providerMessageId:outcome.providerMessageId,documentHash:document.sha256,groupHash,retryable:false}},tx);
+        return outcome;
+      },{isolationLevel:Prisma.TransactionIsolationLevel.ReadCommitted,maxWait:5000,timeout:45000}));
+      if(!result)throw new ForbiddenException('CASH_CLOSE_GROUP_FENCE_LOST');
+      return result;
+    }catch(error){if(invoked)return unknown();throw error;}
   }
 
   async getStatus(): Promise<SofiaWhatsappQrStatusResponse> {

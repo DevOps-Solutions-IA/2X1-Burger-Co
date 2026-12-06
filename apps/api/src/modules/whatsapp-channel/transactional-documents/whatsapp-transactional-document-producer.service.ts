@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import type { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -25,7 +26,7 @@ const CANONICAL_ERRORS = new Set(['DOCUMENT_SALE_NOT_FOUND', 'DOCUMENT_ORDER_NOT
 export class WhatsappTransactionalDocumentProducer {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService,
     private readonly outbox: NotificationOutboxService, private readonly documents: WhatsappTransactionalDocumentService,
-    private readonly policy: WhatsappTransactionalPolicyService) {}
+    private readonly policy: WhatsappTransactionalPolicyService, @Optional() private readonly moduleRef?: ModuleRef) {}
 
   enqueueSaleReceipt(saleId: string, actorId: string, client?: Prisma.TransactionClient,
     options?: SaleReceiptRecipientOptions): Promise<TransactionalDocumentRequestResult> {
@@ -42,6 +43,13 @@ export class WhatsappTransactionalDocumentProducer {
 
   async enqueueCashClose(cashSessionId: string, actorId: string): Promise<TransactionalDocumentRequestResult> {
     this.assertIds(cashSessionId, actorId);
+    if (this.moduleRef) {
+      try {
+        const { WhatsappCashCloseGroupService } = await import('../transactional-send/whatsapp-cash-close-group.service');
+        const group = this.moduleRef.get(WhatsappCashCloseGroupService, {strict:false});
+        return await group.enqueue(cashSessionId,actorId);
+      } catch { /* Preserve financial closure and fail closed on missing notification authority. */ }
+    }
     const result = this.result('BLOCKED', 'CASH_CLOSE_VERIFIED_GROUP_AUTHORITY_UNAVAILABLE');
     await this.record(result, cashSessionId, actorId);
     return result;

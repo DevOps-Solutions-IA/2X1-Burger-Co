@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Clock3, DatabaseBackup, MapPin, MessageCircle, Printer, Settings2, Store, Wallet } from 'lucide-react';
+import { Building2, Clock3, DatabaseBackup, MapPin, Printer, Settings2, Store, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -40,10 +40,6 @@ type SettingsForm = {
   thermalEnabled: boolean;
   thermalPaperWidthMm: 58 | 80;
   thermalPrinterName: string;
-  closingSummaryEnabled: boolean;
-  closingSummaryGroupLabel: string;
-  closingSummaryGroupInviteCode: string;
-  closingSummaryGroupJid: string;
 };
 
 type ThermalPrinterSettings = {
@@ -118,10 +114,6 @@ const initialForm: SettingsForm = {
   thermalEnabled: true,
   thermalPaperWidthMm: 80,
   thermalPrinterName: '',
-  closingSummaryEnabled: false,
-  closingSummaryGroupLabel: '',
-  closingSummaryGroupInviteCode: '',
-  closingSummaryGroupJid: '',
 };
 
 const VERIFIED_ORIGIN_SUGGESTION: DeliveryOriginForm = {
@@ -165,7 +157,6 @@ export default function SettingsPage() {
     const profile = settings.data.find((item) => item.key === 'business.profile')?.value ?? {};
     const posDefaults = settings.data.find((item) => item.key === 'pos.defaults')?.value ?? {};
     const reports = settings.data.find((item) => item.key === 'reports.daily-close')?.value ?? {};
-    const whatsapp = settings.data.find((item) => item.key === 'whatsapp.closing-summary')?.value ?? {};
 
     setForm({
       businessName: String(profile.name ?? initialForm.businessName),
@@ -182,10 +173,6 @@ export default function SettingsPage() {
       thermalEnabled: thermalPrinter.data.enabled ?? true,
       thermalPaperWidthMm: thermalPrinter.data.paperWidthMm === 58 ? 58 : 80,
       thermalPrinterName: String(thermalPrinter.data.printerName ?? ''),
-      closingSummaryEnabled: Boolean(whatsapp.enabled ?? false),
-      closingSummaryGroupLabel: String(whatsapp.groupLabel ?? ''),
-      closingSummaryGroupInviteCode: String(whatsapp.groupInviteCode ?? ''),
-      closingSummaryGroupJid: String(whatsapp.groupJid ?? ''),
     });
   }, [settings.data, thermalPrinter.data]);
 
@@ -397,15 +384,8 @@ export default function SettingsPage() {
         label: 'Catálogo auditado',
         value: `${operationsStatus.data?.catalogSyncEvents.length ?? 0} eventos recientes`,
       },
-      {
-        icon: MessageCircle,
-        label: 'Configuración de cierre anterior',
-        value: form.closingSummaryEnabled
-          ? 'Preferencia histórica guardada; envío no habilitado'
-          : 'Sin envío habilitado',
-      },
     ],
-    [operationsStatus.data, operationsStatus.isError, form.closingSummaryEnabled],
+    [operationsStatus.data, operationsStatus.isError],
   );
 
   return (

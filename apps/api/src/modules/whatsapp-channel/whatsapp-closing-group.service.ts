@@ -51,6 +51,16 @@ export class WhatsappClosingGroupService {
     return row ? this.parseStored(row.value) : null;
   }
 
+  async currentSelectionForDispatch(): Promise<{ selection: Readonly<{ revision: number; groupHash: string; accountHash: string }> | null; reason: string }> {
+    try {
+      const stored = await this.stored();
+      if (!stored) return { selection: null, reason: 'CASH_CLOSE_GROUP_SELECTION_REQUIRED' };
+      const verified = await this.resolveVerifiedSelection(stored.revision, stored.groupHash);
+      return verified ? { selection: { revision: verified.revision, groupHash: verified.groupHash, accountHash: verified.accountHash }, reason: 'READY' }
+        : { selection: null, reason: 'CASH_CLOSE_GROUP_MEMBERSHIP_REQUIRED' };
+    } catch { return { selection: null, reason: 'CASH_CLOSE_GROUP_MEMBERSHIP_REQUIRED' }; }
+  }
+
   /** Internal selection evidence only: not a transport permit or member-consent grant.
    * A selection changed during the live membership lookup is rejected. A future
    * sender must additionally lock/revalidate its revision at the final I/O fence.

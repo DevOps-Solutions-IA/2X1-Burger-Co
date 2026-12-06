@@ -25,6 +25,7 @@ import {
 const IDEMPOTENCY_CONFLICT = 'NOTIFICATION_INTENT_IDEMPOTENCY_CONFLICT';
 const STALE_TRANSITION = 'STALE_NOTIFICATION_INTENT_VERSION';
 const TRANSACTIONAL_COMMAND = 'WHATSAPP_SEND_TRANSACTIONAL';
+const GROUP_AGGREGATE = 'CASH_CLOSE_GROUP';
 const RUNNING = 'SOFIA_COMMAND_ALREADY_RUNNING';
 const APPROVAL_STATUSES: SofiaCommandStatus[] = [SofiaCommandStatus.APPROVAL_REQUIRED, SofiaCommandStatus.APPROVED];
 const evidenceInclude = {
@@ -125,6 +126,7 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
   findClaimCandidates(now: Date, limit: number, maxAttempts: number): Promise<readonly NotificationClaimCandidate[]> {
     return this.prisma.notificationIntent.findMany({
       where: {
+        aggregateType: { not: GROUP_AGGREGATE },
         attempts: { lt: maxAttempts },
         AND: [
           { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
@@ -154,6 +156,7 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
   ): Promise<readonly NotificationReconciliationCandidate[]> {
     return this.prisma.notificationIntent.findMany({
       where: {
+        aggregateType: { not: GROUP_AGGREGATE },
         OR: [
           {
             status: { in: [NotificationIntentStatus.COMMAND_PENDING, NotificationIntentStatus.DISPATCHED] },
@@ -185,6 +188,7 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
   ): Promise<readonly NotificationMaintenanceCandidate[]> {
     return this.prisma.notificationIntent.findMany({
       where: {
+        aggregateType: { not: GROUP_AGGREGATE },
         OR: [
           {
             status: { in: [NotificationIntentStatus.PENDING, NotificationIntentStatus.CLAIMED] },
@@ -230,6 +234,7 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
     await this.prisma.notificationIntent.updateMany({
       where: {
         id: input.notificationIntentId,
+        aggregateType: { not: GROUP_AGGREGATE },
         status: { in: [NotificationIntentStatus.PENDING, NotificationIntentStatus.CLAIMED] },
         expiresAt: { lte: input.now },
       },
@@ -245,6 +250,7 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
     const claimed = await this.prisma.notificationIntent.updateMany({
       where: {
         id: input.notificationIntentId,
+        aggregateType: { not: GROUP_AGGREGATE },
         attempts: { lt: input.maxAttempts },
         AND: [
           { OR: [{ expiresAt: null }, { expiresAt: { gt: input.now } }] },
@@ -272,6 +278,7 @@ export class PrismaNotificationIntentRepository extends NotificationIntentReposi
     });
     const intent = await this.findById(input.notificationIntentId);
     if (!intent) return { state: 'NOT_FOUND', intent: null };
+    if (intent.aggregateType === GROUP_AGGREGATE) return { state: 'NOT_CLAIMABLE', intent };
     if (claimed.count === 1) return { state: 'CLAIMED', intent };
 
     if (

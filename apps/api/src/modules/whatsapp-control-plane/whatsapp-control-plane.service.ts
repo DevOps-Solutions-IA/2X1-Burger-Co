@@ -108,7 +108,14 @@ export class WhatsappControlPlaneService {
       let blockers: string[] = [];
       if (document.requested[capability]) {
         if (capability === 'sofia') blockers = ['SOFIA_ACTIVATION_REQUIRED', 'OWNER_AUTHORIZATION_EVIDENCE_REQUIRED'];
-        else if (capability === 'cashClose') blockers = ['CASH_CLOSE_VERIFIED_GROUP_AUTHORITY_UNAVAILABLE'];
+        else if (capability === 'cashClose') {
+          if (!this.moduleRef) blockers = ['CASH_CLOSE_VERIFIED_GROUP_AUTHORITY_UNAVAILABLE'];
+          else try {
+            const { WhatsappCashCloseGroupService } = await import('../whatsapp-channel/transactional-send/whatsapp-cash-close-group.service');
+            const ready = await this.moduleRef.get(WhatsappCashCloseGroupService, {strict:false}).readiness();
+            if (!ready.ready) blockers = [ready.reason];
+          } catch { blockers = ['CASH_CLOSE_VERIFIED_GROUP_AUTHORITY_UNAVAILABLE']; }
+        }
         else if (!this.moduleRef) blockers = ['OWNER_AUTHORIZATION_EVIDENCE_REQUIRED'];
         else {
           try {
@@ -117,7 +124,7 @@ export class WhatsappControlPlaneService {
             const account = await this.moduleRef.get(SofiaWhatsappQrGatewayService,{strict:false}).getVerifiedTransactionalAccountId();
             if (!channel.allowed) blockers.push(channel.reason);
             if (!evidence.allowed) blockers.push(...evidence.blockers);
-            if (!account || !evidence.allowed || evidence.accountId !== account) blockers.push('WHATSAPP_VERIFIED_BINDING_REQUIRED');
+            if (!account || (evidence.allowed && evidence.accountId !== account)) blockers.push('WHATSAPP_VERIFIED_BINDING_REQUIRED');
           } catch { blockers = ['WHATSAPP_ACTIVATION_STATE_UNAVAILABLE']; }
         }
       }

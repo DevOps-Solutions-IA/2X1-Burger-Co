@@ -5,13 +5,13 @@ import type { AuditService } from '../../audit/audit.service';
 import type { WhatsappInboundConsumer } from '../whatsapp-inbound-consumer';
 import type { SofiaWhatsappQrGatewayProvider } from '../../sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.provider';
 import { SofiaWhatsappQrGatewayService } from '../../sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.service';
-import { assertTransactionalPermit, peekTransactionalPermit, type TransactionalSendPermit } from '../transactional-authorization';
+import { assertTransactionalPermit, peekTransactionalPermit, peekGroupTransactionalPermit, type TransactionalSendPermit } from '../transactional-authorization';
 import { sha256 } from './transactional-send.types';
 import { transactionalPayloadHash } from './transactional-send.types';
 import { deterministicNotificationHash } from '../../notifications/domain';
 
 jest.mock('../transactional-authorization', () => ({ ...jest.requireActual('../transactional-authorization'),
-  peekTransactionalPermit: jest.fn(), assertTransactionalPermit: jest.fn() }));
+  peekTransactionalPermit: jest.fn(), peekGroupTransactionalPermit: jest.fn(), assertTransactionalPermit: jest.fn() }));
 
 function harness() {
   const future = new Date(Date.now() + 60_000);
@@ -289,5 +289,69 @@ describe('approved QR transport (mock socket only)', () => {
     if (reason === 'account-mismatch') h.prisma.whatsappProviderAccount.findUnique.mockResolvedValue({ ...h.account, id: 'other', businessIdentityHash: 'wrong' });
     await expect(h.service.getVerifiedTransactionalAccountId()).resolves.toBeNull();
     expect(h.socket.sendMessage).not.toHaveBeenCalled();
+  });
+});
+
+
+import { cashCloseGroupCommandPayload, CASH_CLOSE_GROUP_AGGREGATE, CASH_CLOSE_GROUP_SCOPE, CASH_CLOSE_GROUP_TARGET } from './whatsapp-cash-close-group.contract';
+import { CASH_CLOSE_GROUP_BODY } from '../transactional-documents/whatsapp-cash-close-source.service';
+import { CommandRedactionService } from '../../secure-command/command-redaction.service';
+import type { NotificationIntent } from '@prisma/client';
+
+function groupHarness() {
+  const h=harness(); const groupJid='120363000111222@g.us'; const groupHash=sha256(groupJid);
+  const document={bytes:Buffer.from('%PDF-fixture'),fileName:'cierre-fixture.pdf',sha256:sha256('%PDF-fixture')};
+  const selection={revision:1,groupHash,accountHash:h.account.externalAccountHash};
+  const facts={schemaVersion:1,usage:'cashClose',source:{cashSessionId:'fixture',snapshotId:'cash-close-fixture',snapshotHash:sha256('snapshot'),closedAt:new Date().toISOString()},selection,accountId:h.context.accountId,body:CASH_CLOSE_GROUP_BODY};
+  const intent={id:'group-intent',aggregateType:CASH_CLOSE_GROUP_AGGREGATE,aggregateId:'fixture',aggregateVersion:1,eventType:'CASH_CLOSE',sourceEventId:'cash-close:fixture',channel:'WHATSAPP',purpose:'SERVICE',policyOutcome:'ALLOWED',customerId:null,conversationId:null,outboundMessageId:null,consentVersion:null,handoffVersion:null,status:'COMMAND_PENDING',secureCommandId:h.context.commandId,expiresAt:h.intent.expiresAt,factEnvelope:facts,factHash:deterministicNotificationHash(facts),version:1};
+  const payloadHash=new CommandRedactionService().payloadHash(cashCloseGroupCommandPayload(intent as unknown as NotificationIntent));
+  const context={...h.context,outboundMessageId:intent.id,usage:'cashClose',recipientIdentityHash:groupHash,bodyHash:sha256(CASH_CLOSE_GROUP_BODY),documentHash:document.sha256,payloadHash};
+  const approval={...h.approval,targetId:intent.id,targetType:CASH_CLOSE_GROUP_TARGET,source:'notification_outbox',expectedVersion:'1',payloadHash,grantedAt:new Date(),approverActorId:'owner-approver'};
+  const command={...h.command,scope:CASH_CLOSE_GROUP_SCOPE,targetId:intent.id,targetType:CASH_CLOSE_GROUP_TARGET,source:'notification_outbox',actorId:'notification-outbox',actorType:'SYSTEM',expectedVersion:'1',payloadHash,attempts:[{...h.command.attempts[0],approval}]};
+  const source={assertCurrent:jest.fn().mockResolvedValue(undefined)};
+  const groups={assertSelectionForTransport:jest.fn().mockResolvedValue({groupJid,groupHash})};
+  const audit={log:jest.fn().mockResolvedValue(undefined)};
+  const updateMany=jest.fn().mockImplementation(async ({data})=>{intent.status=data.status;return {count:1};});
+  Object.assign(h.prisma,{notificationIntent:{findUnique:jest.fn().mockResolvedValue(intent),updateMany},sofiaCommand:{findUnique:jest.fn().mockResolvedValue(command)}});
+  h.prisma.$queryRaw.mockImplementation(async (sql:TemplateStringsArray)=>sql.join('').includes('FROM settings')?[{key:'whatsapp.channel.v1'},{key:'whatsapp.control-plane.v1'}]:[{id:approval.id}]);
+  h.modules.get.mockImplementation((provider:{name:string})=> (provider.name==='WhatsappCashCloseSourceService'?source:groups) as never);
+  Object.assign(h.service,{auditService:audit});
+  jest.mocked(peekGroupTransactionalPermit).mockReturnValue(context as never);
+  jest.mocked(assertTransactionalPermit).mockResolvedValue(context as never);
+  const input={commandId:context.commandId,intentId:intent.id,groupHash,document};
+  return {...h,execute:()=>h.service.sendApprovedCashClose(input,h.permit),groupJid,groupHash,document,selection,facts,intent,command,approval,source,groups,audit,updateMany,context};
+}
+
+describe('approved cash close group transport (mock socket only)',()=>{
+  beforeEach(()=>jest.clearAllMocks());
+  afterEach(()=>jest.restoreAllMocks());
+  it('sends only the canonical document to the locked verified group',async()=>{
+    const h=groupHarness();await expect(h.execute()).resolves.toMatchObject({code:'WHATSAPP_SENT',retryable:false});
+    expect(h.source.assertCurrent).toHaveBeenCalledWith(h.facts.source,h.prisma);
+    expect(h.groups.assertSelectionForTransport).toHaveBeenCalledWith(h.selection,h.prisma);
+    expect(h.socket.sendMessage).toHaveBeenCalledWith(h.groupJid,{document:h.document.bytes,fileName:h.document.fileName,mimetype:'application/pdf',caption:CASH_CLOSE_GROUP_BODY});
+    expect(h.updateMany).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({status:'DISPATCHED'})}));
+    await expect(h.execute()).rejects.toThrow();expect(h.socket.sendMessage).toHaveBeenCalledTimes(1);
+  });
+  it.each(['revoked','wrong-group','membership','source','tamper','grant','claim','pause','fence'] as const)('rejects %s before network effect',async kind=>{
+    const h=groupHarness();
+    if(kind==='revoked')h.approval.status='REVOKED';
+    if(kind==='wrong-group')h.groups.assertSelectionForTransport.mockResolvedValue({groupJid:'120363999999999@g.us',groupHash:h.groupHash});
+    if(kind==='membership')h.groups.assertSelectionForTransport.mockRejectedValue(Error('membership lost'));
+    if(kind==='source')h.source.assertCurrent.mockRejectedValue(Error('source changed'));
+    if(kind==='tamper')h.facts.selection.revision++;
+    if(kind==='grant')jest.mocked(peekGroupTransactionalPermit).mockImplementation(()=>{throw Error('invalid grant');});
+    if(kind==='claim')h.command.claimOwnerHash='changed';
+    if(kind==='pause')Object.assign(h.settings[0]!.value,{paused:true});
+    if(kind==='fence')jest.mocked(assertTransactionalPermit).mockImplementation(async()=>{h.internals.activeLease.fencingToken++;return h.context as never;});
+    await expect(h.execute()).rejects.toThrow();expect(h.socket.sendMessage).not.toHaveBeenCalled();
+  });
+  it.each(['provider','commit','missing-id'] as const)('keeps %s ambiguity nonretryable',async kind=>{
+    const h=groupHarness();
+    if(kind==='provider')h.socket.sendMessage.mockRejectedValue(Error('provider unavailable'));
+    if(kind==='missing-id')h.socket.sendMessage.mockResolvedValue({key:{}} as never);
+    if(kind==='commit')h.prisma.$transaction.mockImplementation(async callback=>{await callback(h.prisma);throw Error('commit failed');});
+    await expect(h.execute()).resolves.toMatchObject({code:'WHATSAPP_UNKNOWN_RESULT',retryable:false,unknownResult:true});
+    expect(h.socket.sendMessage).toHaveBeenCalledTimes(1);
   });
 });

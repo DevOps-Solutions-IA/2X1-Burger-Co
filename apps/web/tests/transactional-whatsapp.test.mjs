@@ -219,8 +219,8 @@ test('approvals component requires confirmation, admin update, current version a
   assert.equal(view.invalidations.length, 1);
   assert.equal(view.config().retry, false);
   const html = renderToStaticMarkup(tree);
-  assert.match(html, /owner/);
-  assert.match(html, /no envía mensajes ni activa funciones automáticas/);
+  assert.match(html, /Aprobación registrada|pendientes/);
+  assert.match(html, /aprobación no confirma la entrega|envío se confirmará por separado/);
   assert.doesNotMatch(html, /provider-secret-scope|enviado correctamente/i);
   for (const role of ['supervisor', 'cashier']) {
     const other = approvalView({ role }); const output = other.render();

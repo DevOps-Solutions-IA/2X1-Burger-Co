@@ -96,6 +96,11 @@ export class CommandHandlerRegistry {
   async execute(command: CommandRecord): Promise<CommandHandlerResult> {
     if (command.commandType === 'WHATSAPP_SEND_TRANSACTIONAL') {
       if (!this.moduleRef) throw new SecureCommandError('SOFIA_COMMAND_DEPENDENCY_UNAVAILABLE');
+      if (command.targetType === 'WhatsappCashCloseIntent') {
+        const { WhatsappCashCloseGroupService } = await import('../whatsapp-channel/transactional-send/whatsapp-cash-close-group.service');
+        const service = this.moduleRef.get(WhatsappCashCloseGroupService, { strict: false });
+        return service.execute(command);
+      }
       let handler: WhatsappTransactionalCommandHandler;
       try { handler = this.moduleRef.get(WhatsappTransactionalCommandHandler, { strict: false }); }
       catch { throw new SecureCommandError('SOFIA_COMMAND_DEPENDENCY_UNAVAILABLE'); }

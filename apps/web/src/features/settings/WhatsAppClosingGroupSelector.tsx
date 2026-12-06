@@ -21,7 +21,7 @@ const responseSchema = z.object({
 type ClosingGroups = z.infer<typeof responseSchema>;
 const endpoint = '/settings/whatsapp/channel/closing-group';
 
-export function WhatsAppClosingGroupSelector() {
+export function WhatsAppClosingGroupSelector({ available = false }: { available?: boolean }) {
   const { user } = useAuth();
   const client = useQueryClient();
   const canRead = canReadWhatsAppChannel(user);
@@ -31,7 +31,8 @@ export function WhatsAppClosingGroupSelector() {
     queryKey: key,
     enabled: canRead,
     retry: false,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000, refetchIntervalInBackground: false,
     queryFn: () => apiFetchSchema(endpoint, responseSchema),
   });
   const [draftId, setDraftId] = useState<string | null>(null);
@@ -45,6 +46,7 @@ export function WhatsAppClosingGroupSelector() {
       }),
     onSuccess: data => {
       client.setQueryData(key, data);
+      void client.invalidateQueries({ queryKey: ['settings', 'whatsapp-control-plane'] });
       setDraftId(null);
       setError(null);
       setSaved(true);
@@ -55,7 +57,7 @@ export function WhatsAppClosingGroupSelector() {
     },
   });
   if (!canRead) return null;
-  const status = query.data;
+  const status = query.isError ? undefined : query.data;
   const chosen = draftId ?? status?.selectedGroupId ?? '';
   const canSubmit = Boolean(canWrite && status?.connected && chosen &&
     status.groups.some(group => group.id === chosen) &&
@@ -67,11 +69,11 @@ export function WhatsAppClosingGroupSelector() {
       <div>
         <h4 className="text-sm font-bold text-ink">Grupo para cierre de caja</h4>
         <p className="mt-1 text-xs leading-5 text-stone-600">
-          Elige un grupo donde ya participe el WhatsApp conectado. No se enviará ningún mensaje al seleccionar.
+          {status?.connected ? status.selectedGroupId ? 'Destino guardado para los cierres de caja.' : 'Selecciona uno de los grupos de esta cuenta.' : 'Conecta WhatsApp para consultar los grupos.'}
         </p>
       </div>
       <span className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs text-stone-600">
-        {status?.connected ? 'Grupos disponibles' : 'Sin grupos verificados'}
+        {query.isPending ? 'Consultando…' : query.isError ? 'No disponible' : status?.connected ? status.selectedGroupId ? 'Grupo verificado' : 'Grupos disponibles' : 'Sin conexión'}
       </span>
     </div>
     {query.isPending ? <p role="status" className="text-xs text-stone-600">Consultando grupos del WhatsApp conectado…</p> : null}
@@ -112,11 +114,10 @@ export function WhatsAppClosingGroupSelector() {
           }}>Actualizar grupos</Button>
       </div>
       {error ? <p role="alert" className="text-xs text-red-800">{error}</p> : null}
-      {saved ? <p role="status" className="text-xs text-emerald-800">Grupo guardado. No se ha autorizado ni realizado ningún envío.</p> : null}
+      {saved ? <p role="status" className="text-xs text-emerald-800">Grupo guardado. No se ha realizado ningún envío.</p> : null}
     </> : null}
     <p className="text-xs leading-5 text-stone-600">
-      La elección del grupo es independiente de las aprobaciones del cierre de caja. El envío seguirá bloqueado
-      hasta que exista autorización de grupo verificable y se valide su entrega. SOFIA permanece separada.
+      {status?.connected && status.selectedGroupId ? available ? 'Destino autorizado para el cierre.' : 'Grupo seleccionado; consulta la disponibilidad del uso Cierre de caja.' : null}
     </p>
   </section>;
 }

@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import {
   CashMovementType,
   CashSessionStatus,
@@ -29,6 +30,7 @@ export class CashRegisterService {
     private readonly auditService: AuditService,
     private readonly reportsService: ReportsService,
     private readonly cashReconciliationService: CashReconciliationService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   async getCurrent() {
@@ -223,11 +225,16 @@ export class CashRegisterService {
       return { closedSession: closed, closureSnapshot };
     });
 
-    const whatsappDispatch = {
-      success: false,
-      skipped: true,
-      reason: 'WHATSAPP_LEGACY_TRANSPORT_RETIRED',
+    let whatsappDispatch: {success:boolean;skipped:boolean;reason:string;status?:string;notificationIntentId?:string|null} = {
+      success: false, skipped: true, reason: 'WHATSAPP_LEGACY_TRANSPORT_RETIRED',
     };
+    if (this.moduleRef) {
+      try {
+        const { WhatsappTransactionalDocumentProducer } = await import('../whatsapp-channel/transactional-documents/whatsapp-transactional-document-producer.service');
+        const request=await this.moduleRef.get(WhatsappTransactionalDocumentProducer,{strict:false}).enqueueCashClose(closedSession.id,actorId);
+        whatsappDispatch={success:false,skipped:request.status==='BLOCKED',reason:request.reasonCode,status:request.status,notificationIntentId:request.notificationIntentId};
+      } catch { whatsappDispatch={success:false,skipped:true,reason:'CASH_CLOSE_GROUP_REQUEST_UNAVAILABLE'}; }
+    }
 
     return {
       ...closedSession,

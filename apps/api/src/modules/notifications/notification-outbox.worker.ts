@@ -1,5 +1,6 @@
-import { Injectable, Logger, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationShutdown, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ModuleRef } from '@nestjs/core';
 import { hostname } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { NotificationCommandExecutionService } from './notification-command-execution.service';
@@ -26,6 +27,7 @@ export class NotificationOutboxWorker implements OnModuleInit, OnApplicationShut
     private readonly outbox: NotificationOutboxService,
     private readonly observer: NotificationReconciliationObserver,
     private readonly executor: NotificationCommandExecutionService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   onModuleInit(): void {
@@ -98,6 +100,10 @@ export class NotificationOutboxWorker implements OnModuleInit, OnApplicationShut
     });
     await this.runStage('NOTIFICATION_MAINTENANCE_STAGE_FAILED', () =>
       this.outbox.sweepMaintenance(now, DEFAULT_BATCH_SIZE));
+    if (this.moduleRef) await this.runStage('CASH_CLOSE_GROUP_STAGE_FAILED', async()=>{
+      const { WhatsappCashCloseGroupService }=await import('../whatsapp-channel/transactional-send/whatsapp-cash-close-group.service');
+      await this.moduleRef!.get(WhatsappCashCloseGroupService,{strict:false}).drainOnce(now);
+    });
   }
 
   private async runStage(code: string, operation: () => Promise<unknown>): Promise<void> {

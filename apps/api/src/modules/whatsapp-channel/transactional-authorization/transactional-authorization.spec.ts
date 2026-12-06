@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { canonicalLocalCanaryGrantPayload as canonical } from '../../sofia/whatsapp/local-canary/local-canary-grant';
 import {
-  WhatsappTransactionalAuthorizationService, assertTransactionalPermit, peekTransactionalPermit,
+  WhatsappTransactionalAuthorizationService, assertTransactionalPermit, peekTransactionalPermit, peekGroupTransactionalPermit,
   type TransactionalAuthorizationContext, type TransactionalSendPermit,
 } from './index';
 
@@ -189,6 +189,19 @@ describe('external transactional authorization (ephemeral host fixtures only)', 
     }
     expect(cb).toHaveBeenCalledTimes(5);
     expect((await service.inspect('cashClose')).allowed).toBe(false);
+  });
+
+  it('group inspection and group permit require exact V4 destination', async () => {
+    values.NODE_ENV = 'production'; localCanaryEnabled = false; commercialEnabled = true;
+    const groupHash = hash('group-fixture');
+    Object.assign(payload,{version:4,kind:'WHATSAPP_TRANSACTIONAL_SCOPED_ALL',environment:'production',usages:['cashClose','invoice'],maxMessages:2,groupRecipientIdentityHash:groupHash});
+    approve('WHATSAPP_TRANSACTIONAL_SCOPED_ALL_V4\n');
+    expect((await service.inspectGroupRecipient(context.accountId,groupHash)).allowed).toBe(true);
+    expect((await service.inspectGroupRecipient(context.accountId,context.recipientIdentityHash)).allowed).toBe(false);
+    expect((await service.inspectGroupRecipient('another',groupHash)).allowed).toBe(false);
+    await service.runOnce(context,async permit=>{ expect(()=>peekGroupTransactionalPermit(permit,context)).toThrow('TRANSACTIONAL_PERMIT_INVALID'); });
+    const groupContext={...context,commandId:'group-cmd',outboundMessageId:'group-intent',usage:'cashClose' as const,recipientIdentityHash:groupHash};
+    await service.runOnce(groupContext,async permit=>{ expect(peekGroupTransactionalPermit(permit,groupContext)).toEqual(groupContext); });
   });
 
   it('V4 rejects missing or identical group hash, six slots and V3 signature', async () => {

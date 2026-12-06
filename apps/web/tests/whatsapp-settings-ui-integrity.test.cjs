@@ -18,7 +18,7 @@ test('Configuración de WhatsApp no muestra el diagnóstico interno de avisos op
 test('el selector de grupo se sitúa inmediatamente debajo de Cierre de caja', () => {
   const panel = load('web/src/features/settings/WhatsAppSettingsPanel.tsx');
   assert.match(panel, /cashClose:\s*'Cierre de caja'/);
-  assert.match(panel, /usage\s*===\s*'cashClose'\s*\?\s*<WhatsAppClosingGroupSelector\s*\/>/);
+  assert.match(panel, /usage\s*===\s*'cashClose'\s*\?\s*<WhatsAppClosingGroupSelector\s+available=/);
   assert.match(panel, /whatsappUsageKeys\.map\(usage/);
 });
 
@@ -27,7 +27,7 @@ test('el selector solo expone identificadores opacos y no promete envío', () =>
   assert.match(selector, /id:\s*z\.string\(\)\.regex\(\/\^\[0-9a-f\]\{64\}\$\//);
   assert.match(selector, /sendingAuthorized:\s*z\.literal\(false\)/);
   assert.match(selector, /Seleccionar grupo del cierre de caja/);
-  assert.match(selector, /no se ha autorizado ni realizado ningún envío/i);
+  assert.match(selector, /No se ha realizado ningún envío/i);
 });
 
 test('la API de grupos solo lee para administradores o supervisores y escribe con permiso admin', () => {
