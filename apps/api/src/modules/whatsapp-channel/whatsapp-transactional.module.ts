@@ -9,6 +9,7 @@ import { WhatsappChannelPolicyModule } from '../whatsapp-control-plane/channel-p
 import { WhatsappChannelModule } from './whatsapp-channel.module';
 import { WhatsappTransactionalPolicyModule } from './transactional-policy/whatsapp-transactional-policy.module';
 import { WhatsappTransactionalDocumentService } from './transactional-documents/whatsapp-transactional-document.service';
+import { WhatsappCashCloseSourceService } from './transactional-documents/whatsapp-cash-close-source.service';
 import { WhatsappTransactionalDocumentProducer } from './transactional-documents/whatsapp-transactional-document-producer.service';
 import { WhatsappTransactionalCommandHandler } from './transactional-send/whatsapp-transactional-command.handler';
 import { WhatsappTransactionalRuntimeGate } from './whatsapp-transactional-runtime-gate.service';
@@ -19,7 +20,7 @@ import { WhatsappTransactionalApprovalsController, WhatsappTransactionalApproval
   imports:[ConfigModule,PrismaModule,AuditModule,NotificationsModule,SecureCommandModule,
     WhatsappChannelModule,WhatsappControlPlaneModule,WhatsappChannelPolicyModule,WhatsappTransactionalPolicyModule],
   providers:[
-    WhatsappTransactionalDocumentService,WhatsappTransactionalDocumentProducer,
+    WhatsappTransactionalDocumentService,WhatsappTransactionalDocumentProducer,WhatsappCashCloseSourceService,
     WhatsappTransactionalCommandHandler,WhatsappTransactionalRuntimeGate,WhatsappPaidSaleNotifications,
     WhatsappTransactionalApprovalsService],
   controllers: [WhatsappTransactionalApprovalsController],

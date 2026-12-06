@@ -118,6 +118,18 @@ selected-group revision and a separate signed group-recipient scope must be
 bound to the canonical closure document and final transport fence before that
 capability is enabled. One linked account can ultimately serve both paths.
 
+V4 adds an explicit, distinct `groupRecipientIdentityHash` to the signed payload,
+with kind `WHATSAPP_TRANSACTIONAL_SCOPED_ALL`, version 4, signature domain
+`WHATSAPP_TRANSACTIONAL_SCOPED_ALL_V4`, and context profile `scoped-all-v4`.
+It binds one account, one individual recipient, and one group identity. The
+cashClose usage must match the signed group hash; all four individual usages
+must match the signed individual hash. It accepts up to five messages in a
+900-second acceptance window. V1–V3 are not promoted or reinterpreted. This
+permission is NOT proof that a group transport exists: cashClose remains
+blocked by the control plane and document producer until the separate group
+command is wired to the financial-source and membership locks and verified.
+
+
 
 All deployment files and the pre-existing journal must be outside every Git
 worktree, with no symlink at any path component. Files must be regular, single-link,

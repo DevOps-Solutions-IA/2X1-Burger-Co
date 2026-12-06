@@ -172,6 +172,38 @@ describe('external transactional authorization (ephemeral host fixtures only)', 
     expect(fs.readdirSync(root)).toEqual([]);
   });
 
+  it('V4 binds all five usages to one account and separates individual from group recipient', async () => {
+    values.NODE_ENV = 'production'; localCanaryEnabled = false; commercialEnabled = true;
+    const groupHash = hash('test-group@g.us');
+    const usages = ['invoice', 'paymentReceipt', 'orderReady', 'deliveryDispatch', 'cashClose'] as const;
+    Object.assign(payload, { version: 4, kind: 'WHATSAPP_TRANSACTIONAL_SCOPED_ALL', environment: 'production', usages, maxMessages: 5, groupRecipientIdentityHash: groupHash });
+    approve('WHATSAPP_TRANSACTIONAL_SCOPED_ALL_V4\n');
+    const cb = jest.fn().mockResolvedValue('fixture-only');
+    await expect(service.runOnce({ ...context, usage: 'cashClose' }, cb)).rejects.toThrow('TRANSACTIONAL_CONTEXT_BINDING_INVALID');
+    await expect(service.runOnce({ ...context, recipientIdentityHash: groupHash }, cb)).rejects.toThrow('TRANSACTIONAL_CONTEXT_BINDING_INVALID');
+    await expect(service.runOnce({ ...context, accountId: 'wrong-account' }, cb)).rejects.toThrow('TRANSACTIONAL_CONTEXT_BINDING_INVALID');
+    for (const [i, usage] of usages.entries()) {
+      expect((await service.inspect(usage)).allowed).toBe(true);
+      await expect(service.runOnce({ ...context, usage, recipientIdentityHash: usage === 'cashClose' ? groupHash : context.recipientIdentityHash,
+        commandId: `v4-command-${i}`, outboundMessageId: `v4-outbound-${i}` }, cb)).resolves.toBe('fixture-only');
+    }
+    expect(cb).toHaveBeenCalledTimes(5);
+    expect((await service.inspect('cashClose')).allowed).toBe(false);
+  });
+
+  it('V4 rejects missing or identical group hash, six slots and V3 signature', async () => {
+    values.NODE_ENV = 'production'; localCanaryEnabled = false; commercialEnabled = true;
+    Object.assign(payload, { version: 4, kind: 'WHATSAPP_TRANSACTIONAL_SCOPED_ALL', environment: 'production', usages: ['cashClose'], maxMessages: 5, groupRecipientIdentityHash: hash('test-group') });
+    const original = { ...payload };
+    for (const invalid of [{ groupRecipientIdentityHash: context.recipientIdentityHash }, { groupRecipientIdentityHash: null }, { maxMessages: 6 }]) {
+      Object.assign(payload, original, invalid); approve('WHATSAPP_TRANSACTIONAL_SCOPED_ALL_V4\n');
+      expect((await service.inspect('cashClose')).allowed).toBe(false);
+    }
+    Object.assign(payload, original); approve('WHATSAPP_TRANSACTIONAL_SCOPED_INDIVIDUAL_V3\n');
+    expect((await service.inspect('cashClose')).allowed).toBe(false);
+    expect(fs.readdirSync(root)).toEqual([]);
+  });
+
   it.each([
     ['executionVersion', -1], ['executionVersion', 1.5], ['executionVersion', Number.MAX_SAFE_INTEGER + 1],
     ['executionVersion', NaN], ['executionVersion', Infinity], ['executionVersion', '1'],

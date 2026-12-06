@@ -130,6 +130,23 @@ describe('Selector seguro del grupo para cierre de caja', () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
+  it('locks the exact selection for a future transport fence and rechecks live membership', async () => {
+    const lock = jest.fn().mockResolvedValue([{ key: 'WHATSAPP_CLOSING_GROUP_SELECTION_V1' }]);
+    const client = { ...tx, $queryRaw: lock } as unknown as import('@prisma/client').Prisma.TransactionClient;
+    find.mockResolvedValue({ value: selection });
+    const expected = { revision: 1, groupHash: id, accountHash };
+    expect(await service.assertSelectionForTransport(expected, client)).toEqual({ groupJid: jid, groupHash: id });
+    expect(lock).toHaveBeenCalledTimes(1);
+    expect(lock.mock.calls[0][0].join('')).toContain('FOR SHARE NOWAIT');
+    connectedGroups.mockResolvedValueOnce({ accountHash, groups: [] });
+    await expect(service.assertSelectionForTransport(expected, client)).rejects.toThrow('GROUP_TRANSPORT_MEMBERSHIP_REQUIRED');
+    await expect(service.assertSelectionForTransport({ ...expected, revision: 2 }, client)).rejects.toThrow('GROUP_TRANSPORT_SELECTION_STALE');
+    lock.mockResolvedValueOnce([]);
+    await expect(service.assertSelectionForTransport(expected, client)).rejects.toThrow('GROUP_TRANSPORT_SELECTION_REQUIRED');
+    expect(audit).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
   it('no afirma selección actual si el dispositivo cambió o dejó el grupo', async () => {
     find.mockResolvedValue({ value: selection });
     connectedGroups.mockResolvedValue({ accountHash: 'a'.repeat(64), groups: [{ jid, label: 'Cierre nocturno' }] });

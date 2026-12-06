@@ -177,3 +177,21 @@ test('V3 is individually scoped, compatible with the production runtime, and exc
     assert.throws(() => verifyTransactionalGrant({ ...scoped, recipientIdentityHash: 'e'.repeat(64) }, envelope, f.publicKeyPem, f.fingerprint, now));
   } finally { rmSync(f.directory, { recursive: true, force: true }); }
 });
+
+
+test('V4 one-account grant signs separate individual and group recipient hashes for all five usages', () => {
+  const f = fixture();
+  try {
+    const scoped = validateContext({ ...context, environment: 'production', profile: 'scoped-all-v4', groupRecipientIdentityHash: 'e'.repeat(64), usages: ['invoice', 'paymentReceipt', 'orderReady', 'deliveryDispatch', 'cashClose'], maxMessages: 5 });
+    const now = new Date(); const req = prepareTransactionalGrant(scoped, now);
+    assert.equal(req.payload.version, 4);
+    assert.equal(req.payload.groupRecipientIdentityHash, scoped.groupRecipientIdentityHash);
+    assert.equal(Date.parse(req.payload.expiresAt)-now.getTime(), 900000);
+    assert.match(req.signingBytes.toString(), /^WHATSAPP_TRANSACTIONAL_SCOPED_ALL_V4\n/);
+    const env = { payload: req.payload, signature: sign(null, req.signingBytes, f.privateKey).toString('base64') };
+    assert.deepEqual(verifyTransactionalGrant(scoped, env, f.publicKeyPem, f.fingerprint, now), req.payload);
+    assert.throws(() => validateContext({ ...scoped, groupRecipientIdentityHash: scoped.recipientIdentityHash }));
+    assert.throws(() => validateContext({ ...scoped, maxMessages: 6 }));
+    assert.throws(() => verifyTransactionalGrant({ ...scoped, groupRecipientIdentityHash: 'f'.repeat(64) }, env, f.publicKeyPem, f.fingerprint, now));
+  } finally { rmSync(f.directory, { recursive: true, force: true }); }
+});

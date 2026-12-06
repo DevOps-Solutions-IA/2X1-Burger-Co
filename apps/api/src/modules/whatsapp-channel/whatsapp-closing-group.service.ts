@@ -72,6 +72,28 @@ export class WhatsappClosingGroupService {
     } catch { return null; }
   }
 
+  /** Internal final selection fence. Caller must retain this transaction through
+   * provider I/O and separately assert a signed transport permit. No send here.
+   */
+  async assertSelectionForTransport(expected: Readonly<{ revision: number; groupHash: string; accountHash: string }>,
+    tx: Prisma.TransactionClient): Promise<Readonly<{ groupJid: string; groupHash: string }>> {
+    if (!Number.isSafeInteger(expected.revision) || expected.revision < 1
+      || !groupToken.test(expected.groupHash) || !groupToken.test(expected.accountHash)) {
+      throw new ServiceUnavailableException('GROUP_TRANSPORT_BINDING_INVALID');
+    }
+    const locked = await tx.$queryRaw<Array<{ key: string }>>`SELECT key FROM settings WHERE key = ${KEY} FOR SHARE NOWAIT`;
+    if (locked.length !== 1) throw new ServiceUnavailableException('GROUP_TRANSPORT_SELECTION_REQUIRED');
+    const row = await tx.setting.findUnique({ where: { key: KEY }, select: { value: true } });
+    const stored = row ? this.parseStored(row.value) : null;
+    if (!stored || stored.revision !== expected.revision || stored.groupHash !== expected.groupHash
+      || stored.accountHash !== expected.accountHash) throw new ServiceUnavailableException('GROUP_TRANSPORT_SELECTION_STALE');
+    const live = await this.channel.listConnectedGroupsReadOnly();
+    if (!live || live.accountHash !== expected.accountHash || !live.groups.some(group => group.jid === stored.groupJid)) {
+      throw new ServiceUnavailableException('GROUP_TRANSPORT_MEMBERSHIP_REQUIRED');
+    }
+    return Object.freeze({ groupJid: stored.groupJid, groupHash: stored.groupHash });
+  }
+
   /**
    * Solo grupos del socket verificado y conectado. Devuelve identificadores opacos
    * (hash), nunca JID, números, participantes ni códigos de invitación.
