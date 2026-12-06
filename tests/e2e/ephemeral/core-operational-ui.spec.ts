@@ -44,14 +44,23 @@ test('core operational API effects are visible and actionable in the real UI', a
   await expect(delivery).toHaveCount(1);
   await delivery.click();
   await expect(page.getByTestId('deliveries-receipt-version')).toContainText(/versión 2/i);
-  await expect(page.getByTestId('deliveries-detail')).toContainText(/Ubicaci[oó]n\s*Confirmada/i);
-  await expect(page.getByRole('link', { name: 'Mapa' })).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/search\//);
+  const detail = page.getByTestId('deliveries-detail');
+  const map = detail.getByRole('link', { name: 'Mapa' });
+  await expect(detail).toContainText('Dirección escrita del pedido');
+  await expect(map).toHaveAttribute('href',
+    /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=synthetic%20address%20phase%202\.5$/i);
   const receiptResponse = page.waitForResponse((response) =>
     response.url().includes('/delivery-receipt') && response.status() === 200,
   );
   await page.getByTestId('deliveries-receipt-view').click();
   await receiptResponse;
   await page.screenshot({ path: path.join(evidenceDir, 'delivery-operational-ui.png'), fullPage: true });
+
+  const anchored = page.getByTestId('deliveries-queue-item').filter({ hasText: 'Phase 2.5 Anchored Synthetic Delivery' });
+  await expect(anchored).toHaveCount(1);
+  await anchored.click();
+  await expect(detail).toContainText('Ubicación compartida para la entrega');
+  await expect(map).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=3.2601%2C-76.5401');
 
   await page.goto('/inventory');
   await expect(page.locator('body')).toContainText('Pan de hamburguesa');

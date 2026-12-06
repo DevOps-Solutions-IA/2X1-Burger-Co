@@ -171,6 +171,7 @@ function isTvQueue(response: Response) {
 
 async function login(page: Page, actor: 'admin' | 'waiter' | 'cashier', waiterCredentials?: WaiterCredentials): Promise<Session> {
   const endpoint = actor === 'waiter' ? '/auth/waiter-login' : '/auth/login';
+  const submit = page.getByTestId(actor === 'waiter' ? 'waiter-login-submit' : 'login-submit');
   const refreshStatuses: number[] = [];
   const profileStatuses: number[] = [];
   let bootstrapFailed = false;
@@ -186,14 +187,16 @@ async function login(page: Page, actor: 'admin' | 'waiter' | 'cashier', waiterCr
   page.on('response', observeBootstrap);
   try {
     await page.goto(actor === 'waiter' ? '/waiter/login' : '/login');
-    // Finish both anonymous bootstrap attempts before credentials can create a
-    // cookie that the delayed retry would rotate during the next navigation.
+    await expect(page).toHaveURL(actor === 'waiter' ? /\/waiter\/login$/ : /\/login$/);
+    // Wait for the single anonymous refresh to finish before entering credentials.
+    // A rejected refresh does not replay a rotating credential.
     await expect.poll(() => !bootstrapFailed && (
-      (refreshStatuses.length === 2 && refreshStatuses.every(status => status === 401)) ||
+      (refreshStatuses.length === 1 && refreshStatuses.every(status => status === 401)) ||
       (refreshStatuses.includes(201) && profileStatuses.includes(200))
     ), { timeout: 20_000, message: 'Complete the real initial auth bootstrap before submitting a login.' }).toBe(true);
     expect(refreshStatuses, 'login() requires a fresh browser session; do not replace an existing authenticated cookie.')
-      .toEqual([401, 401]);
+      .toEqual([401]);
+    await expect(submit).toBeEnabled();
   } finally {
     page.off('response', observeBootstrap);
   }
@@ -208,7 +211,7 @@ async function login(page: Page, actor: 'admin' | 'waiter' | 'cashier', waiterCr
     await page.getByTestId('login-password').fill(requiredEnv(`${prefix}_PASSWORD`));
   }
   const pending = page.waitForResponse(response => isResponse(response, 'POST', endpoint));
-  await page.getByTestId(actor === 'waiter' ? 'waiter-login-submit' : 'login-submit').click();
+  await submit.click();
   const response = await pending;
   expect(response.status()).toBe(201);
   const { accessToken, user } = await response.json() as {
@@ -833,8 +836,6 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
     await page.setViewportSize({ width: 1920, height: 1080 });
     await expect(page.getByRole('article')).toHaveCount(0);
     expect(unauthenticatedReads).toEqual([]);
-    await page.goto('/login');
-    await expect(page).toHaveURL(/\/login$/);
     await login(page, 'admin');
     await openTv(page);
     expect(browserFailures.get(page)).toEqual([]);
@@ -1031,7 +1032,22 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
             await expect(details).toContainText(`2 ${only(order.items).product.name}`);
             await expect(details).toContainText('Solo lectura');
             await expect(page.getByTestId('pos-delivery-save')).toHaveCount(0);
-            await expect(details.locator('input')).toHaveCount(0);
+            if (order.type === 'TAKEAWAY' || order.type === 'DELIVERY') {
+              const notification = details.locator('dialog').filter({
+                has: page.getByRole('heading', { name: 'Aviso al cliente', exact: true, includeHidden: true }),
+              });
+              await expect(notification).toHaveCount(1);
+              await expect(notification).toBeHidden();
+              await expect(details.locator('dialog[open]')).toHaveCount(0);
+              const confirmation = notification.locator('input[type="checkbox"]');
+              await expect(confirmation).toHaveCount(1);
+              await expect(details.locator('input[type="checkbox"]')).toHaveCount(1);
+              await expect(confirmation).toBeHidden();
+              const editors = details.locator('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+              await expect(editors.and(page.locator(':not(dialog:not([open]) input[type="checkbox"])'))).toHaveCount(0);
+            } else {
+              await expect(details.locator('input')).toHaveCount(0);
+            }
             served = details.getByRole('button', { name: 'SERVIDA', exact: true });
           } else {
             await page.getByTestId(`order-card-${order.number.toLowerCase()}`).click();
