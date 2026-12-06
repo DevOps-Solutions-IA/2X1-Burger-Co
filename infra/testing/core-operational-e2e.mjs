@@ -319,6 +319,8 @@ async function main() {
   assert.equal((await get(`/orders/${delivery.body.id}/delivery-receipt-status`, adminToken)).body.version, updatedStatus.body.version);
 
   const locationBefore = await prisma.orderTicket.findUniqueOrThrow({ where: { id: delivery.body.id } });
+  assert.equal(locationBefore.deliveryLatitude, null);
+  assert.equal(locationBefore.deliveryLongitude, null);
   const locationReceiptBefore = await get(`/orders/${delivery.body.id}/delivery-receipt-status`, adminToken);
   const inbox = await prisma.deliveryLocationInbox.create({
     data: {
@@ -329,7 +331,7 @@ async function main() {
       matchedRule: 'phase_2_5_synthetic',
     },
   });
-  await post(`/orders/delivery-location-inbox/${inbox.id}/resolve`, {
+  const resolution = await post(`/orders/delivery-location-inbox/${inbox.id}/resolve`, {
     orderId: delivery.body.id, notes: 'Phase 2.5 logistics-only resolution',
   }, adminToken);
   const locationAfter = await prisma.orderTicket.findUniqueOrThrow({ where: { id: delivery.body.id } });
@@ -337,7 +339,77 @@ async function main() {
   assert.equal(decimal(locationAfter.subtotal), decimal(locationBefore.subtotal));
   assert.equal(JSON.stringify(locationAfter.deliveryPricingBreakdown), JSON.stringify(locationBefore.deliveryPricingBreakdown));
   assert.equal((await get(`/orders/${delivery.body.id}/delivery-receipt-status`, adminToken)).body.version, locationReceiptBefore.body.version);
-  assert.equal(locationAfter.deliveryLocationSource, 'whatsapp_live_location');
+  for (const field of [
+    'deliveryLocationSource', 'deliveryDestinationProvenance', 'deliveryLatitude', 'deliveryLongitude',
+    'deliveryDestinationRevision', 'deliveryLogisticsLatitude', 'deliveryLogisticsLongitude',
+    'deliveryLogisticsReceivedAt',
+  ]) {
+    assert.deepEqual(locationAfter[field], locationBefore[field], `Unanchored observation changed ${field}`);
+  }
+  assert.equal(resolution.body.order, null);
+  const pendingInbox = await prisma.deliveryLocationInbox.findUniqueOrThrow({ where: { id: inbox.id } });
+  assert.equal(pendingInbox.matchStatus, 'REQUIRES_REVIEW');
+  assert.equal(pendingInbox.reviewReason, 'COMMERCIAL_DESTINATION_WITHOUT_ANCHOR');
+  const reviewAlert = await prisma.operationalAlert.findFirstOrThrow({
+    where: { deliveryLocationInboxId: inbox.id, type: 'DELIVERY_LOCATION_PENDING_REVIEW' },
+  });
+  assert.equal(reviewAlert.metadata.conflict, 'COMMERCIAL_DESTINATION_WITHOUT_ANCHOR');
+  assert.equal(reviewAlert.metadata.pricingPreserved, true);
+  assert.equal(reviewAlert.metadata.feeChanged, false);
+  assert.equal(reviewAlert.metadata.totalChanged, false);
+  assert.equal(await prisma.auditLog.count({
+    where: { entityId: delivery.body.id, action: 'DELIVERY_LOCATION_RECEIVED_LOGISTICS_ONLY' },
+  }), 0);
+
+  const anchoredDelivery = await post('/orders', {
+    type: 'DELIVERY',
+    customerName: 'Phase 2.5 Anchored Synthetic Delivery',
+    customerPhone: '573000002357',
+    deliveryReference: 'Synthetic anchored address Phase 2.5',
+    deliveryFee: 9000,
+    deliveryFeeEditReason: 'Phase 2.5 persisted anchored test fee',
+    items: [{ productId: burger.id, quantity: 1 }],
+  }, adminToken);
+  const anchor = { latitude: 3.2601, longitude: -76.5401 };
+  // The ephemeral runtime has no external spatial quote provider. Seed the
+  // commercial anchor separately, before making the WhatsApp observation.
+  const anchoredBefore = await prisma.orderTicket.update({
+    where: { id: anchoredDelivery.body.id },
+    data: {
+      deliveryLatitude: anchor.latitude,
+      deliveryLongitude: anchor.longitude,
+      deliveryDestinationProvenance: 'CHECKOUT_COORDINATES',
+      deliveryDestinationRevision: 1,
+    },
+  });
+  const anchoredReceiptBefore = await get(`/orders/${anchoredDelivery.body.id}/delivery-receipt-status`, adminToken);
+  const anchoredInbox = await prisma.deliveryLocationInbox.create({
+    data: {
+      normalizedSenderPhone: '573000002357',
+      ...anchor,
+      matchStatus: 'REQUIRES_REVIEW',
+      matchedRule: 'phase_2_5_synthetic',
+    },
+  });
+  const anchoredResolution = await post(`/orders/delivery-location-inbox/${anchoredInbox.id}/resolve`, {
+    orderId: anchoredDelivery.body.id, notes: 'Phase 2.5 anchored logistics-only resolution',
+  }, adminToken);
+  assert.equal(anchoredResolution.body.order.id, anchoredDelivery.body.id);
+  const appliedInbox = await prisma.deliveryLocationInbox.findUniqueOrThrow({ where: { id: anchoredInbox.id } });
+  assert.equal(appliedInbox.matchStatus, 'APPLIED');
+  assert.equal(appliedInbox.matchedOrderId, anchoredDelivery.body.id);
+  assert.equal(appliedInbox.matchedDestinationRevision, anchoredBefore.deliveryDestinationRevision);
+  const anchoredAfter = await prisma.orderTicket.findUniqueOrThrow({ where: { id: anchoredDelivery.body.id } });
+  assert.equal(decimal(anchoredAfter.deliveryLogisticsLatitude), anchor.latitude);
+  assert.equal(decimal(anchoredAfter.deliveryLogisticsLongitude), anchor.longitude);
+  assert.deepEqual(anchoredAfter.deliveryLogisticsReceivedAt, anchoredInbox.receivedAt);
+  for (const field of [
+    'deliveryLocationSource', 'deliveryDestinationProvenance', 'deliveryLatitude', 'deliveryLongitude',
+    'deliveryDestinationRevision', 'deliveryFee', 'subtotal', 'deliveryPricingBreakdown',
+  ]) {
+    assert.deepEqual(anchoredAfter[field], anchoredBefore[field], `Anchored observation changed ${field}`);
+  }
+  assert.equal((await get(`/orders/${anchoredDelivery.body.id}/delivery-receipt-status`, adminToken)).body.version, anchoredReceiptBefore.body.version);
 
   const concurrentDelivery = await post('/orders', {
     type: 'DELIVERY', customerName: 'Concurrent Synthetic Delivery', customerPhone: '573000002356',
@@ -452,6 +524,7 @@ async function main() {
       OR: [
         { entityId: sale.body.id },
         { entityId: delivery.body.id },
+        { entityId: anchoredDelivery.body.id },
         { entityId: purchase.body.id },
         { entityId: manualMovement.body.id },
         { entityId: reopenedCash.id },
@@ -466,6 +539,8 @@ async function main() {
     },
     orderBy: { createdAt: 'asc' },
   });
+  assert.equal(auditActions.filter((event) =>
+    event.entityId === anchoredDelivery.body.id && event.action === 'DELIVERY_LOCATION_RECEIVED_LOGISTICS_ONLY').length, 1);
   for (const requiredAction of ['CREATE', 'REOPEN', 'CREATE_MANUAL_MOVEMENT', 'DELIVERY_ORDER_UPDATED_RECEIPT_REFRESHED', 'DELIVERY_LOCATION_RECEIVED_LOGISTICS_ONLY']) {
     assert.ok(auditActions.some((item) => item.action === requiredAction), `Missing audit action ${requiredAction}.`);
   }

@@ -19,6 +19,10 @@ const approvedGovernanceTree = 'aedf0ccd2968daca5cd82eefd613e59bcaa6e641';
 const approvedRollback = '275dfebdd29892c2fbd56393b582853a7869e6b7';
 const approvedRollbackTree = '9e709b48cfb839ffb6064718020ea94895f99a33';
 const receiptSettingsHarness = 'apps/web/tests/receipt-business-settings.test.mjs';
+const approvedHarness = 'd95d98c199791a304081f16ed8895ffe824556ac';
+const approvedHarnessTree = 'e42e0927434c54f6d6ae7e3ba7cfae85cd4cf135';
+const coreOperationalE2e = 'infra/testing/core-operational-e2e.mjs';
+const coreOperationalE2eSha = '793a2aa87257ed66994dfd86c6a352056b79b141eab3741b5228c0b09fb715a9';
 const oldRollbackBaseline = '569fa28d3f029d72814e00632ae3e59b4e666a16';
 const rollbackBaseline = 'c4e79c7863fb97672ea321a81cad49a085a50f52';
 const rollbackTest = 'infra/release/canary-deploy-config.test.mjs';
@@ -199,11 +203,15 @@ test('verifies the immutable runtime under the approved governance, rollback and
   assert.equal(rev(`${approvedRollback}^{tree}`), approvedRollbackTree, 'approved rollback tree');
   assert.equal(git('show', '-s', '--format=%P', approvedRollback).toString().trim(),
     approvedGovernance, 'approved rollback parent');
-  assert.equal(git('show', '-s', '--format=%P', head).toString().trim(), approvedRollback, 'test fixture extension parent');
+  assert.equal(rev(`${approvedHarness}^{tree}`), approvedHarnessTree, 'approved harness tree');
+  assert.equal(git('show', '-s', '--format=%P', approvedHarness).toString().trim(), approvedRollback, 'test fixture extension parent');
+  assert.equal(git('show', '-s', '--format=%P', head).toString().trim(), approvedHarness, 'E2E extension parent');
   if (process.env.GITHUB_SHA) assert.equal(head, process.env.GITHUB_SHA, 'workflow source SHA');
   validateExtensionPaths(listPaths(runtime, approvedGovernance));
   assert.deepEqual(listPaths(approvedGovernance, approvedRollback), [workflow, verifier, rollbackTest].sort(), 'rollback extension scope');
-  assert.deepEqual(listPaths(approvedRollback, head), [verifier, receiptSettingsHarness].sort(), 'test fixture extension scope');
+  assert.deepEqual(listPaths(approvedRollback, approvedHarness), [verifier, receiptSettingsHarness].sort(), 'test fixture extension scope');
+  assert.deepEqual(listPaths(approvedHarness, head), [verifier, coreOperationalE2e].sort(), 'E2E extension scope');
+  assert.equal(digest(physical(coreOperationalE2e, '100644')), coreOperationalE2eSha, 'E2E test scope');
 
   const workflowBefore = git('show', `${runtime}:${workflow}`).toString();
   const command = `run: node --test ${legacy}`;
