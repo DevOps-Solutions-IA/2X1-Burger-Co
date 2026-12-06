@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -126,15 +127,16 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            <div className="mt-5 flex items-center justify-center gap-4 text-sm font-medium">
-              <Link href="/waiter/login" className="text-brand-500 transition hover:text-brand-400 font-semibold">
-                Acceso para meseros
+            <nav aria-label="Otros accesos" className="mt-5 grid grid-cols-2 gap-2 border-t border-white/10 pt-4">
+              <Link href="/waiter/login" aria-label="Acceso para meseros" className="flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-1.5 py-2 text-center text-[12px] font-semibold text-brand-500 transition hover:border-brand-500/40 hover:bg-brand-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:gap-2 sm:text-sm">
+                <span>Meseros</span>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
               </Link>
-              <span className="text-stone-600">•</span>
-              <Link href="/delivery/login" className="text-brand-500 transition hover:text-brand-400 font-semibold">
-                Acceso para domiciliarios
+              <Link href="/delivery/login" aria-label="Acceso para domiciliarios" className="flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] px-1.5 py-2 text-center text-[12px] font-semibold text-brand-500 transition hover:border-brand-500/40 hover:bg-brand-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:gap-2 sm:text-sm">
+                <span>Domiciliarios</span>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
               </Link>
-            </div>
+            </nav>
           </Card>
         </section>
       </div>
