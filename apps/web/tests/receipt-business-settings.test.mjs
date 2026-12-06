@@ -100,6 +100,8 @@ function settingsPage(business = profile, { thermal = defaultThermal, deliveryOr
       printCalls.push(args);
       return pdfImpl ? pdfImpl() : Promise.resolve();
     } },
+    '@/features/settings/DeliveryTariffSettingsPanel': { DeliveryTariffSettingsPanel: () => null },
+    '@/features/settings/KitchenTimingSettingsPanel': { KitchenTimingSettingsPanel: () => null },
     '@/features/settings/WhatsAppSettingsPanel': { WhatsAppSettingsPanel: () => null },
     sonner: { toast: { success(message) { notices.push(message); }, error(message) { errors.push(message); } } },
     'lucide-react': new Proxy({}, { get: (_target, name) => name }),

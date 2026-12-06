@@ -16,6 +16,9 @@ const runtime = '1c6a620bf1e123b74274689382461c597eca3052';
 const runtimeTree = '58e16ca2b1486da798b8dcd84937fac1fe9173f8';
 const approvedGovernance = '2bfd5bf71f1a427e8c8f9d350d6a09a7c0eac11b';
 const approvedGovernanceTree = 'aedf0ccd2968daca5cd82eefd613e59bcaa6e641';
+const approvedRollback = '275dfebdd29892c2fbd56393b582853a7869e6b7';
+const approvedRollbackTree = '9e709b48cfb839ffb6064718020ea94895f99a33';
+const receiptSettingsHarness = 'apps/web/tests/receipt-business-settings.test.mjs';
 const oldRollbackBaseline = '569fa28d3f029d72814e00632ae3e59b4e666a16';
 const rollbackBaseline = 'c4e79c7863fb97672ea321a81cad49a085a50f52';
 const rollbackTest = 'infra/release/canary-deploy-config.test.mjs';
@@ -188,15 +191,19 @@ test('binds the consolidated candidate, the decimal patch and the WhatsApp succe
   ]);
 });
 
-test('verifies the immutable runtime under the approved governance and rollback extensions', () => {
+test('verifies the immutable runtime under the approved governance, rollback and test fixture extensions', () => {
   const head = rev('HEAD');
   assert.equal(rev(`${approvedGovernance}^{tree}`), approvedGovernanceTree, 'approved governance tree');
   assert.equal(git('show', '-s', '--format=%P', approvedGovernance).toString().trim(),
     runtime, 'approved governance parent');
-  assert.equal(git('show', '-s', '--format=%P', head).toString().trim(), approvedGovernance, 'rollback extension parent');
+  assert.equal(rev(`${approvedRollback}^{tree}`), approvedRollbackTree, 'approved rollback tree');
+  assert.equal(git('show', '-s', '--format=%P', approvedRollback).toString().trim(),
+    approvedGovernance, 'approved rollback parent');
+  assert.equal(git('show', '-s', '--format=%P', head).toString().trim(), approvedRollback, 'test fixture extension parent');
   if (process.env.GITHUB_SHA) assert.equal(head, process.env.GITHUB_SHA, 'workflow source SHA');
   validateExtensionPaths(listPaths(runtime, approvedGovernance));
-  assert.deepEqual(listPaths(approvedGovernance, head), [workflow, verifier, rollbackTest].sort(), 'rollback extension scope');
+  assert.deepEqual(listPaths(approvedGovernance, approvedRollback), [workflow, verifier, rollbackTest].sort(), 'rollback extension scope');
+  assert.deepEqual(listPaths(approvedRollback, head), [verifier, receiptSettingsHarness].sort(), 'test fixture extension scope');
 
   const workflowBefore = git('show', `${runtime}:${workflow}`).toString();
   const command = `run: node --test ${legacy}`;
@@ -214,7 +221,17 @@ test('verifies the immutable runtime under the approved governance and rollback 
   const expectedWorkflow = workflowApproved
     .replace(previousCall, `./infra/release/build-artifacts.sh ${rollbackBaseline}`)
     .replace(previousComment, reviewedComment);
+  assert.equal(git('show', `${approvedRollback}:${workflow}`).toString(), expectedWorkflow, 'approved rollback workflow scope');
   assert.equal(physical(workflow, '100644').toString(), expectedWorkflow, 'rollback workflow scope');
+  const originalHarness = git('show', `${approvedRollback}:${receiptSettingsHarness}`).toString();
+  const isolatedPanel = "    '@/features/settings/WhatsAppSettingsPanel': { WhatsAppSettingsPanel: () => null },";
+  assert.equal(originalHarness.split(isolatedPanel).length, 2, 'test fixture insertion point');
+  const expectedHarness = originalHarness.replace(isolatedPanel, [
+    "    '@/features/settings/DeliveryTariffSettingsPanel': { DeliveryTariffSettingsPanel: () => null },",
+    "    '@/features/settings/KitchenTimingSettingsPanel': { KitchenTimingSettingsPanel: () => null },",
+    isolatedPanel,
+  ].join('\n'));
+  assert.equal(physical(receiptSettingsHarness, '100644').toString(), expectedHarness, 'test fixture scope');
   assert.equal(digest(physical(rollbackTest, '100644')), rollbackTestSha, 'rollback test scope');
   git('merge-base', '--is-ancestor', rollbackBaseline, runtime);
   assert.deepEqual(listPaths(rollbackBaseline, head).filter(path => path.startsWith('prisma/')), []);
