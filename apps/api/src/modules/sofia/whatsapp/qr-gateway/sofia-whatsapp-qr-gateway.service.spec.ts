@@ -896,6 +896,40 @@ describe('SofiaWhatsappQrGatewayService account and LID safety', () => {
     expect(processInboundWebhook).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['573109876543:9@s.whatsapp.net', true],
+    ['123456789012345@lid', false],
+    ['1234567890@g.us', false],
+    [null, false],
+  ])('uses only a valid stored PN for LID fallback (%s)', async (mapped, allowed) => {
+    const { instance, processInboundWebhook } = subject();
+    authorizeBinding(instance);
+    const internal = instance as unknown as {
+      onRealMessagesUpsert(payload: unknown, socket: unknown, fencingToken: number): Promise<void>;
+    };
+    const getPNForLID = jest.fn().mockResolvedValue(mapped);
+    jest.spyOn(instance as never, 'runFencedOwnerEffect' as never)
+      .mockImplementation((async (_socket: unknown, _token: number, operation: () => unknown) => operation()) as never);
+    await internal.onRealMessagesUpsert({ messages: [{
+      key: { id: 'stored-lid', fromMe: false, remoteJid: '123456789012345:3@lid' },
+      message: { conversation: 'Fixture' },
+    }] }, { signalRepository: { lidMapping: { getPNForLID } } }, 1);
+    expect(getPNForLID).toHaveBeenCalledWith('123456789012345@lid');
+    if (allowed) expect(processInboundWebhook).toHaveBeenCalledWith('qr_gateway', expect.objectContaining({ phone: '573109876543' }), expect.any(Object), { trustedBaileysTransport: true });
+    else expect(processInboundWebhook).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the provider reverse mapping rejects', async () => {
+    const { instance, processInboundWebhook } = subject();
+    authorizeBinding(instance);
+    const internal = instance as unknown as {
+      onRealMessagesUpsert(payload: unknown, socket: unknown, fencingToken: number): Promise<void>;
+    };
+    const getPNForLID = jest.fn().mockRejectedValue(Error('fixture unavailable'));
+    await internal.onRealMessagesUpsert({ messages: [{ key: { id: 'unavailable-lid', fromMe: false, remoteJid: '123456789012345@lid' }, message: { conversation: 'Fixture' } }] }, { signalRepository: { lidMapping: { getPNForLID } } }, 1);
+    expect(processInboundWebhook).not.toHaveBeenCalled();
+  });
+
   it('does not treat a PN alternate on a group or unknown JID as a direct customer', async () => {
     const { instance, processInboundWebhook } = subject();
     authorizeBinding(instance);

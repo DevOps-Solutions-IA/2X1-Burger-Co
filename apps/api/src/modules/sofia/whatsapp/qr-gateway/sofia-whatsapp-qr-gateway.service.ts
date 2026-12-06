@@ -994,6 +994,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     });
 
     socket.ev.on('messages.upsert', (payload) => {
+      this.logger.debug(`QR inbound event observed: count=${payload?.messages?.length ?? 0}`);
       void this.runIfCurrentOwner(socket, fencingToken, () =>
         this.onRealMessagesUpsert(payload, socket, fencingToken),
       );
@@ -1116,6 +1117,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     // legitimate pairing handshake merely because events arrived early.
     if (!this.real.verifiedBinding && this.dropPreverifiedHandshakeEvent(socket)) return;
 
+    const counts = { total: payload.messages.length, own: 0, unsupported: 0, unresolvedLid: 0, mappedLid: 0, processed: 0, failed: 0 };
     for (const msg of payload.messages) {
       const binding = this.real.verifiedBinding;
       if (!binding) {
@@ -1124,12 +1126,16 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       }
       const key = msg?.key ?? {};
       /* Ignore outbound from this device */
-      if (key.fromMe) continue;
+      if (key.fromMe) { counts.own++; continue; }
 
       const remoteJid = key?.remoteJid ?? '';
-      if (remoteJid === 'status@broadcast') continue;
-      const phone = this.phoneFromMessageAddress(remoteJid, key.remoteJidAlt);
-
+      if (remoteJid === 'status@broadcast') { counts.unsupported++; continue; }
+      let phone = this.phoneFromMessageAddress(remoteJid, key.remoteJidAlt);
+      if (!phone && this.lidIdentity(remoteJid)) {
+        phone = await this.resolveStoredLidPhone(socket, remoteJid);
+        if (phone) counts.mappedLid++;
+        else counts.unresolvedLid++;
+      } else if (!phone) counts.unsupported++;
       if (!phone) continue;
 
       /* Extract text from WhatsApp message */
@@ -1200,13 +1206,16 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
             { trustedBaileysTransport: true },
           ),
         );
+        counts.processed++;
         this.logger.log(`Real inbound processed from ${this.maskPhone(phone)}`);
       } catch (error) {
+        counts.failed++;
         this.logger.error(
           `Failed to process real inbound from ${this.maskPhone(phone)}: ${this.sanitizeErrorMessage(error instanceof Error ? error.message : String(error)) ?? 'UNKNOWN_ERROR'}`,
         );
       }
     }
+    this.logger.log(`QR inbound batch: ${JSON.stringify(counts)}`);
   }
 
   private async onRealMessageUpdates(
@@ -1681,6 +1690,26 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     if (!value) return null;
     const plainPhone = value.match(/^\+?(\d{6,20})$/)?.[1] ?? null;
     return this.phoneFromPnJid(value) ?? plainPhone;
+  }
+
+  /** Resolve only provider-maintained reverse mappings, never guess a phone from LID digits. */
+  private async resolveStoredLidPhone(socket: WASocket, address: string): Promise<string | null> {
+    const lid = this.lidIdentity(address);
+    const store = socket.signalRepository?.lidMapping;
+    if (!lid || !store || typeof store.getPNForLID !== 'function') return null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const mapped = await Promise.race([
+        store.getPNForLID(lid),
+        new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 2000); }),
+      ]);
+      return typeof mapped === 'string' ? this.phoneFromPnJid(mapped) : null;
+    } catch {
+      this.logger.warn('QR inbound identity mapping unavailable');
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   private phoneFromMessageAddress(primary: string, alternate?: string | null): string | null {
