@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/login',
     scope: '/',
     display: 'standalone',
-    background_color: '#F8F8F8',
-    theme_color: '#E09F3E',
+    background_color: '#000000',
+    theme_color: '#000000',
     lang: 'es-CO',
     categories: ['food', 'business', 'productivity'],
     icons: [

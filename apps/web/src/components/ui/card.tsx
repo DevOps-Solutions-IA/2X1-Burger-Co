@@ -10,7 +10,7 @@ export const Card = React.memo(function Card({
     <div
       {...props}
       className={cn(
-        'min-w-0 rounded-[1.45rem] border border-stone-200/90 bg-white p-4.5 shadow-soft md:p-5',
+        'min-w-0 rounded-[1.45rem] border border-stone-200/90 bg-white p-4 shadow-soft md:p-5',
         className,
       )}
     >

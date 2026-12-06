@@ -616,8 +616,8 @@ export default function SettingsPage() {
         >
           <Card className="h-full space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-stone-100 p-2.5 text-stone-600"><MapPin className="h-5 w-5" /></div>
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="shrink-0 rounded-xl bg-stone-100 p-2.5 text-stone-600"><MapPin className="h-5 w-5" /></div>
                 <div>
                   <h2 className="text-[15px] font-extrabold text-ink">Ubicación base de domicilios</h2>
                   <p className="text-[11px] text-stone-500">Punto de salida para búsqueda geográfica y consulta de rutas.</p>

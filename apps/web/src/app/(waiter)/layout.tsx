@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   manifest: '/pwa/waiter.webmanifest',
-  appleWebApp: { capable: true, statusBarStyle: 'default', title: '2X1 Meseros' },
+  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: '2X1 Meseros' },
 };
 
 import WaiterLayoutClient from './waiter-layout.client';

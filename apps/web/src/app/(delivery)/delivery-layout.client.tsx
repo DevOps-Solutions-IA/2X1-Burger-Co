@@ -32,10 +32,10 @@ export default function DeliveryLayoutClient({ children }: { children: React.Rea
     </div>
   </div>;
 
-  return <div className="min-h-dvh bg-surface">
-    <div className="mx-auto flex min-h-dvh w-full max-w-[1180px] flex-col px-2.5 sm:px-4 lg:px-5"
+  return <div className="role-viewport min-h-dvh bg-surface">
+    <div className="role-frame mx-auto flex min-h-dvh w-full max-w-[1180px] flex-col px-2.5 sm:px-4 lg:px-5"
       style={{ paddingTop: 'max(0.65rem, env(safe-area-inset-top))', paddingBottom: 'max(0.65rem, env(safe-area-inset-bottom))' }}>
-      <main className="min-w-0 overflow-hidden rounded-[1.45rem] border border-stone-200 bg-white shadow-soft sm:rounded-[1.8rem]">{children}</main>
+      <main className="role-scroll min-w-0 overflow-hidden rounded-[1.45rem] border border-stone-200 bg-white shadow-soft sm:rounded-[1.8rem]">{children}</main>
     </div>
   </div>;
 }

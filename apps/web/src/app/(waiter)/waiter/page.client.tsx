@@ -1652,7 +1652,7 @@ export default function WaiterClientPage() {
         description="Se conservaron pendientes de otra caja o sin contexto verificable. No se reenviaron automaticamente." /> : null}
       {viewMode === 'home' ? (
         <>
-          <div className="-mx-3.5 -mt-3.5 sm:-mx-5 sm:-mt-5 lg:-mx-6 lg:-mt-6 mb-4 rounded-b-2xl bg-black px-4 py-4 sm:px-5 lg:px-6">
+          <div className="role-sticky-header -mx-3.5 -mt-3.5 sm:-mx-5 sm:-mt-5 lg:-mx-6 lg:-mt-6 mb-4 rounded-b-2xl bg-black px-4 py-4 sm:px-5 lg:px-6">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-4">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <Image src="/brand/sidebar-logo.png" alt="2X1" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain opacity-90" />
@@ -1747,7 +1747,7 @@ export default function WaiterClientPage() {
       ) : (
         <>
           {/* Header premium */}
-          <div className="-mx-3.5 -mt-3.5 sm:-mx-5 sm:-mt-5 mb-4 rounded-t-2xl bg-black px-4 py-4 sm:px-5">
+          <div className="role-sticky-header -mx-3.5 -mt-3.5 sm:-mx-5 sm:-mt-5 mb-4 rounded-t-2xl bg-black px-4 py-4 sm:px-5">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-3">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <button type="button" aria-label="Volver a mesas" onClick={leaveComposer}

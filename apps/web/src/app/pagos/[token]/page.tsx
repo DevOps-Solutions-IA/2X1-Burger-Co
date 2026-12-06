@@ -91,7 +91,7 @@ export default function PublicPaymentPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col bg-black px-5 py-8 sm:px-8" data-testid="public-payment-page">
+    <main className="payment-viewport flex min-h-dvh flex-col bg-black px-5 py-8 sm:px-8" data-testid="public-payment-page">
       <div className="mx-auto w-full max-w-md flex-1">
 
         {/* Logo — prominent, centered */}

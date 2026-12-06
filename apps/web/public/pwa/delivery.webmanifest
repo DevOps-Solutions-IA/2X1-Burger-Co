@@ -5,8 +5,8 @@
   "start_url": "/delivery/login",
   "scope": "/delivery",
   "display": "standalone",
-  "background_color": "#F8F8F8",
-  "theme_color": "#E09F3E",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "lang": "es-CO",
   "icons": [
     {

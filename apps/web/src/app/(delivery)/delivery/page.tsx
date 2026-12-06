@@ -42,7 +42,7 @@ export default function DeliveryPanelPage() {
 
   return (
     <div className="min-w-0 space-y-4 p-3.5 sm:p-5 lg:p-6" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-      <header className="-mx-3.5 -mt-3.5 rounded-b-2xl border-b-4 border-brand-500 bg-black px-4 py-4 sm:-mx-5 sm:-mt-5 sm:px-5 lg:-mx-6 lg:-mt-6 lg:px-6">
+      <header className="role-sticky-header -mx-3.5 -mt-3.5 rounded-b-2xl border-b-4 border-brand-500 bg-black px-4 py-4 sm:-mx-5 sm:-mt-5 sm:px-5 lg:-mx-6 lg:-mt-6 lg:px-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <Image src="/brand/sidebar-logo.png" alt="2X1" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain opacity-90" />

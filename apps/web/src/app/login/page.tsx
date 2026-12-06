@@ -45,15 +45,15 @@ export default function LoginPage() {
   return (
     <div
       data-testid="login-total-black-shell"
-      className="relative min-h-dvh overflow-x-hidden bg-black px-4 py-5 text-stone-50 sm:px-6 lg:py-6"
+      className="login-viewport relative min-h-dvh overflow-x-hidden bg-black px-4 py-5 text-stone-50 sm:px-6 lg:py-6"
     >
-      <div className="relative mx-auto grid min-h-[calc(100dvh-2.5rem)] max-w-6xl items-center gap-8 lg:grid-cols-[1fr_420px] lg:gap-12">
+      <div className="login-grid relative mx-auto grid min-h-[calc(100dvh-2.5rem)] max-w-6xl items-center gap-8 lg:grid-cols-[1fr_420px] lg:gap-12">
         <section
           data-testid="login-brand-panel"
-          className="flex items-center justify-center px-4 py-8 lg:py-0"
+          className="login-section flex items-center justify-center px-4 py-8 lg:py-0"
           aria-labelledby="login-brand-heading"
         >
-          <div className="w-full max-w-[480px]">
+          <div className="login-mark w-full max-w-[480px]">
             <Image
               src="/brand/sidebar-logo.png"
               alt="2X1 Burger Co."
@@ -65,13 +65,13 @@ export default function LoginPage() {
           </div>
         </section>
 
-        <section className="flex items-center justify-center px-4">
-          <Card className="relative w-full max-w-lg overflow-hidden border-brand-500/20 bg-black p-8 text-stone-50 lg:p-10">
+        <section className="login-section flex items-center justify-center px-4">
+          <Card className="login-card relative w-full max-w-lg overflow-hidden border-brand-500/20 bg-black p-8 text-stone-50 lg:p-10">
             <p className="text-sm uppercase tracking-[0.28em] text-brand-500 font-bold">Acceso</p>
             <h2 className="mt-3 text-[1.9rem] font-bold text-white">Iniciar sesión</h2>
 
             <form
-              className="mt-8 space-y-5"
+              className="login-form mt-8 space-y-5"
               onSubmit={handleSubmit(async (values) => {
                 try {
                   setError(null);

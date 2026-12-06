@@ -44,22 +44,22 @@ export default function DeliveryLoginPage() {
   return (
     <div
       data-testid="delivery-login-shell"
-      className="relative min-h-dvh overflow-x-hidden bg-black px-4 py-5 text-stone-50 sm:px-6 lg:py-6"
+      className="login-viewport relative min-h-dvh overflow-x-hidden bg-black px-4 py-5 text-stone-50 sm:px-6 lg:py-6"
     >
-      <div className="relative mx-auto grid min-h-[calc(100dvh-2.5rem)] max-w-6xl items-start lg:items-center gap-6 lg:gap-12 lg:grid-cols-[1fr_420px]">
-        <section className="flex items-center justify-center px-4 pt-6 pb-2 lg:py-0" aria-labelledby="delivery-login-brand">
-          <div className="w-full max-w-[480px]">
+      <div className="login-grid relative mx-auto grid min-h-[calc(100dvh-2.5rem)] max-w-6xl items-start lg:items-center gap-6 lg:gap-12 lg:grid-cols-[1fr_420px]">
+        <section className="login-section flex items-center justify-center px-4 pt-6 pb-2 lg:py-0" aria-labelledby="delivery-login-brand">
+          <div className="login-mark w-full max-w-[480px]">
             <Image src="/brand/sidebar-logo.png" alt="2X1 Burger Co." width={500} height={180} priority className="h-auto w-full object-contain" />
           </div>
         </section>
 
-        <section className="flex items-center justify-center px-4">
-          <Card className="relative w-full max-w-lg overflow-hidden border-brand-500/20 bg-black p-8 text-stone-50 lg:p-10">
+        <section className="login-section flex items-center justify-center px-4">
+          <Card className="login-card relative w-full max-w-lg overflow-hidden border-brand-500/20 bg-black p-8 text-stone-50 lg:p-10">
             <p className="text-sm uppercase tracking-[0.28em] text-brand-500 font-bold">Acceso</p>
             <h2 className="mt-3 text-[1.9rem] font-bold text-white">Domiciliarios</h2>
             <p className="mt-2 text-[13px] leading-6 text-stone-400">Ingresa con tu nombre y codigo de acceso para gestionar entregas.</p>
 
-            <form className="mt-8 space-y-5" onSubmit={handleSubmit(async (values) => {
+            <form className="login-form mt-8 space-y-5" onSubmit={handleSubmit(async (values) => {
               try {
                 setError(null);
                 const user = await loginDelivery(values.name, values.accessCode);
