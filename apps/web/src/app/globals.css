@@ -67,6 +67,15 @@ body {
   }
 }
 
+/* Dashboard summaries must remain bounded on phones as well as desktop.
+   This is deliberately scoped: other mobile lists keep their page scrolling. */
+.dashboard-bounded-list {
+  max-height: 22rem;
+  max-height: min(22rem, 55dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 /* Long unbreakable strings (codes, emails, references) wrap instead of
    escaping their card. */
 @layer base {

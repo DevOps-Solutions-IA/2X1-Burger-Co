@@ -156,7 +156,7 @@ export default function DashboardPage() {
   const inventoryMovements = useQuery({
     queryKey: ['inventory-movements'],
     enabled: dashboardReadsEnabled,
-    queryFn: async ({ signal }) => z.array(inventoryMovementSchema).parse(await apiFetch<unknown>('/inventory/movements', { signal })),
+    queryFn: async ({ signal }) => z.array(inventoryMovementSchema).parse(await apiFetch<unknown>('/inventory/movements?limit=50', { signal })),
   });
 
   const journeyClosed = dailyReport.data?.journey?.status === 'CERRADA';
@@ -342,7 +342,7 @@ export default function DashboardPage() {
             <Badge tone="default">{dailyReport.data?.sales?.bestSellers?.length ?? 0}</Badge>
           </div>
           <div
-            className="hide-scrollbar list-scroll-5-rows min-w-0 flex-1 space-y-3 md:pr-1"
+            className="dashboard-bounded-list min-h-0 min-w-0 flex-1 space-y-3 pr-1"
             role="region"
             aria-label="Productos mas vendidos"
             tabIndex={0}
@@ -385,10 +385,10 @@ export default function DashboardPage() {
                 Lo que entró y salió.
               </p>
             </div>
-            <Badge tone="default">{inventoryMovements.data?.length ?? 0}</Badge>
+            <Badge tone="default">{(inventoryMovements.data?.length ?? 0) === 50 ? '50 recientes' : (inventoryMovements.data?.length ?? 0)}</Badge>
           </div>
           <div
-            className="hide-scrollbar list-scroll-5-rows min-w-0 flex-1 space-y-3 md:pr-1"
+            className="dashboard-bounded-list min-h-0 min-w-0 flex-1 space-y-3 pr-1"
             role="region"
             aria-label="Ultimos movimientos de inventario"
             tabIndex={0}
@@ -424,6 +424,9 @@ export default function DashboardPage() {
               />
             ) : null}
           </div>
+          <Link href="/inventory" className="mt-3 self-start text-sm font-semibold text-brand-700 underline-offset-4 hover:underline focus-visible:underline">
+            Ver historial de inventario
+          </Link>
         </Card>
       </div>
     </div>
