@@ -67,23 +67,33 @@ test('canary deployment waits for bounded service health before smoke', () => {
   assert.doesNotMatch(deploy, /canary-migrate[^\n]*tsx/);
 });
 
-test('rollback canary rebuilds the exact 43-migration predecessor and rejects old 42/38-migration sources', () => {
+test('rollback canary rebuilds the exact 44-migration predecessor and rejects old 43/42/38-migration sources', () => {
   const status = JSON.parse(readFileSync('.engineering/sofia-production/master-status.json', 'utf8'));
   const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
-  const compatibleBaseline = '569fa28d3f029d72814e00632ae3e59b4e666a16';
+  const compatibleBaseline = 'c4e79c7863fb97672ea321a81cad49a085a50f52';
+  const previous43 = '569fa28d3f029d72814e00632ae3e59b4e666a16';
   const previousBaseline = '34babf150c860883a476af9e6015648ee892ff77';
   const retiredBaseline = '4156efdf27097463aacd6b5a73c3e103404c849c';
   const history = sha => execFileSync('git', ['ls-tree', '-d', '--name-only', `${sha}:prisma/migrations`],
     { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
   assert.match(status.productionSha, /^[a-f0-9]{40}$/);
   assert.ok(workflow.includes(`build-artifacts.sh ${compatibleBaseline}`));
+  for (const incompatible of [previous43, previousBaseline, retiredBaseline]) {
+    assert.ok(!workflow.includes(`build-artifacts.sh ${incompatible}`));
+  }
   assert.ok(workflow.includes('verify-rollback-frontier.mjs'));
   assert.ok(workflow.indexOf('verify-rollback-frontier.mjs') < workflow.lastIndexOf('rollback-drill.sh'));
-  assert.equal(history(compatibleBaseline).length, 43);
+  assert.equal(history(compatibleBaseline).length, 44);
+  assert.equal(history(previous43).length, 43);
+  assert.deepEqual(history(compatibleBaseline).slice(0, -1), history(previous43));
+  assert.equal(history(previous43).at(-1), '20261126040000_dining_table_group_memberships');
+  assert.equal(execFileSync('git', [
+    'diff', '--name-status', '--no-renames', previous43, compatibleBaseline, '--', 'prisma/migrations',
+  ], { encoding: 'utf8' }).trim(), 'A\tprisma/migrations/20261205010000_delivery_destination_authority/migration.sql');
   assert.equal(history(previousBaseline).length, 42);
   execFileSync('git', ['merge-base', '--is-ancestor', compatibleBaseline, 'HEAD']);
   execFileSync('git', ['diff', '--exit-code', compatibleBaseline, 'HEAD', '--', 'prisma/migrations']);
   assert.equal(history(retiredBaseline).length, 38);
-  assert.equal(history(compatibleBaseline).at(-1), '20261126040000_dining_table_group_memberships');
+  assert.equal(history(compatibleBaseline).at(-1), '20261205010000_delivery_destination_authority');
   assert.notEqual(compatibleBaseline, status.productionSha);
 });

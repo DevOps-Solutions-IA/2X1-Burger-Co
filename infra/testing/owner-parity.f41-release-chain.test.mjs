@@ -14,6 +14,12 @@ const receipt = 'infra/testing/owner-parity.f41-release-chain.json';
 const receiptSha = '19e66bc26e5fec779476cc489c3f09c87476a9dead563e2427df688ca5d023c4';
 const runtime = '1c6a620bf1e123b74274689382461c597eca3052';
 const runtimeTree = '58e16ca2b1486da798b8dcd84937fac1fe9173f8';
+const approvedGovernance = '2bfd5bf71f1a427e8c8f9d350d6a09a7c0eac11b';
+const approvedGovernanceTree = 'aedf0ccd2968daca5cd82eefd613e59bcaa6e641';
+const oldRollbackBaseline = '569fa28d3f029d72814e00632ae3e59b4e666a16';
+const rollbackBaseline = 'c4e79c7863fb97672ea321a81cad49a085a50f52';
+const rollbackTest = 'infra/release/canary-deploy-config.test.mjs';
+const rollbackTestSha = 'fdbe625bbb973912cfafb8eadf16c0bca5d491c6b7f4ac62c60a1485cec0e981';
 const historical = '3f26607026d3bc3df8b887ca2e051c1df3b7e853';
 const historicalTree = 'c398d33b63a59ed0a611e9d3f4ee6aed3aa9e236';
 
@@ -182,16 +188,36 @@ test('binds the consolidated candidate, the decimal patch and the WhatsApp succe
   ]);
 });
 
-test('verifies the immutable runtime under the one governance-only commit', () => {
+test('verifies the immutable runtime under the approved governance and rollback extensions', () => {
   const head = rev('HEAD');
-  assert.equal(git('show', '-s', '--format=%P', head).toString().trim(), runtime, 'extension parent');
+  assert.equal(rev(`${approvedGovernance}^{tree}`), approvedGovernanceTree, 'approved governance tree');
+  assert.equal(git('show', '-s', '--format=%P', approvedGovernance).toString().trim(),
+    runtime, 'approved governance parent');
+  assert.equal(git('show', '-s', '--format=%P', head).toString().trim(), approvedGovernance, 'rollback extension parent');
   if (process.env.GITHUB_SHA) assert.equal(head, process.env.GITHUB_SHA, 'workflow source SHA');
-  validateExtensionPaths(listPaths(runtime, head));
+  validateExtensionPaths(listPaths(runtime, approvedGovernance));
+  assert.deepEqual(listPaths(approvedGovernance, head), [workflow, verifier, rollbackTest].sort(), 'rollback extension scope');
+
   const workflowBefore = git('show', `${runtime}:${workflow}`).toString();
   const command = `run: node --test ${legacy}`;
   assert.equal(workflowBefore.split(command).length, 2, 'historical gate invocation');
-  assert.equal(physical(workflow, '100644').toString(),
-    workflowBefore.replace(command, `run: node --test ${verifier}`));
+  const workflowApproved = git('show', `${approvedGovernance}:${workflow}`).toString();
+  assert.equal(workflowApproved, workflowBefore.replace(command, `run: node --test ${verifier}`));
+
+  const previousCall = `./infra/release/build-artifacts.sh ${oldRollbackBaseline}`;
+  const previousComment = '          # Use the reviewed, immutable 43-migration predecessor. Older 42/38\n'
+    + "          # migration images cannot serve the candidate's applied DB frontier.";
+  const reviewedComment = '          # Use the signed and independently installed 44-migration predecessor.\n'
+    + '          # The older 43/42/38-migration images cannot serve this database frontier.';
+  assert.equal(workflowApproved.split(previousCall).length, 2, 'legacy rollback baseline invocation');
+  assert.equal(workflowApproved.split(previousComment).length, 2, 'legacy rollback annotation');
+  const expectedWorkflow = workflowApproved
+    .replace(previousCall, `./infra/release/build-artifacts.sh ${rollbackBaseline}`)
+    .replace(previousComment, reviewedComment);
+  assert.equal(physical(workflow, '100644').toString(), expectedWorkflow, 'rollback workflow scope');
+  assert.equal(digest(physical(rollbackTest, '100644')), rollbackTestSha, 'rollback test scope');
+  git('merge-base', '--is-ancestor', rollbackBaseline, runtime);
+  assert.deepEqual(listPaths(rollbackBaseline, head).filter(path => path.startsWith('prisma/')), []);
   assert.equal(git('status', '--porcelain=v1', '--untracked-files=all').toString(), '', 'dirty worktree');
   for (const entry of readStage(head)) validateBlob(entry.path, entry.mode, entry.blob);
 });

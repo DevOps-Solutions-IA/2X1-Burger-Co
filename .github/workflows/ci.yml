@@ -661,9 +661,9 @@ jobs:
           trap cleanup EXIT
           RELEASE_REPRODUCIBILITY_SECRET="$(openssl rand -hex 32)"
           export RELEASE_REPRODUCIBILITY_SECRET
-          # Use the reviewed, immutable 43-migration predecessor. Older 42/38
-          # migration images cannot serve the candidate's applied DB frontier.
-          BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh 569fa28d3f029d72814e00632ae3e59b4e666a16)"
+          # Use the signed and independently installed 44-migration predecessor.
+          # The older 43/42/38-migration images cannot serve this database frontier.
+          BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh c4e79c7863fb97672ea321a81cad49a085a50f52)"
           BASELINE_RECORD="${BASELINE_OUTPUT##*$'\n'}"
           test -f "$BASELINE_RECORD"
           CANDIDATE_RECORD="$(find "${{ runner.temp }}/release-artifacts" -name artifact-record.json -type f -print -quit)"
