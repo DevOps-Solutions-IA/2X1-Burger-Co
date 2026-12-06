@@ -12,6 +12,7 @@ import { OpenRouteServiceGeocodingProvider } from './providers/openrouteservice-
 import { readLocationCandidate, storeLocationCandidate } from './providers/delivery-location-candidate';
 import { GoogleRequestBudgetService } from './providers/google-request-budget.service';
 import type { GoogleBudgetAdmission } from './providers/google-request-policy';
+import { canonicalGoogleCandidate, googlePlaceId, googlePlaceLookup, readGoogleCandidate } from './providers/google-place-candidate';
 
 const PLACE_SEARCH_TTL_SECONDS = 7 * 24 * 60 * 60;
 const PLACE_DETAILS_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -176,22 +177,19 @@ export class DeliveryLocationService {
     }
 
     if (input.placeId) {
-      const cacheEntry: ExternalCacheLookup = {
-        provider: 'google',
-        cacheType: 'PLACE_DETAILS',
-        cacheKey: `details-v1:${normalizeCachePart(input.placeId)}`,
-      };
-      const cached = await this.readCache<DeliveryLocationResolveResult>(cacheEntry, warnings);
-      if (cached) {
-        return { ...cached, warnings: [...warnings] };
-      }
+      const cacheEntry = googlePlaceLookup(input.placeId);
+      if (!this.cache) return blockedResolve(['CACHE_UNAVAILABLE']);
+      try {
+        const cached = await readGoogleCandidate(this.cache, input.placeId);
+        if (cached) return { ...cached, warnings: [...warnings] };
+      } catch { return blockedResolve(['CACHE_UNAVAILABLE']); }
 
       try {
         const quota = await this.beforeGoogleCall('place-details');
         quota.warnings.forEach((warning) => warnings.add(warning));
         if (!quota.allowed) return blockedResolve([...warnings]);
 
-        const placeName = input.placeId.startsWith('places/') ? input.placeId : `places/${input.placeId}`;
+        const placeName = `places/${googlePlaceId(input.placeId)}`;
         const place = await fetchJsonWithTimeout<GooglePlace>(
           'google',
           `https://places.googleapis.com/v1/${encodeURIComponentPlaceName(placeName)}`,
@@ -205,10 +203,25 @@ export class DeliveryLocationService {
           },
           this.reserveGoogleRequest,
         );
-        const resolved = toResolvedLocation(place);
+        const resolved = canonicalGoogleCandidate(toResolvedLocation(place), input.placeId);
+        if (!resolved) return blockedResolve(['GEOCODING_NOT_FOUND']);
         await this.providerUsage?.recordSuccess('google', 'place-details').catch(() => undefined);
-        await this.writeCache(cacheEntry, resolved, PLACE_DETAILS_TTL_SECONDS, warnings);
-        return { ...resolved, warnings: [...warnings] };
+        // The persisted JSON number may differ by an IEEE-754 ULP after a Prisma/PostgreSQL round trip.
+        // The authoritative coordinates returned to the client must come from durable storage,
+        // not the pre-write provider response. A failed write/read must never yield a usable selection.
+        if (!this.cache) return blockedResolve(['CACHE_UNAVAILABLE']);
+        try {
+          await this.cache.set(cacheEntry, resolved, PLACE_DETAILS_TTL_SECONDS);
+          const persisted = await this.cache.get<DeliveryLocationResolveResult>(cacheEntry);
+          if (!persisted || !canonicalGoogleCandidate(persisted, input.placeId) ||
+              persisted.formattedAddress !== resolved.formattedAddress ||
+              persisted.latitude !== resolved.latitude || persisted.longitude !== resolved.longitude) {
+            return blockedResolve(['CACHE_UNAVAILABLE']);
+          }
+          return { ...persisted, warnings: [...warnings] };
+        } catch {
+          return blockedResolve(['CACHE_UNAVAILABLE']);
+        }
       } catch (error) {
         warnings.add(warningFromError(error, 'GEOCODING_UNAVAILABLE'));
         await this.providerUsage?.recordError('google', 'place-details', warningFromError(error, 'GEOCODING_UNAVAILABLE')).catch(() => undefined);

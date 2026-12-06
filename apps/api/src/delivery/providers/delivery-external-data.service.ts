@@ -28,6 +28,7 @@ import { PrismaExternalCache } from './prisma-external-cache';
 import { DeliveryProviderUsageService } from './delivery-provider-usage.service';
 import { DeliveryOriginSettingsService, type ResolvedDeliveryOrigin } from './delivery-origin-settings.service';
 import { readLocationCandidate } from './delivery-location-candidate';
+import { readGoogleCandidate } from './google-place-candidate';
 import { GoogleRequestBudgetService } from './google-request-budget.service';
 import type { GoogleBudgetAdmission } from './google-request-policy';
 
@@ -122,11 +123,7 @@ export class DeliveryExternalDataService {
       const placeId = request.locationPlaceId?.trim();
       let candidate: DeliveryLocationResolveResult | null;
       try {
-        candidate = placeId ? await (this.prismaExternalCache ?? this.cache).get<DeliveryLocationResolveResult>({
-          provider: 'google',
-          cacheType: 'PLACE_DETAILS',
-          cacheKey: `details-v1:${normalizeCachePart(placeId)}`,
-        }) : null;
+        candidate = placeId ? await readGoogleCandidate(this.prismaExternalCache ?? this.cache, placeId) : null;
       } catch {
         throw new BadRequestException({ code: 'CACHE_UNAVAILABLE', message: 'No fue posible validar la dirección seleccionada.' });
       }

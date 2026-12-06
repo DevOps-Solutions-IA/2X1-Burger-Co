@@ -6,6 +6,9 @@ import { resetDatabase } from '../../tests/helpers/test-data';
 import { adjustmentOperationSnapshot, createGlobalAdjustmentActor, createGlobalAdjustmentFixture,
   useGlobalAdjustmentTestDatabase } from '../../tests/helpers/global-adjustment.fixture';
 import { OrdersService } from './orders.service';
+import { DeliveryExternalDataService } from '../../delivery/providers/delivery-external-data.service';
+import { PrismaExternalCache } from '../../delivery/providers/prisma-external-cache';
+import { googlePlaceLookup } from '../../delivery/providers/google-place-candidate';
 
 describe('prepaid delivery through the original order authority (isolated PostgreSQL)', () => {
   let app: INestApplication;
@@ -67,6 +70,67 @@ describe('prepaid delivery through the original order authority (isolated Postgr
     await orders.updateDeliveryWorkflow(f.ticket.id, { workflowStatus: 'DELIVERED' }, f.rider);
     expect(await prisma.deliveryWorkflowEvent.count({ where: { orderTicketId: f.ticket.id } })).toBe(eventCount);
     expect(await adjustmentOperationSnapshot(prisma)).toEqual(financial);
+  });
+
+  it('preserves a canonical Google candidate through creation, payment, preparation and delivery (synthetic provider evidence)', async () => {
+    const f = await createGlobalAdjustmentFixture(prisma);
+    const rider = await createGlobalAdjustmentActor(prisma, 'delivery');
+    const cache = new PrismaExternalCache(prisma);
+    const placeId = 'SyntheticPrecisionG08';
+    const address = 'Synthetic address number 10';
+    const point = { latitude: 3.2654321, longitude: -76.5432109 };
+    const flags = { DELIVERY_PLACES_PROVIDER: 'google', DELIVERY_GOOGLE_PLACES_ENABLED: 'true',
+      DELIVERY_GOOGLE_GEOCODING_ENABLED: 'true', GOOGLE_MAPS_API_KEY: 'synthetic-provider-only' };
+    const previous = Object.fromEntries(Object.keys(flags).map(key => [key, process.env[key]]));
+    Object.assign(process.env, flags);
+    await cache.set(googlePlaceLookup(placeId), { provider: 'google', placeId, formattedAddress: address, ...point, confidence: 'HIGH' }, 600);
+    const provider = DeliveryExternalDataService.createForTesting({ cache,
+      origin: { latitude: 3.2601, longitude: -76.5405 },
+      routingProvider: { providerName: 'google', getRoute: jest.fn().mockResolvedValue({
+        provider: 'google', distanceKm: 2.33, durationMinutes: 8, routeConfidence: 'HIGH', warnings: [],
+      }) },
+    });
+    const external = jest.spyOn(app.get(DeliveryExternalDataService), 'resolveDeliveryContext')
+      .mockImplementation(provider.resolveDeliveryContext.bind(provider));
+    try {
+      const dto = { type: 'DELIVERY' as const, customerName: 'Synthetic recipient', customerPhone: '3000000000',
+        deliveryReference: address, deliveryLocationProvider: 'google', deliveryLocationPlaceId: placeId,
+        deliveryLocationFormattedAddress: address, deliveryLatitude: point.latitude, deliveryLongitude: point.longitude,
+        items: f.items };
+      const before = await adjustmentOperationSnapshot(prisma);
+      await expect(orders.create({ ...dto, deliveryLatitude: point.latitude + 0.0000001 }, f.actor))
+        .rejects.toMatchObject({ response: { code: 'DELIVERY_LOCATION_EXPIRED' } });
+      expect(await adjustmentOperationSnapshot(prisma)).toEqual(before);
+      const order = await orders.create(dto, f.actor);
+      expect(order).toMatchObject({ deliveryDestinationProvenance: 'GOOGLE_PLACE', deliveryPricingStatus: 'AUTO_PRICED', deliveryRouteProvider: 'google' });
+      expect(Number(order.deliveryLatitude)).toBe(point.latitude);
+      expect(Number(order.deliveryLongitude)).toBe(point.longitude);
+      const fee = Number(order.deliveryFee);
+      expect(fee).toBeGreaterThan(0);
+      expect(Number(order.subtotal)).toBe(35000 + fee);
+      const audit = await prisma.deliveryPricingAudit.findFirstOrThrow({ where: { orderTicketId: order.id } });
+      expect(Number(audit.finalFee)).toBe(fee);
+      const payment = { payments: [{ paymentMethodId: f.payment.id, amount: Number(order.subtotal) }] };
+      await orders.checkout(order.id, payment, f.actor.sub, f.actor.permissions);
+      const financial = await adjustmentOperationSnapshot(prisma);
+      expect(financial.sales.length - before.sales.length).toBe(1);
+      expect(financial.payments.length - before.payments.length).toBe(1);
+      expect(Number(financial.payments.at(-1)?.amount)).toBe(35000 + fee);
+      for (const product of f.products) expect(Number(financial.products.find(p => p.id === product.id)?.currentStock)).toBe(19);
+      await expect(orders.checkout(order.id, payment, f.actor.sub, f.actor.permissions)).rejects.toMatchObject({ status: 400 });
+      expect(await adjustmentOperationSnapshot(prisma)).toEqual(financial);
+      await orders.assignDeliveryRider(order.id, { riderId: rider.sub }, f.actor);
+      await expect(orders.updateDeliveryWorkflow(order.id, { workflowStatus: 'IN_TRANSIT' }, rider)).rejects.toMatchObject({ status: 409 });
+      const current = await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id } });
+      await orders.transitionKitchen(order.id, { action: 'MARK_SERVED', expectedRevision: current.revision }, f.actor);
+      await orders.updateDeliveryWorkflow(order.id, { workflowStatus: 'IN_TRANSIT' }, rider);
+      await orders.updateDeliveryWorkflow(order.id, { workflowStatus: 'DELIVERED' }, rider);
+      expect(await prisma.orderTicket.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ status: 'PAID', deliveryWorkflowStatus: 'DELIVERED' });
+      expect(await adjustmentOperationSnapshot(prisma)).toEqual(financial);
+    } finally {
+      external.mockRestore();
+      for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+    }
   });
 
   it('retains cancellation and rider ownership guards for paid tickets', async () => {

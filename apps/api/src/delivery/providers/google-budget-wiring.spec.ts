@@ -61,11 +61,24 @@ describe('Existing Google adapters all require budget admission', () => {
   it('blocks Places search/details on budget denial and missing admission without issuing HTTP', async () => {
     global.fetch = jest.fn();
     const budget = { reserve: jest.fn().mockRejectedValue(new DeliveryProviderError('exhausted', 'PROVIDER_QUOTA_HARD_LIMIT', 'google')) };
-    const service = new DeliveryLocationService(undefined, undefined, origin as never, budget as never);
+    const cache = { get: jest.fn().mockResolvedValue(null), set: jest.fn(), delete: jest.fn() };
+    const service = new DeliveryLocationService(cache as never, undefined, origin as never, budget as never);
     expect((await service.search({ query: 'Synthetic address' })).warnings).toContain('PROVIDER_QUOTA_HARD_LIMIT');
     expect((await service.resolve({ provider: 'google', placeId: 'synthetic-id' })).warnings).toContain('PROVIDER_QUOTA_HARD_LIMIT');
     expect(budget.reserve.mock.calls).toEqual([['PLACES_SEARCH'], ['PLACES_DETAILS']]);
     expect((await new DeliveryLocationService().search({ query: 'Synthetic address' })).warnings).toContain('PROVIDER_USAGE_UNAVAILABLE');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+  it('rejects Place Details before reserving budget when durable storage is absent or unavailable', async () => {
+    global.fetch = jest.fn();
+    const reserve = jest.fn();
+    const budget = { reserve } as never;
+    const broken = { get: jest.fn().mockRejectedValue(new Error('cache unavailable')) } as never;
+    for (const cache of [undefined, broken]) {
+      const result = await new DeliveryLocationService(cache, undefined, origin as never, budget).resolve({ provider: 'google', placeId: 'synthetic-id' });
+      expect(result).toMatchObject({ latitude: null, placeId: null, warnings: ['CACHE_UNAVAILABLE'] });
+    }
+    expect(reserve).not.toHaveBeenCalled();
     expect(global.fetch).not.toHaveBeenCalled();
   });
   it('does not reserve or send on existing Places cache hits', async () => {
