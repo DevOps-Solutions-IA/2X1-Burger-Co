@@ -339,8 +339,10 @@ export default function SettingsPage() {
       ? 'Falta guardar el punto de salida'
       : originConfiguration?.quoteReadiness === 'ORIGIN_CONFIGURATION_UNAVAILABLE'
         ? 'No se pudo verificar el punto de salida'
-        : originConfiguration?.quoteReadiness === 'ROUTING_PROVIDER_UNAVAILABLE'
-          ? 'Proveedor de rutas no configurado'
+        : originConfiguration?.quoteReadiness === 'PROVIDER_API_KEY_MISSING'
+          ? 'Falta configurar la credencial del proveedor de domicilio'
+          : originConfiguration?.quoteReadiness === 'ROUTING_PROVIDER_UNAVAILABLE'
+            ? 'Proveedor de rutas no configurado'
           : originConfiguration?.quoteReadiness === 'READY_FOR_DESTINATION'
             ? 'Origen y proveedor de rutas disponibles; cada destino se valida al cotizar'
             : 'Estado de cotización no disponible';

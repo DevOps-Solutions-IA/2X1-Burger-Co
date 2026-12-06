@@ -73,7 +73,7 @@ export class DeliveryLocationService {
     if (!this.googlePlacesEnabled()) {
       if (process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
         process.env.DELIVERY_PLACES_PROVIDER === 'google' &&
-        process.env.DELIVERY_GOOGLE_PLACES_ENABLED === 'true' && !process.env.GOOGLE_MAPS_API_KEY) {
+        process.env.DELIVERY_GOOGLE_PLACES_ENABLED === 'true' && !process.env.GOOGLE_MAPS_API_KEY?.trim()) {
         return { suggestions: [], warnings: ['PROVIDER_API_KEY_MISSING'] };
       }
       return { suggestions: [], warnings: ['EXTERNAL_PROVIDERS_DISABLED'] };
@@ -306,16 +306,16 @@ export class DeliveryLocationService {
   private googlePlacesEnabled() {
     return process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
       process.env.DELIVERY_PLACES_PROVIDER === 'google' &&
-      process.env.DELIVERY_GOOGLE_PLACES_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY);
+      process.env.DELIVERY_GOOGLE_PLACES_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY?.trim());
   }
 
   private googleResolveEnabled() {
     return process.env.DELIVERY_EXTERNAL_PROVIDERS_ENABLED === 'true' &&
-      process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY);
+      process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED === 'true' && Boolean(process.env.GOOGLE_MAPS_API_KEY?.trim());
   }
 
   private apiKeyOrThrow() {
-    const key = process.env.GOOGLE_MAPS_API_KEY;
+    const key = process.env.GOOGLE_MAPS_API_KEY?.trim();
     if (!key) {
       throw new DeliveryProviderError('Google Maps API key missing', 'PROVIDER_API_KEY_MISSING', 'google');
     }

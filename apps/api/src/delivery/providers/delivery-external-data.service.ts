@@ -57,6 +57,7 @@ type DeliveryExternalDataOptions = DeliveryExternalDataProviders & {
 export class DeliveryExternalDataService {
   private cache: ExternalCache = new InMemoryExternalCache();
   private providersEnabled = false;
+  private googleCredentialMissing = false;
   private weatherProvider?: WeatherProvider;
   private geocodingProvider?: GeocodingProvider;
   private routingProvider?: RoutingProvider;
@@ -115,7 +116,7 @@ export class DeliveryExternalDataService {
     if (request.locationProvider === 'google') {
       if (!this.providersEnabled || process.env.DELIVERY_PLACES_PROVIDER !== 'google' ||
           process.env.DELIVERY_GOOGLE_PLACES_ENABLED !== 'true' ||
-          process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED !== 'true' || !process.env.GOOGLE_MAPS_API_KEY) {
+          process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED !== 'true' || !process.env.GOOGLE_MAPS_API_KEY?.trim()) {
         throw new BadRequestException({ code: 'EXTERNAL_PROVIDERS_DISABLED', message: 'El proveedor de direcciones no está habilitado.' });
       }
       const placeId = request.locationPlaceId?.trim();
@@ -262,20 +263,26 @@ export class DeliveryExternalDataService {
 
   async getConfiguration() {
     const origin = await this.resolveOrigin();
+    const availableProvider = (provider: GeocodingProvider | RoutingProvider | undefined) =>
+      provider?.providerName === 'google' && this.googleCredentialMissing ? null : provider?.providerName ?? null;
+    const geocoding = availableProvider(this.geocodingProvider);
+    const routing = availableProvider(this.routingProvider);
     const quoteReadiness = !origin.configured
       ? origin.source === 'unavailable' ? 'ORIGIN_CONFIGURATION_UNAVAILABLE' : 'ORIGIN_COORDINATES_MISSING'
       : !this.providersEnabled
         ? 'EXTERNAL_PROVIDERS_DISABLED'
-        : !this.routingProvider
-          ? 'ROUTING_PROVIDER_UNAVAILABLE'
-          : 'READY_FOR_DESTINATION';
+        : this.googleCredentialMissing
+          ? 'PROVIDER_API_KEY_MISSING'
+          : !routing
+            ? 'ROUTING_PROVIDER_UNAVAILABLE'
+            : 'READY_FOR_DESTINATION';
 
     return {
       origin,
       providers: {
         enabled: this.providersEnabled,
-        geocoding: this.geocodingProvider?.providerName ?? null,
-        routing: this.routingProvider?.providerName ?? null,
+        geocoding,
+        routing,
         weather: this.weatherProvider?.providerName ?? null,
       },
       quoteReadiness,
@@ -294,10 +301,12 @@ export class DeliveryExternalDataService {
     if ((process.env.DELIVERY_WEATHER_PROVIDER ?? 'openmeteo') === 'openmeteo') {
       this.weatherProvider = new OpenMeteoWeatherProvider(safeTimeoutMs);
     }
+    const googleKey = process.env.GOOGLE_MAPS_API_KEY?.trim() || undefined;
     const geocodingProvider = process.env.DELIVERY_GEOCODING_PROVIDER ?? 'openrouteservice';
     const geocodingFallback = process.env.DELIVERY_GEOCODING_FALLBACK_PROVIDER ?? 'nominatim';
     if (geocodingProvider === 'google' && process.env.DELIVERY_GOOGLE_GEOCODING_ENABLED === 'true') {
-      this.geocodingProvider = new GoogleGeocodingProvider(safeTimeoutMs, process.env.GOOGLE_MAPS_API_KEY, undefined, this.reserveGoogleRequest);
+      this.geocodingProvider = new GoogleGeocodingProvider(safeTimeoutMs, googleKey, undefined, this.reserveGoogleRequest);
+      this.googleCredentialMissing ||= !googleKey;
     } else if (geocodingProvider === 'openrouteservice' && process.env.OPENROUTESERVICE_API_KEY) {
       this.geocodingProvider = new OpenRouteServiceGeocodingProvider(
         safeTimeoutMs,
@@ -318,7 +327,8 @@ export class DeliveryExternalDataService {
     const routingProvider = process.env.DELIVERY_ROUTING_PROVIDER ?? 'openrouteservice';
     const routingFallback = process.env.DELIVERY_ROUTING_FALLBACK_PROVIDER ?? 'osrm';
     if (routingProvider === 'google' && process.env.DELIVERY_GOOGLE_ROUTES_ENABLED === 'true') {
-      this.routingProvider = new GoogleRoutesProvider(safeTimeoutMs, process.env.GOOGLE_MAPS_API_KEY, undefined, this.reserveGoogleRequest);
+      this.routingProvider = new GoogleRoutesProvider(safeTimeoutMs, googleKey, undefined, this.reserveGoogleRequest);
+      this.googleCredentialMissing ||= !googleKey;
     } else if (routingProvider === 'openrouteservice' && process.env.OPENROUTESERVICE_API_KEY) {
       this.routingProvider = new OpenRouteServiceRoutingProvider(
         safeTimeoutMs,
