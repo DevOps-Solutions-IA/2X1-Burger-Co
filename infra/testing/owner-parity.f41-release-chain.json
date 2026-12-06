@@ -1,0 +1,765 @@
+{
+  "version": 1,
+  "productionGo": false,
+  "historical": {
+    "commit": "3f26607026d3bc3df8b887ca2e051c1df3b7e853",
+    "tree": "c398d33b63a59ed0a611e9d3f4ee6aed3aa9e236",
+    "tapSha256": "c969dece2f72cd4e9a932a833c9808bb7c69d845beaed120e4e59aa7ba1c0642",
+    "tests": 54,
+    "passed": 54,
+    "failed": 0
+  },
+  "stages": [
+    {
+      "base": "d7a158d2b75660911fab37d2c0937f8762899ae4",
+      "commit": "2494077b273bb9ae1c1afb9ffcef6e49b0a4bf11",
+      "tree": "1a74ef56b120b53df9e19c91dd9f1b697d128a2c",
+      "changes": [
+        {
+          "path": "apps/api/src/common/filters/prisma-exception.filter.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "61f42ab892705b695107f797dc7dee2ffac138b1",
+          "blob": "deb1127df8642c63475a3e79be54154014a2864d",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "9de629261a78f6d5ca1183b0a049492a11a9afcd",
+          "blob": "23ffbe0bacb334472f86d92142aa5554e150a02a",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/delivery/providers/delivery-external-data.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "8774c8f667c082db89e159371047ee44f9e2f56a",
+          "blob": "1e744c56978e0466a50084c8e57b3ad2599d31d1",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/delivery/providers/delivery-selected-location.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "5ecbb3280cd617304ea1224f9a07ef482fb19cec",
+          "blob": "5561caa6e1ec4a7889e397ab7e5db4fa11cb6119",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/delivery/providers/provider-types.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "1098546bdc3f510d68f1572fbd89e5bd98e2b018",
+          "blob": "c64a87a7a346811c35e061d02a39420555fa8adc",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/delivery-operations/delivery-location.policy.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "09842a141c8eceee9875ec59b6d0ae657de52d65",
+          "blob": "ee3fbcf856ba905d212d8030f09645e599c81c68",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/delivery-operations/delivery-location.policy.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "8e2a687d44b5633509804f3e66af879ac1c7cc95",
+          "blob": "f63a79d6a610774c52c7004540b29f61e4b8bf30",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/customer-notifications/customer-notification.pilot-guard.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "e72e5c3ddf38345475217840fd5db03deee42a33",
+          "blob": "5506a0567d145431d510b3cc499cdf1a41e704b9",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/customer-notifications/customer-notification.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "a96796b189f55f0e44eadcc9c4ab0296e79309a1",
+          "blob": "bd4248386c0aef7ce8d0f8c635e00edf568e49ab",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/customer-notifications/customer-notification.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "ea77445e25c97aba6d2faa72177617ffc63a002d",
+          "blob": "8300516e5323cc529804d8041685a9f255b819ad",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/orders.controller.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "7a12759dcb5ebace99119d31976bc856a819c1dc",
+          "blob": "54eb9172114de9c56e5b6060adee60b706712d7f",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/orders.delivery-notification-identity.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "702de786e8dbe03b4a9fdae68b40edcbd5763ef5",
+          "blob": "4b430bad6679105335e582037648596f4ef35888",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/orders.phase6-atomicity.integration.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "52718d3413bdff2e7b9d2728c8adc4a80d991199",
+          "blob": "09ff129245975b215464752be63a1b0a0f54cc13",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/orders.rule1-rule2-coordinate-atomicity.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "5425020b058426bb2b277881099947d13e6f5912",
+          "blob": "5a9121c9c68c848dc1b7fc72ea11a34523fb1947",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/orders.rule3-destination-toctou.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "dface1e49f39f9f2487f378b445f8e2b267bcc98",
+          "blob": "142085b36c82b863f111fddbcf3d183a97b296c1",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/orders.served-tv.integration.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "4aac3a281a353f4e48aa72f026f6520ff2e83733",
+          "blob": "e1323aa2eec365a477a60e494b4b2f2d6059d397",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/orders.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "23a62ea19a3eb2e8eaeb91aef76455fff115f87a",
+          "blob": "b3ec73ca01bd4694951df500f79d99278a6b4be6",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/sofia/commercial/commercial-checkout.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "e1c6644cef3fa13be2a82926db633ac68e781ff9",
+          "blob": "d67e5de0001f3b1697d0a7e9c4a4b4ce587144f1",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/sofia/commercial/commercial-intent.engine.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "7a08210932a14473910767f186c759d22db51ede",
+          "blob": "d37f8016a6a19071f7f5557e0dc9e641259cb6df",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/sofia/sofia-whatsapp.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "7d69a12fa0baefc6d54f6b399dab1269b857e8bb",
+          "blob": "0bb1230e9808f293380d8f5d58acd4eda69d55d8",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/sofia/whatsapp/production/sofia-whatsapp-human-handoff.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "0088032b0ca052b84bb816319e144970488fe766",
+          "blob": "86bb7db4f1bd5c2fdb77c7a93a7cc178336e81b9",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/whatsapp-channel/transactional-documents/transactional-recipient.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "592a2bb6995d36beef720c62fa7404dbc6c48a39",
+          "blob": "e6344d672df8056908af6c904d5c258639de3d43",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-operational-last-mile.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "1aab22d57f3e000eebd1661bb3b76ac0d780a31c",
+          "blob": "4c545b00025255cf6cc665439b3e010f4bfe9ce4",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "d6996346b8e6c5cf4b59b9b154f1d7c546de86e7",
+          "blob": "1d8298aafc5eb795063a8ca08c6210dd4ba19c10",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/tests/app.critical.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "d1ce42dc0e532fc5734eda96ec9ad04f072b5e2b",
+          "blob": "9c7a711ae223fc7c5547c855a11f30ed1837df0d",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/tests/delivery-receipt-phase-a.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "7559e5f975cf91a05a5a71132ab3c21884646ab5",
+          "blob": "ef3f8e7c1dc62ad66ff9ae40843f72ca35d421c7",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/app/(app)/deliveries/page.tsx",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "fa6a61c81b16a2818c934652ee67f81a8345cec6",
+          "blob": "4aefbce35393ce1cb9745ebbca61456561ef5824",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/app/(app)/pos/page.tsx",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "3e1ba81dcc1b0b1ea2d6dbf8b4c089a6c1192943",
+          "blob": "d44021d1eef832f8a96f4e5b0ade9940b4801eeb",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/components/sale-counters.tsx",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "7115732d00643801a7a6aa1eeb1cfaa503de27c0",
+          "blob": "952639cf820ca663d940cb73c8d64be235dccb92",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/features/delivery/delivery-workspace.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "78317c5178e910e8f90db3ca9ab1bd4455ac87a4",
+          "blob": "4583358fb252754dedec36e33f2faaec55cf362a",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/features/kitchen/ServeOrderButton.tsx",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "b140f5a11c1d89b31362cd4312665a660e5056e3",
+          "blob": "5e5bbe8581663ac5daecfac337d9468cb647230c",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/features/pos/PosActiveOrdersPanel.tsx",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "97113e1c86aca167bdaae7945d0adba17813dd2f",
+          "blob": "53795f32da633a7c9954b8654284c239d60d8045",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/features/pos/PosCustomerNotificationButton.tsx",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "6ba854effb1905d02b2b507c0d1181f26adde602",
+          "blob": "b80545cd246a222c451921ef060c8a2043358715",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/features/pos/PosPaidOrderDetails.tsx",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "ee25722c8c159c4ce2a959a00c5180c6e75607da",
+          "blob": "62124e7ef4fa5201baab215c9c88278eb2ae3b5f",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/features/pos/customer-notification.contracts.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "0357863c3f403ba9f7f0a42e6a1d42d46c5d492b",
+          "blob": "519136a015d9288797e7f00a7ca178693fd33b78",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/lib/jornada-product-counters.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "8db50b25b16abee9d2f51dd966c576b08273bb99",
+          "blob": "9c2afd3d7c0d9d80952d753dffb15e84cf032db0",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/tests/delivery-workspace.test.mjs",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "304ff6ff74dfaa58a764f6900221781bcad4dd19",
+          "blob": "cd78790c8d20f1ce4b574ced77089876c3b81491",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/tests/jornada-product-counters.test.mjs",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "ae9599ef379f04ce6f0640d1a35f768302b6f837",
+          "blob": "5842131638a18c14404ec11770636b2c83f806c1",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/tests/kitchen-serve.test.mjs",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "98926224d2c7f306df53f72b8299d93853f84893",
+          "blob": "387eed5c5405d8e8de7eb726b02392b977aefde9",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/tests/pos-paid-service.test.mjs",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "95b680aa9956146893fe0058cbfd2257db693139",
+          "blob": "9cc677df4cb4aaa43994ecaaa15d92d9977e3be3",
+          "status": "M"
+        },
+        {
+          "path": "infra/testing/owner-parity.f41-consolidated-24-approval.json",
+          "oldmode": "000000",
+          "mode": "100644",
+          "previous": "0000000000000000000000000000000000000000",
+          "blob": "cf392fe93525485b612dc5f4dbf0a6351f45ee1e",
+          "status": "A"
+        },
+        {
+          "path": "infra/testing/owner-parity.f41-owner3354-review.mjs",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "f22276ab43f9c978c982cd5be96711f610454d8f",
+          "blob": "4f11ed8c9c9158b8de89479d871d295244bf9804",
+          "status": "M"
+        },
+        {
+          "path": "infra/testing/owner-parity.test.mjs",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "4bb534867a9e148aa9c4bafbb6e7367e10131155",
+          "blob": "b8ae0bda47dbebfbf0a9f53e222ef56587750624",
+          "status": "M"
+        },
+        {
+          "path": "prisma/migrations/20261205010000_delivery_destination_authority/migration.sql",
+          "oldmode": "000000",
+          "mode": "100644",
+          "previous": "0000000000000000000000000000000000000000",
+          "blob": "61d9e2a2e2e9210f8751247253b7c9994f248d11",
+          "status": "A"
+        },
+        {
+          "path": "prisma/schema.prisma",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "1f2b6c984e9c3672d5a3d9318d82fe9ca84e5b7d",
+          "blob": "fee8a0e8a87f7d90dfcc9a231f2173536f78e7b7",
+          "status": "M"
+        },
+        {
+          "path": "tests/e2e/dashboard-sales-stock-attention-audit-0.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "b5621d2bb0212c4c85f0b1f46792cc61846a5dba",
+          "blob": "68597dcb10932ceda771c942074aedcb84d102d2",
+          "status": "M"
+        },
+        {
+          "path": "tests/e2e/pos-monolith-safe-split-1.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "72b422f85e097d08dae30e4a50fecdb8b94bea42",
+          "blob": "02c33b36af43a78b3df79b031c4dc1a302d7c939",
+          "status": "M"
+        }
+      ]
+    },
+    {
+      "base": "2494077b273bb9ae1c1afb9ffcef6e49b0a4bf11",
+      "commit": "3757907928540177de978ec38b4c63f0ca61ddeb",
+      "tree": "496a9b90bb38c45e6302c5f15d40b15b5ee99eb3",
+      "changes": [
+        {
+          "path": "apps/api/src/config/env.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "fcfd5fa83e749abc110e00d51813bfd1c863d252",
+          "blob": "c9444d411fe5122bb59c7673b56230c9a36155c8",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/config/env.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "67abf3950cd2306f7f8edbb8a4bf48a1c7307dbd",
+          "blob": "2eaa4f04d5fbd57f558dbaac5be6e734230523c6",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/customer-notifications/customer-notification.pilot-guard.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "b40a3a211af6e02f3759693749f0a5fab27e68c6",
+          "blob": "a2b441e5235625d8ce04c5709f417e352ed87d8c",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/customer-notifications/customer-notification.pilot-guard.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "5506a0567d145431d510b3cc499cdf1a41e704b9",
+          "blob": "2940a93dd7a5ff2c27d7d241deab332348b1aab3",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/customer-notifications/customer-notification.rollout.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "766973729cf336125a5878acc60f3b3a75dfa4a5",
+          "blob": "8daf4a01d15427ed724eecbe042bb13f1655f0fc",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/customer-notifications/customer-notification.rollout.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "d147cca039ebe4e9ec4711efc3ff3738f902aa73",
+          "blob": "55cc0124631eb0a7891335d6d0d6b2ac45b7216a",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/customer-notifications/customer-notification.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "bd4248386c0aef7ce8d0f8c635e00edf568e49ab",
+          "blob": "8c81014b573aebefa2dda496c1435332d36d972b",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/customer-notifications/operational-whatsapp-readiness.controller.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "75b1ad7e25eb4d3d04f4afaa46eeae7a456b1373",
+          "blob": "0f07e77e8453f1f16529702b88c3d4ac0024e0c2",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/customer-notifications/operational-whatsapp-readiness.controller.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "89c0b920ef388a4e2dfad8f1e82597ccbe977495",
+          "blob": "84dde2b348f86a7156650f59da7230eeaba35c75",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/orders.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "b3ec73ca01bd4694951df500f79d99278a6b4be6",
+          "blob": "296a3f5795fc90e3e9e8598592bc456e0b31bae8",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/whatsapp-channel/transactional-authorization/README.md",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "9958cdb69af039d3505e1d99b86d1701ff7bb2ed",
+          "blob": "d5448b03c7ab5e858251b6d6de130a01d9e7fa78",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/whatsapp-channel/transactional-authorization/transactional-authorization.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "17893abfc6a9d00bdad1779e805ea1e2a15cc2c0",
+          "blob": "8ad50364461d584bdf54f68bcdc10bc9a2481f1a",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/whatsapp-channel/transactional-authorization/transactional-authorization.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "de893dd7e21dc169d299dd81ec5c5ecc0deca14f",
+          "blob": "a878fe13b045b83357c09bc5fa6cd76d04411d97",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "1d8298aafc5eb795063a8ca08c6210dd4ba19c10",
+          "blob": "b2202ae4f2432a346a08e01e496781ac633343d1",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/features/settings/WhatsAppOperationalReadiness.tsx",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "06780efb96ede259d880bbcbef9b2762f9959d4c",
+          "blob": "b8855c35ff04842cf6520dd4a3874d43bbaa2235",
+          "status": "M"
+        },
+        {
+          "path": "docs/runbooks/provider-isolated-admission-3355.md",
+          "oldmode": "000000",
+          "mode": "100644",
+          "previous": "0000000000000000000000000000000000000000",
+          "blob": "3ecf2b3fc90d158918031ba6c733390fedaca22c",
+          "status": "A"
+        },
+        {
+          "path": "docs/runbooks/whatsapp-transactional-activation.md",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "3b7211e931def7837f51b5caa5b54ba4e71e27d2",
+          "blob": "d0a239e19c644fdebe6d24ed6f6f456dac787168",
+          "status": "M"
+        },
+        {
+          "path": "infra/scripts/google-budget-isolated-target.mjs",
+          "oldmode": "000000",
+          "mode": "100644",
+          "previous": "0000000000000000000000000000000000000000",
+          "blob": "38d52517a3985d32e329503831d9a6e5d002015d",
+          "status": "A"
+        },
+        {
+          "path": "infra/scripts/google-budget-isolated-target.test.mjs",
+          "oldmode": "000000",
+          "mode": "100644",
+          "previous": "0000000000000000000000000000000000000000",
+          "blob": "b6666acfe3602be62ee0070a866bf17cd974fa4f",
+          "status": "A"
+        },
+        {
+          "path": "infra/scripts/reconcile-google-budget-isolated.mjs",
+          "oldmode": "000000",
+          "mode": "100644",
+          "previous": "0000000000000000000000000000000000000000",
+          "blob": "dd5ce080cf363371b04c3f5bc599d1bca6900cb1",
+          "status": "A"
+        },
+        {
+          "path": "infra/scripts/whatsapp-transactional-grant.test.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "502f737acb312d09f08ed9c22ef6a2086edcae44",
+          "blob": "0014c0d0fcfc5ac199b3b54f7f7a7c527c6f9e4e",
+          "status": "M"
+        },
+        {
+          "path": "infra/scripts/whatsapp-transactional-grant.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "f571f35a59824e5440f04f8a786bb1a632e1c225",
+          "blob": "821c574c8263c069d360827dcb0da596d39ee6a1",
+          "status": "M"
+        }
+      ]
+    },
+    {
+      "base": "3757907928540177de978ec38b4c63f0ca61ddeb",
+      "commit": "e4e45a11c1b6e538a61046db989f3da535e87e6c",
+      "tree": "a0174c958af0f98cbdbf7d35cd0cff0f16ae0c73",
+      "changes": [
+        {
+          "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.engine.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "2e6f0ae74f58ece1c1eb70c3016e7e61b9495512",
+          "blob": "83eb81b1ee2f0d373b9ac2c4d66e79c844eb4e6e",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.server-schedule.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "b8599f77bbd5e7f438120aecfe70f66f16729b22",
+          "blob": "6b1c1ab70dd547add6ea68064c5f035d94806452",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/delivery/delivery-pricing/delivery-pricing.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "23ffbe0bacb334472f86d92142aa5554e150a02a",
+          "blob": "69ac445946531009e65508243253c4acd99814c5",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/delivery/delivery-pricing/delivery-tariff-policy.integration.spec.ts",
+          "oldmode": "000000",
+          "mode": "100644",
+          "previous": "0000000000000000000000000000000000000000",
+          "blob": "3b2c05c88a3ffdb6afba83d87c3d63a8d8daaae2",
+          "status": "A"
+        },
+        {
+          "path": "apps/api/src/delivery/delivery-pricing/delivery-tariff-policy.spec.ts",
+          "oldmode": "000000",
+          "mode": "100644",
+          "previous": "0000000000000000000000000000000000000000",
+          "blob": "00f50e19aa5c53c4d16d1382921878fd54f1cfdb",
+          "status": "A"
+        },
+        {
+          "path": "apps/api/src/delivery/delivery-pricing/delivery-tariff-policy.ts",
+          "oldmode": "000000",
+          "mode": "100644",
+          "previous": "0000000000000000000000000000000000000000",
+          "blob": "dd791957ac9131056c4cb0de7ad5e6ffb4f41128",
+          "status": "A"
+        },
+        {
+          "path": "apps/api/src/modules/orders/orders.reference-change-coordinate-discard.redteam.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "ba7d4715b186beff8d56386d7008bd8e05ae608f",
+          "blob": "abc20ab3d5b845ea5c2139ba8d67636a40209b29",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/orders/orders.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "296a3f5795fc90e3e9e8598592bc456e0b31bae8",
+          "blob": "c3e39b7f705fc149ee8daadc69bd33b31aca9da2",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/settings/settings.controller.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "147b6b6468f515e54cd9c324c5ded1d7184d9f98",
+          "blob": "bb24200db67a5ab35a466804610413732d271aa6",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/settings/settings.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "5d17177d60623a010a079e7df94f9bd5e4029eda",
+          "blob": "ce0087bf63a9989063ad006ad47fd13e05c31c8f",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/app/(app)/settings/page.tsx",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "acfaca75f06c60019ea287eaac2e8c3708b50bf6",
+          "blob": "06fffc91b3f62eebdab4c4c70bee0e9f38d17718",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/features/pos/delivery-quote-input.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "3bb123c79d5960c82bb00a81fc201190db8af9ec",
+          "blob": "34a227a6999e894af5458d670ae42c1bfe34d4a8",
+          "status": "M"
+        },
+        {
+          "path": "apps/web/src/features/settings/DeliveryTariffSettingsPanel.tsx",
+          "oldmode": "000000",
+          "mode": "100644",
+          "previous": "0000000000000000000000000000000000000000",
+          "blob": "57fa23a4a364b0fa29df4b02b02d94cf2545746d",
+          "status": "A"
+        },
+        {
+          "path": "tests/e2e/audit8f2-pos-tables-evidence-closure.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "c6197cb392ddeb22a68722bcd65fdae60b5dac22",
+          "blob": "501c8153101cb5d9af8d908d7fe1ad1217af143b",
+          "status": "M"
+        },
+        {
+          "path": "tests/e2e/cash-error-regression.spec.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "9f6663cd4fb79370124f5c0458bde8dfea537f10",
+          "blob": "2adcc5d26f7e9e2fa4baf5e6471402ba8ae4f316",
+          "status": "M"
+        }
+      ]
+    },
+    {
+      "base": "e4e45a11c1b6e538a61046db989f3da535e87e6c",
+      "commit": "c4e79c7863fb97672ea321a81cad49a085a50f52",
+      "tree": "33cc41319d63353cbe4741bcdbde8d5a3f6548e8",
+      "changes": [
+        {
+          "path": "apps/web/src/features/settings/DeliveryTariffSettingsPanel.tsx",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "57fa23a4a364b0fa29df4b02b02d94cf2545746d",
+          "blob": "aaa559f001a97cb94cd65c40e86b03ca646353fd",
+          "status": "M"
+        }
+      ]
+    },
+    {
+      "base": "c4e79c7863fb97672ea321a81cad49a085a50f52",
+      "commit": "1c6a620bf1e123b74274689382461c597eca3052",
+      "tree": "58e16ca2b1486da798b8dcd84937fac1fe9173f8",
+      "changes": [
+        {
+          "path": "apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.service.ts",
+          "oldmode": "100644",
+          "mode": "100644",
+          "previous": "03d955c4b1b86e6bb05cb236d79f72b7a45b4321",
+          "blob": "56b16eb6582b0ddb6f9c335a7a59b40ca1b8fcc7",
+          "status": "M"
+        },
+        {
+          "path": "apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-web-version.spec.ts",
+          "oldmode": "000000",
+          "mode": "100644",
+          "previous": "0000000000000000000000000000000000000000",
+          "blob": "8b8290c25c774691a3ff86e5dc6d68e14f70768b",
+          "status": "A"
+        }
+      ]
+    }
+  ],
+  "receipts": {
+    "commercialAuthority": "{\n  \"record\": \"DIRECT_OWNER_DECISION_TRANSCRIPT_BINDING\",\n  \"approval\": true,\n  \"purpose\": \"OWNER_PARITY_EXACT_SCOPE\",\n  \"source\": \"OWNER rectificó la primera respuesta y eligió Aprobar este alcance exacto para Owner Parity.\",\n  \"recordedAt\": \"2026-12-05T12:59:05-05:00\",\n  \"proposalSha256\": \"002cc5ddd82af76eea69176ce32213bd34c97efa790f6c634eeca872d51ad356\",\n  \"candidate\": \"2494077b273bb9ae1c1afb9ffcef6e49b0a4bf11\",\n  \"tree\": \"1a74ef56b120b53df9e19c91dd9f1b697d128a2c\",\n  \"productionGo\": false\n}\n",
+    "commercialScope": "{\n  \"state\": \"PENDING_OWNER_REVIEW_NOT_AUTHORITY\",\n  \"approval\": null,\n  \"productionGo\": false,\n  \"candidate\": \"2494077b273bb9ae1c1afb9ffcef6e49b0a4bf11\",\n  \"tree\": \"1a74ef56b120b53df9e19c91dd9f1b697d128a2c\",\n  \"commonAncestor\": \"d7a158d2b75660911fab37d2c0937f8762899ae4\",\n  \"governanceHistoricalAuthority\": \"3f26607026d3bc3df8b887ca2e051c1df3b7e853\",\n  \"governanceHistoricalPassTransferable\": false,\n  \"testsWithChangedSources\": [\n    {\n      \"id\": \"031\",\n      \"file\": \"tests/e2e/pos-monolith-safe-split-1.spec.ts\",\n      \"profile\": \"worker\",\n      \"sha256\": \"77f38f2f8a961dbd737f1bbfaee6129ee3d75c45d65720f70556a6133a264c09\",\n      \"candidate_sha256\": \"c2758f8901099fc67541ae8dff74a756e7c6a5b120c1cccf54342e7f0d80cc37\",\n      \"origin\": \"210812f76aa5d22b95343785613abac872e17d17\"\n    },\n    {\n      \"id\": \"021\",\n      \"file\": \"tests/e2e/dashboard-sales-stock-attention-audit-0.spec.ts\",\n      \"profile\": \"worker\",\n      \"sha256\": \"ba7b37c5b78c4414c72539170fd054043504038bef7f7f16f6e64d3cef38c97b\",\n      \"candidate_sha256\": \"e5a6982f47e02179889831837d5ba6b7db2f1b49750a8451c90dbfdc7735c066\",\n      \"origin\": \"210812f76aa5d22b95343785613abac872e17d17\"\n    }\n  ],\n  \"scope\": [\n    {\n      \"path\": \"apps/api/src/common/filters/prisma-exception.filter.ts\",\n      \"sha256\": \"77382107492c26e74d77db0bf0594b676480768472de0de46ddf2f06bb6d4e84\",\n      \"gitBlob\": \"deb1127df8642c63475a3e79be54154014a2864d\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"9b642015551a6cf10a8c6c18de60c9320ed3a66fb9fa2f7cf11bd1f2a5721fa7\",\n      \"provenance\": [\n        \"served\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/delivery/delivery-pricing/delivery-pricing.service.ts\",\n      \"sha256\": \"36209264b395fa3eb6a01a17db42d64e119d201fc03b078c39891f2a93857435\",\n      \"gitBlob\": \"23ffbe0bacb334472f86d92142aa5554e150a02a\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"11a9dc4ce549695c77a1a68e50a87feddaea39954bec776c6a73c847acc23e78\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/delivery/providers/delivery-external-data.service.ts\",\n      \"sha256\": \"34bd99ca9fd0a7171a920cc195c1f97a69ce2719d0d1be6a2131bdbfff7d8346\",\n      \"gitBlob\": \"1e744c56978e0466a50084c8e57b3ad2599d31d1\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"d054ee7bed90e0a81c3807cd5f1ec29a747f37ebcdcf7639dc935c89a06ff80f\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/delivery/providers/delivery-selected-location.spec.ts\",\n      \"sha256\": \"6bc0f07dbb9405f0d4e53a545624c9e182f99d1855eda335fe5693ead830f44a\",\n      \"gitBlob\": \"5561caa6e1ec4a7889e397ab7e5db4fa11cb6119\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"b0d7fbe59956def8e99bf7f1cd4047f4b5a195f04fdf36517fb45cb665f62be2\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/delivery/providers/provider-types.ts\",\n      \"sha256\": \"4c859d25addcd5c55d01e54b6264bd3595813de7fa837db9273a7dae9e449252\",\n      \"gitBlob\": \"c64a87a7a346811c35e061d02a39420555fa8adc\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"b641a529966df8b5080b566a50146ba25750c46d0754a6973d50b14d8b9f5034\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/delivery-operations/delivery-location.policy.spec.ts\",\n      \"sha256\": \"efdf762a07f3e497d34fe9284e47da3ad6aac5f64e1a36909574466f14abbde0\",\n      \"gitBlob\": \"ee3fbcf856ba905d212d8030f09645e599c81c68\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"3cc7834d780aede5e9eabe37e3dd8f2f1abb657330852662e370eb098b1a65fb\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/delivery-operations/delivery-location.policy.ts\",\n      \"sha256\": \"e336b682d2b5fa7b8a6b13c86e4d4d185b1ccf4589962eb4fb049dd161127214\",\n      \"gitBlob\": \"f63a79d6a610774c52c7004540b29f61e4b8bf30\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"c4262909ab7162ef00be85787d6a389371274af0dd26dc00ad027c23a3def793\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/customer-notifications/customer-notification.pilot-guard.ts\",\n      \"sha256\": \"fb7d38c93ed0b797c9c943b60d03d168865c88b82b174768bd3841841ff86195\",\n      \"gitBlob\": \"5506a0567d145431d510b3cc499cdf1a41e704b9\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"0106537e9d6e52b7ebf107a51f24e09d4779b67db6f6a9a494270d38fe164779\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/customer-notifications/customer-notification.service.ts\",\n      \"sha256\": \"c765bf88f7268c56c529793e7a4bbb15be12e7b5b8e7b2d46899f130bf131291\",\n      \"gitBlob\": \"bd4248386c0aef7ce8d0f8c635e00edf568e49ab\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"fa79cdd3333b9bb94633df747484c0d4a71c967efc7bad5eb6000f2fd138e7cd\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/customer-notifications/customer-notification.spec.ts\",\n      \"sha256\": \"7c6f7bbaf52a599b44f7163591f3d619e0f42a9c7f6fb1f32d68edd74fd49444\",\n      \"gitBlob\": \"8300516e5323cc529804d8041685a9f255b819ad\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"b1632148d9386676a091144552f755848faaf9c35d6410d1e3ba80c08b31f941\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/orders.controller.ts\",\n      \"sha256\": \"3669600d06469aa1c55e200b00786a50f9b36159b803c6a03a2a51d82989d26e\",\n      \"gitBlob\": \"54eb9172114de9c56e5b6060adee60b706712d7f\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"eb1385048a8f990057862d0ff67e56e7d9f98460883f0c9c2b2c16f5d4b8f178\",\n      \"provenance\": [\n        \"served\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/orders.delivery-notification-identity.spec.ts\",\n      \"sha256\": \"46c49f02a5726c02562160a9b05b3751fe420f1ae5d36614acb9e9cf2047ab47\",\n      \"gitBlob\": \"4b430bad6679105335e582037648596f4ef35888\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"2d10fd39b9550d49cc431f4c04e310ae982c14195ba4a37eb9b6b0a16d540f90\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/orders.phase6-atomicity.integration.spec.ts\",\n      \"sha256\": \"36c3571418ddf824385b15a3d76d8de6e231002dbf8ee36308aae69e489bbc9a\",\n      \"gitBlob\": \"09ff129245975b215464752be63a1b0a0f54cc13\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"7f9b4698f64e33ac02144115634969c4275e6232f0f3fe1035c5971ad70043d3\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/orders.rule1-rule2-coordinate-atomicity.spec.ts\",\n      \"sha256\": \"6399e6e64aba959d9994d45016b84b6278b7be38cf931264f791fb693fe97889\",\n      \"gitBlob\": \"5a9121c9c68c848dc1b7fc72ea11a34523fb1947\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"8357c20855ea2c7357142899c154669e4efae52edc5ad8705969de595346dfd8\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/orders.rule3-destination-toctou.spec.ts\",\n      \"sha256\": \"7b84119d7d6d1379d1f0d8d7f68db20d04a4b43ceb936795aea2d2edde775dc4\",\n      \"gitBlob\": \"142085b36c82b863f111fddbcf3d183a97b296c1\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"d50b11ccb652a9c3e6a0deac3fdf4ad7a826db27f26027f6530a956e8c69a137\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/orders.served-tv.integration.spec.ts\",\n      \"sha256\": \"72d104871d71236070bcbd6e93ae3f04598e06a080dd9d5c1d9ee3c09146210d\",\n      \"gitBlob\": \"e1323aa2eec365a477a60e494b4b2f2d6059d397\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"6610972f5d4d873bd8f11f6806d77fdd01733a3622afeea4e70809923bccb03e\",\n      \"provenance\": [\n        \"served\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/orders.service.ts\",\n      \"sha256\": \"e095a5cb1e1d516c58629a90a2c162a7e130421d3f66c775f3c337eeb5d1236a\",\n      \"gitBlob\": \"b3ec73ca01bd4694951df500f79d99278a6b4be6\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"60d9c7cdbbddf7f0895b1c78699e26f33e2bdd09473d1063395810384e2412a5\",\n      \"provenance\": [\n        \"visual\",\n        \"delivery\",\n        \"served\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/sofia/commercial/commercial-checkout.spec.ts\",\n      \"sha256\": \"a5a776fa588a1eb16225691165877f7c449ef886886cecf3069964576c3d1c90\",\n      \"gitBlob\": \"d67e5de0001f3b1697d0a7e9c4a4b4ce587144f1\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"4e4f1e305c673498a2172577167bfa60515047f9b6465044173224a33abdfcc1\",\n      \"provenance\": [\n        \"hermes\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/sofia/commercial/commercial-intent.engine.ts\",\n      \"sha256\": \"318d7e86d08cb2aa2390c92576d759d6ce63e60fcb3c72757c54b18fc6156de8\",\n      \"gitBlob\": \"d37f8016a6a19071f7f5557e0dc9e641259cb6df\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"97c50d8fa86c89393b6061b468b1f657f9fb7c7767ee1cef538a7d4933ca528f\",\n      \"provenance\": [\n        \"hermes\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/sofia/sofia-whatsapp.service.ts\",\n      \"sha256\": \"29aefd7785c9377ffb5d00acb40d27ac56ed62f6e0f15d431967534d77092591\",\n      \"gitBlob\": \"0bb1230e9808f293380d8f5d58acd4eda69d55d8\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"53d5c6d5970433a063ab44a37c9c58df2d6da793981de0e3f4964d626e259dab\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/sofia/whatsapp/production/sofia-whatsapp-human-handoff.spec.ts\",\n      \"sha256\": \"4bcf21ac73597d388ef539c96369b4ce2f13f945a714a97cd92e73036064520c\",\n      \"gitBlob\": \"86bb7db4f1bd5c2fdb77c7a93a7cc178336e81b9\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"74197a4e8fb50eb470c8dde1c87cd86064a3f8ca2ba4e94202942acd41f6c147\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/whatsapp-channel/transactional-documents/transactional-recipient.ts\",\n      \"sha256\": \"d49b0d478f42647e4e230d1eb6e31ba0b08d42ce36a049908d788a18a84c46c7\",\n      \"gitBlob\": \"e6344d672df8056908af6c904d5c258639de3d43\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"3bd844fd8a8d23da38d368bd580f6f6136fe0740327789f7ba0c59bc63528b7e\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-operational-last-mile.spec.ts\",\n      \"sha256\": \"a758fe8785387cecc76ba6d2e7ac476b0ab0d2f7ca3a5ad3951c4cc6dbf3f7c9\",\n      \"gitBlob\": \"4c545b00025255cf6cc665439b3e010f4bfe9ce4\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"3427444672b7cf73469319f24a3d183c8cc1ddbc200c2a217c410ae0e8a60220\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.service.ts\",\n      \"sha256\": \"b571ea2d907286ffa8622e4dc4482234261e5d00f31e971c4f365634753bfefb\",\n      \"gitBlob\": \"1d8298aafc5eb795063a8ca08c6210dd4ba19c10\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"e316c531bb4e4f62761618d03e6bf7162b61bc2306fc67f7855e278dd2c9396e\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/tests/app.critical.spec.ts\",\n      \"sha256\": \"b30afc6f51d4ca822a7cc168a6c1b7944ad623050289fe1742d65d59f5802d7e\",\n      \"gitBlob\": \"9c7a711ae223fc7c5547c855a11f30ed1837df0d\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"b39b4fcbcc059b243af278ee2a8347df8523ad3f58066a8a32d265529e04fd89\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/api/src/tests/delivery-receipt-phase-a.spec.ts\",\n      \"sha256\": \"e3aecbc73219ebce1630973956f4a22a4fbe9611b690a05752c8a749e5bd65eb\",\n      \"gitBlob\": \"ef3f8e7c1dc62ad66ff9ae40843f72ca35d421c7\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"436d5910310ad39600d34ce35072ffee44d22e751fc687ed9a37da933cd57d7a\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/src/app/(app)/deliveries/page.tsx\",\n      \"sha256\": \"77c9e42c51207b6f666e0ce0398f070fb660175e423718e789495aa3c8b14148\",\n      \"gitBlob\": \"4aefbce35393ce1cb9745ebbca61456561ef5824\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"8be655e0d7faf1feccd4adc39f3532aa9b1f58e1c0573dbe6a5578cb6c48a55e\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/src/app/(app)/pos/page.tsx\",\n      \"sha256\": \"81235ce8d38968d32426b48bf552ca8f5aa195778654158e2c033e56204aa8ae\",\n      \"gitBlob\": \"d44021d1eef832f8a96f4e5b0ade9940b4801eeb\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"bd503f672ba005395efa25fa52190dba474de24a0a8cc2224e06f7db11ef6d54\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/src/components/sale-counters.tsx\",\n      \"sha256\": \"9c8f2cfe3a59cff6926aa2a0a2b200160b1921671adbdda15413bf3cbc8a2571\",\n      \"gitBlob\": \"952639cf820ca663d940cb73c8d64be235dccb92\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"67ceaf9402d2da60aa285631d30083567034846f1fd0d96c7b36cde60942a5d6\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/src/features/delivery/delivery-workspace.ts\",\n      \"sha256\": \"0c76afc7178389a3120f9887e70636697bde7ee7178665258e4e62950ea84296\",\n      \"gitBlob\": \"4583358fb252754dedec36e33f2faaec55cf362a\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"ce98247a2f5c0f14a508fc1c812fae5dfad8363e3febf03762ce8a06d52244a7\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/src/features/kitchen/ServeOrderButton.tsx\",\n      \"sha256\": \"0b216438c7b373b16eb67a063900f0eca1523a010127a24a03950503ec9a7da1\",\n      \"gitBlob\": \"5e5bbe8581663ac5daecfac337d9468cb647230c\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"213765730132cbc3ce9b07ed6b6e3803b397ce759586558162f346644345a708\",\n      \"provenance\": [\n        \"served\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/src/features/pos/PosActiveOrdersPanel.tsx\",\n      \"sha256\": \"480e07ec465edaac9849d15d8ae9388c617abfa8cd110ef55de890900c0351ed\",\n      \"gitBlob\": \"53795f32da633a7c9954b8654284c239d60d8045\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"cbeaa19381fcc3a917bd4a94a1ffc657b45b6e239bf7a785436d3ea9fc381c42\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/src/features/pos/PosCustomerNotificationButton.tsx\",\n      \"sha256\": \"14d766c5df9dc80ffac3fd71a81215c6b96257f51b7d2e9dcc1d0d29a922340a\",\n      \"gitBlob\": \"b80545cd246a222c451921ef060c8a2043358715\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"e36935d0fc98c4044b18f27e2bfe5f40fe7980971a26de92c16f4f7140ffb5c8\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/src/features/pos/PosPaidOrderDetails.tsx\",\n      \"sha256\": \"a347ad8269c55e69bb3921772d2b666526d18b9656e8b35601c02a637e81d170\",\n      \"gitBlob\": \"62124e7ef4fa5201baab215c9c88278eb2ae3b5f\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"4adf2b3a69ec7b8100d9fd749f8df584363693450362a909cc986343328ade18\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/src/features/pos/customer-notification.contracts.ts\",\n      \"sha256\": \"ec84fbfca3610e47fb76a9dc9a4e6e1bafd6b9d738e80b8f2aba4aa30c3de5e9\",\n      \"gitBlob\": \"519136a015d9288797e7f00a7ca178693fd33b78\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"6d3dc27ebb585d9db73d379c2756525c3d7c23cb9980ea8e9a14be4750930cb8\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/src/lib/jornada-product-counters.ts\",\n      \"sha256\": \"bc59d02dec20e0089d30b91bf5e1346a0be9a6bb327a6b536d77c22e4fcaa924\",\n      \"gitBlob\": \"9c2afd3d7c0d9d80952d753dffb15e84cf032db0\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"74aefe8303d00dd3f424a30c19ce5bcd33261895ba27bb1c3bbd4cba29ea2dcc\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/tests/delivery-workspace.test.mjs\",\n      \"sha256\": \"2fa5a6223f785880c02be30ed6038f919e7d1037847a3782e87db2d8e7a590c3\",\n      \"gitBlob\": \"cd78790c8d20f1ce4b574ced77089876c3b81491\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"b8f6d6108b3db55f9465618d21a49897f97b0b4502b27f02aa543937f55d3693\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/tests/jornada-product-counters.test.mjs\",\n      \"sha256\": \"f126d39f121a707b24febc840fd2efbb039032281a6098a80a838081fa7c9c62\",\n      \"gitBlob\": \"5842131638a18c14404ec11770636b2c83f806c1\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"0f3f8952dbb42dde89126c5fb9c4b8fb99783660420a6f3a017150b8513559bc\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/tests/kitchen-serve.test.mjs\",\n      \"sha256\": \"4d3f1dbfce2e65e0697356fb0cd1f60454bbc8f8fee600499ae4c7ff0cca982d\",\n      \"gitBlob\": \"387eed5c5405d8e8de7eb726b02392b977aefde9\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"83d7a644d905f50a332c665591c024ab0e00daa7fb82964f5b4c37709741381b\",\n      \"provenance\": [\n        \"served\"\n      ]\n    },\n    {\n      \"path\": \"apps/web/tests/pos-paid-service.test.mjs\",\n      \"sha256\": \"c5f3a7d5a73891cac8706178a2a27e84b52d612f52f948569bb636ac81c3a547\",\n      \"gitBlob\": \"9cc677df4cb4aaa43994ecaaa15d92d9977e3be3\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"90c88df1091cf78d837b9b4cf473b6452265716edd28d3d4453eb3db05155e71\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"infra/testing/owner-parity.f41-consolidated-24-approval.json\",\n      \"sha256\": \"ef2c5c0aef9ed26b0b331ade7b5b61a61be159e0c2312001bbba8431f31d16c1\",\n      \"gitBlob\": \"cf392fe93525485b612dc5f4dbf0a6351f45ee1e\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"A\",\n      \"ancestor_sha256\": null,\n      \"provenance\": [\n        \"governance\"\n      ]\n    },\n    {\n      \"path\": \"infra/testing/owner-parity.f41-owner3354-review.mjs\",\n      \"sha256\": \"79b6c786ac477bf193d9cefcc895f1375a67f423ace7c475b9f9d62035554c83\",\n      \"gitBlob\": \"4f11ed8c9c9158b8de89479d871d295244bf9804\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"8d6a3ba4a10c1b3af90e718a3dab5bcaf14cb3a7b23b41bc710b18efda77973c\",\n      \"provenance\": [\n        \"governance\"\n      ]\n    },\n    {\n      \"path\": \"infra/testing/owner-parity.test.mjs\",\n      \"sha256\": \"6e14e1a24973be5b4abcbafefd6c8b6f02049c82c5e6e9b14f24ab5b7f79b0bf\",\n      \"gitBlob\": \"b8ae0bda47dbebfbf0a9f53e222ef56587750624\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"bb21b3a570f26509dd024c8e139c362186f2f6f56c6fd53a8a07a8a009174614\",\n      \"provenance\": [\n        \"governance\"\n      ]\n    },\n    {\n      \"path\": \"prisma/migrations/20261205010000_delivery_destination_authority/migration.sql\",\n      \"sha256\": \"259201682b816c10da0002103232f9eaee3a71b456baa672708a3561ae9fa890\",\n      \"gitBlob\": \"61d9e2a2e2e9210f8751247253b7c9994f248d11\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"A\",\n      \"ancestor_sha256\": null,\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"prisma/schema.prisma\",\n      \"sha256\": \"decfa31fe52110934dc52dccc4eb1e1fe260739e1e12cb12c3456a312cde75cd\",\n      \"gitBlob\": \"fee8a0e8a87f7d90dfcc9a231f2173536f78e7b7\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"786fc89e80dd30b6a5b9e6117644429209a147f1c427709acc1dfd5107010367\",\n      \"provenance\": [\n        \"delivery\"\n      ]\n    },\n    {\n      \"path\": \"tests/e2e/dashboard-sales-stock-attention-audit-0.spec.ts\",\n      \"sha256\": \"e5a6982f47e02179889831837d5ba6b7db2f1b49750a8451c90dbfdc7735c066\",\n      \"gitBlob\": \"68597dcb10932ceda771c942074aedcb84d102d2\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"ba7b37c5b78c4414c72539170fd054043504038bef7f7f16f6e64d3cef38c97b\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    },\n    {\n      \"path\": \"tests/e2e/pos-monolith-safe-split-1.spec.ts\",\n      \"sha256\": \"c2758f8901099fc67541ae8dff74a756e7c6a5b120c1cccf54342e7f0d80cc37\",\n      \"gitBlob\": \"02c33b36af43a78b3df79b031c4dc1a302d7c939\",\n      \"mode_git\": \"100644\",\n      \"mode_physical\": \"0644\",\n      \"status\": \"M\",\n      \"ancestor_sha256\": \"77f38f2f8a961dbd737f1bbfaee6129ee3d75c45d65720f70556a6133a264c09\",\n      \"provenance\": [\n        \"visual\"\n      ]\n    }\n  ]\n}\n",
+    "providerAuthority": "{\n  \"authority\": \"DIRECT_OWNER_DECISION_TRANSCRIPT_BINDING\",\n  \"recordedAt\": \"2026-12-05T14:47:52.210155-05:00\",\n  \"decision\": \"Aprobar el alcance exacto para Owner Parity\",\n  \"approval\": true,\n  \"productionGo\": false,\n  \"base\": \"2494077b273bb9ae1c1afb9ffcef6e49b0a4bf11\",\n  \"candidate\": \"3757907928540177de978ec38b4c63f0ca61ddeb\",\n  \"tree\": \"496a9b90bb38c45e6302c5f15d40b15b5ee99eb3\",\n  \"scopeSha256\": \"155dd0385484d14e8b2f5bc12e8a2308ef63c32a07272d703292a4b535d511a8\",\n  \"consolidatedRoutes\": 65,\n  \"additionalRoutes\": 22\n}\n",
+    "providerScope": "{\n  \"candidate\": \"3757907928540177de978ec38b4c63f0ca61ddeb\",\n  \"base\": \"2494077b273bb9ae1c1afb9ffcef6e49b0a4bf11\",\n  \"tree\": \"496a9b90bb38c45e6302c5f15d40b15b5ee99eb3\",\n  \"state\": \"REVIEW_REQUIRED\",\n  \"ownerAuthorizedPurpose\": \"Google and WhatsApp integration; no production activation\",\n  \"approval\": false,\n  \"productionGo\": false,\n  \"paths\": [\n    {\n      \"path\": \"apps/api/src/config/env.spec.ts\",\n      \"sha256\": \"b59a70327935e9275d3d9769de27554b469a196114e4a2fd3154408a5f909011\",\n      \"gitBlob\": \"c9444d411fe5122bb59c7673b56230c9a36155c8\"\n    },\n    {\n      \"path\": \"apps/api/src/config/env.ts\",\n      \"sha256\": \"501d3ee79aebf636be018b770d9a0badcd169010b7b9f89c9aba69b6cd96bd09\",\n      \"gitBlob\": \"2eaa4f04d5fbd57f558dbaac5be6e734230523c6\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/customer-notifications/customer-notification.pilot-guard.spec.ts\",\n      \"sha256\": \"9617e1d5ef31442325a25c0f04dd6716b7ced05dc9072948bf8b8fd069b862ff\",\n      \"gitBlob\": \"a2b441e5235625d8ce04c5709f417e352ed87d8c\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/customer-notifications/customer-notification.pilot-guard.ts\",\n      \"sha256\": \"7c552aee5d0d7060e5f4221f3949ad283184aa48e882c57980290ab926f953fc\",\n      \"gitBlob\": \"2940a93dd7a5ff2c27d7d241deab332348b1aab3\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/customer-notifications/customer-notification.rollout.spec.ts\",\n      \"sha256\": \"81a6b544d176e45f8303a1d8cc6ef61e0768b79df1beb464e5b739a5f39abdfd\",\n      \"gitBlob\": \"8daf4a01d15427ed724eecbe042bb13f1655f0fc\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/customer-notifications/customer-notification.rollout.ts\",\n      \"sha256\": \"fbe957e1bb7703632a4f463152d41a3ef44c5b367a49bab300314cbe28f865ef\",\n      \"gitBlob\": \"55cc0124631eb0a7891335d6d0d6b2ac45b7216a\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/customer-notifications/customer-notification.service.ts\",\n      \"sha256\": \"a20b35f68a34428cf3a2ba7154d7947c564480cbd4c05b562be577ef9e841949\",\n      \"gitBlob\": \"8c81014b573aebefa2dda496c1435332d36d972b\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/customer-notifications/operational-whatsapp-readiness.controller.spec.ts\",\n      \"sha256\": \"9fcb5ed43e22463377a06c3e6dfe4d5a20175e657f3e6156715731367d7ab019\",\n      \"gitBlob\": \"0f07e77e8453f1f16529702b88c3d4ac0024e0c2\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/customer-notifications/operational-whatsapp-readiness.controller.ts\",\n      \"sha256\": \"09be396a6c2780c9d9e413651a5ddb3ec94e7a4355b4ea738f11b102f4580275\",\n      \"gitBlob\": \"84dde2b348f86a7156650f59da7230eeaba35c75\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/orders/orders.service.ts\",\n      \"sha256\": \"47e008571b9e92156b2200312d689513bcb76bc0c05a6c2b75bff7ab19af64a1\",\n      \"gitBlob\": \"296a3f5795fc90e3e9e8598592bc456e0b31bae8\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/whatsapp-channel/transactional-authorization/README.md\",\n      \"sha256\": \"912c18a72fc094a4c3d1a8eb486fa5cd63fb2581218aba9f30fc9abf458541fe\",\n      \"gitBlob\": \"d5448b03c7ab5e858251b6d6de130a01d9e7fa78\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/whatsapp-channel/transactional-authorization/transactional-authorization.service.ts\",\n      \"sha256\": \"109ceb7064f19a43cd6496c47fce0df5b28c76760484ab02c7c35c74c2b05158\",\n      \"gitBlob\": \"8ad50364461d584bdf54f68bcdc10bc9a2481f1a\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/whatsapp-channel/transactional-authorization/transactional-authorization.spec.ts\",\n      \"sha256\": \"33846e3755d0582ed22b862bdf5d3491f80c5cbf3ba945842d542772c1e8683c\",\n      \"gitBlob\": \"a878fe13b045b83357c09bc5fa6cd76d04411d97\"\n    },\n    {\n      \"path\": \"apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.service.ts\",\n      \"sha256\": \"32696deb0f387ba4a943ec506e93f2174d57a742f719bd328fa0790f81172d01\",\n      \"gitBlob\": \"b2202ae4f2432a346a08e01e496781ac633343d1\"\n    },\n    {\n      \"path\": \"apps/web/src/features/settings/WhatsAppOperationalReadiness.tsx\",\n      \"sha256\": \"c33c9c10a3c3c84b09259e893a06bd96c60aa0776c93ce5f6a4f31c109efaf2a\",\n      \"gitBlob\": \"b8855c35ff04842cf6520dd4a3874d43bbaa2235\"\n    },\n    {\n      \"path\": \"docs/runbooks/provider-isolated-admission-3355.md\",\n      \"sha256\": \"5f9db256d1d80eadd7eb4864651867fd385b66bc1d64d99548a325c9e6ca191d\",\n      \"gitBlob\": \"3ecf2b3fc90d158918031ba6c733390fedaca22c\"\n    },\n    {\n      \"path\": \"docs/runbooks/whatsapp-transactional-activation.md\",\n      \"sha256\": \"c02923f1badab8dddb9f9bd3efa0bc22413e6ad5f59bc1df444b6e3fd0caeddb\",\n      \"gitBlob\": \"d0a239e19c644fdebe6d24ed6f6f456dac787168\"\n    },\n    {\n      \"path\": \"infra/scripts/google-budget-isolated-target.mjs\",\n      \"sha256\": \"618886c4328a5bbf34a5498073e7e727573a60ba4cf685abdee37572fb03d428\",\n      \"gitBlob\": \"38d52517a3985d32e329503831d9a6e5d002015d\"\n    },\n    {\n      \"path\": \"infra/scripts/google-budget-isolated-target.test.mjs\",\n      \"sha256\": \"79093373328a423735b12237c6806a91d6ee30d6dda9a70cc3f857543fd82487\",\n      \"gitBlob\": \"b6666acfe3602be62ee0070a866bf17cd974fa4f\"\n    },\n    {\n      \"path\": \"infra/scripts/reconcile-google-budget-isolated.mjs\",\n      \"sha256\": \"ff8f62dd24d1e2531a1e44be1a29d16ea4fa0b63438da96ae71807d2e70ea8f8\",\n      \"gitBlob\": \"dd5ce080cf363371b04c3f5bc599d1bca6900cb1\"\n    },\n    {\n      \"path\": \"infra/scripts/whatsapp-transactional-grant.test.ts\",\n      \"sha256\": \"c5f37d438fe8d99e92e6c5da8f2bc5f7731cd98be662985c6476e137be0d8fbe\",\n      \"gitBlob\": \"0014c0d0fcfc5ac199b3b54f7f7a7c527c6f9e4e\"\n    },\n    {\n      \"path\": \"infra/scripts/whatsapp-transactional-grant.ts\",\n      \"sha256\": \"6fdf83453effb744f7687386dc2e1406f4e5574a4f4c6792f714dea0146577c0\",\n      \"gitBlob\": \"821c574c8263c069d360827dcb0da596d39ee6a1\"\n    }\n  ]\n}\n",
+    "consolidatedAuthority": "{\n  \"status\": \"PASS_EXACT_IDENTITY_AND_APPROVED_DELTA\",\n  \"candidate\": \"e4e45a11c1b6e538a61046db989f3da535e87e6c\",\n  \"tree\": \"a0174c958af0f98cbdbf7d35cd0cff0f16ae0c73\",\n  \"verifiedPaths\": 15,\n  \"trackedBlobs\": 2235,\n  \"priorAuthority\": \"PASS_COMPOSED_OWNER_PARITY\",\n  \"historicalSuiteReexecuted\": false,\n  \"productionGo\": false\n}\n",
+    "consolidatedScope": "M\tapps/api/src/delivery/delivery-pricing/delivery-pricing.engine.ts\nM\tapps/api/src/delivery/delivery-pricing/delivery-pricing.server-schedule.spec.ts\nM\tapps/api/src/delivery/delivery-pricing/delivery-pricing.service.ts\nA\tapps/api/src/delivery/delivery-pricing/delivery-tariff-policy.integration.spec.ts\nA\tapps/api/src/delivery/delivery-pricing/delivery-tariff-policy.spec.ts\nA\tapps/api/src/delivery/delivery-pricing/delivery-tariff-policy.ts\nM\tapps/api/src/modules/orders/orders.reference-change-coordinate-discard.redteam.spec.ts\nM\tapps/api/src/modules/orders/orders.service.ts\nM\tapps/api/src/modules/settings/settings.controller.ts\nM\tapps/api/src/modules/settings/settings.service.ts\nM\tapps/web/src/app/(app)/settings/page.tsx\nM\tapps/web/src/features/pos/delivery-quote-input.ts\nA\tapps/web/src/features/settings/DeliveryTariffSettingsPanel.tsx\nM\ttests/e2e/audit8f2-pos-tables-evidence-closure.spec.ts\nM\ttests/e2e/cash-error-regression.spec.ts\n",
+    "decimalIdentity": "c4e79c7863fb97672ea321a81cad49a085a50f52\n33cc41319d63353cbe4741bcdbde8d5a3f6548e8\ne4e45a11c1b6e538a61046db989f3da535e87e6c\n",
+    "historicalReport": "governance.identity: OK\npreflight.sha256: OK\nnegative-tests.sha256: OK\nowner-parity.tap: OK\nowner-parity.exit: OK\n3f26607026d3bc3df8b887ca2e051c1df3b7e853\nc398d33b63a59ed0a611e9d3f4ee6aed3aa9e236\n# tests 54\n# pass 54\n# fail 0\n# skipped 0\n0\n",
+    "historicalTap": "TAP version 13\n# Subtest: F41 identifies the exact eight paths and separate Reports proposal\nok 1 - F41 identifies the exact eight paths and separate Reports proposal\n  ---\n  duration_ms: 3.238419\n  type: 'test'\n  ...\n# Subtest: F41 rejects changed, deleted, symlinked and wrongly permissioned scoped files\nok 2 - F41 rejects changed, deleted, symlinked and wrongly permissioned scoped files\n  ---\n  duration_ms: 20.605577\n  type: 'test'\n  ...\n# Subtest: F41 rejects fabricated provenance, broadened, duplicated, or omitted scope\nok 3 - F41 rejects fabricated provenance, broadened, duplicated, or omitted scope\n  ---\n  duration_ms: 0.891384\n  type: 'test'\n  ...\n# Subtest: F41 protects the adapter, verifier pin and the historical guard bytes\nok 4 - F41 protects the adapter, verifier pin and the historical guard bytes\n  ---\n  duration_ms: 1.9845\n  type: 'test'\n  ...\n# Subtest: F41 signature validation rejects an untrusted key or approval for another group\nok 5 - F41 signature validation rejects an untrusted key or approval for another group\n  ---\n  duration_ms: 3.76329\n  type: 'test'\n  ...\n# Subtest: F41 direct OWNER governance is explicit, scope-bound and not an independent signature\nok 6 - F41 direct OWNER governance is explicit, scope-bound and not an independent signature\n  ---\n  duration_ms: 1.329496\n  type: 'test'\n  ...\n# Subtest: F41 direct OWNER decision rejects missing, replaced, linked and wrongly permissioned records\nok 7 - F41 direct OWNER decision rejects missing, replaced, linked and wrongly permissioned records\n  ---\n  duration_ms: 4.250997\n  type: 'test'\n  ...\n# Subtest: F40.12 Critical successor verifies the exact reviewed tests before historical replay\nok 8 - F40.12 Critical successor verifies the exact reviewed tests before historical replay\n  ---\n  duration_ms: 22.464031\n  type: 'test'\n  ...\n# Subtest: F40.12 Ephemeral successor verifies the exact reviewed tests before historical replay\nok 9 - F40.12 Ephemeral successor verifies the exact reviewed tests before historical replay\n  ---\n  duration_ms: 33.063805\n  type: 'test'\n  ...\n# Subtest: F40.12 RootFS successor verifies the exact reviewed test before historical replay\nok 10 - F40.12 RootFS successor verifies the exact reviewed test before historical replay\n  ---\n  duration_ms: 18.490366\n  type: 'test'\n  ...\n# Subtest: F40.12 Report successor verifies the exact reviewed test before historical replay\nok 11 - F40.12 Report successor verifies the exact reviewed test before historical replay\n  ---\n  duration_ms: 17.336525\n  type: 'test'\n  ...\n# Subtest: F40.12 verifies exact POS fix and regression sources before historical replay\nok 12 - F40.12 verifies exact POS fix and regression sources before historical replay\n  ---\n  duration_ms: 22.775212\n  type: 'test'\n  ...\n# Subtest: F40.8 verifies exact signed OS patch sources before historical replay\nok 13 - F40.8 verifies exact signed OS patch sources before historical replay\n  ---\n  duration_ms: 19.324962\n  type: 'test'\n  ...\n# Subtest: F40.3 verifies the exact authorized dossier, modes and source before historical replay\nok 14 - F40.3 verifies the exact authorized dossier, modes and source before historical replay\n  ---\n  duration_ms: 4892.686586\n  type: 'test'\n  ...\n# Subtest: F36 successor pins the authorized source scope and rejects unreviewed changes\nok 15 - F36 successor pins the authorized source scope and rejects unreviewed changes\n  ---\n  duration_ms: 131.250546\n  type: 'test'\n  ...\n# Subtest: F36 pins exact backend corrections and rejects mutation, deletion and unrelated approval\nok 16 - F36 pins exact backend corrections and rejects mutation, deletion and unrelated approval\n  ---\n  duration_ms: 2.388388\n  type: 'test'\n  ...\n# Subtest: phase13 pins every changed candidate file and rejects mutation or deletion\nok 17 - phase13 pins every changed candidate file and rejects mutation or deletion\n  ---\n  duration_ms: 142.383426\n  type: 'test'\n  ...\n# Subtest: phase12 migration is approved only with exact new schema, exact additive SQL and historical parent bytes\nok 18 - phase12 migration is approved only with exact new schema, exact additive SQL and historical parent bytes\n  ---\n  duration_ms: 12.391613\n  type: 'test'\n  ...\n# Subtest: phase11 POS waiter changes are approved only for the exact six source bytes and their historical parent\nok 19 - phase11 POS waiter changes are approved only for the exact six source bytes and their historical parent\n  ---\n  duration_ms: 598.604722\n  type: 'test'\n  ...\n# Subtest: phase10 WCAG disabled-button remediation preserves immutable owner scope and real browser coverage\nok 20 - phase10 WCAG disabled-button remediation preserves immutable owner scope and real browser coverage\n  ---\n  duration_ms: 56.081788\n  type: 'test'\n  ...\n# Subtest: phase9 operator E2E stays independently timed, fully covered and byte-exact approved\nok 21 - phase9 operator E2E stays independently timed, fully covered and byte-exact approved\n  ---\n  duration_ms: 16.206983\n  type: 'test'\n  ...\n# Subtest: phase8 exact rollback release amendments preserve every older owner approval\nok 22 - phase8 exact rollback release amendments preserve every older owner approval\n  ---\n  duration_ms: 315.4513\n  type: 'test'\n  ...\n# Subtest: phase7 exact CI and KDS amendments preserve all earlier owner pins\nok 23 - phase7 exact CI and KDS amendments preserve all earlier owner pins\n  ---\n  duration_ms: 971.534406\n  type: 'test'\n  ...\n# Subtest: phase6 exact browser amendments preserve both historical owner approvals\nok 24 - phase6 exact browser amendments preserve both historical owner approvals\n  ---\n  duration_ms: 302.495332\n  type: 'test'\n  ...\n# Subtest: phase5 CI remediation preserves the reviewed parent and exact source pins\nok 25 - phase5 CI remediation preserves the reviewed parent and exact source pins\n  ---\n  duration_ms: 1144.062049\n  type: 'test'\n  ...\n# Subtest: snapshot176 inventory has its independent original path/hash fingerprint and no source metadata\nok 26 - snapshot176 inventory has its independent original path/hash fingerprint and no source metadata\n  ---\n  duration_ms: 2.160635\n  type: 'test'\n  ...\n# Subtest: all 176 original owner paths and explicit supplements remain protected by an exact, reviewed release overlay\nok 27 - all 176 original owner paths and explicit supplements remain protected by an exact, reviewed release overlay\n  ---\n  duration_ms: 3414.638443\n  type: 'test'\n  ...\n# Subtest: phase5 two-file amendments and latest browser pin fail closed on any unreviewed byte change\nok 28 - phase5 two-file amendments and latest browser pin fail closed on any unreviewed byte change\n  ---\n  duration_ms: 8172.905804\n  type: 'test'\n  ...\n# Subtest: phase5 amendment rejects omitted, widened, unreviewed, and incorrectly chained approvals\nok 29 - phase5 amendment rejects omitted, widened, unreviewed, and incorrectly chained approvals\n  ---\n  duration_ms: 2146.286376\n  type: 'test'\n  ...\n# Subtest: finance CI exact two-file amendment still rejects later edits, missing sources and unrelated changes\nok 30 - finance CI exact two-file amendment still rejects later edits, missing sources and unrelated changes\n  ---\n  duration_ms: 10917.353224\n  type: 'test'\n  ...\n# Subtest: finance CI amendment rejects broad, duplicate, unreviewed and incorrectly chained authorization\nok 31 - finance CI amendment rejects broad, duplicate, unreviewed and incorrectly chained authorization\n  ---\n  duration_ms: 4108.092484\n  type: 'test'\n  ...\n# Subtest: owner sale-conversion fixture approval rejects later changes, deletion and unrelated source edits\nok 32 - owner sale-conversion fixture approval rejects later changes, deletion and unrelated source edits\n  ---\n  duration_ms: 11377.585745\n  type: 'test'\n  ...\n# Subtest: owner sale-conversion fixture approval rejects fake hashes, wider scope and broken approval chain\nok 33 - owner sale-conversion fixture approval rejects fake hashes, wider scope and broken approval chain\n  ---\n  duration_ms: 3214.139669\n  type: 'test'\n  ...\n# Subtest: quality runner compatibility amendment approves only the exact reviewed CI workflow bytes\nok 34 - quality runner compatibility amendment approves only the exact reviewed CI workflow bytes\n  ---\n  duration_ms: 7164.548645\n  type: 'test'\n  ...\n# Subtest: quota-independent release approval permits only exact CI bytes and rejects forged scope\nok 35 - quota-independent release approval permits only exact CI bytes and rejects forged scope\n  ---\n  duration_ms: 9726.970334\n  type: 'test'\n  ...\n# Subtest: quality Chromium amendment refuses wider scope, false evidence and a broken approval chain\nok 36 - quality Chromium amendment refuses wider scope, false evidence and a broken approval chain\n  ---\n  duration_ms: 2656.077798\n  type: 'test'\n  ...\n# Subtest: runner compatibility approval rejects widened scope, forged source or broken approval chain\nok 37 - runner compatibility approval rejects widened scope, forged source or broken approval chain\n  ---\n  duration_ms: 1657.550287\n  type: 'test'\n  ...\n# Subtest: interface exceptions are limited to explicitly reviewed cash, KDS and delivery boundaries\nok 38 - interface exceptions are limited to explicitly reviewed cash, KDS and delivery boundaries\n  ---\n  duration_ms: 0.483479\n  type: 'test'\n  ...\n# Subtest: guard is portable over an isolated 176-file tree without Git, external manifest or dependencies\nok 39 - guard is portable over an isolated 176-file tree without Git, external manifest or dependencies\n  ---\n  duration_ms: 1.512844\n  type: 'test'\n  ...\n# Subtest: missing files path fails closed, including reviewed files\nok 40 - missing files path fails closed, including reviewed files\n  ---\n  duration_ms: 1.454373\n  type: 'test'\n  ...\n# Subtest: missing exceptions path fails closed, including reviewed files\nok 41 - missing exceptions path fails closed, including reviewed files\n  ---\n  duration_ms: 3.77383\n  type: 'test'\n  ...\n# Subtest: missing supplements path fails closed, including reviewed files\nok 42 - missing supplements path fails closed, including reviewed files\n  ---\n  duration_ms: 1.246247\n  type: 'test'\n  ...\n# Subtest: unreviewed interface edits fail even when the file still exists\nok 43 - unreviewed interface edits fail even when the file still exists\n  ---\n  duration_ms: 6.053322\n  type: 'test'\n  ...\n# Subtest: every exception and supplement rejects additional changes, not just missing files\nok 44 - every exception and supplement rejects additional changes, not just missing files\n  ---\n  duration_ms: 122.295762\n  type: 'test'\n  ...\n# Subtest: all owner test files remain mandatory and cannot be emptied under an exception\nok 45 - all owner test files remain mandatory and cannot be emptied under an exception\n  ---\n  duration_ms: 71.999636\n  type: 'test'\n  ...\n# Subtest: every explicit supplemental regression test is mandatory, not exempted from existence checks\nok 46 - every explicit supplemental regression test is mandatory, not exempted from existence checks\n  ---\n  duration_ms: 10.603125\n  type: 'test'\n  ...\n# Subtest: container OS security patches pin exactly both Dockerfiles and their required contract\nok 47 - container OS security patches pin exactly both Dockerfiles and their required contract\n  ---\n  duration_ms: 6.911401\n  type: 'test'\n  ...\n# Subtest: restoring exact owner bytes is parity, but never waives supplemental regressions\nok 48 - restoring exact owner bytes is parity, but never waives supplemental regressions\n  ---\n  duration_ms: 1.474882\n  type: 'test'\n  ...\n# Subtest: a raw reader error cannot expose local paths, credentials or source contents\nok 49 - a raw reader error cannot expose local paths, credentials or source contents\n  ---\n  duration_ms: 2.34775\n  type: 'test'\n  ...\n# Subtest: malformed inventory and blanket/unclassified/unpinned exceptions are rejected before reads\nok 50 - malformed inventory and blanket/unclassified/unpinned exceptions are rejected before reads\n  ---\n  duration_ms: 5.836349\n  type: 'test'\n  ...\n# Subtest: every release-approved owner file still rejects a subsequent unreviewed modification\nok 51 - every release-approved owner file still rejects a subsequent unreviewed modification\n  ---\n  duration_ms: 123377.156891\n  type: 'test'\n  ...\n# Subtest: reviewed release manifest is immutable, explicit, and cannot approve globs, missing proofs or unrelated paths\nok 52 - reviewed release manifest is immutable, explicit, and cannot approve globs, missing proofs or unrelated paths\n  ---\n  duration_ms: 2.204949\n  type: 'test'\n  ...\n# Subtest: phase15 exact dependency source review preserves prior pins and rejects tampering\nok 53 - phase15 exact dependency source review preserves prior pins and rejects tampering\n  ---\n  duration_ms: 15.212969\n  type: 'test'\n  ...\n# Subtest: phase16 exact rollback and accessibility source amendment rejects tampering\nok 54 - phase16 exact rollback and accessibility source amendment rejects tampering\n  ---\n  duration_ms: 144.522551\n  type: 'test'\n  ...\n# {\"historicalGitCache\":{\"hits\":1730893,\"misses\":241,\"passthrough\":14376}}\n1..54\n# tests 54\n# suites 0\n# pass 54\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 199517.434427\n{\"historicalGitCache\":{\"hits\":0,\"misses\":0,\"passthrough\":0}}\n"
+  },
+  "runtimeAuthorization": {
+    "kind": "DIRECT_OWNER_TRANSCRIPT_BINDING",
+    "decision": "Autorizar promoción y firma exactas",
+    "base": "c4e79c7863fb97672ea321a81cad49a085a50f52",
+    "commit": "1c6a620bf1e123b74274689382461c597eca3052",
+    "tree": "58e16ca2b1486da798b8dcd84937fac1fe9173f8",
+    "scopeFiles": 2,
+    "productionGo": false
+  }
+}
