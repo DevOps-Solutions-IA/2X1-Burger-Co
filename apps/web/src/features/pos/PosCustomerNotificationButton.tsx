@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MessageSquare, RefreshCw, Send, X } from 'lucide-react';
+import { MessageSquare, Send, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-provider';
 import { apiFetch } from '@/lib/api';
@@ -18,7 +18,7 @@ const requestGate = createCustomerNotificationRequestGate();
 let previewSequence = 0;
 const PREVIEW_FRESH_MS = 60_000;
 const statusLabels = {
-  BLOCKED: 'Envío bloqueado', READY: 'Disponible para solicitar', ALREADY_REQUESTED: 'Solicitud ya registrada',
+  BLOCKED: 'Aviso no disponible', READY: 'Listo para solicitar', ALREADY_REQUESTED: 'Aviso ya solicitado',
   UNKNOWN_RESULT: 'Resultado sin confirmar', APPROVAL_PENDING: 'Solicitud pendiente de aprobación',
 };
 
@@ -35,7 +35,6 @@ export function PosCustomerNotificationButton({ orderId, revision, type, disable
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [session, setSession] = useState<{ key: string; token: number; queryKey: typeof queryKey } | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
   const [, setAttemptVersion] = useState(0);
   const active = allowed && !disabled && session?.key === key;
   const query = useQuery({
@@ -46,29 +45,30 @@ export function PosCustomerNotificationButton({ orderId, revision, type, disable
     staleTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+    refetchInterval: active ? 15_000 : false,
     queryFn: async ({ signal }) => {
       if (!session || !active) throw new Error('Preview is closed');
       const raw = await apiFetch<unknown>(`/orders/${encodeURIComponent(orderId)}/customer-notification-readiness`, { signal });
       return { key, token: session.token, fetchedAt: Date.now(), data: parseCustomerNotificationReadiness(raw, scope) };
     },
   });
-  const preview = active && !query.isError && !query.isFetching && query.data?.key === key && query.data.token === session?.token
+  const preview = active && !query.isError && query.data?.key === key && query.data.token === session?.token
     ? query.data : null;
   const attempt = requestGate.get(key);
   const fresh = Boolean(preview && Date.now() >= preview.fetchedAt && Date.now() - preview.fetchedAt <= PREVIEW_FRESH_MS);
   const canSubmit = Boolean(active && canRequestCustomerNotification(user, scope) && fresh && preview &&
-    canSubmitCustomerNotificationPreview(preview.data) && !attempt);
-  const latestRef = useRef({ key, active, canSubmit, confirmed, preview, scope });
-  latestRef.current = { key, active, canSubmit, confirmed, preview, scope };
+    preview.data.status === 'READY' && canSubmitCustomerNotificationPreview(preview.data) && !query.isFetching && !attempt);
+  const latestRef = useRef({ key, active, canSubmit, preview, scope });
+  latestRef.current = { key, active, canSubmit, preview, scope };
 
   const request = useMutation({
     retry: false,
     mutationFn: async (command: { key: string; token: number; scope: CustomerNotificationScope; eventType: 'READY_FOR_PICKUP' | 'IN_TRANSIT' }) => {
       const latest = latestRef.current;
-      if (latest.key !== command.key || !latest.active || !latest.confirmed || !dialogRef.current?.open ||
+      if (latest.key !== command.key || !latest.active || !dialogRef.current?.open ||
         latest.scope.orderId !== command.scope.orderId || latest.scope.revision !== command.scope.revision || latest.scope.type !== command.scope.type ||
         latest.preview?.token !== command.token || latest.preview.data.eventType !== command.eventType ||
-        !canSubmitCustomerNotificationPreview(latest.preview.data) || Date.now() - latest.preview.fetchedAt > PREVIEW_FRESH_MS) {
+        latest.preview.data.status !== 'READY' || !canSubmitCustomerNotificationPreview(latest.preview.data) || Date.now() - latest.preview.fetchedAt > PREVIEW_FRESH_MS) {
         throw new Error('Preview changed before request');
       }
       const raw = await apiFetch<unknown>(`/orders/${encodeURIComponent(command.scope.orderId)}/customer-notifications`, {
@@ -89,7 +89,6 @@ export function PosCustomerNotificationButton({ orderId, revision, type, disable
 
   function closePreview() {
     setSession(null);
-    setConfirmed(false);
     if (dialogRef.current?.open) dialogRef.current.close();
     if (session) {
       void queryClient.cancelQueries({ queryKey: session.queryKey, exact: true });
@@ -102,7 +101,6 @@ export function PosCustomerNotificationButton({ orderId, revision, type, disable
     if (!session) return;
     if (!allowed || disabled || session.key !== key) {
       setSession(null);
-      setConfirmed(false);
       if (dialogRef.current?.open) dialogRef.current.close();
       void queryClient.cancelQueries({ queryKey: session.queryKey, exact: true });
       void queryClient.invalidateQueries({ queryKey: session.queryKey, exact: true, refetchType: 'none' });
@@ -122,7 +120,6 @@ export function PosCustomerNotificationButton({ orderId, revision, type, disable
       disabled={disabled} data-testid="pos-customer-notification-open" aria-haspopup="dialog" aria-controls={dialogId}
       onClick={event => {
         triggerRef.current = event.currentTarget;
-        setConfirmed(false);
         setSession({ key, token: ++previewSequence, queryKey });
       }}>
       <MessageSquare aria-hidden="true" className="h-4 w-4" />{type === 'TAKEAWAY' ? 'Avisar: listo' : 'Avisar: en camino'}
@@ -133,7 +130,7 @@ export function PosCustomerNotificationButton({ orderId, revision, type, disable
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id={dialogId + '-title'} className="text-lg font-semibold">Aviso al cliente</h2>
-          <p id={dialogId + '-description'} className="mt-1 text-sm leading-6 text-stone-500">Vista previa del aviso · No enviado. Solicitar deja el aviso pendiente de aprobación; no activa funciones automáticas.</p>
+          <p id={dialogId + '-description'} className="mt-1 text-sm leading-6 text-stone-500">Revisa el mensaje antes de solicitar el aviso.</p>
         </div>
         <Button type="button" variant="ghost" className="h-11 min-w-11 px-2" autoFocus aria-label="Cerrar aviso al cliente" onClick={closePreview}>
           <X aria-hidden="true" className="h-4 w-4" />
@@ -142,27 +139,17 @@ export function PosCustomerNotificationButton({ orderId, revision, type, disable
       <form className="mt-5 space-y-4" onSubmit={async event => {
         event.preventDefault();
         const latest = latestRef.current;
-        if (latest.key !== key || !latest.canSubmit || !latest.confirmed || !latest.preview || !dialogRef.current?.open || request.isPending || !requestGate.reserve(latest.key)) return;
+        if (latest.key !== key || !latest.canSubmit || !latest.preview || !dialogRef.current?.open || request.isPending || !requestGate.reserve(latest.key)) return;
         setAttemptVersion(value => value + 1);
         try {
           await request.mutateAsync({ key: latest.key, token: latest.preview.token, scope: latest.scope,
             eventType: latest.preview.data.eventType });
         } catch { /* The attempt remains uncertain; no automatic or blind retry. */ }
       }}>
-        {active && (query.isLoading || query.isFetching) ? <p role="status" className="text-sm text-stone-600">Consultando vista previa vigente…</p> : null}
-        {active && query.isError ? <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          No pudimos validar el aviso de este pedido. Actualiza la vista previa antes de continuar.
-        </div> : null}
-        {active && status ? <div role="status" className="rounded-2xl border border-brand-200 bg-brand-50 p-4">
-          <p className="text-sm font-bold text-ink">{statusLabels[status]}</p>
-          <p className="mt-1 text-xs leading-5 text-stone-600">{status === 'UNKNOWN_RESULT'
-            ? 'No vuelvas a solicitar. El resultado está sin confirmar y requiere revisión del responsable.'
-            : status === 'APPROVAL_PENDING' ? 'La solicitud requiere aprobación. No se ha enviado ningún mensaje.'
-              : status === 'BLOCKED' ? 'No se ha enviado ningún mensaje. Solo puedes registrar una solicitud suprimida.'
-                : 'No se ha enviado ningún mensaje desde esta acción.'}</p>
-        </div> : null}
+        {active && !preview && (query.isLoading || query.isFetching) ? <p role="status" className="text-sm text-stone-600">Preparando aviso…</p> : null}
+        {active && query.isError ? <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">No se pudo consultar el aviso. Se actualizará automáticamente.</p> : null}
         {preview ? <>
-          <dl className="text-sm"><dt className="text-xs font-semibold text-stone-500">Destinatario protegido</dt>
+          <dl className="text-sm"><dt className="text-xs font-semibold text-stone-500">WhatsApp</dt>
             <dd className="mt-1 font-semibold text-ink">{preview.data.recipientMasked ?? 'Sin destinatario disponible'}</dd></dl>
           {preview.data.body.trim() ? <section aria-label="Vista previa del mensaje" className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
             <div className="whitespace-pre-wrap break-words text-sm leading-6 text-ink [overflow-wrap:anywhere]">
@@ -171,29 +158,17 @@ export function PosCustomerNotificationButton({ orderId, revision, type, disable
             </div>
           </section> : null}
         </> : null}
-        {active && blockers.length ? <section aria-label="Bloqueos del aviso">
-          <h3 className="text-xs font-semibold text-stone-500">Bloqueos informados por el servidor</h3>
-          <ul className="mt-2 list-inside list-disc space-y-1 break-words text-xs leading-5 text-stone-600">
-            {blockers.map((blocker, index) => <li key={index}>{customerNotificationBlockerLabel(blocker)}</li>)}
-          </ul>
-        </section> : null}
-        {preview && !fresh ? <p role="alert" className="text-sm text-amber-800">La vista previa venció. Actualízala antes de solicitar.</p> : null}
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-stone-200 p-3 text-sm leading-6 text-stone-600">
-          <input type="checkbox" className="mt-1 h-4 w-4 accent-brand-500" checked={confirmed} disabled={!canSubmit || request.isPending}
-            onChange={event => setConfirmed(event.target.checked)} />
-          {preview?.data.status === 'BLOCKED'
-            ? 'Confirmo registrar una solicitud suprimida, sin envío.'
-            : 'Confirmo solicitar este aviso para aprobación. No enviado.'}
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" className="min-w-0 flex-1" disabled={!canSubmit || !confirmed || request.isPending}>
-            <Send aria-hidden="true" className="h-4 w-4" />{request.isPending ? 'Registrando…' : 'Solicitar aviso'}
+        {active && status && status !== 'READY' ? <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-semibold">{request.isPending ? 'Registrando aviso…' : statusLabels[status]}</p>
+          {!request.isPending ? <p className="mt-1 text-xs leading-5">{status === 'UNKNOWN_RESULT' ? 'Resultado sin confirmar. No vuelvas a solicitar.' : status === 'APPROVAL_PENDING' || status === 'ALREADY_REQUESTED' ? 'Solicitud registrada. Mensaje aún no confirmado como enviado.' : blockers.length ? customerNotificationBlockerLabel(blockers[0]!) : 'No se ha enviado el mensaje.'}</p> : null}
+          {status === 'BLOCKED' && blockers.length > 1 ? <details className="mt-2 text-xs"><summary className="cursor-pointer">Ver detalle</summary><ul className="mt-1 list-inside list-disc space-y-1">{blockers.slice(1).map((blocker, index) => <li key={index}>{customerNotificationBlockerLabel(blocker)}</li>)}</ul></details> : null}
+        </div> : null}
+        {preview && !fresh ? <p role="status" className="text-sm text-stone-600">La vista previa venció. Se actualizará automáticamente.</p> : null}
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant="secondary" className="min-h-11 min-w-0" onClick={closePreview}>{attempt || status === 'ALREADY_REQUESTED' ? 'Cerrar' : 'Cancelar'}</Button>
+          <Button type="submit" className="min-h-11 min-w-0" disabled={!canSubmit || request.isPending}>
+            <Send aria-hidden="true" className="h-4 w-4 shrink-0" />{request.isPending ? 'Registrando…' : 'Solicitar aviso'}
           </Button>
-          <Button type="button" variant="secondary" className="min-w-0 px-3" disabled={!active || query.isFetching || request.isPending}
-            onClick={() => { setConfirmed(false); void query.refetch(); }}>
-            <RefreshCw aria-hidden="true" className="h-4 w-4" />Actualizar estado
-          </Button>
-          <Button type="button" variant="ghost" className="min-w-0 px-3" onClick={closePreview}>Cerrar</Button>
         </div>
       </form>
     </dialog>

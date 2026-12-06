@@ -152,7 +152,7 @@ function buttonView({ user = actor(), data = preview(), post, props = scope() } 
     return render();
   }
   function confirm() {
-    elements(render(), node => node.type === 'input' && node.props.type === 'checkbox')[0].props.onChange({ target: { checked: true } });
+    assert.equal(elements(render(), node => node.type === 'input' && node.props.type === 'checkbox').length, 0);
     return render();
   }
   async function submit() {
@@ -230,20 +230,25 @@ test('trigger and confirmation distinguish takeaway readiness, delivery transit 
   const delivery = buttonView({ props: scope({ type: 'DELIVERY' }), data: preview({ eventType: 'IN_TRANSIT' }) });
   assert.match(textOf(delivery.render()), /Avisar: en camino/);
   const blocked = buttonView({ data: preview({ status: 'BLOCKED', blockers: ['CUSTOMER_NOTIFICATION_SEND_DISABLED'] }) });
-  assert.match(textOf(await blocked.open()), /registrar.*suprimida/);
+  assert.match(textOf(await blocked.open()), /Aviso no disponible/);
 });
 
-test('runtime blocked can explicitly audit a suppressed request but never claims sent; no auth replay', async () => {
-  const view = buttonView({ data: preview({ status: 'BLOCKED', blockers: ['CUSTOMER_NOTIFICATION_SEND_DISABLED'] }),
-    post: async () => ({ orderId: 'order-1', status: 'BLOCKED', sent: false, blockers: ['CUSTOMER_NOTIFICATION_SEND_DISABLED'] }) });
-  await view.open(); await view.submit();
+test('blocked preview cannot submit; ready preview uses a single explicit click, never claims sent or retries', async () => {
+  const blocked = buttonView({ data: preview({ status: 'BLOCKED', blockers: ['CUSTOMER_NOTIFICATION_SEND_DISABLED'] }) });
+  await blocked.open(); await blocked.submit();
+  assert.equal(blocked.calls.filter(call => call.init?.method === 'POST').length, 0);
+  const view = buttonView(); const initial = await view.open();
+  assert.equal(elements(initial, node => node.type === 'input' && node.props.type === 'checkbox').length, 0);
+  assert.ok(!textOf(initial).includes('Actualizar estado'));
+  assert.equal(view.configs.at(-1).refetchInterval, 15000);
   assert.equal(view.calls.filter(call => call.init?.method === 'POST').length, 0);
-  view.confirm(); const tree = await view.submit();
+  const tree = await view.submit();
   const posts = view.calls.filter(call => call.init?.method === 'POST');
   assert.equal(posts.length, 1);
   assert.deepEqual(JSON.parse(posts[0].init.body), { eventType: 'READY_FOR_PICKUP', expectedRevision: 3, confirmed: true });
   assert.equal(posts[0].options.skipAuthRefresh, true);
-  assert.match(textOf(tree), /No se ha enviado|No se envió/);
+  assert.match(textOf(tree), /Solicitud pendiente de aprobación/);
+  assert.match(textOf(tree), /aún no confirmado como enviado/);
   await view.submit();
   assert.equal(view.calls.filter(call => call.init?.method === 'POST').length, 1);
 });
