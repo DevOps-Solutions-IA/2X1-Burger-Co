@@ -424,9 +424,6 @@ export default function DashboardPage() {
               />
             ) : null}
           </div>
-          <Link href="/inventory" className="mt-3 self-start text-sm font-semibold text-brand-700 underline-offset-4 hover:underline focus-visible:underline">
-            Ver historial de inventario
-          </Link>
         </Card>
       </div>
     </div>

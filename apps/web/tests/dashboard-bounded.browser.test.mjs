@@ -50,7 +50,7 @@ for (const width of [320, 360, 390, 430, 768, 1440]) {
       else await expect(list.getByText('Aún no hay movimientos en esta jornada')).toBeVisible();
       expect(requestedLimits.length).toBeGreaterThan(0);
       expect(requestedLimits.every(n=>n===50)).toBeTruthy();
-      await expect(page.getByRole('link',{name:'Ver historial de inventario'})).toHaveAttribute('href','/inventory');
+      await expect(page.getByRole('link',{name:'Ver historial de inventario'})).toHaveCount(0);
       const rendered = await list.locator(':scope > div').count();
       if (count) expect(rendered).toBe(Math.min(count,50));
       for (const region of [list,page.getByRole('region',{name:'Productos mas vendidos'})]) {
