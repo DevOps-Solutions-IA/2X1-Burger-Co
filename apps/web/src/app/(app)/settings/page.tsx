@@ -389,12 +389,16 @@ export default function SettingsPage() {
   );
 
   return (
-    <div className="space-y-6 p-6 lg:p-8">
+    <div className="space-y-6 p-4 sm:p-6 lg:p-8">
       <SectionTitle
-        eyebrow="Administracion"
-        title="Configuracion"
-        description="Perfil comercial, reglas operativas y cierre diario."
+        eyebrow="Administración"
+        title="Configuración"
+        description="Gestiona el negocio, la operación, las comunicaciones y la seguridad de los datos."
       />
+
+      <nav aria-label="Secciones de configuración" className="flex flex-wrap gap-2 rounded-xl border border-stone-200 bg-white p-3">
+        {[['#negocio', 'Negocio y caja'], ['#whatsapp', 'WhatsApp'], ['#operacion', 'Cocina y domicilios'], ['#proteccion', 'Respaldos y actividad']].map(([href,label]) => <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-ink hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-brand-500">{label}</a>)}
+      </nav>
 
       <div className="grid gap-3 md:grid-cols-3">
         {settingCards.map((item) => {
@@ -433,7 +437,7 @@ export default function SettingsPage() {
       </Card>
 
       <form
-        className="grid gap-5 xl:grid-cols-3"
+        id="negocio" className="grid scroll-mt-4 gap-5 xl:grid-cols-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (!settingsReady || saveSettings.isPending) return;
@@ -562,13 +566,13 @@ export default function SettingsPage() {
               <p className="text-[11px] text-stone-500">Parámetros de cierre diario e impresión.</p>
             </div>
           </div>
-          <Field label="Zona horaria" hint="Fijada en Bogota, Colombia.">
+          <Field label="Zona horaria" hint="Fijada en Bogotá, Colombia.">
             <Input value={form.timezone} readOnly disabled />
           </Field>
           <label className="flex items-center justify-between rounded-[1.5rem] border border-stone-200 bg-stone-50 px-3.5 py-3.5">
             <div>
               <p className="text-[14px] font-bold text-ink">Mostrar firma en PDF</p>
-              <p className="text-[11px] text-stone-500">Validacion manual en PDF.</p>
+              <p className="text-[11px] text-stone-500">Incluye un espacio para firma en el informe.</p>
             </div>
             <input
               type="checkbox"
@@ -585,9 +589,13 @@ export default function SettingsPage() {
         </Card>
       </form>
 
-      <KitchenTimingSettingsPanel />
-      <DeliveryTariffSettingsPanel />
       <WhatsAppSettingsPanel />
+
+      <section id="operacion" className="scroll-mt-4 space-y-4" aria-label="Cocina y domicilios">
+        <h2 className="text-lg font-extrabold text-ink">Cocina y domicilios</h2>
+        <KitchenTimingSettingsPanel />
+        <DeliveryTariffSettingsPanel />
+      </section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)]">
         <form
@@ -679,7 +687,7 @@ export default function SettingsPage() {
         <Card className="h-full space-y-4">
           <div>
             <h2 className="text-[15px] font-extrabold text-ink">Estado del cálculo de rutas</h2>
-            <p className="mt-0.5 text-[12px] text-stone-500">Estado técnico real; guardar el punto no activa proveedores.</p>
+            <p className="mt-0.5 text-[12px] text-stone-500">Disponibilidad de los servicios de ubicación y rutas.</p>
           </div>
           <Badge tone={!originConfiguration ? deliveryOriginConfiguration.isError ? 'danger' : 'neutral' : originConfiguration.providers.enabled ? 'success' : 'warning'} role="status">
             {providerStatusText}
@@ -697,11 +705,11 @@ export default function SettingsPage() {
         </Card>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+      <div id="proteccion" className="grid scroll-mt-4 gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <Card className="space-y-3">
           <div>
-            <h2 className="text-[15px] font-extrabold text-ink">Respaldo y proteccion</h2>
-            <p className="mt-0.5 text-[12px] text-stone-500">Backup automatico y referencias operativas.</p>
+            <h2 className="text-[15px] font-extrabold text-ink">Copias de seguridad</h2>
+            <p className="mt-0.5 text-[12px] text-stone-500">Estado de las copias y próxima ejecución.</p>
           </div>
           <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
             {operationsCards.map((item) => (
@@ -714,22 +722,22 @@ export default function SettingsPage() {
           </div>
           <div className="rounded-xl border border-stone-200 bg-stone-50/60 px-3 py-2.5">
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-stone-400">Detalle tecnico</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-stone-400">Información de la copia</p>
               <span className="rounded-full border border-stone-200 bg-white px-2 py-0.5 text-[10px] font-bold text-stone-500">Programación estimada</span>
             </div>
             <p className="mb-2 text-[11px] text-stone-500">La detección de archivos no certifica su restauración ni confirma que el programador esté activo. Horas mostradas en Colombia.</p>
             <div className="grid gap-1 text-[11px]">
               <div className="flex justify-between gap-2"><span className="text-stone-500">Cron (UTC)</span><span className="font-bold text-ink">{operationsStatus.data?.backup.cronExpression ?? '—'}</span></div>
               <div className="flex justify-between gap-2"><span className="text-stone-500">Archivo</span><span className="font-bold text-ink truncate">{operationsStatus.data?.backup.latest?.fileName ?? '—'}</span></div>
-              <div className="flex justify-between gap-2"><span className="text-stone-500">Tamano</span><span className="font-bold text-ink">{operationsStatus.data?.backup.latest ? `${(operationsStatus.data.backup.latest.sizeBytes / 1024 / 1024).toFixed(2)} MB` : '—'}</span></div>
+              <div className="flex justify-between gap-2"><span className="text-stone-500">Tamaño</span><span className="font-bold text-ink">{operationsStatus.data?.backup.latest ? `${(operationsStatus.data.backup.latest.sizeBytes / 1024 / 1024).toFixed(2)} MB` : '—'}</span></div>
             </div>
           </div>
         </Card>
 
         <Card className="space-y-3">
           <div>
-            <h2 className="text-[15px] font-extrabold text-ink">Trazabilidad de catalogo</h2>
-            <p className="mt-0.5 text-[12px] text-stone-500">Cambios recientes de sincronizacion.</p>
+            <h2 className="text-[15px] font-extrabold text-ink">Actividad del catálogo</h2>
+            <p className="mt-0.5 text-[12px] text-stone-500">Cambios recientes del catálogo.</p>
           </div>
           <div className="max-h-[16rem] space-y-1.5 overflow-y-auto">
             {operationsStatus.data?.catalogSyncEvents.length ? (
@@ -744,7 +752,7 @@ export default function SettingsPage() {
             ) : (
               <div className="rounded-xl border border-dashed border-stone-200 bg-stone-50 px-4 py-5 text-center">
                 <p className="text-[12px] font-bold text-stone-400">Sin eventos recientes</p>
-                <p className="mt-0.5 text-[11px] text-stone-400">Los cambios de catalogo apareceran aqui.</p>
+                <p className="mt-0.5 text-[11px] text-stone-400">Los cambios del catálogo aparecerán aquí.</p>
               </div>
             )}
           </div>

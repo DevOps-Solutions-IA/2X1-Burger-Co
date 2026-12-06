@@ -22,7 +22,7 @@ const actionLabels: Record<SessionAction, string> = {
 };
 const statusLabels: Record<WhatsAppChannelStatus['status'], string> = {
   DISABLED: 'No disponible', DISCONNECTED: 'Desconectado', CONNECTING: 'Conectando', WAITING_QR: 'Preparando QR',
-  QR_READY: 'QR disponible', CONNECTED: 'Conectado', RECONNECTING: 'Reconectando', FAILED: 'Requiere revisión',
+  QR_READY: 'QR disponible', CONNECTED: 'Conectado', RECONNECTING: 'Reconectando', FAILED: 'Conexión interrumpida',
   LOGGED_OUT: 'Sesión cerrada', DISCOVERY_CAPTURED: 'Vinculación pendiente de revisión',
 };
 
@@ -113,7 +113,7 @@ function ChannelControls({ scope }: { scope: string }) {
       const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
       setNeedsReload(true);
       setSaveError(status === 409
-        ? 'La configuracion cambio en otra sesion. Conservamos tu borrador; recarga y revisa antes de guardar.'
+        ? 'La configuración cambió en otra sesión. Conservamos tu borrador; recarga y revisa antes de guardar.'
         : 'No pudimos confirmar el guardado. Conservamos tu borrador; recarga antes de reintentar.');
     },
     onSettled: () => { submissionLock.current = false; },
@@ -165,21 +165,21 @@ function ChannelControls({ scope }: { scope: string }) {
     // Explicit reload rebases only the revision; never silently discards the operator's choices.
     setDraft(previous => previous ? { ...previous, revision: result.data.revision } : null);
     setNeedsReload(false); setSaveError(null);
-    setNotice('Configuracion recargada. Revisa tu borrador antes de guardar.');
+    setNotice(draft ? 'Configuración actualizada. Revisa tus cambios antes de guardar.' : 'Configuración actualizada.');
   }
 
   if (!canRead) return null;
-  return <Card className="space-y-5" data-testid="settings-whatsapp-system-channel">
+  return <Card className="space-y-4 shadow-none" data-testid="settings-whatsapp-system-channel">
     <header className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 pb-4">
-      <div><h3 className="text-base font-extrabold text-ink">Canal global de WhatsApp</h3>
-        <p className="mt-1 max-w-2xl text-sm leading-6 text-stone-600">{status?.connected ? 'Cuenta vinculada. Consulta los usos disponibles abajo.' : status?.status === 'QR_READY' ? 'Escanea el QR para vincular la cuenta.' : status?.status === 'CONNECTING' || status?.status === 'RECONNECTING' || status?.status === 'WAITING_QR' ? 'Estableciendo conexión con WhatsApp…' : policyQuery.isError || !policyQuery.data ? 'Verificando configuración del canal…' : !policyQuery.data.enabled ? 'Habilita el canal para conectar WhatsApp.' : policyQuery.data.paused ? 'Reanuda el canal para recuperar la conexión.' : 'Conecta la cuenta de WhatsApp que utilizará el sistema.'}</p></div>
+      <div><h3 className="text-base font-extrabold text-ink">Conexión de WhatsApp</h3>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-stone-600">{status?.connected ? 'Cuenta vinculada correctamente.' : status?.status === 'QR_READY' ? 'Escanea el QR para vincular la cuenta.' : status?.status === 'CONNECTING' || status?.status === 'RECONNECTING' || status?.status === 'WAITING_QR' ? 'Estableciendo conexión con WhatsApp…' : policyQuery.isError || !policyQuery.data ? 'Verificando configuración del canal…' : !policyQuery.data.enabled ? 'Habilita el canal para conectar WhatsApp.' : policyQuery.data.paused ? 'Reanuda el canal para recuperar la conexión.' : 'Vincula la cuenta que utilizará el negocio.'}</p></div>
       <Badge tone={status?.status === 'CONNECTED' ? 'success' : 'neutral'}>{status ? statusLabels[status.status] : 'Sin estado verificado'}</Badge>
     </header>
     {statusQuery.isPending ? <p role="status" className="text-sm text-stone-600">Consultando canal...</p> : null}
     {statusQuery.isError || sessionError ? <p role="alert" className="text-sm text-red-800">No se pudo verificar el canal. Actualiza el estado antes de continuar; no repitas acciones sin verificar.</p> : null}
     {qr ? <section aria-label="Vinculacion privada del canal" className="flex flex-col items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:flex-row">
       <Image src={qr} alt="QR privado para vincular WhatsApp del sistema" width={240} height={240} unoptimized className="h-auto w-60 max-w-full rounded-lg bg-white p-2" />
-      <p className="max-w-sm text-sm leading-6 text-stone-600">Escanea desde el telefono autorizado, en Dispositivos vinculados. No compartas ni captures este QR.</p>
+      <p className="max-w-sm text-sm leading-6 text-stone-600">En WhatsApp, abre Dispositivos vinculados y escanea el código. No compartas este QR.</p>
     </section> : null}
     <div className="flex flex-wrap gap-2">
       <Button type="button" variant="secondary" disabled={busy || statusQuery.isFetching} onClick={async () => {
@@ -200,9 +200,9 @@ function ChannelControls({ scope }: { scope: string }) {
         setNotice(null); setSaveError(null); save.mutate(draft);
       }
     }}>
-      <h4 className="text-sm font-bold text-ink">Configuración del canal</h4>
-      {policyQuery.isPending ? <p role="status" className="text-sm text-stone-600">Consultando configuracion...</p> : null}
-      {policyQuery.isError ? <p role="alert" className="text-sm text-red-800">No se pudo verificar la configuracion. Conservamos tu borrador si existe.</p> : null}
+      <h4 className="text-sm font-bold text-ink">Disponibilidad del canal</h4>
+      {policyQuery.isPending ? <p role="status" className="text-sm text-stone-600">Consultando configuración…</p> : null}
+      {policyQuery.isError ? <p role="alert" className="text-sm text-red-800">No se pudo consultar la configuración. Intenta actualizar.</p> : null}
       {current ? <div className="grid gap-3 sm:grid-cols-2">
         {(['enabled', 'paused'] as const).map(field => <label key={field} className="flex min-h-11 items-center gap-3 rounded-xl border border-stone-200 p-3 text-sm font-semibold text-ink">
           <input type="checkbox" className="h-5 w-5 accent-brand-500" checked={current[field]} disabled={!canWrite || busy || policyQuery.isFetching}
@@ -221,13 +221,13 @@ function ChannelControls({ scope }: { scope: string }) {
       className="m-auto w-[calc(100%_-_2rem)] max-w-lg rounded-[1.45rem] border border-stone-200 bg-white p-5 text-ink shadow-soft backdrop:bg-black/50"
       onCancel={event => { event.preventDefault(); if (!session.isPending) closeDialog(); }}
       onClose={() => { setAction(null); setConfirmed(false); }}>
-      <h3 id={`${dialogId}-title`} className="text-lg font-bold">{action ? actionLabels[action] : 'Sesion del canal'}</h3>
+      <h3 id={`${dialogId}-title`} className="text-lg font-bold">{action ? actionLabels[action] : 'Sesión de WhatsApp'}</h3>
       <p id={`${dialogId}-description`} className="mt-3 text-sm leading-6 text-stone-600">{action === 'connect'
-        ? 'Se iniciara una vinculacion QR para el canal global. Escanea solo con la cuenta autorizada.'
-        : action === 'logout' ? 'Se cerrara la sesion global y sera necesario vincular de nuevo. Afecta a todos los consumidores del sistema.'
-          : 'Se desconectara el canal global. Afecta a todos los consumidores del sistema.'}</p>
+        ? 'Escanea el código QR con la cuenta de WhatsApp del negocio.'
+        : action === 'logout' ? 'Cerrar sesión desvincula la cuenta. Deberás escanear un nuevo QR.'
+          : 'Se interrumpirán las notificaciones hasta reconectar la cuenta.'}</p>
       <label className="mt-4 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5 accent-brand-500" checked={confirmed}
-        disabled={session.isPending} onChange={event => setConfirmed(event.target.checked)} />Confirmo la accion sobre el canal global.</label>
+        disabled={session.isPending} onChange={event => setConfirmed(event.target.checked)} />Confirmo esta acción.</label>
       <div className="mt-4 flex flex-wrap gap-2"><Button type="button" disabled={!confirmed || !canWrite || busy || !status} onClick={() => {
         if (action && confirmed && canWrite && !busy && status && !submissionLock.current) {
           submissionLock.current = true; session.mutate(action);

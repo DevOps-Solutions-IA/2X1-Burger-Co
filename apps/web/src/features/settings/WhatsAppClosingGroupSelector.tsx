@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { useAuth } from '@/features/auth/auth-provider';
 import { apiFetchSchema } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { canReadWhatsAppChannel, canWriteWhatsAppChannel, whatsappChannelScope } from './whatsapp-channel-contracts';
 
 const responseSchema = z.object({
@@ -49,57 +50,68 @@ export function WhatsAppClosingGroupSelector({ available = false }: { available?
       void client.invalidateQueries({ queryKey: ['settings', 'whatsapp-control-plane'] });
       setDraftId(null);
       setError(null);
-      setSaved(true);
+      setSaved(data.connected && !data.needsReverification && Boolean(data.selectedGroupId));
     },
-    onError: () => {
-      setError('No se confirmó la selección del grupo. Actualiza la lista y vuelve a revisar.');
+    onError: async (_error, input) => {
+      // A response can fail after the server commits. Read the authoritative
+      // selection once; never repeat the mutation or assume a successful save.
       setSaved(false);
+      const fresh = await query.refetch({ cancelRefetch: true });
+      const data = fresh.isSuccess ? fresh.data : undefined;
+      if (data?.connected && !data.needsReverification && data.selectedGroupId === input.groupId
+        && data.revision > input.expectedRevision) {
+        setDraftId(null);
+        setError(null);
+        setSaved(true);
+      } else {
+        setError(data?.connected ? 'No se confirmó el destino elegido. Revisa el grupo actual antes de guardar.' : 'No se pudo verificar el resultado. Actualiza los grupos antes de continuar.');
+      }
+      void client.invalidateQueries({ queryKey: ['settings', 'whatsapp-control-plane'] });
     },
   });
   if (!canRead) return null;
   const status = query.isError ? undefined : query.data;
   const chosen = draftId ?? status?.selectedGroupId ?? '';
+  const verified = Boolean(status?.connected && status.selectedGroupId && !status.needsReverification);
+  const statusLabel = query.isPending ? 'Consultando' : query.isError ? 'No disponible' : !status?.connected ? 'Sin conexión' : verified ? 'Grupo confirmado' : 'Por configurar';
   const canSubmit = Boolean(canWrite && status?.connected && chosen &&
     status.groups.some(group => group.id === chosen) &&
-    chosen !== status.selectedGroupId && !select.isPending && !query.isFetching);
+    (chosen !== status.selectedGroupId || status.needsReverification) && !select.isPending && !query.isFetching);
   return <section aria-label="Grupo de WhatsApp para el cierre de caja"
       data-testid="whatsapp-cash-close-group-selector"
-      className="mt-2 space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-4">
+      className="space-y-3 border-t border-stone-200 pt-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h4 className="text-sm font-bold text-ink">Grupo para cierre de caja</h4>
         <p className="mt-1 text-xs leading-5 text-stone-600">
-          {status?.connected ? status.selectedGroupId ? 'Destino guardado para los cierres de caja.' : 'Selecciona uno de los grupos de esta cuenta.' : 'Conecta WhatsApp para consultar los grupos.'}
+          {verified ? 'Destino de los informes de cierre diario.' : status?.connected ? 'Elige el grupo que recibirá los informes de caja.' : 'Conecta WhatsApp para consultar los grupos.'}
         </p>
       </div>
-      <span className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs text-stone-600">
-        {query.isPending ? 'Consultando…' : query.isError ? 'No disponible' : status?.connected ? status.selectedGroupId ? 'Grupo verificado' : 'Grupos disponibles' : 'Sin conexión'}
-      </span>
+      <Badge tone={verified ? 'success' : 'neutral'}>{statusLabel}</Badge>
     </div>
     {query.isPending ? <p role="status" className="text-xs text-stone-600">Consultando grupos del WhatsApp conectado…</p> : null}
     {query.isError ? <p role="alert" className="text-xs text-red-800">No fue posible consultar los grupos. No se ha modificado ninguna selección.</p> : null}
     {status ? <>
-      {status.needsReverification && status.selectedGroupLabel
-        ? <p role="status" className="text-xs text-amber-800">
-            Selección anterior: {status.selectedGroupLabel}. Requiere verificar que sigue perteneciendo a esta cuenta.
-          </p> : null}
+      {status.connected && status.needsReverification ? <p role="status" className="text-sm text-stone-700">
+        Confirma el grupo de cierres de la cuenta conectada.
+      </p> : null}
       {!status.connected ? <p className="text-xs text-amber-800">
-        El canal no pudo verificar los grupos en este momento. Comprueba el estado de la sesión y actualiza.
+        Los grupos estarán disponibles cuando WhatsApp esté conectado.
       </p> : status.groups.length === 0 ? <p className="text-xs text-stone-600">
-        No se encontraron grupos a los que pertenezca esta cuenta. Agrégala al grupo desde WhatsApp y actualiza.
+        Esta cuenta no tiene grupos disponibles. Agrégala al grupo de cierres y actualiza la lista.
       </p> : <label className="block space-y-1.5 text-xs font-semibold text-ink">
-        Seleccionar grupo
+        Grupo de destino
         <select aria-label="Seleccionar grupo del cierre de caja" value={chosen}
           disabled={!canWrite || select.isPending}
           onChange={event => { setDraftId(event.target.value); setSaved(false); setError(null); }}
           className="block min-h-11 w-full rounded-xl border border-stone-300 bg-white px-3 text-sm text-ink">
-          <option value="">Selecciona un grupo…</option>
+          <option value="">Selecciona el grupo</option>
           {status.groups.map(group => <option key={group.id} value={group.id}>{group.label}</option>)}
         </select>
       </label>}
-      {status.selectedGroupId && status.selectedGroupLabel && !status.needsReverification ?
+      {verified && status.selectedGroupLabel ?
         <p role="status" className="text-xs font-semibold text-stone-700">
-          Grupo seleccionado: {status.selectedGroupLabel}
+          Destino confirmado: {status.selectedGroupLabel}
         </p> : null}
       <div className="flex flex-wrap gap-2">
         {canWrite ? <Button type="button" disabled={!canSubmit} onClick={() => {
@@ -114,10 +126,10 @@ export function WhatsAppClosingGroupSelector({ available = false }: { available?
           }}>Actualizar grupos</Button>
       </div>
       {error ? <p role="alert" className="text-xs text-red-800">{error}</p> : null}
-      {saved ? <p role="status" className="text-xs text-emerald-800">Grupo guardado. No se ha realizado ningún envío.</p> : null}
+      {saved && verified && !draftId ? <p role="status" className="text-xs text-emerald-800">Grupo de cierres guardado. No se ha realizado ningún envío.</p> : null}
     </> : null}
     <p className="text-xs leading-5 text-stone-600">
-      {status?.connected && status.selectedGroupId ? available ? 'Destino autorizado para el cierre.' : 'Grupo seleccionado; consulta la disponibilidad del uso Cierre de caja.' : null}
+      {verified ? available ? 'Destino autorizado para el cierre.' : 'Destino confirmado. Pendiente de autorización de envío.' : null}
     </p>
   </section>;
 }

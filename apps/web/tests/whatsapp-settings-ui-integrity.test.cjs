@@ -46,3 +46,36 @@ test('el backend comprueba grupo real de la cuenta, versión de CAS y no autoriz
   assert.match(service, /GROUP_SELECTION_REVISION_CONFLICT/);
   assert.match(service, /sendingAuthorized:\s*false/);
 });
+
+
+test('el grupo pendiente no muestra nombres de selecciones históricas y requiere confirmación', () => {
+  const selector = load('web/src/features/settings/WhatsAppClosingGroupSelector.tsx');
+  assert.doesNotMatch(selector, /Selección anterior:/);
+  assert.match(selector, /Confirma el grupo de cierres de la cuenta conectada/);
+  assert.match(selector, /status\?\.connected && status.selectedGroupId && !status.needsReverification/);
+  assert.match(selector, /setSaved\(data.connected && !data.needsReverification && Boolean\(data.selectedGroupId\)\)/);
+});
+
+test('las secciones de configuración conservan accesos directos y cinco servicios comerciales separados del agente', () => {
+  const settings = load('web/src/app/(app)/settings/page.tsx');
+  const panel = load('web/src/features/settings/WhatsAppSettingsPanel.tsx');
+  for (const id of ['negocio','operacion','proteccion']) assert.match(settings,new RegExp(`id="${id}"`));
+  assert.match(settings, /Secciones de configuración/);
+  assert.match(panel, /commercialKeys = whatsappUsageKeys.filter\(usage => usage !== 'sofia'\)/);
+  assert.match(panel, /de 5 servicios disponibles/);
+  assert.match(panel, /md:grid-cols-2/);
+  assert.match(panel, /Habilitar servicio:/);
+});
+
+
+test('la respuesta incierta al guardar reconcilia con lectura y nunca repite la escritura', () => {
+  const selector = load('web/src/features/settings/WhatsAppClosingGroupSelector.tsx');
+  const recovery = selector.slice(selector.indexOf('onError: async'), selector.indexOf('if (!canRead)'));
+  assert.match(recovery, /await query.refetch/);
+  assert.match(recovery, /fresh.isSuccess/);
+  assert.match(recovery, /data.selectedGroupId === input.groupId/);
+  assert.match(recovery, /data.revision > input.expectedRevision/);
+  assert.match(recovery, /!data.needsReverification/);
+  assert.doesNotMatch(recovery, /select.mutate|method: 'POST'/);
+  assert.match(selector, /saved && verified && !draftId/);
+});

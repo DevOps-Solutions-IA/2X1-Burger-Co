@@ -52,19 +52,19 @@ function Approvals() {
     },
     onError: () => {
       setConfirmed(null);
-      setNotice('No se pudo confirmar la aprobación: posible conflicto de versión o resultado incierto. Actualiza y revisa; no repitas la solicitud. No hay evidencia de envío.');
+      setNotice('Aprobación con resultado incierto. Actualiza las solicitudes antes de continuar.');
     },
   });
-  return <Card className="space-y-4" data-testid="transactional-whatsapp-approvals">
+  return <Card className="space-y-4 shadow-none" data-testid="transactional-whatsapp-approvals">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4">
       <h2 className="text-lg font-extrabold text-ink">Mensajes pendientes</h2>
       <Badge tone={query.isError ? "warning" : "neutral"}>{query.isError ? "No disponible" : query.data ? `${query.data.length} solicitudes` : "Consultando…"}</Badge>
     </header>
     <p className="text-sm leading-6 text-stone-600">{query.data?.some(row => row.status === 'APPROVAL_REQUIRED' || row.status === 'APPROVAL_PENDING') ? 'Revisa y aprueba los mensajes pendientes. La aprobación no confirma la entrega.' : query.data?.some(row => row.status === 'APPROVED') ? 'Las solicitudes aprobadas esperan confirmación de envío.' : 'Las nuevas solicitudes aparecerán aquí.'}</p>
     <Button type="button" variant="secondary" disabled={query.isFetching || approve.isPending}
-      onClick={() => { setConfirmed(null); void query.refetch(); }}>Actualizar aprobaciones</Button>
+      onClick={() => { setConfirmed(null); void query.refetch(); }}>Actualizar solicitudes</Button>
     {query.isPending || query.isFetching ? <p role="status" className="text-sm text-stone-600">Consultando aprobaciones…</p> : null}
-    {query.isError ? <p role="alert" className="text-sm text-red-800">No se pudieron verificar las aprobaciones. No se habilitó ninguna acción.</p> : null}
+    {query.isError ? <p role="alert" className="text-sm text-red-800">No se pudieron consultar las solicitudes.</p> : null}
     {notice ? <p role="status" className="text-sm text-stone-600">{notice}</p> : null}
     {!query.isError && !query.isFetching && query.data?.length === 0 ? <p className="text-sm text-stone-600">No hay mensajes pendientes.</p> : null}
     {!query.isError && query.data?.map(row => {
@@ -75,11 +75,11 @@ function Approvals() {
           <h3 className="text-sm font-bold text-ink">{approvalScopeLabel(row.scope)}</h3>
           <Badge tone="neutral">{approvalStatusLabel(row.status)}</Badge>
         </div>
-        <p className="text-xs text-stone-600">Versión {row.version} · Creada: {new Date(row.createdAt).toLocaleString('es-CO')} · Vence: {row.expiresAt ? new Date(row.expiresAt).toLocaleString('es-CO') : 'Sin vigencia verificable'}</p>
+        <p className="text-xs text-stone-600">Creada: {new Date(row.createdAt).toLocaleString('es-CO')} · Vence: {row.expiresAt ? new Date(row.expiresAt).toLocaleString('es-CO') : 'Sin vigencia verificable'}</p>
         <label className="flex min-h-11 items-center gap-3 text-sm text-stone-600">
           <input type="checkbox" className="h-5 w-5 accent-brand-500" disabled={!eligible} checked={confirmed === key}
             onChange={event => setConfirmed(event.target.checked ? key : null)} />
-          Confirmo aprobar esta versión, sin ejecutar el envío.
+          Confirmo la aprobación de este mensaje.
         </label>
         <Button type="button" variant="secondary" disabled={!eligible || confirmed !== key}
           onClick={() => { if (eligible && confirmed === key) { setNotice(null); approve.mutate(row); } }}>
