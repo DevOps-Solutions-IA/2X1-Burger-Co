@@ -1,12 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
 import { OrderTicketStatus, OrderTicketType } from '@prisma/client';
+import request from 'supertest';
 import type { AuthUser } from '../../common/types/auth-user.type';
 import { PrismaService } from '../../prisma/prisma.service';
 import { closeTestApp, createTestApp } from '../../tests/helpers/test-app';
 import { resetDatabase, seedTestData } from '../../tests/helpers/test-data';
 import { AuditService } from '../audit/audit.service';
 import { CashRegisterService } from '../cash-register/cash-register.service';
-import { KitchenDeviceService } from './kitchen-device.service';
 import { OrdersService } from './orders.service';
 
 describe('OrdersService Phase 8 kitchen authority persistence', () => {
@@ -60,6 +60,7 @@ describe('OrdersService Phase 8 kitchen authority persistence', () => {
         createdById: seed.adminUser.id,
         assignedWaiterId: seed.waiterUser.id,
         subtotal: 25_000,
+        kitchenServedSnapshot: { version: 1, items: [] },
         items: {
           create: {
             productId: seed.burger.id,
@@ -79,48 +80,90 @@ describe('OrdersService Phase 8 kitchen authority persistence', () => {
     };
   }
 
-  it('keeps the same paired device across canonical cash close and open with isolated preparation queues', async () => {
+  it('reads the active preparation queue anonymously across cash changes and keeps privacy, history and writes isolated', async () => {
     const { seed, order } = await fixture(OrderTicketStatus.PAID);
-    const device = app.get(KitchenDeviceService);
     const cash = app.get(CashRegisterService);
-    const { code } = await device.issue(seed.adminUser.id);
-    const exchanges = await Promise.allSettled([device.pair(code), device.pair(code)]);
-    expect(exchanges.filter(result => result.status === 'fulfilled')).toHaveLength(1);
-    expect(exchanges.filter(result => result.status === 'rejected')).toEqual([
-      expect.objectContaining({ reason: expect.objectContaining({ status: 401 }) }),
-    ]);
-    const exchange = exchanges.find(result => result.status === 'fulfilled');
-    if (!exchange) throw new Error('Expected an authorized device');
-    const token = exchange.value;
-    const before = await device.snapshot(token);
-    expect(before).toMatchObject({ cashState: 'OPEN', sessionKey: order.cashSessionId, previousPending: 0 });
-    expect(before.queue.items.map(item => item.id)).toEqual([order.id]);
+    const http = request(app.getHttpServer());
+    const read = async () => (await http.get('/kitchen-display/snapshot').expect(200)).body;
+    const legacyKey = 'operations.kitchen-device.v1';
+    const legacy = await prisma.setting.create({ data: {
+      key: legacyKey, value: { deviceHash: 'a'.repeat(64) }, category: 'kitchen', isPublic: false,
+    } });
+    const before = await read();
+    expect(before).toMatchObject({ cashState: 'OPEN', sessionKey: expect.stringMatching(/^[a-f0-9]{32}$/) });
+    expect(before.orders).toHaveLength(1);
+    expect(before.orders[0]).toMatchObject({
+      table: { label: 'Mesa 1' }, waiterLabel: expect.stringMatching(/^[a-f0-9]{8}$/),
+    });
+    expect(before.orders[0].id).not.toBe(order.id);
+    expect(before.sessionKey).not.toBe(order.cashSessionId);
+    expect(await read()).toEqual(before);
+    for (const url of ['/orders/kitchen/queue?view=tv', '/orders', `/orders/${order.id}`, '/settings']) {
+      await http.get(url).expect(401);
+    }
+    await http.post(`/orders/${order.id}/kitchen-transition`).send({ action: 'MARK_SERVED' }).expect(401);
 
     await cash.close({ actualAmount: 0 }, seed.adminUser.id);
-    const closed = await device.snapshot(token);
-    expect(closed).toMatchObject({ cashState: 'CLOSED', sessionKey: null, previousPending: 1 });
-    expect(closed.queue.items).toEqual([]);
+    expect(await read()).toMatchObject({ cashState: 'CLOSED', sessionKey: null, orders: [] });
 
     const next = await cash.open({ openingAmount: 0 }, seed.adminUser.id);
-    const insert = (number: string, openedAt: Date) => prisma.orderTicket.create({ data: {
+    const insert = (number: string, openedAt: Date, quantity: number) => prisma.orderTicket.create({ data: {
       number, openedAt, type: OrderTicketType.TAKEAWAY, cashSessionId: next.id,
       createdById: seed.adminUser.id, assignedWaiterId: seed.waiterUser.id,
-      customerName: 'Cliente Cocina QA', customerPhone: '573008765432', subtotal: 25000,
-      items: { create: { productId: seed.burger.id, quantity: 1, unitPrice: 25000, totalPrice: 25000 } },
+      customerName: 'Cliente Cocina QA', customerPhone: '573008765432', deliveryReference: 'Carrera Privada',
+      subtotal: 25000, kitchenServedSnapshot: { version: 1, items: [] }, notes: 'Sin cebolla; calle 12 # 9-10, Cliente Cocina QA; cobrar $25000',
+      items: { create: {
+        productId: seed.burger.id, quantity, unitPrice: 25000, totalPrice: 25000,
+        notes: 'Salsa aparte\nTelegram privado @nombre_ajeno\nAna María Pérez',
+        modifiersSnapshot: [
+          { kind: 'ADD', label: 'queso', quantity: 2, token: 'private-token' },
+          { label: 'sin leche', price: 25000, extra: 'hidden-text' },
+          { label: 'Entregar a María López en Calle Privada' },
+        ],
+      } },
     } });
-    const later = await insert('DEVICE-LATER', new Date(next.openedAt.getTime() + 2000));
-    const earlier = await insert('DEVICE-EARLIER', new Date(next.openedAt.getTime() + 1000));
-    const current = await device.snapshot(token);
-    expect(current).toMatchObject({ cashState: 'OPEN', sessionKey: next.id, previousPending: 1 });
-    expect(current.queue.items.map(item => item.id)).toEqual([earlier.id, later.id]);
-    expect(current.queue.items[0]).toMatchObject({
-      customerName: 'Cliente Cocina QA', assignedWaiter: { fullName: seed.waiterUser.fullName },
+    const later = await insert('DEVICE-LATER', new Date(next.openedAt.getTime() + 2000), 1);
+    const earlier = await insert('DEVICE-EARLIER', new Date(next.openedAt.getTime() + 1000), 2);
+    const tied = await insert('DEVICE-TIED', earlier.openedAt, 3);
+    const auditBefore = await prisma.auditLog.count();
+    const current = await read();
+    expect(current.cashState).toBe('OPEN');
+    expect(current.sessionKey).not.toBe(before.sessionKey);
+    expect(Object.keys(current).sort()).toEqual(['cashState', 'orders', 'sessionKey', 'timing']);
+    expect(Object.keys(current.timing).sort()).toEqual(['attention', 'delayed']);
+    expect(current.orders.map((ticket: { openedAt: string }) => ticket.openedAt)).toEqual(
+      [earlier.openedAt, tied.openedAt, later.openedAt].map(time => time.toISOString()),
+    );
+    const earlierQuantities = earlier.id < tied.id ? [2, 3] : [3, 2];
+    expect(current.orders.map((ticket: { items: { quantity: string }[] }) => Number(ticket.items[0]?.quantity)))
+      .toEqual([...earlierQuantities, 1]);
+    const first = current.orders[0];
+    expect(first).toMatchObject({
+      waiterLabel: before.orders[0].waiterLabel, notes: 'sin cebolla · Consultar indicaciones en el POS',
+      counterLabel: null,
+      items: [{
+        notes: 'salsa aparte · Consultar indicaciones en el POS',
+        modifiersSnapshot: [{ label: 'agregar 2 x queso' }, { label: 'sin leche' }, { label: 'Consultar indicaciones en el POS' }],
+        product: { name: seed.burger.name },
+      }],
     });
-    expect(JSON.stringify(current)).not.toMatch(/573008765432|unitPrice|subtotal|customerPhone/);
+    expect(Object.keys(first).sort()).toEqual([
+      'counterLabel', 'id', 'items', 'kitchenPendingSince', 'kitchenRoundId', 'notes', 'openedAt', 'table', 'type', 'waiterLabel',
+    ]);
+    expect(Object.keys(first.items[0]).sort()).toEqual(['id', 'modifiersSnapshot', 'notes', 'product', 'quantity']);
+    expect(Object.keys(first.items[0].product)).toEqual(['name']);
+    expect(first.kitchenRoundId).toMatch(/^[a-f0-9]{32}$/);
+    expect(first.items[0].id).toMatch(/^[a-f0-9]{32}$/);
+    const serialized = JSON.stringify(current);
+    for (const value of [earlier.id, later.id, tied.id, next.id, order.id, seed.waiterUser.id, seed.waiterUser.fullName, seed.burger.id]) {
+      expect(serialized).not.toContain(value);
+    }
+    expect(serialized).not.toMatch(/573008765432|Cliente Cocina QA|Carrera Privada|calle 12|25000|nombre_ajeno|María|private-token|hidden-text|DEVICE-/);
+    expect(await read()).toEqual(current);
+    expect(await prisma.auditLog.count()).toBe(auditBefore);
+    expect(await prisma.setting.findUnique({ where: { key: legacyKey } })).toEqual(legacy);
     expect((await orders.listKitchenQueue({ view: 'tv', snapshot: 'complete', page: 1, limit: 100 }))
       .items.map(item => item.id)).toContain(order.id);
-    await device.revoke(seed.adminUser.id);
-    await expect(device.snapshot(token)).rejects.toMatchObject({ status: 403 });
   });
 
   it.each([

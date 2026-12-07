@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { kitchenQueueOpenedAt, type KitchenTvOrder } from './kitchen-queue';
-import { type KitchenTiming, kitchenTimingStatus, kitchenBogotaTime, kitchenCreationHour, kitchenDestination, kitchenService } from './kitchen-display';
+import { kitchenQueueOpenedAt, type KitchenBoardOrder } from './kitchen-queue';
+import { type KitchenTiming, kitchenTimingStatus, kitchenBogotaTime, kitchenCreationHour, kitchenDestination, kitchenWaiterLabel, kitchenService } from './kitchen-display';
 import type { KitchenBoardCard } from './kitchen-card-layout';
 import { useKitchenContentScroll } from './useKitchenContentScroll';
 import { useKitchenDisplay } from './useKitchenDisplay';
@@ -36,8 +36,9 @@ function Elapsed({ openedAt, measuring = false, policy }: { openedAt: string; me
 }
 
 function TicketHeader({ order, position, measuring = false, policy }: {
-  order: KitchenTvOrder; position: number; measuring?: boolean; policy?: KitchenTiming;
+  order: KitchenBoardOrder; position: number; measuring?: boolean; policy?: KitchenTiming;
 }) {
+  const waiter = kitchenWaiterLabel(order);
   return <header className={styles.ticketHeader} data-measure="header" data-testid={measuring ? undefined : 'kitchen-ticket-header'}>
     <div className={styles.titleRow}>
       <h2 className={styles.title} data-measure="title" data-testid={measuring ? undefined : 'kitchen-ticket-title'}>{measuring ? '' : kitchenDestination(order)}</h2>
@@ -48,8 +49,8 @@ function TicketHeader({ order, position, measuring = false, policy }: {
     </div>
     <div className={styles.identity}>
       <span className={styles.destination} data-measure="destination">{measuring ? '' : kitchenService(order).label}</span>
-      <p className={styles.waiter} data-measure="waiter" hidden={(order.type !== 'DINE_IN' && order.type !== 'TAKEAWAY') || !order.assignedWaiter}>
-        {measuring ? '' : `Mesero: ${order.assignedWaiter?.fullName ?? ''}`}
+      <p className={styles.waiter} data-measure="waiter" hidden={!waiter}>
+        {measuring ? '' : `Mesero: ${waiter ?? ''}`}
       </p>
     </div>
     <div className={styles.timing}>
@@ -74,7 +75,7 @@ function Ticket({ order, position, blocks, autoScroll, policy }: KitchenBoardCar
   </li>;
 }
 
-export function KitchenTvDisplay({ orders, warning, policy }: { orders: KitchenTvOrder[]; warning?: string; policy?: KitchenTiming }) {
+export function KitchenTvDisplay({ orders, warning, policy }: { orders: KitchenBoardOrder[]; warning?: string; policy?: KitchenTiming }) {
   const { cards, columns, rows, capacity, waitingCount, contentWarning, viewportRef, measurementRef, ready, error } = useKitchenDisplay(orders);
   const boardRef = useRef<HTMLOListElement>(null);
   useKitchenBoardMotion(boardRef, cards.map((card) => card.order.id));

@@ -37,6 +37,7 @@ import { resolveReceiptOperator } from './receipt-operator';
 import { resolveReceiptBusinessProfile } from './receipt-business-profile';
 import { assertRecoveryFinancialEvidence, assertRecoverySaleCycle, recoveryFinancialEvidenceSelect, requireRecoveryReason } from './order-recovery.policy';
 import { resolveThermalPrinterSettings } from '../settings/thermal-printer-settings';
+import { publicKitchenOrder, type KitchenPublicId } from './kitchen-public-projection';
 import { kitchenTvModifiers, kitchenTvNote } from './kitchen-tv-privacy';
 import { kitchenTvPaidScope } from './kitchen-tv-scope';
 import { captureKitchenServedSnapshot, extendKitchenServedSnapshot, kitchenPreparationKey, pendingKitchenPreparation, type KitchenServedSnapshot } from './kitchen-preparation-progress';
@@ -943,70 +944,81 @@ export class OrdersService {
     return { items, page: query.page, limit: query.limit, total };
   }
 
+  private async readKitchenTvQueue(query: ListOperationalOrdersDto, activeCashSessionId?: string, publicRead = false) {
+    // Catalog burgers may be DIRECT_STOCK; kind alone would silently hide them.
+    // Keep this opt-in: cashier/waiter serving panels still need the complete ticket.
+    const preparationProducts: Prisma.ProductWhereInput | undefined = query.station === 'preparation'
+      ? await resolveKitchenPreparationProducts(this.prisma)
+      : undefined;
+    const complete = query.snapshot === 'complete';
+    if (preparationProducts && !complete) throw new BadRequestException({ code: 'KITCHEN_STATION_REQUIRES_COMPLETE_SNAPSHOT' });
+    if (complete && query.page !== 1) throw new BadRequestException({ code: 'KITCHEN_SNAPSHOT_FIRST_PAGE_REQUIRED' });
+    const where: Prisma.OrderTicketWhereInput = {
+      ...await this.kitchenTvPendingWhere(),
+      ...(activeCashSessionId ? { cashSessionId: activeCashSessionId, cashSession: { status: CashSessionStatus.OPEN } } : {}),
+      ...(query.type ? { type: query.type } : {}),
+      ...(preparationProducts ? { items: { some: { product: preparationProducts } } } : {}),
+    };
+    const [total, items] = await this.prisma.$transaction([
+      this.prisma.orderTicket.count({ where }),
+      this.prisma.orderTicket.findMany({ where,
+        select: { id: true, type: true, openedAt: true, notes: true,
+          ...(!publicRead ? { number: true, revision: true, status: true, servedAt: true, updatedAt: true, customerName: true } : {}),
+          ...(preparationProducts ? { kitchenServedSnapshot: true, kitchenPendingSince: true } : {}),
+          table: { select: { label: true } },
+          assignedWaiter: { select: { ...(!publicRead ? { fullName: true } : {}), ...(publicRead ? { id: true } : {}) } },
+          items: { ...(preparationProducts ? { where: { product: preparationProducts } } : {}),
+            select: { id: true, productId: true, quantity: true, notes: true,
+            modifiersSnapshot: true, product: { select: {
+              name: true, ...(!publicRead ? { code: true, category: { select: { slug: true } } } : {}),
+            } } },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+        orderBy: [{ openedAt: 'asc' }, { id: 'asc' }],
+        skip: complete ? 0 : (query.page - 1) * query.limit, take: complete ? 10001 : query.limit,
+      }),
+    ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    if (complete && (total > 10000 || items.length !== total)) {
+      throw new ConflictException({ code: 'KITCHEN_COMPLETE_SNAPSHOT_UNAVAILABLE' });
+    }
+    const pending = items.map(ticket => {
+      let preparationBlocked: 'KITCHEN_BASELINE_INVALID' | 'KITCHEN_SERVED_QUANTITY_PROTECTED' | undefined;
+      let preparationItems = ticket.items;
+      if (preparationProducts) {
+        try {
+          preparationItems = pendingKitchenPreparation(ticket.items, ticket.kitchenServedSnapshot);
+        } catch (error) {
+          const response = error instanceof ConflictException ? error.getResponse() : null;
+          if (!response || typeof response !== 'object' || !('code' in response) ||
+              (response.code !== 'KITCHEN_BASELINE_INVALID' &&
+               response.code !== 'KITCHEN_SERVED_QUANTITY_PROTECTED')) throw error;
+          // Unverifiable evidence blocks this ticket without hiding it or relabeling the reason.
+          preparationBlocked = response.code;
+          preparationItems = [];
+        }
+      }
+      return { ...ticket, items: preparationItems, preparationBlocked };
+    }).filter(ticket => !preparationProducts || ticket.preparationBlocked || ticket.items.length > 0);
+    if (preparationProducts) pending.sort((a, b) => {
+      const time = (a.kitchenPendingSince ?? a.openedAt).getTime() - (b.kitchenPendingSince ?? b.openedAt).getTime();
+      return time || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    });
+    return { pending, complete, preparationProducts, total };
+  }
+
+  async listPublicKitchenQueue(activeCashSessionId: string, opaqueId: KitchenPublicId) {
+    const { pending } = await this.readKitchenTvQueue(
+      { view: 'tv', station: 'preparation', snapshot: 'complete', page: 1, limit: 100 },
+      activeCashSessionId, true,
+    );
+    return pending.map(ticket => publicKitchenOrder(ticket, opaqueId));
+  }
+
   async listKitchenQueue(query: ListOperationalOrdersDto, activeCashSessionId?: string) {
     if (query.station && query.view !== 'tv') {
       throw new BadRequestException({ code: 'KITCHEN_STATION_REQUIRES_TV_VIEW' });
     }
     if (query.view === 'tv') {
-      // Catalog burgers may be DIRECT_STOCK; kind alone would silently hide them.
-      // Keep this opt-in: cashier/waiter serving panels still need the complete ticket.
-      const preparationProducts: Prisma.ProductWhereInput | undefined = query.station === 'preparation'
-        ? await resolveKitchenPreparationProducts(this.prisma)
-        : undefined;
-      const complete = query.snapshot === 'complete';
-      if (preparationProducts && !complete) throw new BadRequestException({ code: 'KITCHEN_STATION_REQUIRES_COMPLETE_SNAPSHOT' });
-      if (complete && query.page !== 1) throw new BadRequestException({ code: 'KITCHEN_SNAPSHOT_FIRST_PAGE_REQUIRED' });
-      // Apply the original TV projection for both device and operator reads.
-      const where: Prisma.OrderTicketWhereInput = {
-        ...await this.kitchenTvPendingWhere(),
-        ...(activeCashSessionId ? { cashSessionId: activeCashSessionId, cashSession: { status: CashSessionStatus.OPEN } } : {}),
-        ...(query.type ? { type: query.type } : {}),
-        ...(preparationProducts ? { items: { some: { product: preparationProducts } } } : {}),
-      };
-      const [total, items] = await this.prisma.$transaction([
-        this.prisma.orderTicket.count({ where }),
-        this.prisma.orderTicket.findMany({ where,
-          select: { id: true, number: true, revision: true, status: true, type: true,
-            servedAt: true, openedAt: true, updatedAt: true, notes: true,
-            ...(preparationProducts ? { kitchenServedSnapshot: true, kitchenPendingSince: true } : {}),
-            customerName: true,
-            table: { select: { label: true } },
-            assignedWaiter: { select: { fullName: true } },
-            items: { ...(preparationProducts ? { where: { product: preparationProducts } } : {}),
-              select: { id: true, productId: true, quantity: true, notes: true,
-              modifiersSnapshot: true, product: { select: {
-                name: true, code: true, category: { select: { slug: true } },
-              } } },
-              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
-          orderBy: [{ openedAt: 'asc' }, { id: 'asc' }],
-          skip: complete ? 0 : (query.page - 1) * query.limit, take: complete ? 10001 : query.limit,
-        }),
-      ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
-      if (complete && (total > 10000 || items.length !== total)) {
-        throw new ConflictException({ code: 'KITCHEN_COMPLETE_SNAPSHOT_UNAVAILABLE' });
-      }
-      const pending = items.map(ticket => {
-        let preparationBlocked: 'KITCHEN_BASELINE_INVALID' | 'KITCHEN_SERVED_QUANTITY_PROTECTED' | undefined;
-        let preparationItems = ticket.items;
-        if (preparationProducts) {
-          try {
-            preparationItems = pendingKitchenPreparation(ticket.items, ticket.kitchenServedSnapshot);
-          } catch (error) {
-            const response = error instanceof ConflictException ? error.getResponse() : null;
-            if (!response || typeof response !== 'object' || !('code' in response) ||
-                (response.code !== 'KITCHEN_BASELINE_INVALID' &&
-                 response.code !== 'KITCHEN_SERVED_QUANTITY_PROTECTED')) throw error;
-            // Unverifiable evidence blocks this ticket without hiding it or relabeling the reason.
-            preparationBlocked = response.code;
-            preparationItems = [];
-          }
-        }
-        return { ...ticket, items: preparationItems, preparationBlocked };
-      }).filter(ticket => !preparationProducts || ticket.preparationBlocked || ticket.items.length > 0);
-      if (preparationProducts) pending.sort((a, b) => {
-        const time = (a.kitchenPendingSince ?? a.openedAt).getTime() - (b.kitchenPendingSince ?? b.openedAt).getTime();
-        return time || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-      });
+      const { pending, complete, preparationProducts, total } = await this.readKitchenTvQueue(query, activeCashSessionId);
       return { items: pending.map(ticket => {
         const customerName = ticket.type !== 'DINE_IN' ? kitchenTvNote(ticket.customerName) : null;
         return {
@@ -1156,13 +1168,6 @@ export class OrdersService {
     });
     this.realtimeService.publishOperationalRefresh('orders');
     return canViewOrderCost(actor.permissions) ? updated : this.stripOrderItemsCost(updated);
-  }
-
-  async countPreviousKitchenPending(activeCashSessionId: string | null) {
-    return this.prisma.orderTicket.count({ where: {
-      ...await this.kitchenTvPendingWhere(),
-      ...(activeCashSessionId ? { cashSessionId: { not: activeCashSessionId } } : {}),
-    } });
   }
 
   private async kitchenTvPendingWhere(): Promise<Prisma.OrderTicketWhereInput> {

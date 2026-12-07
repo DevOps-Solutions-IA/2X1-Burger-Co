@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type APIRequestContext, type CDPSession, type Locator, type Page, type Request, type Response } from '@playwright/test';
@@ -47,6 +47,12 @@ type KitchenOrder = Pick<Order, 'id' | 'number' | 'type' | 'status' | 'revision'
   }>;
 };
 type Queue = { items: KitchenOrder[]; total: number; page: number; limit: number; snapshotComplete: boolean };
+type PublicKitchenOrder = {
+  id: string; type: OrderType; openedAt: string; kitchenRoundId: string; notes: string | null;
+  table: { label: string } | null; waiterLabel: string | null; counterLabel: string | null;
+  items: Array<{ id: string; quantity: Money; notes: string | null; product: { name: string } }>;
+};
+type PublicKitchenSnapshot = { cashState: 'OPEN' | 'CLOSED'; sessionKey: string | null; orders: PublicKitchenOrder[] };
 type Snapshot = {
   sourceRoot: string; branch: string; dirtyBuild: boolean;
   runId: string; project: string; head: string; ports: { api: number; web: number; db: number };
@@ -164,9 +170,22 @@ function isResponse(response: Response, method: string, endpoint: string) {
 }
 
 function isTvQueue(response: Response) {
-  return isResponse(response, 'GET', '/orders/kitchen/queue') &&
-    new URL(response.url()).searchParams.get('view') === 'tv' &&
-    new URL(response.url()).searchParams.get('station') === 'preparation' && response.status() === 200;
+  return isResponse(response, 'GET', '/kitchen-display/snapshot') &&
+    new URL(response.url()).search === '' && response.status() === 200;
+}
+
+function publicId(scope: 'order' | 'item' | 'table' | 'waiter', id: string) {
+  const key = createHmac('sha256', requiredEnv('JWT_ACCESS_SECRET'))
+    .update('public-kitchen-identifiers:v1').digest();
+  return createHmac('sha256', key).update(JSON.stringify([scope, id])).digest('hex').slice(0, 32);
+}
+
+async function publicQueue(response: Response) {
+  const snapshot = await response.json() as PublicKitchenSnapshot;
+  expect(snapshot.cashState).toBe('OPEN');
+  expect(snapshot.sessionKey).toMatch(/^[a-f0-9]{32}$/);
+  expect(new Set(snapshot.orders.map(order => order.id)).size).toBe(snapshot.orders.length);
+  return snapshot.orders;
 }
 
 async function login(page: Page, actor: 'admin' | 'waiter' | 'cashier', waiterCredentials?: WaiterCredentials): Promise<Session> {
@@ -322,7 +341,7 @@ async function fullServiceQueue(session: Session) {
 }
 
 async function openTv(page: Page) {
-  const pending = page.waitForResponse(isTvQueue);
+  const pending = page.waitForResponse(isTvQueue, { timeout: updateTimeout });
   await page.goto('/cocina');
   await pending;
   await expect(page).toHaveURL(/\/cocina$/);
@@ -350,8 +369,8 @@ async function createOrder(operator: Session, admin: Session, type: OrderType, p
   // Keep numeric run timestamps out of the TV's intentional PII-redaction patterns.
   const runMarker = requiredEnv('EPHEMERAL_TEST_RUN_ID').replace(/\d/g, digit => String.fromCharCode(97 + Number(digit)));
   const marker = `${runMarker} ${type} ${paid ? 'paid' : 'unpaid'}`;
-  const notes = content?.notes ?? `Kitchen acceptance ${marker}`;
-  const itemNotes = content?.itemNotes ?? [`Sin cebolla ${marker}`];
+  const notes = content?.notes ?? `Sin sal; Kitchen acceptance ${marker}`;
+  const itemNotes = content?.itemNotes ?? [`Sin cebolla; ${marker}`];
   const created = await operator.post<Order>('/orders', {
     type, tableId: table?.id, customerName: content?.customerName ?? `Synthetic kitchen ${marker}`, notes,
     ...(type === 'DELIVERY' ? {
@@ -383,7 +402,7 @@ async function createOrder(operator: Session, admin: Session, type: OrderType, p
 
 function tvTicket(page: Page, order: Pick<Order, 'id'>) {
   // Never match the inert measurement tree or a waiting/duplicated fragment.
-  return page.getByTestId('kitchen-page').locator(`li[data-testid="kitchen-ticket"][data-order-id="${order.id}"]`);
+  return page.getByTestId('kitchen-page').locator(`li[data-testid="kitchen-ticket"][data-order-id="${publicId('order', order.id)}"]`);
 }
 
 async function visibleCycleTimeout(page: Page) {
@@ -395,53 +414,51 @@ async function visibleCycleTimeout(page: Page) {
 }
 
 async function expectTvOrder(page: Page, order: Order, operator: Pick<Session, 'userId' | 'fullName'>) {
-  const pending = page.waitForResponse(async response => isTvQueue(response) &&
-    ((await response.json()) as Queue).items.some(entry =>
-      entry.id === order.id && entry.status === order.status && entry.revision === order.revision),
-  { timeout: updateTimeout });
-  const response = await pending;
-  expect(new URL(response.url()).searchParams.get('snapshot')).toBe('complete');
-  const snapshot = await response.json() as Queue;
-  expect(snapshot.snapshotComplete).toBe(true);
-  expect(snapshot.items).toHaveLength(snapshot.total);
-  const projected = snapshot.items.find(entry => entry.id === order.id)!;
+  const id = publicId('order', order.id);
+  const response = await page.waitForResponse(async response => isTvQueue(response) &&
+    (await publicQueue(response)).some(entry => entry.id === id), { timeout: updateTimeout });
+  const snapshot = await publicQueue(response);
+  const projected = snapshot.find(entry => entry.id === id)!;
   expect(projected).toMatchObject({
-    id: order.id, number: order.number, type: order.type, notes: order.notes,
-    status: order.status, revision: order.revision, servedAt: null,
+    id, type: order.type, notes: 'sin sal · Consultar indicaciones en el POS',
+    kitchenRoundId: expect.stringMatching(/^[a-f0-9]{32}$/),
   });
   const item = only(order.items);
   const projectedItem = only(projected.items);
-  expect(projectedItem).toMatchObject({ productId: item.productId, notes: item.notes });
+  expect(projectedItem).toMatchObject({
+    id: publicId('item', item.id), notes: 'sin cebolla · Consultar indicaciones en el POS',
+  });
   expect(Number(projectedItem.quantity)).toBe(2);
-  // Only the sanitized first-name display is allowed outside DINE_IN. Customer
-  // contacts, settlement and pricing must be absent from the real network payload.
-  if (order.type === 'DINE_IN') expect(projected).not.toHaveProperty('customerName');
-  else expect(projected.customerName).toBe(order.customerName);
-  for (const key of ['customerPhone', 'deliveryReference', 'deliveryCustomer', 'subtotal',
-    'cashSessionId', 'sale', 'payments', 'orderCheckout', 'paymentIntents']) {
+  for (const key of ['number', 'status', 'revision', 'servedAt', 'customerName', 'customerPhone', 'deliveryReference',
+    'deliveryCustomer', 'subtotal', 'cashSessionId', 'sale', 'payments', 'orderCheckout', 'paymentIntents']) {
     expect(projected).not.toHaveProperty(key);
   }
+  expect(projectedItem).not.toHaveProperty('productId');
   expect(projectedItem).not.toHaveProperty('unitPrice');
   expect(projectedItem).not.toHaveProperty('totalPrice');
-  expect(Object.keys(projectedItem.product).sort()).toEqual(['category', 'code', 'name']);
-  expect(projectedItem.product.category).toEqual({ slug: expect.stringMatching(/^[a-z0-9-]+$/) });
-  const destination = order.type === 'DINE_IN' ? order.table?.label : order.customerName;
-  if (!destination) throw new Error('The kitchen destination must match the verified ticket identity.');
+  expect(projectedItem.product).toEqual({ name: item.product.name });
+  const tableLabel = order.table?.label;
+  if (order.type === 'DINE_IN' && !tableLabel) throw new Error('DINE_IN fixture must have a table.');
+  const tableNumber = tableLabel?.match(/^(?:mesa\s*)?([0-9]{1,3}[a-z]?)$/i)?.[1];
+  const destination = order.type === 'DINE_IN'
+    ? `Mesa ${tableNumber?.toUpperCase() ?? publicId('table', tableLabel!).slice(0, 8)}`
+    : order.type === 'COUNTER' ? `Mostrador ${id.slice(0, 8)}` : order.type === 'TAKEAWAY' ? 'Para llevar' : 'Domicilio';
+  expect(destination).toBeTruthy();
   const card = tvTicket(page, order);
   await expect(card, 'The scenario must enter the fixed FIFO window, not wait for obsolete board rotation.')
     .toHaveCount(1, { timeout: updateTimeout });
   const cycleTimeout = await visibleCycleTimeout(page);
   await expect(card.first()).toBeInViewport({ ratio: 1, timeout: cycleTimeout });
-  const turn = snapshot.items.findIndex(entry => entry.id === order.id) + 1;
+  const turn = snapshot.findIndex(entry => entry.id === id) + 1;
   await expect(card.first().getByRole('article')).toHaveAccessibleName(`Comanda ${destination}, turno ${turn}`);
   await expect(card.first().getByTestId('kitchen-ticket-title')).toHaveText(destination);
   // The public kitchen header intentionally omits internal order references.
   await expect(card.first().getByTestId('kitchen-ticket-header')).not.toContainText(/Referencia|CMD-/);
   if (!item.notes) throw new Error('The scenario must exercise visible item notes.');
   const expectedContent = {
-    [`${item.id}:item`]: `2 x ${item.product.name}`,
-    [`${item.id}:note`]: `Nota de producto: ${item.notes}`,
-    [`${order.id}:note`]: `Nota de comanda: ${order.notes}`,
+    [`${projectedItem.id}:item`]: `2 x ${item.product.name}`,
+    [`${projectedItem.id}:note`]: `Nota de producto: ${projectedItem.notes}`,
+    [`${id}:note`]: `Nota de comanda: ${projected.notes}`,
   };
   const content = new Map<string, Map<number, string>>();
   await expect.poll(async () => {
@@ -462,10 +479,12 @@ async function expectTvOrder(page: Page, order: Order, operator: Pick<Session, '
   }, { timeout: cycleTimeout, intervals: [100, 250, 500] }).toEqual(expectedContent);
   if (order.type === 'DINE_IN') {
     expect(order.assignedWaiterId).toBe(operator.userId);
-    expect(projected.assignedWaiter).toEqual({ fullName: operator.fullName });
-    await expect(card.first().getByText(`Mesero: ${operator.fullName}`, { exact: true })).toBeVisible({ timeout: cycleTimeout });
+    const waiterLabel = publicId('waiter', operator.userId).slice(0, 8);
+    expect(projected.waiterLabel).toBe(waiterLabel);
+    await expect(card.first().getByText(`Mesero: ${waiterLabel}`, { exact: true })).toBeVisible({ timeout: cycleTimeout });
+    await expect(page.locator('body')).not.toContainText(operator.fullName);
   }
-  for (const privateValue of [order.customerPhone, order.deliveryReference]) {
+  for (const privateValue of [order.customerName, order.customerPhone, order.deliveryReference]) {
     if (privateValue) await expect(page.locator('body')).not.toContainText(privateValue);
   }
   return card;
@@ -631,7 +650,7 @@ async function expectFixedBoard(page: Page, queue: KitchenOrder[], capacity?: nu
   if (capacity !== undefined) await expect(board).toHaveAttribute('data-capacity', String(capacity));
   await expect.poll(async () => {
     const current = await visibleGeometry(page);
-    const prefix = queue.slice(0, capacity ?? current.capacity).map(order => order.id);
+    const prefix = queue.slice(0, capacity ?? current.capacity).map(order => publicId('order', order.id));
     return current.tickets.length === prefix.length &&
       current.tickets.every((ticket, index) => ticket.id === prefix[index]) &&
       current.waiting === Math.max(0, queue.length - current.capacity);
@@ -642,7 +661,7 @@ async function expectFixedBoard(page: Page, queue: KitchenOrder[], capacity?: nu
   // Allow real queue-compaction motion to finish, but not persistent clipping.
   await expect.poll(async () => (await visibleGeometry(page)).issues, { timeout: updateTimeout }).toEqual([]);
   const current = await visibleGeometry(page);
-  expect(current.tickets.map(ticket => ticket.id)).toEqual(queue.slice(0, current.capacity).map(order => order.id));
+  expect(current.tickets.map(ticket => ticket.id)).toEqual(queue.slice(0, current.capacity).map(order => publicId('order', order.id)));
   expect(Number.isInteger(current.capacity) && current.capacity > 0 && current.capacity <= 12).toBe(true);
   expect(Number.isInteger(current.columns) && current.columns > 0).toBe(true);
   expect(Number.isInteger(current.rows) && current.rows > 0).toBe(true);
@@ -766,7 +785,7 @@ async function nativeAudio(page: Page): Promise<AudioObservation> {
       const status = Array.from(document.querySelectorAll('[role="status"]'))
         .map(node => node.textContent || '').find(text => text.includes('Sonido:')) || '';
       const target = document.querySelector('[data-testid="kitchen-audio-status"][data-audio-state="blocked"]') &&
-        document.querySelector('[data-testid="kitchen-board-header"] h1');
+        Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Activar sonido');
       const rect = target && target.getBoundingClientRect();
       const style = target && getComputedStyle(target);
       const visible = target && rect.width > 0 && rect.height > 0 &&
@@ -794,16 +813,24 @@ async function confirmedRefreshes(page: Page, count: number, starts: number) {
   }
 }
 
+async function advanceKitchenContentTick(page: Page) {
+  // A virtual clock jump past the snapshot expiry simulates a suspended kiosk.
+  // Keep polling during these geometry checks, as an active display does.
+  for (let elapsed = 0; elapsed < rotationInterval; elapsed += 4000) {
+    const refresh = page.waitForResponse(isTvQueue, { timeout: updateTimeout });
+    await page.clock.runFor(4000);
+    await refresh;
+    await page.clock.runFor(50);
+  }
+}
+
 async function expectQueueContains(page: Page, id: string) {
-  const response = await page.waitForResponse(async response => isTvQueue(response) &&
-    ((await response.json()) as Queue).items.some(order => order.id === id), { timeout: updateTimeout });
-  const result = await response.json() as Queue;
-  expect(result.snapshotComplete).toBe(true);
-  expect(result.items).toHaveLength(result.total);
+  await page.waitForResponse(async response => isTvQueue(response) &&
+    (await publicQueue(response)).some(order => order.id === publicId('order', id)), { timeout: updateTimeout });
 }
 
 test.describe('Kitchen TV and SERVIDA preserve the original operational ticket', () => {
-  test.describe.configure({ mode: 'default', timeout: 120_000 });
+  test.describe.configure({ mode: 'default', timeout: 150_000 });
 
   test.beforeEach(async ({ request, baseURL }, testInfo) => {
     expect(testInfo.project.name).toBe('desktop');
@@ -811,33 +838,40 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
     await assertIsolatedRuntime(request, baseURL);
   });
 
-  test('TV requires a real session and authenticated TV has no administrative shell', async ({ page, request }) => {
+  test('public TV works on desktop and mobile without credentials and keeps private APIs protected', async ({ page, request }) => {
     await guardBrowser(page);
-    const unauthenticated = await request.get(`${requiredEnv('EPHEMERAL_API_BASE_URL')}/orders/kitchen/queue?view=tv`, { maxRedirects: 0 });
-    expect(unauthenticated.status()).toBe(401);
-    const unauthenticatedReads: string[] = [];
-    page.on('request', request => {
-      if (new URL(request.url()).pathname.endsWith('/orders/kitchen/queue')) unauthenticatedReads.push(request.method());
+    const api = requiredEnv('EPHEMERAL_API_BASE_URL');
+    await expect((await request.get(`${api}/orders/kitchen/queue?view=tv`)).status()).toBe(401);
+    await expect((await request.get(`${api}/orders`)).status()).toBe(401);
+    const reads: string[] = [];
+    page.on('request', req => {
+      const url = new URL(req.url());
+      if (url.pathname.startsWith('/api/')) reads.push(`${req.method()} ${url.pathname}${url.search}`);
     });
-    await page.goto('/TV');
-    await expect(page).toHaveURL(/\/cocina$/);
-    const access = page.getByTestId('kitchen-login-shell');
-    await expect(access).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-    await expect(access.getByRole('img', { name: '2X1 Burger Co.', exact: true })).toBeVisible();
-    await expect(access).toHaveText('');
-    await expect(access.locator('a, button, form, input')).toHaveCount(0);
+    expect(await page.context().cookies()).toEqual([]);
+    for (const route of ['/TV', '/cocina', '/cocina/pantalla', '/cocina/vincular']) {
+      const pending = page.waitForResponse(isTvQueue, { timeout: updateTimeout });
+      await page.goto(route);
+      const response = await pending;
+      expect(new URL(page.url()).pathname).toBe(route === '/cocina/pantalla' ? route : '/cocina');
+      expect(response.headers()['cache-control']).toBe('no-store');
+      expect(response.headers()['x-robots-tag']).toBe('noindex, nofollow');
+      expect(await response.request().headerValue('cookie')).toBeNull();
+      expect(await response.request().headerValue('authorization')).toBeNull();
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+      await expect(page.getByTestId('kitchen-board-header')).toBeVisible();
+      await expect(page.locator('main').locator('form, input, aside')).toHaveCount(0);
+    }
     for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
-      await expect(access).toBeVisible();
+      await expect(page.getByTestId('kitchen-board-header')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: path.join(requiredEnv('EPHEMERAL_EVIDENCE_DIR'),
         `cocina-access-${viewport.width}.png`), fullPage: true });
     }
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    await expect(page.getByRole('article')).toHaveCount(0);
-    expect(unauthenticatedReads).toEqual([]);
-    await login(page, 'admin');
-    await openTv(page);
+    expect(reads.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(reads)).toEqual(new Set(['GET /api/kitchen-display/snapshot']));
+    expect(await page.context().cookies()).toEqual([]);
     expect(browserFailures.get(page)).toEqual([]);
   });
 
@@ -894,6 +928,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       await tableButton(b).click();
       await expect(line().getByText('1', { exact: true })).toBeVisible();
       await expect(notes).toHaveValue('Only unsaved draft B.');
+      await expect(page).toHaveURL(url => url.pathname === '/waiter' && url.searchParams.get('tableId') === b.id);
       await page.reload();
       await expect(line().getByText('1', { exact: true })).toBeVisible();
       await expect(notes).toHaveValue('Only unsaved draft B.');
@@ -1039,12 +1074,13 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
               await expect(notification).toHaveCount(1);
               await expect(notification).toBeHidden();
               await expect(details.locator('dialog[open]')).toHaveCount(0);
-              const confirmation = notification.locator('input[type="checkbox"]');
-              await expect(confirmation).toHaveCount(1);
-              await expect(details.locator('input[type="checkbox"]')).toHaveCount(1);
-              await expect(confirmation).toBeHidden();
-              const editors = details.locator('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
-              await expect(editors.and(page.locator(':not(dialog:not([open]) input[type="checkbox"])'))).toHaveCount(0);
+              // The approved POS preview now confirms through its submit button.
+              // A closed preview cannot submit or make the paid order editable.
+              const approval = notification.locator('button[type="submit"]');
+              await expect(approval).toHaveText('Solicitar aviso');
+              await expect(approval).toBeHidden();
+              await expect(approval).toBeDisabled();
+              await expect(details.locator('input, textarea, select, [contenteditable]:not([contenteditable="false"])')).toHaveCount(0);
             } else {
               await expect(details.locator('input')).toHaveCount(0);
             }
@@ -1063,20 +1099,12 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
         const beforeIds = queueBeforeServe.map(entry => entry.id);
         expect(beforeIds).toContain(order.id);
         const remainingIds = beforeIds.filter(id => id !== order.id);
-        // Seed/core smoke tickets may remain pending. Observe only our removal,
-        // and register before SERVIDA so a fast SSE refresh cannot be missed.
-        const removedFromTv = tv.waitForResponse(async response => {
-          if (!isTvQueue(response) || new URL(response.url()).searchParams.get('snapshot') !== 'complete') return false;
-          const snapshot = await response.json() as Queue;
-          return snapshot.snapshotComplete === true && snapshot.page === 1 && snapshot.limit === 10000 &&
-            Array.isArray(snapshot.items) && snapshot.items.length === snapshot.total &&
-            new Set(snapshot.items.map(entry => entry.id)).size === snapshot.total &&
-            !snapshot.items.some(entry => entry.id === order.id);
-        }, { timeout: updateTimeout });
+        // Register before SERVIDA so the next confirmed public poll observes removal.
+        const removedFromTv = tv.waitForResponse(async response => isTvQueue(response) &&
+          !(await publicQueue(response)).some(entry => entry.id === publicId('order', order.id)), { timeout: updateTimeout });
         await clickServed(page, served, order, scenario.paid);
-        const removalSnapshot = await (await removedFromTv).json() as Queue;
-        expect(removalSnapshot.items.map(entry => entry.id), 'Serving must retain every other pending ticket in FIFO order.')
-          .toEqual(remainingIds);
+        expect((await publicQueue(await removedFromTv)).map(entry => entry.id),
+          'Serving must retain every other pending ticket in FIFO order.').toEqual(remainingIds.map(id => publicId('order', id)));
         await expect(card).toHaveCount(0, { timeout: updateTimeout });
         // Keep the application warning check, excluding Next's global route announcer.
         await expect(tv.locator('main').getByRole('alert')).toHaveCount(0);
@@ -1115,7 +1143,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
     const tv = await tvContext.newPage();
     const fixtures: Order[] = [];
     let admin: Session | undefined;
-    const queuePattern = '**/orders/kitchen/queue?*';
+    const queuePattern = '**/kitchen-display/snapshot';
     let failedReads = 0;
     const abortQueue = async (route: import('@playwright/test').Route) => {
       failedReads++;
@@ -1190,7 +1218,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       const sound = tv.getByRole('status').filter({ hasText: 'Sonido:' });
       await expect(sound).toContainText(/Sonido: (listo|requiere activacion)/, { timeout: 5000 });
       if ((await nativeAudio(tv)).states.includes('suspended')) {
-        await tv.getByRole('heading', { name: 'Cocina', exact: true }).click();
+        await tv.getByRole('button', { name: 'Activar sonido', exact: true }).click();
       }
       await expect(sound).toContainText('Sonido: listo');
       await confirmedRefreshes(tv, 1, 0);
@@ -1280,7 +1308,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       await expectStarts(tv, 1); // Same order ID, but a genuinely new pending round.
       await confirmedRefreshes(tv, 2, 1);
       await tv.route(queuePattern, abortQueue);
-      await expect(tv.locator('main').getByRole('alert')).toContainText('Vista desactualizada', { timeout: updateTimeout });
+      await expect(tv.locator('main').getByRole('alert')).toContainText('No se pudo confirmar la cola', { timeout: updateTimeout });
       expect(failedReads).toBeGreaterThan(0);
       await expectStarts(tv, 1);
       await tv.unroute(queuePattern, abortQueue);
@@ -1422,10 +1450,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
           // Real polling and two real 12-second content ticks cannot rotate the queue.
           await tv.clock.pauseAt(await tv.evaluate(() => Date.now() + 1000));
           for (let tick = 0; tick < 2; tick++) {
-            const refresh = tv.waitForResponse(isTvQueue, { timeout: updateTimeout });
-            await tv.clock.fastForward(rotationInterval);
-            await refresh;
-            await tv.clock.runFor(50);
+            await advanceKitchenContentTick(tv);
             const stable = await expectFixedBoard(tv, overflowQueue, dense.capacity);
             expect(stable.tickets.map(ticket => ticket.bounds)).toEqual(overflow.tickets.map(ticket => ticket.bounds));
             expect(await boardHandle!.evaluate(node => node.isConnected)).toBe(true);
@@ -1437,32 +1462,27 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
           await expect(page.getByTestId('pos-page')).toBeVisible();
           await page.getByTestId('order-card-' + original.number.toLowerCase()).click();
           const served = page.getByTestId('pos-delivery-save').locator('..').getByRole('button', { name: 'SERVIDA', exact: true });
-          const removal = tv.waitForResponse(async response => {
-            if (!isTvQueue(response)) return false;
-            const snapshot = await response.json() as Queue;
-            return snapshot.snapshotComplete && !snapshot.items.some(order => order.id === original.id);
-          }, { timeout: updateTimeout });
+          const removal = tv.waitForResponse(async response => isTvQueue(response) &&
+            !(await publicQueue(response)).some(order => order.id === publicId('order', original.id)), { timeout: updateTimeout });
           await clickServed(page, served, original, false);
           servedId = original.id;
-          const snapshot = await (await removal).json() as Queue;
-          expect(snapshot.snapshotComplete).toBe(true);
-          expect(snapshot.items).toHaveLength(snapshot.total);
-          expect(snapshot.items.map(order => order.id)).toEqual(overflowQueue.slice(1).map(order => order.id));
-          const compacted = await expectFixedBoard(tv, snapshot.items, dense.capacity);
+          const snapshot = await publicQueue(await removal);
+          expect(snapshot.map(order => order.id)).toEqual(overflowQueue.slice(1).map(order => publicId('order', order.id)));
+          const compacted = await expectFixedBoard(tv, overflowQueue.slice(1), dense.capacity);
           expect(compacted.waiting).toBe(overflow.waiting - 1);
           await expect(tvTicket(tv, original)).toHaveCount(0);
           await expect(tvTicket(tv, overflowQueue[dense.capacity]!)).toBeInViewport({ ratio: 1 });
           await expect(tvTicket(tv, overflowQueue[dense.capacity + 1]!)).toHaveCount(0);
           expect(await boardHandle!.evaluate(node => node.isConnected)).toBe(true);
           expect(await nextHeader!.evaluate(node => node.isConnected &&
-            node.closest('[data-order-id]')?.getAttribute('data-order-id'))).toBe(overflowQueue[1]!.id);
+            node.closest('[data-order-id]')?.getAttribute('data-order-id'))).toBe(publicId('order', overflowQueue[1]!.id));
           expect(await nextBadge!.evaluate(node => node.isConnected && node.textContent)).toBe('L\u00cdDER');
           // The former second card becomes first, and the next row flows into the preceding row.
           expect(compacted.tickets[0]!.id).toBe(overflow.tickets[1]!.id);
           expect(compacted.tickets[0]!.bounds).toEqual(overflow.tickets[0]!.bounds);
           expect(compacted.tickets[0]!.bounds.x).toBeLessThan(overflow.tickets[1]!.bounds.x);
           const lastAdmitted = compacted.tickets[dense.columns - 1]!;
-          expect(lastAdmitted.id).toBe(overflowQueue[dense.columns]!.id);
+          expect(lastAdmitted.id).toBe(publicId('order', overflowQueue[dense.columns]!.id));
           if (dense.rows > 1) {
             // A genuine second row crosses upward into the vacated row-one slot.
             expect(lastAdmitted.bounds.y).toBeLessThan(overflow.tickets[dense.columns]!.bounds.y);
@@ -1484,7 +1504,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
           expect(Number.isFinite(Date.parse(persisted.servedAt ?? ''))).toBe(true);
           expect(preservedOrder(persisted)).toEqual(preservedOrder(original));
           expect(await financialSnapshot(admin)).toEqual(before);
-          expect((await tvQueue(admin)).map(order => order.id)).toEqual(snapshot.items.map(order => order.id));
+          expect((await tvQueue(admin)).map(order => publicId('order', order.id))).toEqual(snapshot.map(order => order.id));
           expect(navigations).toEqual([]);
           expect(mutations).toEqual([]);
           await expect(tv.locator('main').getByRole('alert')).toHaveCount(0);
@@ -1515,13 +1535,17 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       await clearIsolatedBacklog(admin);
       const fixtures: Order[] = [];
       try {
+        const instruction = [
+          'sin cebolla y queso y ajo y lechuga y tomate y mantequilla y pepinillos y tocineta',
+          'sin cebolla caramelizada y queso cheddar y salsa de ajo y champiñones y guacamole',
+          'con aguacate y cebolla cruda y salsa de tomate y pepinillos y mantequilla y pimienta',
+          'con salsa bbq y lechuga y tomate y mostaza y tocineta y mayonesa y champiñones',
+        ];
+        const safeOrderNote = instruction.join(' · ');
         const long = await createOrder(admin, admin, 'TAKEAWAY', false, {
           customerName: 'Cliente de prueba con un nombre compuesto y varios apellidos excepcionalmente largos para comprobar la lectura',
-          notes: Array.from({ length: 10 }, (_, index) =>
-            'Paso ' + String.fromCharCode(65 + index) + ': cocinar sin sal y separar la salsa; conservar esta instruccion completa.').join('\n'),
-          itemNotes: Array.from({ length: 3 }, (_, index) =>
-            'Producto ' + String.fromCharCode(65 + index) + ': ' +
-              'Sin cebolla; salsa aparte; verificar coccion. '.repeat(index === 0 ? 12 : 3) + 'Fin de instruccion.'),
+          notes: `${instruction.join('; ')}; dirección confidencial`,
+          itemNotes: Array.from({ length: 3 }, (_, index) => [...instruction.slice(index), ...instruction.slice(0, index)].join('; ')),
         });
         fixtures.push(long);
         for (let index = 1; index < 13; index++) fixtures.push(await createOrder(admin, admin, 'COUNTER', false, {
@@ -1553,9 +1577,10 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
           for (const header of headers) expect(await header.evaluate(node => node instanceof HTMLElement &&
             node.isConnected && node.getBoundingClientRect().height > 0)).toBe(true);
           const ticket = current.tickets[0]!;
-          expect(ticket.id).toBe(long.id);
-          expect(ticket.title).toBe(long.customerName);
-          await expect(card.getByRole('article')).toHaveAccessibleName(`Comanda ${long.customerName}, turno 1`);
+          expect(ticket.id).toBe(publicId('order', long.id));
+          expect(ticket.title).toBe('Para llevar');
+          await expect(card).not.toContainText(long.customerName!);
+          await expect(card.getByRole('article')).toHaveAccessibleName('Comanda Para llevar, turno 1');
           await expect(card.getByTestId('kitchen-ticket-header')).not.toContainText(/Referencia|CMD-/);
           expect(ticket.context).toEqual([]);
           for (const block of ticket.blocks) {
@@ -1567,18 +1592,13 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
           }
           await page.screenshot({ fullPage: false, path: path.join(requiredEnv('EPHEMERAL_EVIDENCE_DIR'),
             'kds-' + viewport.width + 'x' + viewport.height + '-complete-ticket.png') });
-          const refresh = page.waitForResponse(isTvQueue, { timeout: updateTimeout });
-          await page.clock.fastForward(rotationInterval / 2);
-          await expect(card).not.toHaveAttribute('data-part');
-          await page.clock.fastForward(rotationInterval / 2);
-          await refresh;
-          await page.clock.runFor(50);
+          await advanceKitchenContentTick(page);
         }
         await expect(card).not.toHaveAttribute('data-part');
-        const expected = new Map<string, string>([[long.id + ':note', 'Nota de comanda: ' + long.notes]]);
+        const expected = new Map<string, string>([[publicId('order', long.id) + ':note', 'Nota de comanda: ' + safeOrderNote + ' · Consultar indicaciones en el POS']]);
         for (const item of long.items) {
-          expected.set(item.id + ':item', '2 x ' + item.product.name);
-          expected.set(item.id + ':note', 'Nota de producto: ' + item.notes);
+          expected.set(publicId('item', item.id) + ':item', '2 x ' + item.product.name);
+          expected.set(publicId('item', item.id) + ':note', 'Nota de producto: ' + item.notes!.replaceAll('; ', ' · '));
         }
         expect([...sources.keys()].sort()).toEqual([...expected.keys()].sort());
         for (const [source, text] of expected) {
@@ -1604,7 +1624,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
     });
   }
 
-  test('native WebAudio stays truthful when autoplay is blocked, has no setup button and recovers from ordinary interaction', async ({ browser, baseURL }) => {
+  test('native WebAudio stays truthful when autoplay is blocked and recovers through the audio button', async ({ browser, baseURL }) => {
     // Restrictive policy, never --autoplay-policy=no-user-gesture-required.
     const restricted = await browser.browserType().launch({ args: ['--autoplay-policy=document-user-activation-required'] });
     const context = await restricted.newContext({ baseURL });
@@ -1650,8 +1670,8 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       expect(beforeSetup.hasBeenActive).toBe(false);
       expect(beforeSetup.status).toContain('Sonido: requiere activacion');
       expect(beforeSetup.setupTarget).not.toBeNull();
-      if (!beforeSetup.setupTarget) throw new Error('The real kitchen heading must remain visible.');
-      // Ordinary trusted input on the real heading, not a dedicated audio button.
+      if (!beforeSetup.setupTarget) throw new Error('The audio activation button must remain visible.');
+      // Trusted input on the real audio activation button.
       // This is a restrictive-policy recovery test, not proof of no-gesture autoplay.
       await tv.mouse.click(beforeSetup.setupTarget.x, beforeSetup.setupTarget.y);
       await expect.poll(async () => (await nativeAudio(tv!)).status).toContain('Sonido: listo');
@@ -1668,7 +1688,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
         action: 'START_PREPARATION', expectedRevision: arrival.revision,
       });
       expect(transition).toMatchObject({ status: 'IN_PREPARATION', revision: arrival.revision + 1 });
-      await confirmedRefreshes(tv, 2, 1); // Same ID, real SSE update and repeated real snapshots.
+      await confirmedRefreshes(tv, 2, 1); // Same ID through repeated real snapshots.
       const burst = await Promise.all((['COUNTER', 'TAKEAWAY'] as const).map(type =>
         createOrder(admin!, admin!, type, false).then(order => { fixtures.push(order); return order; })));
       await expectQueueContains(tv, burst[1]!.id);
@@ -1718,7 +1738,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       await expectStarts(kitchen, 1);
       await confirmedRefreshes(kitchen, 2, 1);
       expect((await nativeAudio(kitchen)).hasBeenActive).toBe(false);
-      await expect(kitchen.getByRole('button', { name: 'Habilitar sonido', exact: true })).toHaveCount(0);
+      await expect(kitchen.getByRole('button', { name: 'Activar sonido', exact: true })).toHaveCount(0);
     } finally {
       if (admin) await serveFixtures(admin, fixtures);
       expect(browserFailures.get(kitchen)).toEqual([]);
@@ -1728,54 +1748,43 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
     }
   });
 
-  test('aborted real SSE and failed queue reads recover automatically without historical audio replay', async ({ page }) => {
+  test('failed public polls recover automatically without historical audio replay', async ({ page }) => {
     await guardBrowser(page);
     await instrumentNativeAudio(page);
     const admin = await login(page, 'admin');
     await clearIsolatedBacklog(admin);
     const fixtures: Order[] = [];
-    const queuePattern = '**/orders/kitchen/queue?*';
-    const streamPattern = '**/realtime/operational';
+    const queuePattern = '**/kitchen-display/snapshot';
     let failedReads = 0;
-    let failedStreams = 0;
     const abortQueue = async (route: import('@playwright/test').Route) => {
       failedReads++;
-      await route.abort('connectionfailed');
-    };
-    const abortStream = async (route: import('@playwright/test').Route) => {
-      failedStreams++;
       await route.abort('connectionfailed');
     };
     try {
       fixtures.push(await createOrder(admin, admin, 'COUNTER', false));
       await page.route(queuePattern, abortQueue);
-      await page.route(streamPattern, abortStream);
       await page.goto('/cocina');
-      await expect(page.locator('main').getByRole('alert')).toContainText('No se pudo cargar la cola', { timeout: updateTimeout });
+      await expect(page.locator('main').getByRole('alert')).toContainText('No se pudo confirmar la cola', { timeout: updateTimeout });
       expect(failedReads).toBeGreaterThan(0);
-      await expect.poll(() => failedStreams).toBeGreaterThan(0);
       await expect(page.getByTestId('kitchen-page')).toHaveCount(0);
       const status = page.getByRole('status').filter({ hasText: 'Sonido:' });
-      await expect(status).toContainText(/Sonido: (listo|requiere activacion)/, { timeout: 5000 });
-      if ((await nativeAudio(page)).states.includes('suspended')) {
-        await page.getByRole('heading', { name: 'Cocina', exact: true }).click();
-      }
-      await expect(status).toContainText('Sonido: listo');
       fixtures.push(await createOrder(admin, admin, 'TAKEAWAY', false));
       await page.unroute(queuePattern, abortQueue);
       await expectQueueContains(page, fixtures[1]!.id);
       await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
-      await confirmedRefreshes(page, 1, 0); // First real successful read is a silent baseline.
-      await expect(status).toContainText('Conexion: reconectando');
-      await page.unroute(streamPattern, abortStream);
-      await expect(status).toContainText('Conexion: en vivo', { timeout: updateTimeout });
+      await expect(status).toContainText(/Sonido: (listo|requiere activacion)/, { timeout: 5000 });
+      if ((await nativeAudio(page)).states.includes('suspended')) {
+        await page.getByRole('button', { name: 'Activar sonido', exact: true }).click();
+      }
+      await expect(status).toContainText('Sonido: listo');
+      await expect(status).toContainText('Conexión: consulta automática cada 4 s');
       await confirmedRefreshes(page, 2, 0);
       const arrival = await createOrder(admin, admin, 'COUNTER', false);
       fixtures.push(arrival);
       await expectQueueContains(page, arrival.id);
       await expectStarts(page, 1);
       await page.route(queuePattern, abortQueue);
-      await expect(page.locator('main').getByRole('alert')).toContainText('Vista desactualizada', { timeout: updateTimeout });
+      await expect(page.locator('main').getByRole('alert')).toContainText('No se pudo confirmar la cola', { timeout: updateTimeout });
       const duringGap = await createOrder(admin, admin, 'COUNTER', false);
       fixtures.push(duringGap);
       await expectStarts(page, 1);
@@ -1793,7 +1802,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       const freshPosition = pending.findIndex(entry => entry.id === fresh.id);
       expect(freshPosition).toBeGreaterThanOrEqual(0);
       if (freshPosition >= beforeAdmission.capacity) {
-        // A recovered SSE event may sound while its order is still outside the
+        // A newly polled order may sound while its order is still outside the
         // fixed FIFO visual window. Do not fake rotation or relax the audio check.
         await expect(tvTicket(page, fresh)).toHaveCount(0);
         const preceding = pending.slice(0, freshPosition - beforeAdmission.capacity + 1);
@@ -1806,7 +1815,6 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       await expectStarts(page, 2); // SERVIDA must not replay an arrival chime.
     } finally {
       await page.unroute(queuePattern, abortQueue);
-      await page.unroute(streamPattern, abortStream);
       // FIFO admission may already have served synthetic predecessors. Only
       // retire still-pending fixtures; never repeat MARK_SERVED on a terminal ID.
       const remaining = await fullServiceQueue(admin);

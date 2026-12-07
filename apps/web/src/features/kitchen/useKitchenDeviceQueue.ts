@@ -2,33 +2,61 @@
 
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import { parseCompleteKitchenSnapshot, selectKitchenPreparationOrders } from './kitchen-queue';
+import { kitchenOrderType, kitchenPreparationBlocked, kitchenQuantity, kitchenQueueOpenedAt, kitchenTimestamp } from './kitchen-queue';
 
 const POLL_MS = 4000;
 const REQUEST_TIMEOUT_MS = 8000;
 const STALE_MS = 12000;
 
-const envelope = z.object({
+const opaqueId = z.string().regex(/^[a-f0-9]{32}$/);
+const publicOrder = z.strictObject({
+  id: opaqueId,
+  type: kitchenOrderType,
+  openedAt: kitchenTimestamp,
+  kitchenPendingSince: kitchenTimestamp.nullable(),
+  kitchenRoundId: opaqueId,
+  preparationBlocked: kitchenPreparationBlocked.optional(),
+  table: z.strictObject({ label: z.string().regex(/^Mesa (?:[0-9]{1,3}[A-Z]?|[a-f0-9]{8})$/) }).nullable(),
+  counterLabel: z.string().regex(/^Mostrador [a-f0-9]{8}$/).nullable(),
+  waiterLabel: z.string().regex(/^[a-f0-9]{8}$/).nullable(),
+  notes: z.string().nullable(),
+  items: z.array(z.strictObject({
+    id: opaqueId,
+    quantity: kitchenQuantity,
+    notes: z.string().nullable(),
+    modifiersSnapshot: z.array(z.strictObject({ label: z.string() })).max(41),
+    product: z.strictObject({ name: z.string() }),
+  })),
+}).refine(order => order.preparationBlocked ? order.items.length === 0 : order.items.length > 0);
+
+const envelope = z.strictObject({
   cashState: z.enum(['OPEN', 'CLOSED']),
-  sessionKey: z.string().min(1).nullable(),
-  previousPending: z.number().int().nonnegative(),
-  queue: z.unknown(),
-  timing: z.object({ attention: z.number().int().min(1), delayed: z.number().int().max(180) })
+  sessionKey: opaqueId.nullable(),
+  orders: z.array(publicOrder).max(10000),
+  timing: z.strictObject({ attention: z.number().int().min(1), delayed: z.number().int().max(180) })
     .refine(timing => timing.attention < timing.delayed),
 });
 
 export function parseKitchenDeviceSnapshot(payload: unknown) {
-  const { queue, ...snapshot } = envelope.parse(payload);
-  const orders = parseCompleteKitchenSnapshot(queue);
+  const snapshot = envelope.parse(payload);
+  const { orders } = snapshot;
   if (snapshot.cashState === 'OPEN' ? snapshot.sessionKey === null : snapshot.sessionKey !== null || orders.length > 0) {
     throw new Error('Estado de caja incompatible con la cola de cocina.');
   }
-  return { ...snapshot, orders: selectKitchenPreparationOrders(orders) };
+  const ids = new Set<string>();
+  let previous = -Infinity;
+  for (const order of orders) {
+    const time = Date.parse(kitchenQueueOpenedAt(order));
+    if (ids.has(order.id) || time < previous) throw new Error('La cola no conserva el orden de llegada.');
+    ids.add(order.id);
+    previous = time;
+  }
+  return snapshot;
 }
 
 type Snapshot = ReturnType<typeof parseKitchenDeviceSnapshot>;
 export type KitchenDeviceQueue =
-  | { state: 'checking' | 'absent' | 'denied' | 'unavailable' | 'ambiguous' | 'changing' }
+  | { state: 'checking' | 'unavailable' | 'ambiguous' | 'changing' }
   | (Snapshot & { state: 'current'; version: number; continuityKey: number });
 
 export function useKitchenDeviceQueue() {
@@ -36,8 +64,6 @@ export function useKitchenDeviceQueue() {
 
   useEffect(() => {
     let stopped = false;
-    let terminal = false;
-    let paired = false;
     let version = 0;
     let continuityKey = 0;
     let lastSession: string | null = null;
@@ -46,7 +72,7 @@ export function useKitchenDeviceQueue() {
     let freshnessTimer: number | undefined;
     let request: AbortController | undefined;
 
-    const clearSnapshot = (state: 'unavailable' | 'ambiguous' | 'changing' | 'absent' | 'denied') => {
+    const clearSnapshot = (state: 'unavailable' | 'ambiguous' | 'changing') => {
       window.clearTimeout(freshnessTimer);
       freshUntil = 0;
       continuityKey++;
@@ -54,27 +80,18 @@ export function useKitchenDeviceQueue() {
     };
 
     const poll = async () => {
-      if (stopped || terminal || request) return;
+      if (stopped || request) return;
       window.clearTimeout(pollTimer);
-      if (navigator.onLine === false) {
-        clearSnapshot('unavailable');
-        return;
-      }
       const controller = new AbortController();
       request = controller;
       const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
       controller.signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
       try {
         const response = await fetch('/api/kitchen-display/snapshot', {
-          credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal,
+          credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal,
         });
         if (stopped || request !== controller) return;
         if (controller.signal.aborted) throw new Error('Consulta de cocina vencida.');
-        if (response.status === 401 || response.status === 403) {
-          terminal = true;
-          clearSnapshot(response.status === 401 && !paired ? 'absent' : 'denied');
-          return;
-        }
         const payload: unknown = await response.json();
         if (stopped || request !== controller) return;
         if (controller.signal.aborted) throw new Error('Consulta de cocina vencida.');
@@ -90,7 +107,6 @@ export function useKitchenDeviceQueue() {
         }
         if (!response.ok) throw new Error('Consulta de cocina rechazada.');
         const snapshot = parseKitchenDeviceSnapshot(payload);
-        paired = true;
         if (snapshot.sessionKey !== lastSession) continuityKey++;
         lastSession = snapshot.sessionKey;
         setQueue({ ...snapshot, state: 'current', version: ++version, continuityKey });
@@ -103,17 +119,21 @@ export function useKitchenDeviceQueue() {
         window.clearTimeout(timeout);
         if (request === controller) {
           request = undefined;
-          if (!stopped && !terminal) pollTimer = window.setTimeout(() => void poll(), POLL_MS);
+          if (!stopped) pollTimer = window.setTimeout(() => void poll(), POLL_MS);
         }
       }
     };
 
     const interrupt = () => {
-      if (terminal) return;
       window.clearTimeout(pollTimer);
       request?.abort();
       request = undefined;
       clearSnapshot('unavailable');
+    };
+    const onOffline = () => {
+      interrupt();
+      // Local origins can still be reachable when the browser reports offline.
+      pollTimer = window.setTimeout(() => void poll(), POLL_MS);
     };
     const restore = () => {
       interrupt();
@@ -126,7 +146,7 @@ export function useKitchenDeviceQueue() {
       if (document.visibilityState === 'visible' && (!freshUntil || freshUntil <= Date.now())) restore();
     };
     document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('offline', interrupt);
+    window.addEventListener('offline', onOffline);
     window.addEventListener('online', restore);
     window.addEventListener('pageshow', onPageShow);
     void poll();
@@ -136,7 +156,7 @@ export function useKitchenDeviceQueue() {
       window.clearTimeout(freshnessTimer);
       request?.abort();
       document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('offline', interrupt);
+      window.removeEventListener('offline', onOffline);
       window.removeEventListener('online', restore);
       window.removeEventListener('pageshow', onPageShow);
     };

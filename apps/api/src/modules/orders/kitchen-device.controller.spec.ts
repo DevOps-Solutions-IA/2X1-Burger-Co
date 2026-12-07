@@ -1,41 +1,64 @@
-import 'reflect-metadata';
-import { GUARDS_METADATA } from '@nestjs/common/constants';
-import { ThrottlerGuard } from '@nestjs/throttler';
-import type { Request, Response } from 'express';
-import { PERMISSIONS_KEY } from '../../common/decorators/permissions.decorator';
-import { ROLES_KEY } from '../../common/decorators/roles.decorator';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { KitchenDeviceAdminController, KitchenDeviceController } from './kitchen-device.controller';
-import { KITCHEN_DEVICE_COOKIE, KITCHEN_DEVICE_MAX_AGE } from './kitchen-device.service';
+import { INestApplication, RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
+import request from 'supertest';
+import { KitchenDeviceController } from './kitchen-device.controller';
+import { KitchenDeviceService } from './kitchen-device.service';
 
-it('pairing puts the device credential only in a scoped persistent Secure HttpOnly cookie', async () => {
-  const token = 'd'.repeat(43);
-  const pair = jest.fn().mockResolvedValue(token);
-  const cookie = jest.fn();
-  const controller = new KitchenDeviceController({ pair } as never);
-  const code = 'p'.repeat(43);
-  expect(await controller.pair({ code }, { cookie } as unknown as Response)).toEqual({ paired: true });
-  expect(pair).toHaveBeenCalledWith(code);
-  expect(cookie).toHaveBeenCalledWith(KITCHEN_DEVICE_COOKIE, token, {
-    httpOnly: true, secure: true, sameSite: 'strict', path: '/api/kitchen-display', maxAge: KITCHEN_DEVICE_MAX_AGE,
+describe('public kitchen snapshot HTTP contract', () => {
+  let app: INestApplication;
+  const snapshot = jest.fn().mockResolvedValue({ cashState: 'CLOSED', sessionKey: null, orders: [] });
+
+  beforeAll(async () => {
+    const testModule = await Test.createTestingModule({
+      imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 10 }])],
+      controllers: [KitchenDeviceController],
+      providers: [{ provide: KitchenDeviceService, useValue: { snapshot } }],
+    }).compile();
+    app = testModule.createNestApplication();
+    await app.init();
   });
-});
 
-it('snapshot accepts only the device cookie and keeps pairing and snapshots throttled', () => {
-  const snapshot = jest.fn();
-  const controller = new KitchenDeviceController({ snapshot } as never);
-  controller.snapshot({ headers: { authorization: 'Bearer fixture' }, query: { token: 'fixture' } } as unknown as Request);
-  expect(snapshot).toHaveBeenLastCalledWith(undefined);
-  controller.snapshot({ cookies: { [KITCHEN_DEVICE_COOKIE]: 'fixture' } } as unknown as Request);
-  expect(snapshot).toHaveBeenLastCalledWith('fixture');
-  for (const handler of [controller.pair, controller.snapshot]) {
-    expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(ThrottlerGuard);
-  }
-});
+  afterAll(async () => app?.close());
 
-it('requires JWT, admin role and settings.update for management', () => {
-  expect(Reflect.getMetadata(GUARDS_METADATA, KitchenDeviceAdminController)).toEqual([JwtAuthGuard, RolesGuard]);
-  expect(Reflect.getMetadata(ROLES_KEY, KitchenDeviceAdminController)).toEqual(['admin']);
-  expect(Reflect.getMetadata(PERMISSIONS_KEY, KitchenDeviceAdminController)).toEqual(['settings.update']);
+  it('allows an anonymous snapshot and ignores auth, cookies, query and forwarding headers', async () => {
+    const http = request(app.getHttpServer());
+    const anonymous = await http.get('/kitchen-display/snapshot').expect(200);
+    const withHeaders = await http.get('/kitchen-display/snapshot?sessionKey=other')
+      .set('Authorization', 'Bearer invalid')
+      .set('Cookie', 'kitchen_display_device=old')
+      .set('X-Forwarded-For', '198.51.100.1').expect(200);
+    expect(anonymous.body).toEqual(withHeaders.body);
+    expect(withHeaders.headers['cache-control']).toBe('no-store');
+    expect(withHeaders.headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(withHeaders.headers['set-cookie']).toBeUndefined();
+    expect(snapshot.mock.calls).toEqual([[], []]);
+  });
+
+  it('serves only the snapshot and retires the old pairing and administration endpoints', async () => {
+    const http = request(app.getHttpServer());
+    await http.post('/kitchen-display/pair').expect(404);
+    await http.post('/kitchen-display/admin/pairing').expect(404);
+    await http.post('/kitchen-display/admin/revoke').expect(404);
+    await http.get('/kitchen-display/admin/status').expect(404);
+    await http.post('/kitchen-display/snapshot').expect(404);
+    const handler = KitchenDeviceController.prototype.snapshot;
+    expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(RequestMethod.GET);
+    expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe('snapshot');
+  });
+
+  it('limits requests by the socket peer even when forwarded IPs rotate', async () => {
+    const http = request(app.getHttpServer());
+    const first = await http.get('/kitchen-display/snapshot').expect(200);
+    const remaining = Number(first.headers['x-ratelimit-remaining']);
+    expect(Number(first.headers['x-ratelimit-limit'])).toBe(120);
+    for (let i = 0; i < remaining; i++) {
+      await http.get('/kitchen-display/snapshot').set('X-Forwarded-For', `198.51.100.${i + 1}`).expect(200);
+    }
+    const limited = await http.get('/kitchen-display/snapshot')
+      .set('X-Forwarded-For', '203.0.113.7').set('X-Real-IP', '203.0.113.8').expect(429);
+    expect(limited.headers['cache-control']).toBe('no-store');
+    expect(limited.headers['x-robots-tag']).toBe('noindex, nofollow');
+  });
 });

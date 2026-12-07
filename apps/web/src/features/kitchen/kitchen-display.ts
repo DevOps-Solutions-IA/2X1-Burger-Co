@@ -1,28 +1,33 @@
-import { kitchenModifierLabels, kitchenQueueOpenedAt, kitchenTypeLabels, type KitchenTvOrder } from './kitchen-queue';
+import { kitchenModifierLabels, kitchenQueueOpenedAt, kitchenTypeLabels, type KitchenBoardOrder } from './kitchen-queue';
 
 export type KitchenBlock = { sourceId: string; offset: number; kind: 'item' | 'modifier' | 'note' | 'context'; text: string; itemContext?: string };
 export type KitchenFragment = {
-  key: string; order: KitchenTvOrder; position: number; part: number; parts: number; blocks: KitchenBlock[]; context: KitchenBlock | null;
+  key: string; order: KitchenBoardOrder; position: number; part: number; parts: number; blocks: KitchenBlock[]; context: KitchenBlock | null;
 };
 export type KitchenPage = KitchenFragment[];
 export type KitchenCursor = { key: string | null; orderId?: string; index: number };
 type Geometry = {
   height: number; columns: number;
-  measureHeader: (order: KitchenTvOrder, position: number) => number;
+  measureHeader: (order: KitchenBoardOrder, position: number) => number;
   measureBlock: (block: KitchenBlock) => number;
 };
 
-export function kitchenDestination(order: KitchenTvOrder) {
+export function kitchenDestination(order: KitchenBoardOrder) {
   if (order.type === 'DINE_IN') return order.table?.label ?? 'Sin mesa asignada';
-  return order.customerName?.trim() || kitchenTypeLabels[order.type];
+  return order.counterLabel || order.customerName?.trim() || kitchenTypeLabels[order.type];
 }
 
-export function kitchenService(order: Pick<KitchenTvOrder, 'type'>): { kind: 'pack' | 'table' | 'counter'; label: string } {
+export function kitchenWaiterLabel(order: KitchenBoardOrder) {
+  if (order.type !== 'DINE_IN' && order.type !== 'TAKEAWAY') return null;
+  return order.waiterLabel ?? order.assignedWaiter?.fullName ?? null;
+}
+
+export function kitchenService(order: Pick<KitchenBoardOrder, 'type'>): { kind: 'pack' | 'table' | 'counter'; label: string } {
   if (order.type === 'TAKEAWAY' || order.type === 'DELIVERY') return { kind: 'pack', label: 'Para empacar' };
   return order.type === 'DINE_IN' ? { kind: 'table', label: 'En mesa' } : { kind: 'counter', label: 'Venta directa' };
 }
 
-export function formatKitchenElapsed(order: string | Pick<KitchenTvOrder, 'openedAt' | 'kitchenPendingSince'>, now = Date.now()) {
+export function formatKitchenElapsed(order: string | Pick<KitchenBoardOrder, 'openedAt' | 'kitchenPendingSince'>, now = Date.now()) {
   const timestamp = Date.parse(typeof order === 'string' ? order : kitchenQueueOpenedAt(order));
   if (!Number.isFinite(timestamp)) return '--';
   const minutes = Math.max(0, Math.floor((now - timestamp) / 60000));
@@ -55,7 +60,7 @@ export function kitchenBogotaTime(value: string | Date, seconds = false) {
 
 export function kitchenCreationHour(openedAt: string) { return kitchenBogotaTime(openedAt); }
 
-export function kitchenOrderBlocks(order: KitchenTvOrder): KitchenBlock[] {
+export function kitchenOrderBlocks(order: KitchenBoardOrder): KitchenBlock[] {
   if (order.preparationBlocked === 'KITCHEN_BASELINE_INVALID' ||
     order.preparationBlocked === 'KITCHEN_SERVED_QUANTITY_PROTECTED') {
     return [{ sourceId: `${order.id}:preparation-blocked`, offset: 0, kind: 'context',
@@ -78,7 +83,7 @@ export function kitchenOrderBlocks(order: KitchenTvOrder): KitchenBlock[] {
 
 // Each column is one full-height fragment. Oversize rows are split by measured
 // prefix height, never by guessed character counts or reduced font sizes.
-export function paginateKitchenOrders(orders: KitchenTvOrder[], geometry: Geometry): KitchenPage[] {
+export function paginateKitchenOrders(orders: KitchenBoardOrder[], geometry: Geometry): KitchenPage[] {
   const fragments: KitchenFragment[] = [];
   let characters = 0;
   let blockCount = 0;
@@ -97,7 +102,7 @@ export function paginateKitchenOrders(orders: KitchenTvOrder[], geometry: Geomet
     characters += blocks.reduce((sum, block) => sum + block.text.length, 0);
     blockCount += blocks.length;
     if (characters > 600000 || blockCount > 20000 || orders.length > 10000 ||
-      kitchenDestination(order).length > 512 || order.number.length > 256 || (order.assignedWaiter?.fullName.length ?? 0) > 512) {
+      kitchenDestination(order).length > 512 || (order.number?.length ?? 0) > 256 || (order.assignedWaiter?.fullName.length ?? 0) > 512) {
       throw new Error('El contenido supera el limite seguro de pantalla; no se ha recortado.');
     }
     const available = geometry.height - geometry.measureHeader(order, index + 1);

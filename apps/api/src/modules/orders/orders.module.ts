@@ -18,11 +18,11 @@ import { SecureCommandModule } from '../secure-command/secure-command.module';
 import { WhatsappTransactionalPolicyModule } from '../whatsapp-channel/transactional-policy/whatsapp-transactional-policy.module';
 
 import { KitchenDeviceService } from './kitchen-device.service';
-import { KitchenDeviceController, KitchenDeviceAdminController } from './kitchen-device.controller';
+import { KitchenDeviceController } from './kitchen-device.controller';
 
 @Module({
   imports: [SalesModule, RealtimeModule, DeliveryModule, DeliveryOperationsModule, NotificationsModule, TablesModule, SofiaModule, SecureCommandModule, WhatsappTransactionalPolicyModule],
-  controllers: [KitchenDeviceController, KitchenDeviceAdminController, OrdersController, DeliveryRiderHistoryController, CustomerNotificationController, OperationalWhatsappReadinessController],
+  controllers: [KitchenDeviceController, OrdersController, DeliveryRiderHistoryController, CustomerNotificationController, OperationalWhatsappReadinessController],
   providers: [KitchenDeviceService, OrdersService, DeliveryWorkflowConsequenceWorker, DeliveryRiderHistoryService, CustomerNotificationService],
   exports: [OrdersService],
 })

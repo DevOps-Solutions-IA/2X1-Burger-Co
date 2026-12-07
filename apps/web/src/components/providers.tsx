@@ -2,12 +2,14 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type CSSProperties } from 'react';
+import { usePathname } from 'next/navigation';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { ApiError } from '@/lib/api';
 import { ErrorBoundary } from '@/components/error-boundary';
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -25,6 +27,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
         },
       }),
   );
+
+  if (pathname === '/TV' || pathname === '/cocina' || pathname?.startsWith('/cocina/')) {
+    return <ErrorBoundary>{children}</ErrorBoundary>;
+  }
 
   return (
     <QueryClientProvider client={queryClient}>

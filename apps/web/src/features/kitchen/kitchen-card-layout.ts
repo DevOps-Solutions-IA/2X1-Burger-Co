@@ -1,17 +1,17 @@
 import { kitchenBoardAlternatives, kitchenBoardGeometry, type KitchenBoardGeometry } from './kitchen-board';
 import { kitchenDestination, kitchenOrderBlocks, type KitchenBlock } from './kitchen-display';
-import type { KitchenTvOrder } from './kitchen-queue';
+import type { KitchenBoardOrder } from './kitchen-queue';
 
-export type KitchenBoardCard = { order: KitchenTvOrder; position: number; blocks: KitchenBlock[]; autoScroll: boolean };
+export type KitchenBoardCard = { order: KitchenBoardOrder; position: number; blocks: KitchenBlock[]; autoScroll: boolean };
 type Options = {
   width: number; height: number; scale: number;
-  measure: (order: KitchenTvOrder, position: number, blocks: KitchenBlock[], geometry: KitchenBoardGeometry) => {
+  measure: (order: KitchenBoardOrder, position: number, blocks: KitchenBlock[], geometry: KitchenBoardGeometry) => {
     header: number; content: number;
   };
 };
 
 /** Fit a FIFO prefix as whole tickets; only an oversized single ticket may scroll. */
-export function fitKitchenCards(orders: KitchenTvOrder[], options: Options) {
+export function fitKitchenCards(orders: KitchenBoardOrder[], options: Options) {
   const { width, height, scale, measure } = options;
   if (orders.length > 10000) throw new Error('El contenido supera el limite seguro de pantalla.');
   if (!orders.length) return { cards: [] as KitchenBoardCard[], columns: 1, rows: 1, capacity: 0, waitingCount: 0 };
@@ -29,7 +29,7 @@ export function fitKitchenCards(orders: KitchenTvOrder[], options: Options) {
     const visible = prepared.slice(0, preferred.capacity);
     if (visible.reduce((sum, card) => sum + card.blocks.length, 0) > 20000 ||
       visible.reduce((sum, card) => sum + card.blocks.reduce((total, block) => total + block.text.length, 0), 0) > 600000 ||
-      visible.some(({ order }) => kitchenDestination(order).length > 512 || order.number.length > 256 || (order.assignedWaiter?.fullName.length ?? 0) > 512)) {
+      visible.some(({ order }) => kitchenDestination(order).length > 512 || (order.number?.length ?? 0) > 256 || (order.assignedWaiter?.fullName.length ?? 0) > 512)) {
       contentWarning = 'Contenido extenso en espera; requiere revision de cocina.';
       continue;
     }

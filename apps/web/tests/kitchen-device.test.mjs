@@ -23,13 +23,16 @@ function load(name, dependencies = {}, globals = {}) {
   return module.exports;
 }
 
+const key = value => Buffer.from(value).toString('hex').padEnd(32, '0');
 const order = (id, openedAt = '2026-12-06T12:00:00Z') => ({
-  id, number: id, type: 'COUNTER', status: 'IN_PREPARATION', revision: 1,
-  servedAt: null, openedAt, updatedAt: openedAt, table: null, notes: null, items: [],
+  id: key(id), type: 'COUNTER', openedAt, kitchenPendingSince: null, kitchenRoundId: key(`round-${id}`),
+  table: null, notes: null, counterLabel: `Mostrador ${key(id).slice(0, 8)}`, waiterLabel: null,
+  items: [{ id: key(`item-${id}`), quantity: '1', notes: 'sin cebolla',
+    modifiersSnapshot: [], product: { name: 'Burger' } }],
 });
-const snapshot = (sessionKey, items = [], previousPending = 0) => ({
-  cashState: sessionKey ? 'OPEN' : 'CLOSED', sessionKey, previousPending, timing: { attention: 20, delayed: 25 },
-  queue: { items, total: items.length, page: 1, limit: 10000, snapshotComplete: true },
+const snapshot = (sessionKey, orders = []) => ({
+  cashState: sessionKey ? 'OPEN' : 'CLOSED', sessionKey: sessionKey ? key(sessionKey) : null,
+  timing: { attention: 20, delayed: 25 }, orders,
 });
 
 function harness(t) {
@@ -86,30 +89,29 @@ function harness(t) {
   };
 }
 
-test('device requests use only the same-origin cookie and poll across cash lifecycle', async t => {
+test('public requests omit credentials and poll across cash lifecycle', async t => {
   const h = harness(t);
   const [{ url, options }] = h.requests;
   assert.equal(url, '/api/kitchen-display/snapshot');
-  assert.equal(options.credentials, 'same-origin');
+  assert.equal(options.credentials, 'omit');
   assert.equal(options.cache, 'no-store');
   assert.equal(options.redirect, 'error');
   assert.equal(options.headers, undefined);
-  await h.respond(200, snapshot('cash-A', [{ ...order('old'), items: [{ id: 'burger-item', productId: 'burger',
-    quantity: 1, notes: null, modifiersSnapshot: [], product: { name: 'Burger', code: 'BURG' } }] }]));
-  assert.equal(h.result().orders[0].id, 'old');
+  await h.respond(200, snapshot('cash-A', [order('old')]));
+  assert.equal(h.result().orders[0].id, key('old'));
+  assert.equal(h.result().orders[0].items[0].quantity, 1);
   const firstContinuity = h.result().continuityKey;
 
   h.runTimer(4000);
-  await h.respond(200, snapshot(null, [], 2));
+  await h.respond(200, snapshot(null));
   assert.equal(h.result().cashState, 'CLOSED');
   assert.equal(h.result().orders.length, 0);
-  assert.equal(h.result().previousPending, 2);
   assert.ok(h.result().continuityKey > firstContinuity);
   const closedContinuity = h.result().continuityKey;
 
   h.runTimer(4000);
-  await h.respond(200, snapshot('cash-B', [], 2));
-  assert.equal(h.result().sessionKey, 'cash-B');
+  await h.respond(200, snapshot('cash-B'));
+  assert.equal(h.result().sessionKey, key('cash-B'));
   assert.ok(h.result().continuityKey > closedContinuity);
   assert.equal(h.result().version, 3);
 });
@@ -137,29 +139,24 @@ test('ambiguity, stale reads and network loss discard previous device snapshots'
   h.setOnline(true);
   await h.respond(200, snapshot('cash-C'));
   await h.respond(200, snapshot('cash-B'), oldRequest);
-  assert.equal(h.result().sessionKey, 'cash-C');
+  assert.equal(h.result().sessionKey, key('cash-C'));
   h.runTimer(12000);
   assert.equal(h.result().state, 'unavailable');
   assert.equal(h.result().orders, undefined);
 });
 
-test('missing credentials permit compatibility fallback only before a device was authorized', async t => {
-  const missing = harness(t);
-  await missing.respond(401, null);
-  assert.equal(missing.result().state, 'absent');
-  missing.event('pageshow', { persisted: true });
-  assert.equal(missing.requests.length, 1);
-
-  const expired = harness(t);
-  await expired.respond(403, null);
-  assert.equal(expired.result().state, 'denied');
-
-  const revoked = harness(t);
-  await revoked.respond(200, snapshot('cash'));
-  revoked.runTimer(4000);
-  await revoked.respond(401, null);
-  assert.equal(revoked.result().state, 'denied');
-  assert.equal(revoked.result().orders, undefined);
+test('authorization or throttling errors clear the board and retry instead of opening a login or pairing flow', async t => {
+  const h = harness(t);
+  await h.respond(200, snapshot('cash-A', [order('old')]));
+  for (const status of [401, 403, 429]) {
+    h.runTimer(4000);
+    await h.respond(status, null);
+    assert.equal(h.result().state, 'unavailable');
+    assert.equal(h.result().orders, undefined);
+  }
+  h.event('pageshow', { persisted: true });
+  await h.respond(200, snapshot('cash-A', [order('new')]));
+  assert.equal(h.result().orders[0].id, key('new'));
 });
 
 test('incompatible snapshots fail closed and cannot replace the currently confirmed queue', async t => {
@@ -170,6 +167,13 @@ test('incompatible snapshots fail closed and cannot replace the currently confir
     snapshot(null, [order('old')]),
     snapshot('cash-A', [order('second', '2026-12-06T14:00:00Z'), order('first')]),
     { ...snapshot('cash-A'), timing: { attention: 30, delayed: 25 } },
+    snapshot('cash-A', [order('duplicate'), order('duplicate')]),
+    snapshot('cash-A', [{ ...order('old'), customerName: 'Unexpected' }]),
+    snapshot('cash-A', [{ ...order('old'), id: 'internal-id' }]),
+    { ...snapshot('cash-A'), sessionKey: 'internal-id' },
+    snapshot('cash-A', [{ ...order('old'), items: [{
+      ...order('old').items[0], modifiersSnapshot: [{ label: 'Extra queso', payment: 'Unexpected' }],
+    }] }]),
   ]) {
     h.runTimer(4000);
     await h.respond(200, invalid);

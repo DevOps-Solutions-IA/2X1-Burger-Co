@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function CocinaPantallaPage() {
-  return <KitchenDevicePage deviceOnly />;
+  return <KitchenDevicePage />;
 }

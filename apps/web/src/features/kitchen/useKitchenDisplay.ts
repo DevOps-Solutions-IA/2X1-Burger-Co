@@ -1,11 +1,11 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { KitchenTvOrder } from './kitchen-queue';
+import type { KitchenBoardOrder } from './kitchen-queue';
 import { fitKitchenCards, type KitchenBoardCard } from './kitchen-card-layout';
-import { kitchenDestination, kitchenService } from './kitchen-display';
+import { kitchenDestination, kitchenWaiterLabel, kitchenService } from './kitchen-display';
 
-export function useKitchenDisplay(orders: KitchenTvOrder[]) {
+export function useKitchenDisplay(orders: KitchenBoardOrder[]) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const measurementRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<{
@@ -57,8 +57,9 @@ export function useKitchenDisplay(orders: KitchenTvOrder[]) {
           badge.textContent = position === 1 ? 'LÍDER' : position === 2 ? 'SIGUIENTE' : '';
           created.textContent = 'Creada 12:59 PM';
           elapsed.textContent = 'SIN TIEMPO · 999999 d 23 h 59 min';
-          waiter.hidden = (order.type !== 'DINE_IN' && order.type !== 'TAKEAWAY') || !order.assignedWaiter;
-          waiter.textContent = `Mesero: ${order.assignedWaiter?.fullName ?? ''}`;
+          const label = kitchenWaiterLabel(order);
+          waiter.hidden = !label;
+          waiter.textContent = label ? `Mesero: ${label}` : '';
           const headerHeight = Math.ceil(header.getBoundingClientRect().height);
           const content = blocks.reduce((sum, block) => {
             const key = `${block.kind}:${block.text}`;

@@ -4,7 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import type { AuditContextService } from '../audit/audit-context.service';
 import { SettingsService } from './settings.service';
 import { resolveReceiptBusinessProfile } from '../orders/receipt-business-profile';
-import { KITCHEN_DEVICE_KEY } from '../orders/kitchen-device.service';
+const KITCHEN_DEVICE_KEY = 'operations.kitchen-device.v1';
 import { PUBLIC_SETTING_KEYS } from './public-settings';
 
 describe('SettingsService reserved internal settings', () => {

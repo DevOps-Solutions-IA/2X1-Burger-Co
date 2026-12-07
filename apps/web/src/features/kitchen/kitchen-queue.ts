@@ -1,22 +1,24 @@
 import { z } from 'zod';
 
-const timestamp = z.string().refine((value) => Number.isFinite(Date.parse(value)));
-const quantity = z.union([
+export const kitchenTimestamp = z.string().refine((value) => Number.isFinite(Date.parse(value)));
+export const kitchenQuantity = z.union([
   z.number(),
   z.string().max(32).regex(/^\d+(?:\.\d{1,3})?$/).transform(Number),
 ]).pipe(z.number().finite().positive().max(9999999.999));
+export const kitchenOrderType = z.enum(['DINE_IN', 'COUNTER', 'TAKEAWAY', 'DELIVERY']);
+export const kitchenPreparationBlocked = z.enum(['KITCHEN_BASELINE_INVALID', 'KITCHEN_SERVED_QUANTITY_PROTECTED']);
 const kitchenTvOrderSchema = z.object({
   id: z.string().min(1),
   number: z.string(),
   revision: z.number().int().nonnegative(),
   status: z.enum(['OPEN', 'IN_PREPARATION', 'PAYMENT_PENDING', 'PAID', 'SERVED', 'CANCELLED']),
-  type: z.enum(['DINE_IN', 'COUNTER', 'TAKEAWAY', 'DELIVERY']),
-  servedAt: timestamp.nullable(),
-  openedAt: timestamp,
+  type: kitchenOrderType,
+  servedAt: kitchenTimestamp.nullable(),
+  openedAt: kitchenTimestamp,
   kitchenPendingSince: z.string().datetime({ offset: true }).nullable().optional(),
   kitchenRoundId: z.string().min(1).nullable().optional(),
-  preparationBlocked: z.enum(['KITCHEN_BASELINE_INVALID', 'KITCHEN_SERVED_QUANTITY_PROTECTED']).optional(),
-  updatedAt: timestamp,
+  preparationBlocked: kitchenPreparationBlocked.optional(),
+  updatedAt: kitchenTimestamp,
   notes: z.string().nullable(),
   customerName: z.string().trim().nullable().optional(),
   table: z.object({ label: z.string() }).nullable(),
@@ -24,7 +26,7 @@ const kitchenTvOrderSchema = z.object({
   items: z.array(z.object({
     id: z.string().min(1),
     productId: z.string().min(1),
-    quantity,
+    quantity: kitchenQuantity,
     notes: z.string().nullable(),
     modifiersSnapshot: z.unknown(),
     product: z.object({
@@ -38,6 +40,17 @@ const kitchenTvOrderSchema = z.object({
 });
 
 export type KitchenTvOrder = z.infer<typeof kitchenTvOrderSchema>;
+
+export type KitchenBoardOrder = Pick<KitchenTvOrder,
+  'id' | 'type' | 'openedAt' | 'kitchenPendingSince' | 'kitchenRoundId' | 'preparationBlocked' | 'table' |
+  'notes' | 'customerName' | 'assignedWaiter'> & {
+  number?: string;
+  waiterLabel?: string | null;
+  counterLabel?: string | null;
+  items: (Pick<KitchenTvOrder['items'][number], 'id' | 'quantity' | 'notes' | 'modifiersSnapshot'> & {
+    product: { name: string };
+  })[];
+};
 
 export function selectKitchenPreparationOrders(orders: KitchenTvOrder[]): KitchenTvOrder[] {
   return orders.flatMap(order => {
