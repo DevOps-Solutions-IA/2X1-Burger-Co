@@ -943,7 +943,7 @@ export class OrdersService {
     return { items, page: query.page, limit: query.limit, total };
   }
 
-  async listKitchenQueue(query: ListOperationalOrdersDto) {
+  async listKitchenQueue(query: ListOperationalOrdersDto, activeCashSessionId?: string) {
     if (query.station && query.view !== 'tv') {
       throw new BadRequestException({ code: 'KITCHEN_STATION_REQUIRES_TV_VIEW' });
     }
@@ -956,13 +956,10 @@ export class OrdersService {
       const complete = query.snapshot === 'complete';
       if (preparationProducts && !complete) throw new BadRequestException({ code: 'KITCHEN_STATION_REQUIRES_COMPLETE_SNAPSHOT' });
       if (complete && query.page !== 1) throw new BadRequestException({ code: 'KITCHEN_SNAPSHOT_FIRST_PAGE_REQUIRED' });
-      const paidScope = await this.kitchenTvPaidScope();
-      // Same ticket authority and queue, but no customer, price or payment payload on a TV.
+      // Apply the original TV projection for both device and operator reads.
       const where: Prisma.OrderTicketWhereInput = {
-        AND: [paidScope],
-        servedAt: null,
-        status: { in: [OrderTicketStatus.OPEN, OrderTicketStatus.IN_PREPARATION,
-          OrderTicketStatus.PAYMENT_PENDING, OrderTicketStatus.PAID] },
+        ...await this.kitchenTvPendingWhere(),
+        ...(activeCashSessionId ? { cashSessionId: activeCashSessionId, cashSession: { status: CashSessionStatus.OPEN } } : {}),
         ...(query.type ? { type: query.type } : {}),
         ...(preparationProducts ? { items: { some: { product: preparationProducts } } } : {}),
       };
@@ -1159,6 +1156,22 @@ export class OrdersService {
     });
     this.realtimeService.publishOperationalRefresh('orders');
     return canViewOrderCost(actor.permissions) ? updated : this.stripOrderItemsCost(updated);
+  }
+
+  async countPreviousKitchenPending(activeCashSessionId: string | null) {
+    return this.prisma.orderTicket.count({ where: {
+      ...await this.kitchenTvPendingWhere(),
+      ...(activeCashSessionId ? { cashSessionId: { not: activeCashSessionId } } : {}),
+    } });
+  }
+
+  private async kitchenTvPendingWhere(): Promise<Prisma.OrderTicketWhereInput> {
+    return {
+      AND: [await this.kitchenTvPaidScope()],
+      servedAt: null,
+      status: { in: [OrderTicketStatus.OPEN, OrderTicketStatus.IN_PREPARATION,
+        OrderTicketStatus.PAYMENT_PENDING, OrderTicketStatus.PAID] },
+    };
   }
 
   private async kitchenTvPaidScope() {

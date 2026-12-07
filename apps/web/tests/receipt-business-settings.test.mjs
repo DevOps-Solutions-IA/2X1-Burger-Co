@@ -101,6 +101,7 @@ function settingsPage(business = profile, { thermal = defaultThermal, deliveryOr
       return pdfImpl ? pdfImpl() : Promise.resolve();
     } },
     '@/features/settings/DeliveryTariffSettingsPanel': { DeliveryTariffSettingsPanel: () => null },
+    '@/features/settings/KitchenDeviceSettingsPanel': { KitchenDeviceSettingsPanel: () => null },
     '@/features/settings/KitchenTimingSettingsPanel': { KitchenTimingSettingsPanel: () => null },
     '@/features/settings/WhatsAppSettingsPanel': { WhatsAppSettingsPanel: () => null },
     sonner: { toast: { success(message) { notices.push(message); }, error(message) { errors.push(message); } } },

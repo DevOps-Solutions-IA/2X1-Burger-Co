@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import type { AuditContextService } from '../audit/audit-context.service';
 import { SettingsService } from './settings.service';
 import { resolveReceiptBusinessProfile } from '../orders/receipt-business-profile';
+import { KITCHEN_DEVICE_KEY } from '../orders/kitchen-device.service';
 import { PUBLIC_SETTING_KEYS } from './public-settings';
 
 describe('SettingsService reserved internal settings', () => {
@@ -97,6 +98,16 @@ describe('SettingsService reserved internal settings', () => {
     findMany.mockResolvedValue([{ key, value: { qrString: 'private-fixture', sessionName: 'private' } }]);
     expect(await service.findAll()).toEqual([]);
     await expect(service.update({ items: [{ key, value: { effective: true } }] }, 'operator-1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  it('keeps kitchen device hashes outside generic reads and updates', async () => {
+    const value = { deviceHash: 'd'.repeat(64), pairingHash: 'a'.repeat(64) };
+    findMany.mockResolvedValue([{ key: KITCHEN_DEVICE_KEY, value }]);
+    expect(PUBLIC_SETTING_KEYS).not.toContain(KITCHEN_DEVICE_KEY);
+    expect(await service.findAll()).toEqual([]);
+    await expect(service.update({ items: [{ key: KITCHEN_DEVICE_KEY, value }] }, 'operator-1')).rejects.toThrow('SETTING_KEY_RESERVED');
     expect(transaction).not.toHaveBeenCalled();
     expect(auditLog).not.toHaveBeenCalled();
   });

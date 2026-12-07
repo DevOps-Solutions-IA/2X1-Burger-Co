@@ -10,6 +10,7 @@ export interface KitchenAlertSnapshot {
   snapshotAt: number;
   healthy: boolean;
   continuityKey: number;
+  sessionKey?: string | null;
 }
 
 interface AlertTimers {
@@ -45,6 +46,7 @@ export function createKitchenArrivalController(options: ArrivalOptions) {
   let disposed = false;
   let limited = false;
   let continuityKey: number | undefined;
+  let sessionKey: string | null | undefined;
   const startupSnapshotAt = options.baselineAfterSnapshotAt ?? 0;
   let lastSnapshotAt = Number.isFinite(startupSnapshotAt) ? Math.max(0, startupSnapshotAt) : 0;
   let baselineNeeded = true;
@@ -171,7 +173,18 @@ export function createKitchenArrivalController(options: ArrivalOptions) {
       }
     },
     observe(snapshot: KitchenAlertSnapshot) {
-      if (disposed || limited) return;
+      if (disposed) return;
+      if (snapshot.sessionKey !== undefined && snapshot.sessionKey !== sessionKey) {
+        sessionKey = snapshot.sessionKey;
+        seen.clear();
+        cancelPlayback();
+        baselineNeeded = true;
+        if (limited) {
+          limited = false;
+          void enableAudio();
+        }
+      }
+      if (limited) return;
       if ((continuityKey !== undefined && snapshot.continuityKey !== continuityKey) || !snapshot.healthy) {
         cancelPlayback();
         // Rebaseline silently without forgetting IDs already observed before the gap.

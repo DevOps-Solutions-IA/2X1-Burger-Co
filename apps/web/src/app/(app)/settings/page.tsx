@@ -15,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { apiFetch } from '@/lib/api';
 import { openThermalPrinterTestPdf } from '@/lib/sale-receipt-preview';
 import { DeliveryTariffSettingsPanel } from '@/features/settings/DeliveryTariffSettingsPanel';
+import { KitchenDeviceSettingsPanel } from '@/features/settings/KitchenDeviceSettingsPanel';
 import { KitchenTimingSettingsPanel } from '@/features/settings/KitchenTimingSettingsPanel';
 import { WhatsAppSettingsPanel } from '@/features/settings/WhatsAppSettingsPanel';
 
@@ -593,6 +594,7 @@ export default function SettingsPage() {
 
       <section id="operacion" className="scroll-mt-4 space-y-4" aria-label="Cocina y domicilios">
         <h2 className="text-lg font-extrabold text-ink">Cocina y domicilios</h2>
+        <KitchenDeviceSettingsPanel />
         <KitchenTimingSettingsPanel />
         <DeliveryTariffSettingsPanel />
       </section>

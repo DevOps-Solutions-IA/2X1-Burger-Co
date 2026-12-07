@@ -19,7 +19,7 @@ const order = (id, status = 'OPEN', type = 'COUNTER') => ({
   total: 999999, customer: { name: 'SECRET_CUSTOMER', phone: 'SECRET_PHONE' },
 });
 
-function view({ user = actor, loading = false, query = {}, audioStatus = 'ready' } = {}) {
+function view({ user = actor, loading = false, query = {}, audioStatus = 'ready', device = { state: 'checking' }, settingsStatus, loggingOut = false } = {}) {
   let queueCalls = 0;
   const queueOptions = [];
   const serveProps = [];
@@ -33,10 +33,11 @@ function view({ user = actor, loading = false, query = {}, audioStatus = 'ready'
     }).outputText;
     const module = { exports: {} };
     vm.runInThisContext(`(function(require,module,exports){${source}\n})`, { filename })((dependency) => {
-      if (dependency === '@/features/auth/auth-provider') return { useAuth: () => ({ user, loading }) };
+      if (dependency === '@/features/auth/auth-provider') return { useAuth: () => ({ user, loading, loggingOut }) };
       if (dependency === './useKitchenTvQueue') return { useKitchenTvQueue: (options) => {
         queueCalls++; queueOptions.push(options); return snapshot;
       } };
+      if (dependency === './useKitchenDeviceQueue') return { useKitchenDeviceQueue: () => device };
       if (dependency === './useKitchenTiming') return { useKitchenTiming: () => ({ data: { attention: 20, delayed: 25 }, isError: false }) };
       if (dependency === './useKitchenAlerts') return { useKitchenAlerts: () => ({ status: audioStatus, enableAudio: async () => {} }) };
       // Static React cannot measure DOM. Exercise the real paginator with deterministic sizes;
@@ -55,6 +56,11 @@ function view({ user = actor, loading = false, query = {}, audioStatus = 'ready'
         serveProps.push(props);
         return React.createElement('button', { disabled: props.disabled }, 'SERVIDA');
       } };
+      if (dependency === '@tanstack/react-query') return { useQuery: () => settingsStatus ?? {} };
+      if (dependency === '@/lib/api') return { apiFetch() { throw new Error('Unexpected API call during static render'); } };
+      if (dependency === '@/components/ui/card') return { Card: 'section' };
+      if (dependency === '@/components/ui/field') return { Field: ({ label, children }) => React.createElement('label', null, label, children) };
+      if (dependency === '@/components/ui/input') return { Input: 'input' };
       if (dependency === '@/components/ui/button') return { Button: ({ asChild, size, variant, children, ...props }) =>
         asChild ? React.cloneElement(React.Children.only(children), props) : React.createElement('button', props, children) };
       if (dependency === 'next/link') return { __esModule: true, default: 'a' };
@@ -68,7 +74,7 @@ function view({ user = actor, loading = false, query = {}, audioStatus = 'ready'
     return module.exports;
   }
   return {
-    render(name, exported) { return renderToStaticMarkup(React.createElement(load(`${name}.tsx`)[exported ?? name])); },
+    render(name, exported, props) { return renderToStaticMarkup(React.createElement(load(`${name}.tsx`)[exported ?? name], props)); },
     queueCalls: () => queueCalls, queueOptions, serveProps,
   };
 }
@@ -101,7 +107,9 @@ test('cocina is the canonical route and legacy TV redirects without duplicating 
   const routes = path.resolve(root, '../../app/(kitchen)');
   const canonical = path.join(routes, 'cocina/page.tsx');
   assert.ok(existsSync(canonical));
-  assert.match(readFileSync(canonical, 'utf8'), /return <KitchenTvPage \/>/);
+  assert.match(readFileSync(canonical, 'utf8'), /return <KitchenDevicePage \/>/);
+  assert.match(readFileSync(path.join(routes, 'cocina/pantalla/page.tsx'), 'utf8'), /return <KitchenDevicePage deviceOnly \/>/);
+  assert.match(readFileSync(path.join(routes, 'cocina/vincular/page.tsx'), 'utf8'), /return <KitchenDevicePairingPage \/>/);
   const legacy = readFileSync(path.join(routes, 'TV/page.tsx'), 'utf8');
   assert.match(legacy, /redirect\('\/cocina'\)/);
   assert.doesNotMatch(legacy, /<KitchenTvPage/);
@@ -368,4 +376,73 @@ test('takeaway kitchen ticket displays customer and assigned waiter with packing
   assert.match(html, /Mesero: Ana Operadora/);
   assert.match(html, /Para empacar/);
   assert.doesNotMatch(html, /hidden[^>]*>Mesero: Ana Operadora/);
+});
+
+test('canonical Cocina falls back only for a missing device cookie and still checks user permissions', () => {
+  const missing = { state: 'absent' };
+  const authorized = view({ device: missing, query: { data: [order('operator')] } });
+  assert.match(authorized.render('KitchenDevicePage'), /Burger doble/);
+  assert.equal(authorized.queueCalls(), 1);
+  const unprivileged = view({ device: missing, user: { ...actor, roles: ['waiter'] } });
+  assert.match(unprivileged.render('KitchenDevicePage'), /kitchen-login-shell/);
+  assert.equal(unprivileged.queueCalls(), 0);
+  const explicit = view({ device: missing });
+  assert.match(explicit.render('KitchenDevicePage', undefined, { deviceOnly: true }), /\/cocina\/vincular/);
+  assert.equal(explicit.queueCalls(), 0);
+  const revoked = view({ device: { state: 'denied' }, query: { data: [order('operator')] } });
+  assert.match(revoked.render('KitchenDevicePage'), /revocada/);
+  assert.doesNotMatch(revoked.render('KitchenDevicePage'), /Burger doble/);
+  assert.equal(revoked.queueCalls(), 0);
+});
+
+test('device board renders the protected projection without a user or POS queue', () => {
+  const device = { state: 'current', version: 1, continuityKey: 1, cashState: 'OPEN', sessionKey: 'new',
+    orders: [{ ...order('kitchen'), customerName: 'Cliente Cocina', assignedWaiter: { fullName: 'Mesero Cocina' } }],
+    timing: { attention: 16, delayed: 21 }, previousPending: 2 };
+  const screen = view({ device, user: null, audioStatus: 'blocked' });
+  const html = screen.render('KitchenDevicePage');
+  for (const text of ['Burger doble', 'Cliente Cocina', 'Cajas anteriores: 2', 'Activar sonido']) {
+    assert.ok(html.toLowerCase().includes(text.toLowerCase()), text);
+  }
+  assert.doesNotMatch(html, /SECRET_CUSTOMER|SECRET_PHONE|999999|SERVIDA/);
+  assert.equal(screen.queueCalls(), 0);
+});
+
+test('closed, ambiguous and disconnected device layouts contain no stale orders or false empty queue', () => {
+  for (const [state, message] of [['current', /Caja cerrada/], ['ambiguous', /más de una caja/],
+    ['changing', /caja activa está cambiando/], ['unavailable', /No se pudo confirmar la cola/]]) {
+    const device = { state, cashState: 'CLOSED', sessionKey: null, orders: [], previousPending: 3 };
+    const screen = view({ device, query: { data: [order('old')] } });
+    const html = screen.render('KitchenDevicePage');
+    assert.match(html, message);
+    if (state === 'current') assert.match(html, /cajas anteriores: 3/);
+    assert.doesNotMatch(html, /Burger doble|Sin comandas pendientes/);
+    assert.equal(screen.queueCalls(), 0);
+  }
+});
+
+
+test('only an active admin with settings.update sees device controls and their clean navigation links', () => {
+  const admin = { sub: 'admin', roles: ['admin'], permissions: ['settings.update'] };
+  const render = (options) => view(options).render('../settings/KitchenDeviceSettingsPanel', 'KitchenDeviceSettingsPanel');
+  for (const options of [
+    { user: null }, { user: { ...admin, roles: ['supervisor'] } },
+    { user: { ...admin, permissions: ['settings.read'] } }, { user: admin, loggingOut: true },
+  ]) assert.equal(render(options), '');
+  const html = render({ user: admin, settingsStatus: { data: { paired: false, pairingPending: false } } });
+  assert.match(html, /Generar código/);
+  assert.match(html, /Revocar acceso/);
+  assert.match(html, /href="\/cocina\/vincular"/);
+  assert.match(html, /href="\/cocina"/);
+  assert.doesNotMatch(html, /localhost|127\.0\.0\.1|\?code=|deviceHash|pairingHash/);
+  const settingsPage = path.resolve(root, '../../app/(app)/settings/page.tsx');
+  assert.match(readFileSync(settingsPage, 'utf8'), /<KitchenDeviceSettingsPanel \/>/);
+});
+
+test('the pairing form has no credential in navigation or a named field for native submission', () => {
+  const html = view({ user: null }).render('KitchenDevicePairingPage');
+  assert.match(html, /<form[^>]*method="post"/);
+  assert.match(html, /autoComplete="off"/i);
+  assert.match(html, /href="\/cocina\/pantalla"/);
+  assert.doesNotMatch(html, /name="code"|\?code=/);
 });

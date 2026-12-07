@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useAuth } from '@/features/auth/auth-provider';
 import { canViewKitchenTv } from './kitchen-queue';
 import { useKitchenTvQueue } from './useKitchenTvQueue';
@@ -8,7 +9,7 @@ import { useKitchenAlerts } from './useKitchenAlerts';
 import { KitchenClock, KitchenTvDisplay } from './KitchenTvDisplay';
 import styles from './kitchen-display.module.css';
 
-function KitchenStandby() {
+export function KitchenStandby() {
   return (
     <main id="main-content" data-testid="kitchen-login-shell"
       className="grid h-dvh w-full place-items-center overflow-hidden bg-black p-6">
@@ -41,6 +42,28 @@ function KitchenTvBoard() {
   }
   const hasSnapshot = queue.data !== undefined;
   const unavailable = queue.isError || queue.isStaleData;
+  return (
+    <KitchenBoardFrame pending={hasSnapshot ? queue.data?.length : undefined} audioStatus={audio.status}
+      diagnostic={unavailable ? 'Conexion: vista desactualizada' : !hasSnapshot ? 'Conexion: cargando' :
+        queue.streamStatus === 'open' ? 'Conexion: en vivo' : 'Conexion: reconectando / consulta cada 4 s'}>
+      {unavailable && !queue.data?.length ? <div role="alert" className={styles.warning}>
+        {hasSnapshot ? 'Vista desactualizada. Se conserva la ultima cola confirmada; no asumas que esta al dia.' :
+          'No se pudo cargar la cola de cocina. No significa que no haya comandas.'}
+        {' '}La pantalla seguira intentando actualizar automaticamente.
+      </div> : null}
+      {!hasSnapshot && !queue.isError ? <p role="status" className={styles.message}>Cargando cola de cocina...</p> : null}
+      {hasSnapshot && queue.data?.length === 0 && !unavailable ? <section className={styles.empty}>
+        <h2>Sin comandas pendientes</h2>
+      </section> : null}
+      {queue.data && queue.data.length > 0 ? <KitchenTvDisplay orders={queue.data} policy={timing.data}
+        warning={unavailable ? 'Vista desactualizada. Reintentando.' : timing.isError ? 'Tiempos: no se pudo actualizar la configuración.' : undefined} /> : null}
+    </KitchenBoardFrame>
+  );
+}
+
+export function KitchenBoardFrame({ pending, diagnostic, audioStatus, actions, children }: {
+  pending?: number; diagnostic: string; audioStatus: ReturnType<typeof useKitchenAlerts>['status']; actions?: ReactNode; children: ReactNode;
+}) {
   const audioLabels = { checking: 'Sonido: comprobando', ready: 'Sonido: listo', blocked: 'Sonido: requiere activacion', unavailable: 'Sonido: no disponible' };
   return (
     <main id="main-content" className={styles.board} data-testid="kitchen-board">
@@ -53,25 +76,15 @@ function KitchenTvBoard() {
         </div>
         <KitchenClock />
         <div className={styles.health} role="status">
-          <p className={styles.pending}><strong data-testid="kitchen-pending-count">{hasSnapshot ? queue.data?.length : '...'}</strong> pendientes por servir</p>
-          <p className={`${styles.diagnostic} sr-only`}>{unavailable ? 'Conexion: vista desactualizada' : !hasSnapshot ? 'Conexion: cargando' :
-            queue.streamStatus === 'open' ? 'Conexion: en vivo' : 'Conexion: reconectando / consulta cada 4 s'}</p>
-          <p className={`${styles.diagnostic} sr-only`} data-testid="kitchen-audio-status" data-audio-state={audio.status}>
-            {audioLabels[audio.status]}
+          <p className={styles.pending}><strong data-testid="kitchen-pending-count">{pending ?? '...'}</strong> pendientes por servir</p>
+          <p className={`${styles.diagnostic} sr-only`}>{diagnostic}</p>
+          <p className={`${styles.diagnostic} sr-only`} data-testid="kitchen-audio-status" data-audio-state={audioStatus}>
+            {audioLabels[audioStatus]}
           </p>
         </div>
+        {actions}
       </header>
-      {unavailable && !queue.data?.length ? <div role="alert" className={styles.warning}>
-        {hasSnapshot ? 'Vista desactualizada. Se conserva la ultima cola confirmada; no asumas que esta al dia.' :
-          'No se pudo cargar la cola de cocina. No significa que no haya comandas.'}
-        {' '}La pantalla seguira intentando actualizar automaticamente.
-      </div> : null}
-      {!hasSnapshot && !queue.isError ? <p role="status" className={styles.message}>Cargando cola de cocina...</p> : null}
-      {hasSnapshot && queue.data?.length === 0 && !unavailable ? <section className={styles.empty}>
-        <h2>Sin comandas pendientes</h2>
-      </section> : null}
-      {queue.data && queue.data.length > 0 ? <KitchenTvDisplay orders={queue.data} policy={timing.data}
-        warning={unavailable ? 'Vista desactualizada. Reintentando.' : timing.isError ? 'Tiempos: no se pudo actualizar la configuración.' : undefined} /> : null}
+      {children}
     </main>
   );
 }

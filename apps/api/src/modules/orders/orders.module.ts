@@ -17,10 +17,13 @@ import { OperationalWhatsappReadinessController } from './customer-notifications
 import { SecureCommandModule } from '../secure-command/secure-command.module';
 import { WhatsappTransactionalPolicyModule } from '../whatsapp-channel/transactional-policy/whatsapp-transactional-policy.module';
 
+import { KitchenDeviceService } from './kitchen-device.service';
+import { KitchenDeviceController, KitchenDeviceAdminController } from './kitchen-device.controller';
+
 @Module({
   imports: [SalesModule, RealtimeModule, DeliveryModule, DeliveryOperationsModule, NotificationsModule, TablesModule, SofiaModule, SecureCommandModule, WhatsappTransactionalPolicyModule],
-  controllers: [OrdersController, DeliveryRiderHistoryController, CustomerNotificationController, OperationalWhatsappReadinessController],
-  providers: [OrdersService, DeliveryWorkflowConsequenceWorker, DeliveryRiderHistoryService, CustomerNotificationService],
+  controllers: [KitchenDeviceController, KitchenDeviceAdminController, OrdersController, DeliveryRiderHistoryController, CustomerNotificationController, OperationalWhatsappReadinessController],
+  providers: [KitchenDeviceService, OrdersService, DeliveryWorkflowConsequenceWorker, DeliveryRiderHistoryService, CustomerNotificationService],
   exports: [OrdersService],
 })
 export class OrdersModule {}

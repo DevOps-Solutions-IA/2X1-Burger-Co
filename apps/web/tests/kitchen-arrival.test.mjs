@@ -477,3 +477,22 @@ test('dispose cancels setup timers and stale callbacks, then StrictMode replacem
   assert.equal(next.audio.sounds.length, 1);
   assert.equal(next.audio.closeCalls, 1);
 });
+
+test('changing cash sessions cancels old tones, rebaselines silently and keeps the audio context', async () => {
+  const { controller, audio, observe } = setup({ maxSeen: 3 });
+  controller.start();
+  await flush();
+  observe(['old-1'], { sessionKey: 'cash-A' });
+  observe(['old-1', 'old-2'], { sessionKey: 'cash-A' });
+  assert.equal(audio.sounds.length, 1);
+  observe([], { sessionKey: null, healthy: false });
+  assert.equal(audio.sounds[0].signal.aborted, true);
+  observe(['new-1', 'new-2'], { sessionKey: 'cash-B' });
+  assert.equal(audio.sounds.length, 1);
+  assert.equal(controller.getState().seenCount, 2);
+  observe(['new-1', 'new-2', 'new-3'], { sessionKey: 'cash-B' });
+  assert.equal(audio.sounds.length, 2);
+  assert.equal(audio.resumeCalls, 1);
+  assert.equal(audio.closeCalls, 0);
+  controller.dispose();
+});

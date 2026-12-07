@@ -33,3 +33,43 @@ it('applies an explicitly configured launch scope without updating any historica
     AND: [{ OR: [{ status: { not: 'PAID' } }, { openedAt: { gte: new Date(startedAt) } }, { id: { in: ['existing-open'] } }] }],
   }) }));
 });
+
+it('scopes only device reads to the open cash session and preserves the same private TV projection', async () => {
+  const ticket = {
+    id: 'ticket-A', type: 'DINE_IN', customerName: 'Nombre de mesa privado',
+    customerPhone: 'PRIVATE_PHONE', total: 'PRIVATE_TOTAL', notes: 'Sin cebolla',
+    table: { label: '08' }, assignedWaiter: { fullName: 'Mesera Prueba', email: 'PRIVATE_EMAIL' }, items: [],
+  };
+  const prisma = { setting: { findUnique: jest.fn().mockResolvedValue(null) }, orderTicket: {
+    count: jest.fn().mockResolvedValue(1), findMany: jest.fn().mockResolvedValue([ticket]),
+  }, $transaction: (queries: Promise<unknown>[]) => Promise.all(queries) };
+  const service = new OrdersService(prisma as never, {} as never, {} as never, {} as never,
+    {} as never, {} as never, {} as never, {} as never);
+  const query = { view: 'tv' as const, page: 1, limit: 100 };
+  const device = await service.listKitchenQueue(query, 'cash-A');
+  const deviceRead = prisma.orderTicket.findMany.mock.calls[0]?.[0];
+  expect(deviceRead.where).toMatchObject({ cashSessionId: 'cash-A', cashSession: { status: 'OPEN' } });
+  expect(prisma.orderTicket.count).toHaveBeenLastCalledWith({ where: deviceRead.where });
+  expect(device.items[0]).toMatchObject({ table: { label: '08' }, assignedWaiter: { fullName: 'Mesera Prueba' } });
+  expect(JSON.stringify(device)).not.toMatch(/PRIVATE_|Nombre de mesa privado/);
+
+  expect(await service.listKitchenQueue(query)).toEqual(device);
+  const operatorRead = prisma.orderTicket.findMany.mock.calls[1]?.[0];
+  expect(operatorRead.where).not.toHaveProperty('cashSessionId');
+  expect(operatorRead.where).not.toHaveProperty('cashSession');
+});
+
+it('uses the same paid-order boundary for the aggregate of previously unserved tickets', async () => {
+  const startedAt = new Date('2026-11-04T19:00:00.000Z');
+  const prisma = { setting: { findUnique: jest.fn().mockResolvedValue({
+    value: { startedAt: startedAt.toISOString(), initialPendingOrderIds: ['grandfathered'] },
+  }) }, orderTicket: { count: jest.fn().mockResolvedValue(2) } };
+  const service = new OrdersService(prisma as never, {} as never, {} as never, {} as never,
+    {} as never, {} as never, {} as never, {} as never);
+  expect(await service.countPreviousKitchenPending('cash-B')).toBe(2);
+  expect(prisma.orderTicket.count).toHaveBeenCalledWith({ where: {
+    cashSessionId: { not: 'cash-B' }, servedAt: null,
+    status: { in: ['OPEN', 'IN_PREPARATION', 'PAYMENT_PENDING', 'PAID'] },
+    AND: [{ OR: [{ status: { not: 'PAID' } }, { openedAt: { gte: startedAt } }, { id: { in: ['grandfathered'] } }] }],
+  } });
+});

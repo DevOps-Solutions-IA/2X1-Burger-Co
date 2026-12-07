@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createKitchenArrivalController, type KitchenAlertSnapshot, type KitchenAlertStatus } from './kitchen-arrival';
 import { createKitchenAudio } from './kitchen-audio';
 
-/** Mount once per authorized kitchen board; unmount on logout/access revocation. */
-export function useKitchenAlerts({ orders, snapshotAt, healthy, continuityKey }: Omit<KitchenAlertSnapshot, 'orders'> & {
+/** Keep the audio context mounted while the board changes cash sessions or reconnects. */
+export function useKitchenAlerts({ orders, snapshotAt, healthy, continuityKey, sessionKey }: Omit<KitchenAlertSnapshot, 'orders'> & {
   orders: readonly { id: string; openedAt: string; kitchenRoundId?: string | null }[];
 }): {
   status: KitchenAlertStatus;
@@ -25,7 +25,7 @@ export function useKitchenAlerts({ orders, snapshotAt, healthy, continuityKey }:
     controllerRef.current = controller;
     setStatus('checking');
     controller.start();
-    // No setup button: permitted browsers start automatically. Ordinary input
+    // Permitted browsers start automatically. Ordinary input
     // can recover a suspended context, but cannot bypass a browser autoplay policy.
     const recoverAudio = () => {
       if (controller.getState().status === 'blocked') void controller.enableAudio();
@@ -44,9 +44,9 @@ export function useKitchenAlerts({ orders, snapshotAt, healthy, continuityKey }:
   useEffect(() => {
     controllerRef.current?.observe({
       orders: orders.map((order) => ({ id: order.kitchenRoundId ?? order.id, openedAt: order.openedAt })),
-      snapshotAt, healthy, continuityKey,
+      snapshotAt, healthy, continuityKey, sessionKey,
     });
-  }, [orders, snapshotAt, healthy, continuityKey]);
+  }, [orders, snapshotAt, healthy, continuityKey, sessionKey]);
 
   // Keep this call in the click stack so browsers can honor the user's setup gesture.
   const enableAudio = () => controllerRef.current?.enableAudio() ?? Promise.resolve();
