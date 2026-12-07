@@ -31,6 +31,7 @@ import { sha256, transactionalPayloadHash, type ApprovedWhatsappSendInput, type 
 import { deterministicNotificationHash } from '../../../notifications/domain';
 import { parseChannelPolicy, WHATSAPP_CHANNEL_POLICY_SETTING_KEY } from '../../../whatsapp-control-plane/channel-policy/whatsapp-channel-policy.types';
 import { redactSensitiveText } from '../../privacy/sofia-pii-redaction';
+import { continueBaileysOfflineBatches } from './baileys-offline-batches';
 import { SofiaWhatsappQrGatewayProvider } from './sofia-whatsapp-qr-gateway.provider';
 import {
   QrSessionLease,
@@ -975,6 +976,12 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     this.preverifiedHandshakeDropLogged = false;
     this.real.connectionStatus = 'WAITING_QR';
     const fencingToken = this.activeLease!.fencingToken;
+
+    continueBaileysOfflineBatches(socket, (node, isPending) =>
+      this.runIfCurrentOwner(socket, fencingToken, async () => {
+        if (isPending()) await socket.sendNode(node);
+      }),
+    );
 
     /* ---- Event handlers ---- */
     socket.ev.on('creds.update', () => {
