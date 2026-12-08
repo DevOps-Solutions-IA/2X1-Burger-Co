@@ -100,6 +100,33 @@ export function verifyAutomaticGrant(input: unknown, trust: Readonly<{
   return claims;
 }
 
+// Normal operational mode uses the audited administrator policy, not a per-message
+// signature or a temporary canary grant. It cannot be selected by an HTTP caller.
+export type AutomaticDeployment =
+  | { mode?: undefined; key: KeyObject; deploymentId: string; activeEpoch: number; envelope: unknown }
+  | { mode: 'operational'; deploymentId: string; activeEpoch: 1; verifiedAccountId?: string | null };
+export type AutomaticDispatchAuthority = Omit<AutomaticGrant, 'validFrom' | 'expiresAt'> & {
+  validFrom?: string; expiresAt?: string; mode?: 'operational';
+};
+export function resolveAutomaticAuthorization(deployment: AutomaticDeployment, expected: Readonly<{
+  policy: AutomaticPolicy; accountHash: string; occurredAt: Date; groupHash?: string;
+}>, now = new Date()): AutomaticDispatchAuthority | null {
+  if (deployment.mode !== 'operational') return verifyAutomaticGrant(deployment.envelope, deployment, expected, now);
+  const policy = automaticPolicy.safeParse(expected.policy);
+  if (!policy.success || policy.data.paused || !noticeHash.safeParse(expected.accountHash).success
+    || !noticeHash.safeParse(deployment.deploymentId).success || deployment.activeEpoch !== 1
+    || (deployment.verifiedAccountId != null && deployment.verifiedAccountId !== policy.data.accountId)
+    || !Number.isFinite(expected.occurredAt.getTime()) || expected.occurredAt > now
+    || (expected.groupHash && !noticeHash.safeParse(expected.groupHash).success)) return null;
+  const p = policy.data;
+  const identity = deterministicNotificationHash({ deploymentId: deployment.deploymentId, policy:p, accountHash: expected.accountHash });
+  return { mode:'operational', contract:NOTICE_CONTRACT, authorizationId:'operational-'+identity,
+    deploymentId:deployment.deploymentId,epoch:1,accountId:p.accountId,accountHash:expected.accountHash,
+    allowedServices:p.enabled,allowVerifiedConsentMode:true,allowedCustomerIds:p.allowedCustomerIds,allowedRecipientHashes:[],
+    maxDaily:p.dailyLimit,maxPerDestinationDaily:p.perDestinationDailyLimit,allowReminders:p.remindersEnabled,
+    cashGroupHashes:expected.groupHash?[expected.groupHash]:[] };
+}
+
 export function parentNoticeEvent(event: NoticeEvent) {
   if (event === 'TAKEAWAY_REMINDER') return 'TAKEAWAY_SERVED';
   if (event === 'DELIVERY_REMINDER') return 'DELIVERY_KITCHEN_EXIT';

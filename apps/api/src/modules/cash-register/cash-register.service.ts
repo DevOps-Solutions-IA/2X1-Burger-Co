@@ -16,6 +16,7 @@ import { singleOpenCashSession } from './single-open-cash-session';
 import { CloseCashSessionDto } from './dto/close-cash-session.dto';
 import { OpenCashSessionDto } from './dto/open-cash-session.dto';
 import { ReportsService } from '../reports/reports.service';
+import { captureCashOpeningInventory } from '../reports/cash-close-inventory';
 import { CreateManualCashMovementDto } from './dto/create-manual-cash-movement.dto';
 import { ReopenCashSessionDto } from './dto/reopen-cash-session.dto';
 import { getDayRange } from '../../common/utils/date-range.util';
@@ -129,6 +130,7 @@ export class CashRegisterService {
           movements: true,
         },
       });
+      await captureCashOpeningInventory(tx, created, actorId);
       await this.auditService.log({
         userId: actorId,
         action: 'OPEN',
@@ -308,6 +310,7 @@ export class CashRegisterService {
           reopenedFromSession: true,
         },
       });
+      await captureCashOpeningInventory(tx, created, actorId);
       await this.auditService.log({
         userId: actorId,
         action: 'REOPEN',

@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { AutomaticNoticeAuthority, automaticDeploymentIdentity, automaticJournalIdentity } from './automatic-notice-authority.service';
 import { AutomaticNoticeQrTransport } from './automatic-notice-qr-transport.service';
-import { NOTICE_CONTRACT, authorizationBytes, sha256, type AutomaticGrant, type AutomaticPolicy, type NoticeFacts } from './automatic-notice.contract';
+import { NOTICE_CONTRACT, authorizationBytes, sha256, resolveAutomaticAuthorization, type AutomaticGrant, type AutomaticPolicy, type NoticeFacts } from './automatic-notice.contract';
 import type { AutomaticNoticeTransport } from './automatic-notice-worker.service';
 
 describe('FC05 canonical QR transport, external journal and receipt (no provider network)', () => {
@@ -155,6 +155,37 @@ describe('FC05 canonical QR transport, external journal and receipt (no provider
       expect(h.socket.sendMessage).not.toHaveBeenCalled();
     },
   );
+
+  it.each([false,true])('normal operation needs no signing files and still requires verified source/group=%s', async group => {
+    const h=harness(group);
+    h.config.FC05_AUTOMATIC_OPERATIONAL_ENABLED=true;
+    for (const path of Object.values(h.paths)) fs.unlinkSync(path);
+    const deployment=await h.transport.deployment();
+    expect(deployment).toMatchObject({mode:'operational',ready:true});
+    const grant=resolveAutomaticAuthorization(deployment!,{policy:h.policy,accountHash:h.accountHash,
+      occurredAt:h.row.occurredAt,groupHash:group?h.groupHash:undefined})!;
+    expect(grant.mode).toBe('operational');
+    expect(grant.validFrom).toBeUndefined();
+    expect(grant.expiresAt).toBeUndefined();
+    h.input.grant=grant as AutomaticGrant;
+    h.row.authorizationId=grant.authorizationId;
+    h.input.payloadHash=h.row.payloadHash=deterministicNotificationHash({contract:NOTICE_CONTRACT,key:h.row.key,
+      factsHash:h.row.factsHash,policyHash:h.row.policyHash,authorizationId:grant.authorizationId,
+      bodyHash:sha256(h.input.body),documentHash:h.row.documentHash});
+    expect((await h.dispatch()).status).toBe('ACCEPTED');
+    expect((await h.dispatch()).status).toBe('REJECTED_BEFORE_IO');
+    expect(h.socket.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('normal mode cannot claim a different QR account or send while paused', async () => {
+    const h=harness();h.config.FC05_AUTOMATIC_OPERATIONAL_ENABLED=true;
+    const deployment=await h.transport.deployment();
+    expect(resolveAutomaticAuthorization(deployment!,{policy:{...h.policy,accountId:'different'},accountHash:h.accountHash,
+      occurredAt:h.row.occurredAt})).toBeNull();
+    expect(resolveAutomaticAuthorization(deployment!,{policy:{...h.policy,paused:true},accountHash:h.accountHash,
+      occurredAt:h.row.occurredAt})).toBeNull();
+    expect(h.socket.sendMessage).not.toHaveBeenCalled();
+  });
 
   it('burns the durable key on unknown outcome and will never blindly retry', async () => {
     const h = harness(); h.socket.sendMessage.mockRejectedValue(new Error('socket uncertain'));

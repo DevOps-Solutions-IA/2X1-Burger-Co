@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { deterministicNotificationHash } from '../../notifications/domain';
-import { NOTICE_CONTRACT, noticeHash, noticeId, sha256 } from './automatic-notice.contract';
+import { NOTICE_CONTRACT, noticeHash, noticeId, sha256, type AutomaticDeployment } from './automatic-notice.contract';
 
 const MAX_FILE = 16384;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -97,19 +97,24 @@ export class AutomaticNoticeAuthority {
     requireCondition(automaticJournalIdentity(root) === this.required('FC05_AUTOMATIC_JOURNAL_IDENTITY_SHA256'));
     return root;
   }
-  deployment() {
+  deployment(): AutomaticDeployment | null {
     try {
       if (!this.isEnabled()) return null;
       const root = this.root();
       requireCondition(!pathExists(join(root, '.reservation-lock')));
+      const deploymentId = automaticDeploymentIdentity(this.required('RELEASE_COMMIT_SHA'),
+        this.required('RELEASE_IMAGE_DIGEST'), automaticJournalIdentity(root));
+      requireCondition(deploymentId === this.required('FC05_AUTOMATIC_DEPLOYMENT_ID'));
+      if (this.config.get<boolean>('FC05_AUTOMATIC_OPERATIONAL_ENABLED') === true) {
+        // One installation setting; all routine dispatch authority comes from audited policy and live account.
+        return { mode:'operational', deploymentId, activeEpoch:1 };
+      }
       const pem = readPrivate(this.required('FC05_AUTOMATIC_OWNER_PUBLIC_KEY_FILE'));
       requireCondition(/^-----BEGIN PUBLIC KEY-----\r?\n/.test(pem));
       const key = createPublicKey(pem);
       requireCondition(key.asymmetricKeyType === 'ed25519' && sha256(key.export({ type: 'spki', format: 'der' })) === this.required('FC05_AUTOMATIC_OWNER_KEY_SHA256'));
       const epoch = epochSchema.parse(JSON.parse(readPrivate(this.required('FC05_AUTOMATIC_EPOCH_FILE'))));
-      const deploymentId = automaticDeploymentIdentity(this.required('RELEASE_COMMIT_SHA'),
-        this.required('RELEASE_IMAGE_DIGEST'), automaticJournalIdentity(root));
-      requireCondition(epoch.deploymentId === deploymentId && deploymentId === this.required('FC05_AUTOMATIC_DEPLOYMENT_ID'));
+      requireCondition(epoch.deploymentId === deploymentId);
       const envelope: unknown = JSON.parse(readPrivate(this.required('FC05_AUTOMATIC_GRANT_FILE')));
       return { ...epoch, key, envelope };
     } catch { return null; }

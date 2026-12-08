@@ -262,7 +262,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       const { AutomaticNoticeAuthority } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice-authority.service');
       const { AutomaticNoticeSourceService } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice-source.service');
       const { AutomaticNoticeService, noticeKey } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice.service');
-      const { NOTICE_CONTRACT, AUTOMATIC_NOTICE_POLICY_KEY, noticeEvent, noticeFacts, parentNoticeEvent, verifyAutomaticGrant } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice.contract');
+      const { NOTICE_CONTRACT, AUTOMATIC_NOTICE_POLICY_KEY, noticeEvent, noticeFacts, parentNoticeEvent, resolveAutomaticAuthorization } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice.contract');
       const { WhatsappClosingGroupService } = await import('../../../whatsapp-channel/whatsapp-closing-group.service');
       const authority = this.moduleRef?.get(AutomaticNoticeAuthority, { strict: false });
       const sources = this.moduleRef?.get(AutomaticNoticeSourceService, { strict: false });
@@ -325,7 +325,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
         }
         const verify = () => {
           const deployment = authority.deployment();
-          return deployment && verifyAutomaticGrant(deployment.envelope, deployment,
+          return deployment && resolveAutomaticAuthorization(deployment,
             { policy, accountHash: account.externalAccountHash, occurredAt: row.occurredAt, groupHash });
         };
         const grant = verify();

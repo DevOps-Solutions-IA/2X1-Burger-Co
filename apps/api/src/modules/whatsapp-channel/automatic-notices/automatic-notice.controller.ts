@@ -7,7 +7,7 @@ import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditService } from '../../audit/audit.service';
-import { AUTOMATIC_NOTICE_POLICY_KEY, automaticPolicy, noticeId, verifyAutomaticGrant } from './automatic-notice.contract';
+import { AUTOMATIC_NOTICE_POLICY_KEY, automaticPolicy, noticeId, resolveAutomaticAuthorization } from './automatic-notice.contract';
 import { AutomaticNoticeService } from './automatic-notice.service';
 import { AutomaticNoticeTransport } from './automatic-notice-worker.service';
 import { WhatsappClosingGroupService } from '../whatsapp-closing-group.service';
@@ -41,13 +41,13 @@ export class AutomaticNoticeController {
         const account = accounts.find(row => row.id === policy.accountId);
         const deployment = await this.transport?.deployment();
         const now = new Date();
-        const grant = account && deployment && verifyAutomaticGrant(deployment.envelope, deployment,
+        const grant = account && deployment && resolveAutomaticAuthorization(deployment,
           { policy, accountHash: account.externalAccountHash, occurredAt: now }, now);
         if (grant) {
           state = deployment!.ready ? 'READY' : 'DISCONNECTED';
           const selection = await this.prisma.$transaction(tx => this.groups?.selectionForCashClose(tx) ?? Promise.resolve(null));
-          groupReady = state === 'READY' && policy.enabled.CASH_CLOSED && !!selection
-            && selection.accountHash === account!.externalAccountHash && grant.cashGroupHashes.includes(selection.groupHash);
+          groupReady = state === 'READY' && policy.enabled.CASH_CLOSED && (deployment!.mode === 'operational' || (!!selection
+            && selection.accountHash === account!.externalAccountHash && grant.cashGroupHashes.includes(selection.groupHash)));
         }
       } catch { state = 'CERTIFICATION_REQUIRED'; groupReady = false; }
     }

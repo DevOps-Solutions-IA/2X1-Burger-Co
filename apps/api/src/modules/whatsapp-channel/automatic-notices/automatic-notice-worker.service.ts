@@ -1,12 +1,12 @@
 import { Injectable, Logger, OnApplicationShutdown, OnModuleInit, Optional } from '@nestjs/common';
 import type { Prisma, WhatsappAutomaticNotice } from '@prisma/client';
-import { randomUUID, type KeyObject } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { deterministicNotificationHash } from '../../notifications/domain';
 import { WHATSAPP_CHANNEL_POLICY_SETTING_KEY } from '../../whatsapp-control-plane/channel-policy/whatsapp-channel-policy.types';
 import type { PrivateTransactionalDocument } from '../transactional-documents/whatsapp-transactional-document.service';
 import { AUTOMATIC_NOTICE_LEASE_MS, AUTOMATIC_NOTICE_POLICY_KEY, NOTICE_CONTRACT, noticeEvent, noticeFacts, noticeHash,
-  parentNoticeEvent, sha256, verifyAutomaticGrant, type AutomaticGrant, type AutomaticPolicy } from './automatic-notice.contract';
+  parentNoticeEvent, sha256, resolveAutomaticAuthorization, type AutomaticDispatchAuthority, type AutomaticDeployment, type AutomaticPolicy } from './automatic-notice.contract';
 import { AutomaticNoticeService, noticeKey } from './automatic-notice.service';
 import { AutomaticNoticeSourceService, NoticeSuppression } from './automatic-notice-source.service';
 
@@ -14,11 +14,9 @@ import { AutomaticNoticeSourceService, NoticeSuppression } from './automatic-not
 // atomically with epoch/quota checks, and fence the verified connection through I/O.
 export abstract class AutomaticNoticeTransport {
   isEnabled?(): boolean;
-  abstract deployment(): Promise<{
-    key: KeyObject; deploymentId: string; activeEpoch: number; envelope: unknown; ready: boolean;
-  } | null>;
+  abstract deployment(): Promise<(AutomaticDeployment & {ready:boolean}) | null>;
   abstract dispatch(input: Readonly<{
-    grant: AutomaticGrant; key: string; attemptId: string; payloadHash: string; accountHash: string;
+    grant: AutomaticDispatchAuthority; key: string; attemptId: string; payloadHash: string; accountHash: string;
     accountVersion: number; target: { kind: 'CUSTOMER'; phone: string } |
       { kind: 'GROUP'; selection: { revision: number; groupHash: string; accountHash: string } };
     body: string; document: PrivateTransactionalDocument | null; expiresAt: Date;
@@ -106,7 +104,7 @@ export class AutomaticNoticeWorker implements OnModuleInit, OnApplicationShutdow
     }
     const groupHash = facts.data.destination.kind === 'GROUP' ? facts.data.destination.selection.groupHash : undefined;
     const deployment = await this.transport!.deployment();
-    const grant = deployment && verifyAutomaticGrant(deployment.envelope, deployment,
+    const grant = deployment && resolveAutomaticAuthorization(deployment,
       { policy, accountHash: facts.data.accountHash, occurredAt: row.occurredAt, groupHash }, now);
     if (!grant) {
       await this.prisma.$transaction(tx => this.transition(tx, row, 'SUPPRESSED', 'DEPLOYMENT_AUTHORIZATION_REQUIRED'));
@@ -178,7 +176,7 @@ export class AutomaticNoticeWorker implements OnModuleInit, OnApplicationShutdow
         }
         const preparedFinal = await this.sources.read(context, finalPolicy, tx, true);
         const finalDeployment = await this.transport!.deployment();
-        const finalGrant = finalDeployment && verifyAutomaticGrant(finalDeployment.envelope, finalDeployment,
+        const finalGrant = finalDeployment && resolveAutomaticAuthorization(finalDeployment,
           { policy: finalPolicy, accountHash: facts.data.accountHash, occurredAt: row.occurredAt, groupHash });
         if (!finalDeployment?.ready || !finalGrant || deterministicNotificationHash(finalGrant) !== deterministicNotificationHash(grant)
           || deterministicNotificationHash(preparedFinal.facts) !== row.factsHash || hashPayload(preparedFinal.body) !== payloadHash

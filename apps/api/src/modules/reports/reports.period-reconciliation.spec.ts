@@ -16,6 +16,7 @@ describe('calendar versus session financial scope (no DB)', () => {
       closedAt: new Date('2026-11-08T18:00:00Z'), openingAmount: decimal(50), closingAmount: decimal(200),
       expectedAmount: decimal(250), difference: decimal(-50), movements: [] }));
     const prisma = {
+      $queryRaw: async () => [],
       sale: { findMany: async ({ where }: { where: { cashSessionId?: string } }) =>
         records.filter(sale => !where.cashSessionId || sale.cashSessionId === where.cashSessionId), count: async () => 0 },
       cashSession: { findMany: async () => sessions,

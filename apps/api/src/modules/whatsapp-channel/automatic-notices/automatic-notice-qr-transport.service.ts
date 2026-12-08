@@ -11,6 +11,7 @@ export class AutomaticNoticeQrTransport extends AutomaticNoticeTransport {
     const deployment = this.authority.deployment();
     if (!deployment) return null;
     const accountId = await this.qr.getVerifiedTransactionalAccountId();
+    if (deployment.mode === 'operational') return { ...deployment, verifiedAccountId: accountId, ready: accountId !== null };
     const expected = (deployment.envelope as { claims?: { accountId?: unknown } } | null)?.claims?.accountId;
     return { ...deployment, ready: accountId !== null && accountId === expected };
   }

@@ -97,8 +97,10 @@ suite('FC05 real PostgreSQL, actual QR adapter, real external journal, test sock
     fs.writeFileSync(paths.public, keys.publicKey.export({ type: 'spki', format: 'pem' }), { mode: 0o600 });
     fs.writeFileSync(paths.grant, JSON.stringify({ claims, signature: sign(null, authorizationBytes(claims), keys.privateKey).toString('base64url') }), { mode: 0o600 });
     fs.writeFileSync(paths.epoch, JSON.stringify({ deploymentId, activeEpoch: 1 }), { mode: 0o600 });
+    const operational = process.env.FC05_TEST_OPERATIONAL_MODE === '1';
+    if (operational) for (const path of Object.values(paths)) fs.unlinkSync(path);
     const config = app.get(ConfigService);
-    const values: Record<string, unknown> = { NODE_ENV: 'production', FC05_AUTOMATIC_TRANSPORT_ENABLED: true,
+    const values: Record<string, unknown> = { NODE_ENV: 'production', FC05_AUTOMATIC_TRANSPORT_ENABLED: true, FC05_AUTOMATIC_OPERATIONAL_ENABLED: operational,
       FC05_AUTOMATIC_DEPLOYMENT_ID: deploymentId, FC05_AUTOMATIC_OWNER_PUBLIC_KEY_FILE: paths.public,
       FC05_AUTOMATIC_OWNER_KEY_SHA256: sha256(keys.publicKey.export({ type: 'spki', format: 'der' })),
       FC05_AUTOMATIC_GRANT_FILE: paths.grant, FC05_AUTOMATIC_EPOCH_FILE: paths.epoch,
@@ -161,6 +163,7 @@ suite('FC05 real PostgreSQL, actual QR adapter, real external journal, test sock
     const rows = await db.whatsappAutomaticNotice.findMany();
     expect(rows.map(row => row.event).sort()).toEqual(['CASH_CLOSED', 'DELIVERY_KITCHEN_EXIT', 'PAYMENT', 'PURCHASE', 'TAKEAWAY_SERVED']);
     expect(rows.every(row => row.status === 'ACCEPTED' && !row.deliveredAt)).toBe(true);
+    if (process.env.FC05_TEST_OPERATIONAL_MODE === '1') expect(rows.every(row => row.authorizationId?.startsWith('operational-'))).toBe(true);
     expect(rows.filter(row => row.sourceId === checkout.sale.id)).toHaveLength(2);
     expect(await db.sofiaCommand.count({ where: { commandType: 'WHATSAPP_SEND_TRANSACTIONAL' } })).toBe(0);
     expect(accepted).toHaveBeenCalledTimes(5);

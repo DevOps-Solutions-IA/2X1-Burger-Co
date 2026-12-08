@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import type { SoldComponents } from './sold-components';
+import type { ClosingInventory, ClosingStockRow } from './cash-close-inventory';
 import { orderReportPayments } from './report-payment-order';
 import { summarizeReportProducts, type ReportProductRow } from './report-product-summary';
 
@@ -58,6 +59,7 @@ export interface CashCloseReportData {
   };
   // Internal admin/supervisor notes are preserved; this PDF is not guaranteed PII-free.
   // External/group delivery needs a separate recipient and redaction policy, never auto-send here.
+  closingInventory?: ClosingInventory;
   observations?: string;
   replenishment?: {
     outOfStock?: IngredientAlert[]; criticalStock?: IngredientAlert[]; lowStock?: IngredientAlert[];
@@ -82,7 +84,7 @@ function finite(value: unknown): value is number {
 }
 
 function clean(value: string) {
-  return [...value.replace(/\r\n?/g, '\n')].filter(character => {
+  return [...value.normalize('NFC').replace(/\p{Extended_Pictographic}|[\uFE0E\uFE0F\u200D]/gu, '').replace(/\r\n?/g, '\n')].filter(character => {
     const code = character.charCodeAt(0);
     return (code >= 32 && code !== 127) || character === '\n' || character === '\t';
   }).join('').trim();
@@ -282,6 +284,12 @@ class ReportLayout {
     this.y += 8;
   }
 
+  inventoryNote(value: string) {
+    this.ensure(44);
+    this.drawLines(value, this.width, false, 8);
+    this.y += 8;
+  }
+
   observations(value?: string) {
     this.ensure(34);
     this.text('Observaciones de cierre', MARGIN, this.y, this.width, true, 11);
@@ -367,13 +375,29 @@ export function renderCashCloseReportPdf(data: CashCloseReportData, assets: Cash
           ? [name, product.categoryName?.trim() || '-', numberLabel(product.quantity), money(product.total)]
           : [name, numberLabel(product.quantity), money(product.total)];
       });
-      layout.table('Subtotal productos', categories ? ['Producto', 'Categor\u00eda', 'Cant.', 'Importe'] : ['Producto', 'Cant.', 'Importe'],
+      const renderProducts = () => layout.table('Subtotal productos', categories ? ['Producto', 'Categor\u00eda', 'Cant.', 'Importe'] : ['Producto', 'Cant.', 'Importe'],
         categories ? [0.43, 0.27, 0.1, 0.2] : [0.66, 0.12, 0.22],
         products.length ? products : [categories ? ['Sin ventas registradas', '-', '-', '-'] : ['Sin ventas registradas', '-', '-']],
         categories ? [2, 3] : [1, 2]);
+      if (!data.closingInventory) renderProducts();
 
       const components = data.sales.soldComponents;
-      if (components) {
+      if (data.closingInventory) {
+        const inv = data.closingInventory;
+        const rows = (items: ClosingStockRow[]) => items.map(r => [r.name + ' (' + (r.unit === 'unit' || r.unit === 'piece' ? 'und.' : r.unit) + ')', numberLabel(r.opening), numberLabel(r.entries), numberLabel(r.adjustments), numberLabel(r.consumed), numberLabel(r.waste), numberLabel(r.other), numberLabel(r.closing)]);
+        const headers = ['Referencia', 'Inicio', 'Entradas', 'Ajustes', 'Ventas', 'Merma', 'Otros', 'Saldo'];
+        const widths = [0.28, 0.10, 0.11, 0.11, 0.10, 0.10, 0.10, 0.10];
+        layout.table('Inventario principal (movimientos registrados)', headers, widths, rows(inv.main), [1,2,3,4,5,6,7]);
+        if (inv.beverages.length) layout.table('Bebidas: unidades descontadas, incluidos combos', ['Referencia','Unidades'], [0.76,0.24], [...inv.beverages.filter(r=>r.consumed>0).map(r=>[r.name,numberLabel(r.consumed)]),['TOTAL BEBIDAS',numberLabel(inv.beverages.reduce((sum,r)=>sum+r.consumed,0))]], [1]);
+        const natural = inv.natural;
+        layout.table('Jugos naturales y batidos vendidos', ['Referencia', 'Directos','En combo','Total','Venta directa'], [0.46,0.12,0.13,0.10,0.19],
+          [...natural.map(r=>[r.name,numberLabel(r.directQuantity),numberLabel(r.bundleQuantity),numberLabel(r.quantity),money(r.total)]),
+          ['TOTAL JUGOS Y BATIDOS',numberLabel(natural.reduce((sum,r)=>sum+r.directQuantity,0)),numberLabel(natural.reduce((sum,r)=>sum+r.bundleQuantity,0)),
+            numberLabel(natural.reduce((sum,r)=>sum+r.quantity,0)),money(natural.reduce((sum,r)=>sum+r.total,0))]], [1,2,3,4]);
+        const counts = [...inv.main,...inv.beverages.filter(r=>r.countedAt !== null)];
+        if (counts.length) layout.table('Ultimo conteo fisico registrado durante el turno', ['Referencia','Conteo','Diferencia','Fecha'], [0.43,0.15,0.15,0.27], counts.map(r=>[r.name,numberLabel(r.counted),numberLabel(r.countDifference),r.countedAt ? dateLabel(r.countedAt, data.settings?.timezone) : 'Sin conteo']), [1,2]);
+        layout.inventoryNote('Guion = sin evidencia de saldo. Inicio: stock contable capturado al abrir o ultimo movimiento anterior. Ventas: descuentos netos del turno. Otros movimientos: intervalo global; el saldo registrado no es un conteo fisico. Entradas incluyen compras, inicializaciones y devoluciones.');
+      } else if (components) {
         const componentLabel = (key: 'meat' | 'bread' | 'friesPortions' | 'drinks') => {
           const value = components[key];
           return components.coverage?.[key] === 'unavailable' || !finite(value)
@@ -419,8 +443,13 @@ export function renderCashCloseReportPdf(data: CashCloseReportData, assets: Cash
       const payments = orderReportPayments(data.sales.byPaymentMethod ?? []);
       if (payments.length) layout.table('Recaudo por m\u00e9todo de pago', ['M\u00e9todo', 'Importe'], [0.7, 0.3],
         payments.map(payment => [payment.paymentMethod, money(payment.total)]), [1]);
+      if (data.closingInventory) renderProducts();
       const stock = stockRows(data.replenishment);
       if (stock.length) layout.table('Stock registrado', ['Nombre', 'Tipo', 'Estado', 'Existencia'], [0.4, 0.12, 0.29, 0.19], stock, [3]);
+      if (data.closingInventory?.beverages.length) {
+        const rows = data.closingInventory.beverages.map(r=>[r.name,numberLabel(r.opening),numberLabel(r.entries),numberLabel(r.adjustments),numberLabel(r.consumed),numberLabel(r.waste),numberLabel(r.other),numberLabel(r.closing)]);
+        layout.table('Anexo: inventario de bebidas por referencia', ['Referencia','Inicio','Entradas','Ajustes','Ventas','Merma','Otros','Saldo'], [0.28,0.10,0.11,0.11,0.10,0.10,0.10,0.10], rows,[1,2,3,4,5,6,7]);
+      }
       layout.observations(data.observations);
       layout.footer();
       document.end();

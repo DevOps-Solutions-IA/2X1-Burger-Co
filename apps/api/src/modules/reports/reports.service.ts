@@ -20,6 +20,7 @@ import { resolveReceiptBusinessProfile } from '../orders/receipt-business-profil
 import { renderCashCloseReportPdf } from './cash-close-report.renderer';
 import type { CashCloseReportData } from './cash-close-report.renderer';
 import { summarizeSoldComponents } from './sold-components';
+import { readClosingInventory, type ClosingInventory } from './cash-close-inventory';
 
 const DAILY_CLOSURE_TYPE = 'DAILY_CLOSURE';
 const CASH_SESSION_SNAPSHOT_PREFIX = 'cash-close-';
@@ -53,7 +54,8 @@ function canViewCost(viewerPermissions: string[] | undefined) {
 
 type LiveClosurePayload = Awaited<ReturnType<ReportsService['buildSummary']>>;
 // Legacy immutable captures do not contain the newly added recipe breakdown.
-type ClosurePayload = Omit<LiveClosurePayload, 'sales'> & {
+type ClosurePayload = Omit<LiveClosurePayload, 'sales' | 'closingInventory'> & {
+  closingInventory?: ClosingInventory;
   sales: Omit<LiveClosurePayload['sales'], 'soldComponents'> & {
     soldComponents?: LiveClosurePayload['sales']['soldComponents'];
   };
@@ -1232,6 +1234,9 @@ export class ReportsService {
       ? await reconciler.buildForSession(options.forcedSessionId)
       : await reconciler.buildForPeriod(start, end);
     const cashSession = options?.forcedSessionId ? selectedSession : null;
+    const closingInventory = options?.forcedSessionId && selectedSession?.closedAt
+      ? await readClosingInventory(db, selectedSession.id, selectedSession.openedAt, selectedSession.closedAt)
+      : undefined;
 
     const salesTotal = sales.reduce((acc, sale) => acc.add(sale.total), new Prisma.Decimal(0)).toNumber();
     const purchasesTotal = purchases.reduce((acc, purchase) => acc + toNumber(purchase.total), 0);
@@ -1525,6 +1530,7 @@ export class ReportsService {
         operationalResult: reconciliation.operationalResult,
         reconciliation,
       },
+      ...(closingInventory ? { closingInventory } : {}),
       sales: {
         total: salesTotal,
         count: sales.length,
