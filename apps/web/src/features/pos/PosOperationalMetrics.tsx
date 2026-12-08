@@ -10,7 +10,7 @@ type PosOperationalMetricsProps = {
   isCashOpen: boolean;
   activeOrdersCount: number;
   occupiedTablesCount: number;
-  saleTotal: number;
+  saleTotal: number | null;
   hasActiveOrder: boolean;
 };
 
@@ -31,7 +31,7 @@ export function PosOperationalMetrics({
           { label: 'Caja', value: isCashOpen ? 'Abierta' : 'Cerrada', tone: isCashOpen ? 'success' : 'danger' },
           { label: 'Comandas', value: formatNumber(activeOrdersCount), tone: 'brand' },
           { label: 'Mesas ocupadas', value: formatNumber(occupiedTablesCount), tone: 'neutral' },
-          { label: 'Total actual', value: formatCurrency(saleTotal), tone: 'ink' },
+          { label: 'Total actual', value: saleTotal === null ? '—' : formatCurrency(saleTotal), tone: 'ink' },
         ]}
       />
       <div className="hidden gap-2 sm:grid sm:gap-3 md:grid-cols-4 xl:gap-4">
@@ -66,7 +66,7 @@ export function PosOperationalMetrics({
         compact
         className={adaptiveCard}
         label="Total actual"
-        value={formatCurrency(saleTotal)}
+        value={saleTotal === null ? '—' : formatCurrency(saleTotal)}
         hint={hasActiveOrder ? 'Subtotal de la comanda activa' : 'Total del borrador actual'}
         icon={<ShoppingCart className="h-5 w-5" />}
         accent="success"

@@ -343,8 +343,8 @@ export default function ProductsPage() {
         <MetricCard compact label="Stock bajo" value={formatNumber(metrics.lowStock)} hint="Bajo el minimo" icon={<Boxes className="h-5 w-5" />} accent="danger" />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-        <Card className="flex min-h-0 flex-col overflow-hidden p-0">
+      <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden p-0">
           <div className="space-y-4 border-b border-stone-100 px-5 py-4">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -353,7 +353,7 @@ export default function ProductsPage() {
               </div>
               <Badge tone="neutral">{filteredProducts.length} visibles</Badge>
             </div>
-            <div className="grid gap-3 lg:grid-cols-[minmax(0,1.2fr)_0.85fr_0.85fr_0.85fr]">
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,0.85fr))]">
               <Field label="Buscar">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
@@ -387,7 +387,7 @@ export default function ProductsPage() {
             </div>
           </div>
 
-          <div className="hide-scrollbar max-h-[32rem] min-h-0 overflow-y-auto divide-y divide-stone-100">
+          <div className="list-scroll-5-cards min-h-0 min-w-0 divide-y divide-stone-100">
             {filteredProducts.map((product) => {
               const lowStock =
                 product.kind === 'DIRECT_STOCK' &&
@@ -399,17 +399,17 @@ export default function ProductsPage() {
               return (
                 <div
                   key={product.id}
-                  className={`grid gap-3 px-3 py-3.5 sm:px-5 lg:grid-cols-[minmax(0,1fr)_auto] ${isSelected ? 'bg-brand-50/60' : 'hover:bg-stone-50/70'}`}
+                  className={`grid min-w-0 grid-cols-1 gap-2 px-3 py-3.5 sm:px-5 lg:grid-cols-[minmax(0,1fr)_auto] ${isSelected ? 'bg-brand-50/60' : 'hover:bg-stone-50/70'}`}
                 >
                   <button
                     type="button"
-                    className={`rounded-xl border px-3 py-2.5 text-left transition ${isSelected ? 'border-brand-300 bg-brand-50 ring-1 ring-brand-200 shadow-sm border-l-[3px] border-l-brand-400' : 'border-transparent hover:bg-stone-50/50'}`}
+                    className={`w-full min-w-0 rounded-xl border px-2 py-2.5 text-left transition sm:px-3 ${isSelected ? 'border-brand-300 bg-brand-50 ring-1 ring-brand-200 shadow-sm border-l-[3px] border-l-brand-400' : 'border-transparent hover:bg-stone-50/50'}`}
                     onClick={() => { setSelectedProduct(product); setForm(mapProductToForm(product)); }}
                     data-testid="product-card"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="min-w-0 flex-1 truncate text-[14px] font-extrabold text-ink">{commercialProductName(product)}</p>
-                      <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                      <p className="min-w-0 flex-1 break-words text-[14px] font-extrabold text-ink">{commercialProductName(product)}</p>
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         <span className="hidden text-[10px] font-semibold text-stone-400 sm:inline">{getProductBrandLabel(productBrand)}</span>
                         <span className={`hidden text-[10px] font-bold uppercase tracking-[0.05em] sm:inline ${product.kind === 'DIRECT_STOCK' ? 'text-sky-600' : 'text-stone-500'}`}>
                           {product.kind === 'DIRECT_STOCK' ? 'Directo' : 'Preparado'}
@@ -421,24 +421,24 @@ export default function ProductsPage() {
                       </div>
                     </div>
                     <p className="mt-0.5 text-[11px] text-stone-500">{product.code} &middot; {product.category.name}</p>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      <div className="min-w-[5rem] flex-1 rounded-lg bg-stone-50 px-2 py-1.5 text-center">
+                    <div className="mt-2 grid min-w-0 grid-cols-3 gap-1">
+                      <div className="min-w-0 rounded-lg bg-stone-50 px-1 py-1.5 text-center">
                         <p className="line-clamp-2 text-[9px] font-bold uppercase leading-tight tracking-[0.1em] text-stone-400">Venta</p>
-                        <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-extrabold text-ink tabular-nums sm:text-[12px]">{formatCurrency(product.salePrice)}</p>
+                        <p className="mt-0.5 break-words text-[10.5px] font-extrabold text-ink tabular-nums sm:text-[12px]">{formatCurrency(product.salePrice)}</p>
                       </div>
-                      <div className="min-w-[5rem] flex-1 rounded-lg bg-stone-50 px-2 py-1.5 text-center">
+                      <div className="min-w-0 rounded-lg bg-stone-50 px-1 py-1.5 text-center">
                         <p className="line-clamp-2 text-[9px] font-bold uppercase leading-tight tracking-[0.1em] text-stone-400">Costo</p>
-                        <p className="mt-0.5 whitespace-nowrap text-[10.5px] font-extrabold text-ink tabular-nums sm:text-[12px]">{formatCurrency(product.costPrice)}</p>
+                        <p className="mt-0.5 break-words text-[10.5px] font-extrabold text-ink tabular-nums sm:text-[12px]">{formatCurrency(product.costPrice)}</p>
                       </div>
-                      <div className="min-w-[5rem] flex-1 rounded-lg bg-stone-50 px-2 py-1.5 text-center">
+                      <div className="min-w-0 rounded-lg bg-stone-50 px-1 py-1.5 text-center">
                         <p className="line-clamp-2 text-[9px] font-bold uppercase leading-tight tracking-[0.1em] text-stone-400">{product.kind === 'PREPARED' ? 'Catálogo / receta' : 'Stock'}</p>
-                        <p className={`mt-0.5 whitespace-nowrap text-[10.5px] font-extrabold tabular-nums sm:text-[12px] ${lowStock ? 'text-red-600' : 'text-ink'}`}>{approvedStockDisplay(product)}</p>
+                        <p className={`mt-0.5 break-words text-[10.5px] font-extrabold tabular-nums sm:text-[12px] ${lowStock ? 'text-red-600' : 'text-ink'}`}>{approvedStockDisplay(product)}</p>
                       </div>
                     </div>
                   </button>
 
-                  <div className="flex items-start justify-end">
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex min-w-0 items-start justify-end">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <Button type="button" variant="secondary" size="sm" className="text-[11px]"
                         onClick={() => toggleProductStatus.mutate({ id: product.id, isActive: !product.isActive })}
                       >
@@ -466,7 +466,7 @@ export default function ProductsPage() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="min-w-0">
           <div className="flex items-center gap-3">
             <div className="rounded-2xl bg-brand-50 p-3 text-brand-700">
               <Package2 className="h-5 w-5" />
@@ -480,7 +480,7 @@ export default function ProductsPage() {
           </div>
 
           <form
-            className="mt-6 grid gap-4 md:grid-cols-2"
+            className="mt-6 grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 [&>label]:min-w-0"
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
@@ -571,7 +571,7 @@ export default function ProductsPage() {
                 onChange={(event) => setForm((current) => ({ ...current, currentStock: event.target.value }))}
               />
             </Field>
-            {form.kind === 'PREPARED' ? <label className="flex items-center justify-between rounded-[1.5rem] border border-amber-200 bg-amber-50 px-3.5 py-3.5 md:col-span-2">
+            {form.kind === 'PREPARED' ? <label className="flex min-w-0 items-center justify-between gap-3 rounded-[1.5rem] border border-amber-200 bg-amber-50 px-3.5 py-3.5 md:col-span-2">
               <div>
                 <p className="text-[15px] font-medium text-ink">Requiere acompañamientos de combo</p>
                 <p className="text-[13px] leading-6 text-stone-600">Impide vender el producto sin papas, bebida u otros productos directos configurados en Recetas.</p>
@@ -580,10 +580,10 @@ export default function ProductsPage() {
                 type="checkbox"
                 checked={form.requiresBundle}
                 onChange={(event) => setForm((current) => ({ ...current, requiresBundle: event.target.checked }))}
-                className="h-5 w-5 rounded border-stone-300 text-brand-600 focus:ring-brand-500"
+                className="h-5 w-5 shrink-0 rounded border-stone-300 text-brand-600 focus:ring-brand-500"
               />
             </label> : null}
-            <label className="flex items-center justify-between rounded-[1.5rem] border border-stone-200 bg-stone-50 px-3.5 py-3.5 md:col-span-2">
+            <label className="flex min-w-0 items-center justify-between gap-3 rounded-[1.5rem] border border-stone-200 bg-stone-50 px-3.5 py-3.5 md:col-span-2">
               <div>
                 <p className="text-[15px] font-medium text-ink">Producto activo</p>
                 <p className="text-[13px] leading-6 text-stone-500">Los inactivos desaparecen de la operación sin perder trazabilidad histórica.</p>
@@ -592,7 +592,7 @@ export default function ProductsPage() {
                 type="checkbox"
                 checked={form.isActive}
                 onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))}
-                className="h-5 w-5 rounded border-stone-300 text-brand-600 focus:ring-brand-500"
+                className="h-5 w-5 shrink-0 rounded border-stone-300 text-brand-600 focus:ring-brand-500"
               />
             </label>
             <div className="md:col-span-2">
@@ -600,7 +600,7 @@ export default function ProductsPage() {
                 <Textarea value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
               </Field>
             </div>
-            <div className="flex gap-3 md:col-span-2">
+            <div className="flex flex-wrap gap-3 md:col-span-2">
               <Button type="submit" className="flex-1" disabled={saveProduct.isPending || (submitAttempted && Object.keys(formErrors).length > 0)}>
                 {saveProduct.isPending ? 'Guardando...' : selectedProduct ? 'Guardar cambios' : 'Crear producto'}
               </Button>

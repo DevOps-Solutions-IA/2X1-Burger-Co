@@ -20,7 +20,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { ServeOrderButton } from '@/features/kitchen/ServeOrderButton';
 import { useKitchenTvQueue } from '@/features/kitchen/useKitchenTvQueue';
 import { PosActiveOrdersPanel } from '@/features/pos/PosActiveOrdersPanel';
-import { PosPaidOrderDetails } from '@/features/pos/PosPaidOrderDetails';
+import { PosPaidOrderDetails, usePosPaidOrder } from '@/features/pos/PosPaidOrderDetails';
 import { PosAutomaticNotice, PosSaleNoticeStatus } from '@/features/pos/PosAutomaticNotice';
 import { PosCartPanel } from '@/features/pos/PosCartPanel';
 import { PosDeliveryPanel } from '@/features/pos/PosDeliveryPanel';
@@ -112,6 +112,7 @@ export default function PosPage() {
   const orderIdFromUrl = searchParams?.get('orderId') ?? null;
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [selectedPaidOrderId, setSelectedPaidOrderId] = useState<string | null>(null);
+  const paidSelection = usePosPaidOrder(selectedPaidOrderId);
   const serviceQueue = useKitchenTvQueue();
   const orderSaveState = useRef<PosOrderSaveState>({ order: null, pendingItems: null, busy: false });
   const [search, setSearch] = useState('');
@@ -1345,8 +1346,15 @@ export default function PosPage() {
   const workspacePending = routeContextPending || saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending || reloadPending;
   const cartHeading = useRef<HTMLHeadingElement>(null);
   const focusDraft = () => {
-    cartHeading.current?.focus({ preventScroll: true });
-    cartHeading.current?.scrollIntoView({ block: 'start', inline: 'nearest' });
+    const heading = cartHeading.current;
+    if (!heading) return;
+    heading.focus({ preventScroll: true });
+    const surface = heading.closest<HTMLElement>('.operational-scroll');
+    if (surface && window.matchMedia('(max-width: 1023px)').matches) {
+      surface.scrollTo({ top: surface.scrollTop + heading.getBoundingClientRect().top - surface.getBoundingClientRect().top - 8 });
+    } else {
+      heading.scrollIntoView({ block: 'start', inline: 'nearest' });
+    }
   };
   const storedServiceOrder = orderSaveState.current.order;
   const serviceDraftDirty = Boolean(storedServiceOrder && (
@@ -1392,8 +1400,8 @@ export default function PosPage() {
         isCashOpen={Boolean(currentCash.data)}
         activeOrdersCount={operational.data?.operations?.activeOrdersCount ?? activeOrders.data?.length ?? 0}
         occupiedTablesCount={operational.data?.operations?.occupiedTablesCount ?? 0}
-        saleTotal={saleTotal}
-        hasActiveOrder={Boolean(activeOrderId)}
+        saleTotal={selectedPaidOrderId ? paidSelection.order?.subtotal ?? null : saleTotal}
+        hasActiveOrder={Boolean(activeOrderId || selectedPaidOrderId)}
       />
 
       {routeContextPending ? <p role="status" data-testid="pos-route-context-pending" className="text-sm font-semibold text-stone-600">Consultando la mesa o comanda solicitada...</p> : null}

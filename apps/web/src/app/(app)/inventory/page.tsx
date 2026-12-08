@@ -408,7 +408,7 @@ export default function InventoryPage() {
 
         <Card className="min-w-0">
           <h2 className="text-[15px] font-extrabold leading-tight tracking-tight text-ink sm:text-lg sm:font-semibold">¡Atención! Stock crítico</h2>
-          <div className="mt-4 space-y-2">
+          <div className="list-scroll-5-compact mt-4 space-y-2" role="region" aria-label="Stock crítico" tabIndex={0}>
             {criticalAlerts.length ? criticalAlerts.map((item) => (
               <Link
                 key={`${item.itemType}-${item.id}`}
@@ -466,7 +466,7 @@ export default function InventoryPage() {
             <span className="text-right">Estado</span>
           </div>
           <div
-            className="hide-scrollbar list-scroll-5-rows"
+            className="list-scroll-5-rows"
             role="region"
             aria-label="Resumen de existencias"
             tabIndex={0}
@@ -528,7 +528,7 @@ export default function InventoryPage() {
               <Input value={countNotes} onChange={(event) => setCountNotes(event.target.value)} placeholder="Turno, responsable, novedad..." />
             </Field>
           </div>
-          <div className="hide-scrollbar list-scroll-5-cards mt-4 space-y-3 pr-1">
+          <div className="list-scroll-5-cards mt-4 space-y-3 pr-1" role="region" aria-label="Conteo rápido de inventario" tabIndex={0}>
             {stockCountPreview.isLoading ? Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-20 rounded-2xl" />) : null}
             {(stockCountPreview.data?.items ?? []).map((item) => (
               <div key={item.id} className="grid gap-3 rounded-[1.35rem] border border-stone-200 bg-stone-50 px-4 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,0.5fr)_minmax(0,0.5fr)]">
@@ -572,7 +572,7 @@ export default function InventoryPage() {
             </div>
           </div>
           <div
-            className="hide-scrollbar list-scroll-5-compact space-y-3 px-4 py-4 pr-3"
+            className="list-scroll-5-compact space-y-3 px-4 py-4 pr-3"
             role="region"
             aria-label="Historial de conteos de inventario"
             tabIndex={0}
@@ -684,7 +684,7 @@ export default function InventoryPage() {
             </div>
           </div>
           <div
-            className="hide-scrollbar list-scroll-5-compact space-y-2 px-4 py-4 pr-3"
+            className="list-scroll-5-compact space-y-2 px-4 py-4 pr-3"
             role="region"
             aria-label="Compra sugerida de inventario"
             tabIndex={0}

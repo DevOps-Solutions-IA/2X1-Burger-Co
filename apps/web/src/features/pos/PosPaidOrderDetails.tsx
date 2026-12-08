@@ -25,25 +25,30 @@ const paidOrderSchema = z.object({
   })),
 });
 
-export function PosPaidOrderDetails({ orderId, onClose }: { orderId: string; onClose: () => void }) {
+export function usePosPaidOrder(orderId: string | null) {
   const { user, loading } = useAuth();
   const canRead = !loading && canViewKitchenTv(user);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
   const query = useQuery({
     queryKey: ['orders', orderId, 'paid-service', user?.sub ?? null],
-    enabled: canRead,
+    enabled: Boolean(orderId) && canRead,
     queryFn: async ({ signal }) => {
+      if (!orderId) throw new Error('Comanda no seleccionada.');
       const result = paidOrderSchema.parse(await apiFetch<unknown>(`/orders/${encodeURIComponent(orderId)}`, { signal, cache: 'no-store' }));
       if (result.id !== orderId) throw new Error('Respuesta de comanda incompatible.');
       return result;
     },
     retry: false, staleTime: 2000, refetchInterval: 4000,
   });
-  const order = canRead && !query.isError ? query.data : undefined;
+  return { canRead, query, order: canRead && !query.isError ? query.data : undefined };
+}
+
+export function PosPaidOrderDetails({ orderId, onClose }: { orderId: string; onClose: () => void }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const { canRead, query, order } = usePosPaidOrder(orderId);
   const stale = now - query.dataUpdatedAt > 12000;
   return (
     <Card className="min-w-0 xl:sticky xl:top-24 xl:self-start" data-testid="pos-paid-order-details">

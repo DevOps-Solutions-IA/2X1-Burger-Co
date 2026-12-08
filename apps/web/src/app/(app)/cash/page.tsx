@@ -892,7 +892,7 @@ export default function CashPage() {
               </div>
             </div>
             <div
-              className="hide-scrollbar list-scroll-5-rows divide-y divide-stone-100"
+              className="cash-history-list list-scroll-5-rows divide-y divide-stone-100"
               role="region"
               aria-label="Historial de jornadas de caja"
               tabIndex={0}
@@ -901,7 +901,7 @@ export default function CashPage() {
                 <div key={index} className="px-5 py-4"><Skeleton className="h-16 rounded-2xl" /></div>
               )) : null}
               {!history.isLoading && history.data?.length ? history.data.map((session) => (
-                <div key={session.id} className="grid gap-4 px-5 py-4 md:grid-cols-[minmax(0,0.95fr)_minmax(0,0.7fr)_minmax(0,0.7fr)_minmax(0,0.7fr)]">
+                <div key={session.id} data-cash-history-row className="grid min-w-0 grid-cols-2 gap-2 px-3 py-3 sm:gap-4 sm:px-5 md:grid-cols-[minmax(0,0.95fr)_minmax(0,0.7fr)_minmax(0,0.7fr)_minmax(0,0.7fr)]">
                   <div>
                     <p className="font-medium text-ink">{formatDate(session.openedAt)}</p>
                     <p className="text-sm text-stone-500">{translateSessionStatus(session.status)}{session.reopenedFromSessionId ? ' · Reapertura' : ''}</p>
@@ -1061,7 +1061,7 @@ export default function CashPage() {
                 </div>
               </div>
               <div
-                className="hide-scrollbar list-scroll-5-rows divide-y divide-stone-100"
+                className="list-scroll-5-rows divide-y divide-stone-100"
                 role="region"
                 aria-label="Ventas de la jornada"
                 tabIndex={0}
@@ -1207,7 +1207,7 @@ export default function CashPage() {
             </div>
           ) : null}
           <div
-            className="hide-scrollbar list-scroll-5-rows divide-y divide-stone-100"
+            className="list-scroll-5-rows divide-y divide-stone-100"
             role="region"
             aria-label="Bitacora operativa de caja"
             tabIndex={0}

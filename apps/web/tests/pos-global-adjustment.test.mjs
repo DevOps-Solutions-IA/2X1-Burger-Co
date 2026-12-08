@@ -535,6 +535,7 @@ function renderPageWorkspace(pending = '', saved = null, options = {}) {
     '@/lib/thermal-receipt': receiptHelpers,
     '@/features/auth/auth-provider': { useAuth: () => ({ user: options.user ?? null }) },
     '@/features/pos/pos.helpers': helpers,
+    '@/features/pos/PosPaidOrderDetails': { PosPaidOrderDetails: () => null, usePosPaidOrder: id => ({ order: id && options.paidSubtotal !== undefined ? { id, subtotal: options.paidSubtotal } : undefined }) },
     '@/features/pos/delivery-availability': load('features/pos/delivery-availability.ts'),
     '@/features/kitchen/useKitchenTvQueue': { useKitchenTvQueue: () => ({ data: [], isError: false, isStaleData: false }) },
     '@/features/pos/hooks/usePosCheckoutOrchestrator': { usePosCheckoutOrchestrator: (params) => { checkout = params; return { isPending: pending === 'checkout' }; } },
@@ -660,6 +661,19 @@ test('selecting a paid ticket and returning through the original card preserves 
   await findElement(viewingPaid.tree, node => typeof node.props?.onSelectOrder === 'function').props.onSelectOrder(saved);
   const restored = workspace.render();
   assert.deepEqual(findElement(restored.tree, node => typeof node.props?.onUpdateQuantity === 'function').props.cart, dirtyCart);
+});
+
+test('the total metric follows the selected paid order, not the empty or unrelated editable cart', () => {
+  for (const subtotal of [68000, undefined]) {
+    const workspace = renderPageWorkspace('', historicalOrder(), { paidSubtotal: subtotal });
+    const metric = tree => findElement(tree, node => 'saleTotal' in (node.props ?? {}) && 'occupiedTablesCount' in node.props);
+    const before = metric(workspace.tree).props.saleTotal;
+    findElement(workspace.tree, node => typeof node.props?.onSelectPaidOrder === 'function').props.onSelectPaidOrder('paid-other');
+    const viewing = workspace.render();
+    assert.equal(metric(viewing.tree).props.saleTotal, subtotal ?? null);
+    findElement(viewing.tree, node => node.props?.orderId === 'paid-other' && typeof node.props?.onClose === 'function').props.onClose();
+    assert.equal(metric(workspace.render().tree).props.saleTotal, before);
+  }
 });
 
 test('the actual POS never advertises an unapproved or incomplete delivery quote as free/calculated', () => {

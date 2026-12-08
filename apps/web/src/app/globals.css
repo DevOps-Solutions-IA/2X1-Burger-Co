@@ -36,37 +36,36 @@ body {
   display: none;
 }
 
-/* Lists scroll internally only from tablet up. On phones the page itself
-   scrolls, so content is never trapped in a nested scroll area. */
+/* Bounded operational lists: keep all entries accessible, including on phones. */
 .list-scroll-5-cards,
 .list-scroll-4-cards,
 .list-scroll-5-rows,
 .list-scroll-5-compact {
-  max-height: none;
-  overflow-y: visible;
+  min-height: 0;
+  max-height: min(var(--list-cap, 22rem), 48dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
 }
-
+.list-scroll-5-cards { --list-cap: 26rem; }
+.list-scroll-4-cards { --list-cap: 21rem; }
+.list-scroll-5-compact { --list-cap: 18rem; }
+.cash-history-list > [data-cash-history-row] { min-height: 4.4rem; }
 @media (min-width: 768px) {
-  .list-scroll-5-cards {
-    max-height: 26rem;
-    overflow-y: auto;
-  }
-
-  .list-scroll-4-cards {
-    max-height: 21rem;
-    overflow-y: auto;
-  }
-
-  .list-scroll-5-rows {
-    max-height: 22rem;
-    overflow-y: auto;
-  }
-
-  .list-scroll-5-compact {
-    max-height: 18rem;
-    overflow-y: auto;
-  }
+  .list-scroll-5-cards, .list-scroll-4-cards,
+  .list-scroll-5-rows, .list-scroll-5-compact { max-height: var(--list-cap, 22rem); }
 }
+
+/* A visible scroll indicator helps distinguish a list from the page. */
+.list-scroll-5-cards::-webkit-scrollbar,
+.list-scroll-4-cards::-webkit-scrollbar,
+.list-scroll-5-rows::-webkit-scrollbar,
+.list-scroll-5-compact::-webkit-scrollbar { width: 4px; display: block; }
+.list-scroll-5-cards::-webkit-scrollbar-thumb,
+.list-scroll-4-cards::-webkit-scrollbar-thumb,
+.list-scroll-5-rows::-webkit-scrollbar-thumb,
+.list-scroll-5-compact::-webkit-scrollbar-thumb { background: #a8a29e; border-radius: 8px; }
 
 /* Dashboard summaries must remain bounded on phones as well as desktop.
    This is deliberately scoped: other mobile lists keep their page scrolling. */
@@ -257,6 +256,9 @@ body:has(:is(.login-viewport, .payment-viewport, .kitchen-viewport)) { backgroun
     display: flex; flex-direction: column; height: 100%; min-height: 0;
     overflow: hidden; padding: 0;
   }
+  /* Non-scrolling ancestors must not be programmatically scrolled by Safari
+     when focus moves to an input or the POS cart. */
+  .operational-shell, .operational-frame, .operational-stack { overflow: clip; }
   .operational-header {
     position: relative; flex: 0 0 auto;
     padding: env(safe-area-inset-top, 0px) max(.5rem, env(safe-area-inset-right, 0px)) .5rem max(.5rem, env(safe-area-inset-left, 0px));
