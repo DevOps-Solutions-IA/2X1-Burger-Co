@@ -51,6 +51,7 @@ const envSchema = z
     WHATSAPP_QR_SESSION_NAME: z.string().default('sofia-main'),
     WHATSAPP_QR_SESSION_PATH: z.string().default('./storage/whatsapp-sessions'),
     WHATSAPP_QR_RECONNECT_ENABLED: envBoolean.default(true),
+    WHATSAPP_QR_AUTO_RESUME_ENABLED: envBoolean.default(true),
     WHATSAPP_QR_MAX_RECONNECT_ATTEMPTS: z.coerce.number().int().positive().default(5),
     WHATSAPP_QR_ALLOW_REAL_SEND: envBoolean.default(false),
     WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED: envBoolean.default(false),

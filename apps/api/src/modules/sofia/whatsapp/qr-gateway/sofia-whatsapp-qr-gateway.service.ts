@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
   OnModuleDestroy,
+  OnApplicationBootstrap,
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -67,6 +68,7 @@ type QrSessionState = {
   phoneNumber?: string | null;
   deviceName?: string | null;
   reconnectAttempts?: number;
+  autoResume?: boolean;
   updatedAt?: string;
 };
 
@@ -101,14 +103,19 @@ type TransactionalAccountBinding = {
 };
 
 @Injectable()
-export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
+export class SofiaWhatsappQrGatewayService implements OnModuleDestroy, OnApplicationBootstrap {
   private readonly logger = new Logger(SofiaWhatsappQrGatewayService.name);
   private readonly ownership: QrSessionOwnershipCoordinator;
   private activeLease: QrSessionLease | null = null;
   private leaseHeartbeat: NodeJS.Timeout | null = null;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private reconnectAttempts = 0;
+  private reconnectTask: Promise<void> | null = null;
   private intentionalShutdown = false;
+  private recoveryTimer: NodeJS.Timeout | null = null;
+  private recoveryTask: Promise<void> | null = null;
+  private recoveryStopped = false;
+  private manualSessionOperation = false;
   private fencedEffects = 0;
   private pendingCredsSave: Promise<void> | null = null;
   private preverifiedHandshakeDropLogged = false;
@@ -143,9 +150,85 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     this.ownership = new QrSessionOwnershipCoordinator(this.prisma, QR_SESSION_LEASE_MS);
   }
 
+  onApplicationBootstrap(): void {
+    if (!this.autoRecoveryEnabled()) return;
+    this.queueSessionRecovery(1_000);
+  }
+
+  private autoRecoveryEnabled(): boolean {
+    return this.configService.get<boolean>('WHATSAPP_QR_ENABLED') === true
+      && this.configService.get<boolean>('WHATSAPP_QR_RECONNECT_ENABLED') === true
+      && this.configService.get<boolean>('WHATSAPP_QR_AUTO_RESUME_ENABLED') === true
+      && this.configService.get<boolean>('WHATSAPP_QR_DISCOVERY_MODE') !== true;
+  }
+
+  private queueSessionRecovery(delayMs = 60_000): void {
+    if (this.recoveryStopped || !this.autoRecoveryEnabled() || this.recoveryTimer) return;
+    this.recoveryTimer = setTimeout(() => {
+      this.recoveryTimer = null;
+      if (this.recoveryStopped) return;
+      this.recoveryTask = this.recoverLinkedSession().catch(() => {
+        this.logger.warn('QR automatic session recovery deferred.');
+      }).finally(() => {
+        this.recoveryTask = null;
+        this.queueSessionRecovery();
+      });
+    }, delayMs);
+    this.recoveryTimer.unref();
+  }
+
+  // Presence check only. Baileys remains the sole reader of its stored auth.
+  private async hasSavedSession(): Promise<boolean> {
+    try {
+      const directory = await this.resolveSessionDirectory();
+      const credentials = this.resolveChildPath(directory, 'creds.json');
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
+      const info = await fs.lstat(credentials);
+      return info.isFile() && !info.isSymbolicLink() && info.size > 0;
+    } catch { return false; }
+  }
+
+  private recoveryIdle(): boolean {
+    return !this.recoveryStopped && !this.intentionalShutdown && !this.manualSessionOperation
+      && !this.real.socket && !this.real.bootstrapPromise && !this.activeLease && !this.reconnectTimer && !this.reconnectTask;
+  }
+
+  private async recoverLinkedSession(): Promise<void> {
+    if (!this.autoRecoveryEnabled() || !this.recoveryIdle()) return;
+    const state = await this.getSessionState();
+    // Backward-compatible migration: only a previously connected session may
+    // auto-resume when the explicit preference has never been persisted.
+    if (state.autoResume !== true && !(state.autoResume === undefined && state.status === 'CONNECTED')) return;
+    if (state.status === 'LOGGED_OUT' || state.sessionName !== this.safeSessionName()) return;
+    if (!(await this.getQrRuntimeGate()).allowed || !(await this.hasSavedSession()) || !this.recoveryIdle()) return;
+    try {
+      this.activeLease = await this.ownership.acquire(this.safeSessionName());
+      if (this.recoveryStopped || this.intentionalShutdown || this.manualSessionOperation) {
+        await this.releaseSessionOwnership();
+        return;
+      }
+      this.startLeaseHeartbeat();
+      this.reconnectAttempts = 0;
+      this.real.connectionStatus = 'RECONNECTING';
+      await this.bootstrapRealSocket(this.safeSessionName());
+      this.logger.log('QR automatic recovery initiated for previously linked session.');
+    } catch {
+      await this.teardownRealSocket(false);
+      await this.releaseSessionOwnership();
+      this.real.connectionStatus = 'RECONNECTING';
+      this.real.lastErrorCode = 'AUTO_RESUME_RETRY';
+      this.real.lastError = 'Reconexión automática pendiente; se reintentará.';
+    }
+  }
+
   async onModuleDestroy() {
+    this.recoveryStopped = true;
+    if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = null;
     this.intentionalShutdown = true;
     this.cancelReconnect();
+    await this.recoveryTask;
+    await this.reconnectTask;
     this.stopLeaseHeartbeat();
     await this.teardownRealSocket(false);
     await this.releaseSessionOwnership();
@@ -621,7 +704,9 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
         ? this.real.connectionStatus
         : this.real.connectionStatus === 'FAILED'
           ? 'FAILED'
-          : this.safePersistedStatus(state.status);
+          : this.real.connectionStatus === 'RECONNECTING' || this.real.connectionStatus === 'LOGGED_OUT'
+            ? this.real.connectionStatus
+            : this.safePersistedStatus(state.status);
 
     const qrAvailable = runtimeGate.allowed && realQrAvailable;
 
@@ -695,6 +780,17 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
 
   async connect(actor: AuthUser) {
     this.assertSessionMutationAccess(actor);
+    if (this.manualSessionOperation) throw new BadRequestException('QR_SESSION_OPERATION_IN_PROGRESS');
+    this.manualSessionOperation = true;
+    this.cancelReconnect();
+    try {
+      await this.recoveryTask;
+      await this.reconnectTask;
+      return await this.connectManual(actor);
+    } finally { this.manualSessionOperation = false; }
+  }
+
+  private async connectManual(actor: AuthUser) {
     const actorId = actor.sub;
     this.intentionalShutdown = false;
     const discoveryMode = this.configService.get<boolean>('WHATSAPP_QR_DISCOVERY_MODE') === true;
@@ -711,8 +807,11 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       });
     }
 
+    if (this.real.socket && ['CONNECTED', 'CONNECTING', 'WAITING_QR', 'QR_READY'].includes(this.real.connectionStatus)) return this.getStatus();
     const now = new Date();
-    const sessionName = this.sessionName(await this.getSessionState());
+    const priorState = await this.getSessionState();
+    const sessionName = this.sessionName(priorState);
+    const wasLinked = priorState.autoResume ?? (priorState.status === 'CONNECTED');
     const sessionStorage = await this.ensureSessionStorageReady(true);
 
     if (!sessionStorage.ok) {
@@ -723,6 +822,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       await this.saveSessionState(
         {
           status: 'FAILED',
+          autoResume: !discoveryMode && wasLinked,
           mode: 'receive_only',
           sessionName,
           lastError: message,
@@ -751,6 +851,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       await this.saveSessionState(
         {
           status: 'FAILED',
+          autoResume: !discoveryMode && wasLinked,
           mode: 'receive_only',
           sessionName,
           lastError: message,
@@ -766,6 +867,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     await this.saveSessionState(
       {
         status: this.real.connectionStatus,
+        autoResume: !discoveryMode && (wasLinked || this.real.connectionStatus === 'CONNECTED'),
         mode: 'receive_only',
         sessionName,
         qrString: null,
@@ -806,6 +908,18 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
 
   async disconnect(actor: AuthUser) {
     this.assertSessionMutationAccess(actor);
+    if (this.manualSessionOperation) throw new BadRequestException('QR_SESSION_OPERATION_IN_PROGRESS');
+    this.manualSessionOperation = true;
+    this.intentionalShutdown = true;
+    this.cancelReconnect();
+    try {
+      await this.recoveryTask;
+      await this.reconnectTask;
+      return await this.disconnectManual(actor);
+    } finally { this.manualSessionOperation = false; }
+  }
+
+  private async disconnectManual(actor: AuthUser) {
     const actorId = actor.sub;
     this.intentionalShutdown = true;
     const now = new Date();
@@ -814,11 +928,14 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     /* Tear down real socket */
     this.cancelReconnect();
     await this.teardownRealSocket(true);
-    await this.releaseSessionOwnership();
+    this.real.connectionStatus = 'DISCONNECTED';
+    this.real.lastError = null;
+    this.real.lastErrorCode = null;
 
     await this.saveSessionState(
       {
         ...state,
+        autoResume: false,
         status: 'DISCONNECTED',
         qrString: null,
         qrImageDataUrl: null,
@@ -827,12 +944,24 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       },
       actorId,
       'SOFIA_QR_DISCONNECT',
-    );
+    ).finally(() => this.releaseSessionOwnership());
     return this.getStatus();
   }
 
   async logout(actor: AuthUser) {
     this.assertSessionMutationAccess(actor);
+    if (this.manualSessionOperation) throw new BadRequestException('QR_SESSION_OPERATION_IN_PROGRESS');
+    this.manualSessionOperation = true;
+    this.intentionalShutdown = true;
+    this.cancelReconnect();
+    try {
+      await this.recoveryTask;
+      await this.reconnectTask;
+      return await this.logoutManual(actor);
+    } finally { this.manualSessionOperation = false; }
+  }
+
+  private async logoutManual(actor: AuthUser) {
     const actorId = actor.sub;
     this.intentionalShutdown = true;
     const now = new Date();
@@ -855,12 +984,15 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       await this.teardownRealSocket(true);
       await this.clearAuthDir();
     });
-    await this.releaseSessionOwnership();
+    this.real.connectionStatus = 'LOGGED_OUT';
+    this.real.lastError = null;
+    this.real.lastErrorCode = null;
 
     await this.saveSessionState(
       {
         sessionName: this.sessionName(state),
         status: 'LOGGED_OUT',
+        autoResume: false,
         mode: 'receive_only',
         qrString: null,
         qrImageDataUrl: null,
@@ -870,7 +1002,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       },
       actorId,
       'SOFIA_QR_LOGOUT',
-    );
+    ).finally(() => this.releaseSessionOwnership());
     return this.getStatus();
   }
 
@@ -1078,6 +1210,8 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       throw new Error('WHATSAPP_WEB_CLIENT_VERSION_UNAVAILABLE');
     }
     const { state, saveCreds } = await baileys.useMultiFileAuthState(authDir);
+    await this.assertSessionOwnership();
+    if (this.intentionalShutdown || this.recoveryStopped) throw new Error('QR_SESSION_STOPPED');
     const { version } = webVersion;
     this.real.loggedOutCode = baileys.DisconnectReason.loggedOut;
 
@@ -1192,6 +1326,16 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       this.real.lastError = null;
       this.real.lastErrorCode = null;
       this.reconnectAttempts = 0;
+      if (this.autoRecoveryEnabled()) try {
+        await this.runFencedOwnerEffect(socket, fencingToken, async () => {
+          const state = await this.getSessionState();
+          if (this.intentionalShutdown) return;
+          await this.saveSessionState({ ...state, status: 'CONNECTED', autoResume: true,
+            sessionName: this.safeSessionName(), lastConnectedAt: new Date().toISOString(),
+            qrString: null, qrImageDataUrl: null, lastError: null, updatedAt: new Date().toISOString() },
+            'system', 'SOFIA_QR_CONNECTED_AUTO_RESUME');
+        });
+      } catch { this.logger.warn('QR connected metadata persistence deferred.'); }
       this.logger.log(
         `WhatsApp QR Gateway CONNECTED (${this.maskPhone(binding.value.providerAccountId)})`,
       );
@@ -1203,7 +1347,13 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       const loggedOut = statusCode !== null && statusCode === this.real.loggedOutCode;
 
       if (loggedOut) {
-        await this.runFencedOwnerEffect(socket, fencingToken, () => this.clearAuthDir());
+        await this.runFencedOwnerEffect(socket, fencingToken, async () => {
+          await this.clearAuthDir();
+          const state = await this.getSessionState();
+          await this.saveSessionState({ ...state, status: 'LOGGED_OUT', autoResume: false,
+            qrString: null, qrImageDataUrl: null, lastDisconnectedAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString() }, 'system', 'SOFIA_QR_PROVIDER_LOGOUT');
+        }).catch(() => this.logger.warn('QR logout metadata persistence deferred.'));
       }
 
       await this.teardownRealSocket(false);
@@ -1606,11 +1756,12 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
 
   private async scheduleReconnect(): Promise<void> {
     this.cancelReconnect();
+    if (this.intentionalShutdown || this.recoveryStopped) return;
     const enabled = this.configService.get<boolean>('WHATSAPP_QR_RECONNECT_ENABLED') === true;
     const configuredMax = this.configService.get<number>('WHATSAPP_QR_MAX_RECONNECT_ATTEMPTS') ?? 5;
     const maxAttempts = Math.max(1, Math.min(10, configuredMax));
     if (!enabled || this.reconnectAttempts >= maxAttempts) {
-      this.real.connectionStatus = 'FAILED';
+      this.real.connectionStatus = enabled && this.autoRecoveryEnabled() ? 'RECONNECTING' : 'FAILED';
       this.real.lastErrorCode = enabled ? 'RECONNECT_ATTEMPTS_EXHAUSTED' : 'RECONNECT_DISABLED';
       await this.releaseSessionOwnership();
       return;
@@ -1620,12 +1771,15 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     const delayMs = Math.min(30_000, 1_000 * 2 ** (this.reconnectAttempts - 1));
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      void this.performReconnect();
+      this.reconnectTask = this.performReconnect().catch(() => {
+        this.logger.warn('QR reconnect deferred.');
+      }).finally(() => { this.reconnectTask = null; });
     }, delayMs);
     this.reconnectTimer.unref();
   }
 
   private async performReconnect(): Promise<void> {
+    if (this.intentionalShutdown || this.recoveryStopped || this.manualSessionOperation) return;
     try {
       const gate = await this.getQrRuntimeGate();
       if (!gate.allowed) {
@@ -1634,8 +1788,10 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
         await this.releaseSessionOwnership();
         return;
       }
+      if (this.intentionalShutdown || this.recoveryStopped || this.manualSessionOperation) return;
       await this.renewSessionOwnership();
       await this.assertSessionOwnership();
+      if (this.intentionalShutdown || this.recoveryStopped || this.manualSessionOperation) return;
       await this.bootstrapRealSocket(this.safeSessionName());
     } catch (error) {
       if (!this.activeLease) {
@@ -2078,6 +2234,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     if (input.status === 'FAILED' && this.real.lastErrorCode === 'QR_SESSION_STORAGE_NOT_WRITABLE') {
       return 'QR_SESSION_STORAGE_NOT_WRITABLE';
     }
+    if (input.status === 'RECONNECTING') return 'AUTO_RECONNECT_PENDING';
     if (input.status === 'FAILED') return 'REAL_ADAPTER_FAILED';
     if (input.status === 'LOGGED_OUT') return 'LOGGED_OUT';
     if (!input.adapterReal) return 'REAL_ADAPTER_NOT_AVAILABLE';
@@ -2101,6 +2258,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
     if (input.status === 'FAILED' && this.real.lastErrorCode === 'QR_SESSION_STORAGE_NOT_WRITABLE') {
       return 'La sesión QR no puede escribirse. Revisa permisos del storage.';
     }
+    if (input.status === 'RECONNECTING') return 'Reconectando automáticamente a WhatsApp.';
     if (input.status === 'FAILED') return 'Adapter real falló. Revisa logs backend sanitizados.';
     if (input.status === 'LOGGED_OUT') return 'Sesión cerrada. Genera un nuevo QR real.';
     return 'Adapter real no disponible. No se generó QR de WhatsApp.';
