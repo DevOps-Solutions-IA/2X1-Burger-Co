@@ -44,6 +44,7 @@ function KitchenTvBoard() {
   const unavailable = queue.isError || queue.isStaleData;
   return (
     <KitchenBoardFrame pending={hasSnapshot ? queue.data?.length : undefined} audioStatus={audio.status}
+      actions={hasSnapshot && !unavailable ? <KitchenActivateAudio audio={audio} /> : null}
       diagnostic={unavailable ? 'Conexion: vista desactualizada' : !hasSnapshot ? 'Conexion: cargando' :
         queue.streamStatus === 'open' ? 'Conexion: en vivo' : 'Conexion: reconectando / consulta cada 4 s'}>
       {unavailable && !queue.data?.length ? <div role="alert" className={styles.warning}>
@@ -59,6 +60,14 @@ function KitchenTvBoard() {
         warning={unavailable ? 'Vista desactualizada. Reintentando.' : timing.isError ? 'Tiempos: no se pudo actualizar la configuración.' : undefined} /> : null}
     </KitchenBoardFrame>
   );
+}
+
+export function KitchenActivateAudio({ audio }: {
+  audio: Pick<ReturnType<typeof useKitchenAlerts>, 'status' | 'enableAudio'>;
+}) {
+  if (audio.status !== 'blocked' && audio.status !== 'checking') return null;
+  return <button type="button" onClick={() => void audio.enableAudio()}
+    className="min-h-11 rounded bg-stone-100 px-4 py-2 text-stone-900">Activar sonido</button>;
 }
 
 export function KitchenBoardFrame({ pending, diagnostic, audioStatus, actions, children }: {

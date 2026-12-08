@@ -1,6 +1,6 @@
 'use client';
 
-import { KitchenBoardFrame } from './KitchenTvPage';
+import { KitchenActivateAudio, KitchenBoardFrame } from './KitchenTvPage';
 import { KitchenTvDisplay } from './KitchenTvDisplay';
 import { useKitchenAlerts } from './useKitchenAlerts';
 import { useKitchenDeviceQueue } from './useKitchenDeviceQueue';
@@ -27,14 +27,9 @@ export function KitchenDevicePage() {
     current: 'Conexión: consulta automática cada 4 s',
   };
 
-  const activateAudio = snapshot && (audio.status === 'blocked' || audio.status === 'checking')
-    ? <button type="button" onClick={() => void audio.enableAudio()}
-        className="min-h-11 rounded bg-stone-100 px-4 py-2 text-stone-900">Activar sonido</button>
-    : null;
-
   return (
     <KitchenBoardFrame pending={open ? snapshot.orders.length : undefined}
-      diagnostic={diagnostics[queue.state]} audioStatus={audio.status} actions={activateAudio}>
+      diagnostic={diagnostics[queue.state]} audioStatus={audio.status} actions={snapshot ? <KitchenActivateAudio audio={audio} /> : null}>
       {!snapshot ? <div role={queue.state === 'checking' ? 'status' : 'alert'} className={styles.warning}>
         {diagnostics[queue.state]}
       </div> : null}

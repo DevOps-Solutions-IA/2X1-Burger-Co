@@ -332,15 +332,18 @@ test('TV hides cached tickets on an unauthorized or revoked queue response', () 
   }
 });
 
-test('connection and audio diagnostics stay screen-reader-only and have no activation control', () => {
+test('connection diagnostics stay screen-reader-only; staff can activate blocked audio', () => {
   for (const audioStatus of ['checking', 'ready', 'blocked', 'unavailable']) {
     const html = view({ audioStatus }).render('KitchenTvPage');
     assert.match(html, /Sonido/);
     assert.match(html, /<p class="diagnostic sr-only">Conexion:/);
     assert.match(html, new RegExp(`<p class="diagnostic sr-only" data-testid="kitchen-audio-status" data-audio-state="${audioStatus}">Sonido:`));
     assert.equal(html.includes('Habilitar sonido'), false);
-    assert.equal((html.match(/<button/g) ?? []).length, 0);
+    assert.equal((html.match(/<button/g) ?? []).length, Number(audioStatus === 'blocked' || audioStatus === 'checking'));
+    assert.equal(html.includes('Activar sonido'), audioStatus === 'blocked' || audioStatus === 'checking');
   }
+  const unavailable = view({ audioStatus: 'blocked', query: { data: undefined, isError: true } }).render('KitchenTvPage');
+  assert.doesNotMatch(unavailable, /Activar sonido/);
 });
 
 test('initial failure is not an empty kitchen, and stale snapshots remain visible with warning', () => {
