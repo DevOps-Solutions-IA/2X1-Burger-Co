@@ -32,6 +32,9 @@ export const noticeStatusLabels: Record<z.infer<typeof noticeStatusSchema>, stri
 export function noticeReasonLabel(reason: string | null | undefined) {
   switch (reason) {
     case 'CUSTOMER_PHONE_REQUIRED': return 'Falta un teléfono válido del cliente.';
+    case 'CUSTOMER_IDENTITY_NOT_REGISTERED': return 'El teléfono no tiene un cliente registrado para avisos de servicio.';
+    case 'CUSTOMER_INACTIVE': return 'El cliente está inactivo.';
+    case 'CUSTOMER_NOT_IN_SELECTED_LIST': return 'El cliente está fuera de la lista específica configurada.';
     case 'VERIFIED_CUSTOMER_REQUIRED': return 'El cliente no está identificado de forma inequívoca o no está autorizado.';
     case 'SERVICE_CONSENT_REQUIRED': return 'El cliente no tiene permiso registrado para recibir avisos por WhatsApp.';
     case 'CUSTOMER_IDENTITY_AMBIGUOUS': return 'El teléfono del pedido y el de la venta no coinciden.';

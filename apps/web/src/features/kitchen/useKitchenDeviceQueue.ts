@@ -88,7 +88,7 @@ export function useKitchenDeviceQueue() {
       controller.signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
       try {
         const response = await fetch('/api/kitchen-display/snapshot', {
-          credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal,
+          credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal,
         });
         if (stopped || request !== controller) return;
         if (controller.signal.aborted) throw new Error('Consulta de cocina vencida.');

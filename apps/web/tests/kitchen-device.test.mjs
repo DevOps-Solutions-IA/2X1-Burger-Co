@@ -89,11 +89,11 @@ function harness(t) {
   };
 }
 
-test('public requests omit credentials and poll across cash lifecycle', async t => {
+test('same-origin requests preserve gateway access and poll across cash lifecycle', async t => {
   const h = harness(t);
   const [{ url, options }] = h.requests;
   assert.equal(url, '/api/kitchen-display/snapshot');
-  assert.equal(options.credentials, 'omit');
+  assert.equal(options.credentials, 'same-origin');
   assert.equal(options.cache, 'no-store');
   assert.equal(options.redirect, 'error');
   assert.equal(options.headers, undefined);

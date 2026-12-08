@@ -141,22 +141,24 @@ export default function PosPage() {
     staleTime: 5000,
   });
 
-  // Auto-llenar nombre/dirección cuando hay match único por teléfono
+  const normalizeCustomerPhone = (value: string) => {
+    const digits = value.replace(/[^0-9]/g, '');
+    return /^57[0-9]{10}$/.test(digits) ? digits.slice(2) : /^[0-9]{10}$/.test(digits) ? digits : null;
+  };
+  const exactCustomers = (customerSearch.data ?? []).filter(c => {
+    const entered = normalizeCustomerPhone(customerPhone);
+    return entered !== null && normalizeCustomerPhone(c.phone ?? '') === entered;
+  });
+  const exactCustomer = exactCustomers.length === 1 ? exactCustomers[0] : null;
   useEffect(() => {
-    const results = customerSearch.data ?? [];
-    if (results.length === 1 && customerPhone.length >= 10) {
-      const c = results[0];
-      if (c) {
-        if (!customerName && c.fullName) setCustomerName(c.fullName);
-        if (!deliveryReference && c.defaultAddress) setDeliveryReference(c.defaultAddress);
-      }
-    }
-  }, [customerName, customerPhone, customerSearch.data, deliveryReference]);
-
-  // Compatibilidad con el código anterior que usa customerLookup
-  const customerLookup = { data: (customerSearch.data ?? [])[0] ?? null, isFetched: customerSearch.isFetched };
+    if (!exactCustomer) return;
+    if (!customerName && exactCustomer.fullName) setCustomerName(exactCustomer.fullName);
+    if (!deliveryReference && exactCustomer.defaultAddress) setDeliveryReference(exactCustomer.defaultAddress);
+  }, [customerName, exactCustomer, deliveryReference]);
+  const customerLookup = { data: exactCustomer, isFetched: customerSearch.isFetched };
   const [orderNotes, setOrderNotes] = useState('');
   const [lastReceipt, setLastReceipt] = useState<ThermalReceiptData | null>(null);
+  const completedReceipt = !activeOrderId && !selectedPaidOrderId && cart.length === 0 ? lastReceipt : null;
   const [manualSaleTotal, setManualSaleTotal] = useState('');
   const [manualTotalEdited, setManualTotalEdited] = useState(false);
   const [reloadPending, setReloadPending] = useState(false);
@@ -783,6 +785,7 @@ export default function PosPage() {
 
   const hydrateWorkspaceFromOrder = useCallback((order: ActiveOrder) => {
     if (orderSaveState.current.busy || orderSaveState.current.pendingItems) return;
+    setLastReceipt(null);
     if (order.status === 'PAID') {
       setSelectedPaidOrderId(order.id);
       return;
@@ -883,6 +886,7 @@ export default function PosPage() {
     activeOrders.data, products.data, paymentMethods.data, cashPaymentMethodId, hydrateWorkspaceFromOrder, clearWorkspaceContext]);
 
   const addToCart = (product: Product) => {
+    setLastReceipt(null);
     setCart((current) => {
       const existing = current.find((item) => item.productId === product.id);
 
@@ -1391,6 +1395,7 @@ export default function PosPage() {
         onNewOrder={() => {
           if (saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending) return;
           setSelectedPaidOrderId(null);
+          setLastReceipt(null);
           resetWorkspace();
           clearWorkspaceContext();
         }}
@@ -1400,7 +1405,8 @@ export default function PosPage() {
         isCashOpen={Boolean(currentCash.data)}
         activeOrdersCount={operational.data?.operations?.activeOrdersCount ?? activeOrders.data?.length ?? 0}
         occupiedTablesCount={operational.data?.operations?.occupiedTablesCount ?? 0}
-        saleTotal={selectedPaidOrderId ? paidSelection.order?.subtotal ?? null : saleTotal}
+        saleTotal={selectedPaidOrderId ? paidSelection.order?.subtotal ?? null : completedReceipt?.total ?? saleTotal}
+        completed={Boolean(completedReceipt)}
         hasActiveOrder={Boolean(activeOrderId || selectedPaidOrderId)}
       />
 
@@ -1513,7 +1519,7 @@ export default function PosPage() {
               description="El sistema comprobará nuevamente las existencias antes de cobrar."
             />
           ) : null}
-          <PosCartPanel
+          {!completedReceipt ? <PosCartPanel
             cart={cart}
             financialSummary={financialSummary}
             paymentTotal={paymentTotal}
@@ -1533,10 +1539,10 @@ export default function PosPage() {
             onUpdateQuantity={updateQuantity}
             onUpdateItemPrice={updateItemPrice}
             onNormalizeItemPriceInput={normalizeItemPriceInput}
-          />
+          /> : null}
 
           <PosLastReceiptPanel
-            receipt={lastReceipt}
+            receipt={completedReceipt}
             printingEnabled={thermalPrinter.data?.enabled === true && !thermalPrinter.isError}
             printingIssue={thermalPrinter.isError ? 'No pudimos consultar la configuracion de impresion.'
               : thermalPrinter.isLoading ? 'Consultando configuracion de impresion...' : undefined}
@@ -1550,7 +1556,7 @@ export default function PosPage() {
             }}
             onClose={() => setLastReceipt(null)}
           />
-          {lastReceipt ? <PosSaleNoticeStatus saleId={lastReceipt.saleId} /> : null}
+          {completedReceipt ? <PosSaleNoticeStatus saleId={completedReceipt.saleId} /> : null}
 
           <PosOrderMetadataPanel
             orderType={orderType}

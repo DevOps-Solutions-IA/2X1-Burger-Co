@@ -219,6 +219,17 @@ test.each(['CONSENT', 'CUSTOMER', 'GROUP', 'POLICY', 'GRANT', 'ACCOUNT'] as cons
   },
 );
 
+test('missing CRM registration is distinguished from inactive identity and consent', async () => {
+  const missing = harness();
+  missing.identity.valueHash = '0'.repeat(64);
+  expect(await missing.capture()).toMatchObject({status:'SUPPRESSED',reason:'CUSTOMER_IDENTITY_NOT_REGISTERED'});
+  const inactive = harness();
+  inactive.identity.customer.status = 'INACTIVE';
+  expect(await inactive.capture()).toMatchObject({status:'SUPPRESSED',reason:'CUSTOMER_INACTIVE'});
+  expect(missing.sent).not.toHaveBeenCalled();
+  expect(inactive.sent).not.toHaveBeenCalled();
+});
+
 test('an unauthorized contact is suppressed at capture and remains suppressed after consent changes', async () => {
   const h = harness();
   h.consent.status = 'REVOKED';

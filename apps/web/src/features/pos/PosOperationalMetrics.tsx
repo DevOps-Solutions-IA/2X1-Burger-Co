@@ -12,6 +12,7 @@ type PosOperationalMetricsProps = {
   occupiedTablesCount: number;
   saleTotal: number | null;
   hasActiveOrder: boolean;
+  completed?: boolean;
 };
 
 export function PosOperationalMetrics({
@@ -20,6 +21,7 @@ export function PosOperationalMetrics({
   occupiedTablesCount,
   saleTotal,
   hasActiveOrder,
+  completed = false,
 }: PosOperationalMetricsProps) {
   const adaptiveCard = 'max-xl:min-h-0 sm:max-xl:p-3 max-xl:[&_p]:whitespace-normal';
   return (
@@ -31,7 +33,7 @@ export function PosOperationalMetrics({
           { label: 'Caja', value: isCashOpen ? 'Abierta' : 'Cerrada', tone: isCashOpen ? 'success' : 'danger' },
           { label: 'Comandas', value: formatNumber(activeOrdersCount), tone: 'brand' },
           { label: 'Mesas ocupadas', value: formatNumber(occupiedTablesCount), tone: 'neutral' },
-          { label: 'Total actual', value: saleTotal === null ? '—' : formatCurrency(saleTotal), tone: 'ink' },
+          { label: completed ? 'Última venta' : 'Total actual', value: saleTotal === null ? '—' : formatCurrency(saleTotal), tone: 'ink' },
         ]}
       />
       <div className="hidden gap-2 sm:grid sm:gap-3 md:grid-cols-4 xl:gap-4">
@@ -65,9 +67,9 @@ export function PosOperationalMetrics({
       <MetricCard
         compact
         className={adaptiveCard}
-        label="Total actual"
+        label={completed ? "Última venta" : "Total actual"}
         value={saleTotal === null ? '—' : formatCurrency(saleTotal)}
-        hint={hasActiveOrder ? 'Subtotal de la comanda activa' : 'Total del borrador actual'}
+        hint={completed ? 'Venta finalizada' : hasActiveOrder ? 'Subtotal de la comanda activa' : 'Total del borrador actual'}
         icon={<ShoppingCart className="h-5 w-5" />}
         accent="success"
       />

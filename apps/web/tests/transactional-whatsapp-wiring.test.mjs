@@ -6,7 +6,8 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('POS reads sale notices by committed sale ID and keeps printing independent', () => {
   const pos = read('../src/app/(app)/pos/page.tsx');
-  assert.match(pos, /<PosSaleNoticeStatus saleId=\{lastReceipt.saleId\}/);
+  assert.match(pos, /const completedReceipt = !activeOrderId && !selectedPaidOrderId && cart.length === 0 \? lastReceipt : null/);
+  assert.match(pos, /<PosSaleNoticeStatus saleId=\{completedReceipt.saleId\}/);
   assert.match(pos, /openSaleReceiptPdf\(receipt.saleId\)/);
   assert.doesNotMatch(pos, /canonicalReceiptPhone|<PosWhatsappReceiptModal|<PosCustomerNotificationButton|send-receipt/);
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { PosWhatsappPreference } from './PosWhatsappPreference';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -194,7 +195,7 @@ export function PosDeliveryPanel({
           </Field>
         </div>
         <div className="min-w-0 rounded-[1.25rem] border border-stone-200 bg-white p-4">
-          <Field label="Teléfono" hint={customerLookupFullName ? 'Cliente encontrado' : undefined}>
+          <Field label="Teléfono" hint={customerLookupFullName ? 'Teléfono coincidente en la libreta de clientes' : 'Usa el teléfono proporcionado por el cliente.'}>
             <Input
               className="h-11 rounded-2xl border-stone-300 bg-stone-50 px-4"
               value={customerPhone}
@@ -206,8 +207,9 @@ export function PosDeliveryPanel({
           {customerLookupFullName ? (
             <p className="mt-1 text-[11px] font-medium text-emerald-600">✓ {customerLookupFullName}</p>
           ) : customerLookupFetched && customerPhone.length >= 10 ? (
-            <p className="mt-1 text-[11px] text-stone-500">Cliente nuevo — se guardará al abrir el pedido</p>
+            <p className="mt-1 text-[11px] text-stone-500">Sin coincidencia exacta en la libreta de clientes</p>
           ) : null}
+          {/^(?:57)?[0-9]{10}$/.test(customerPhone.replace(/[^0-9]/g,'')) ? <PosWhatsappPreference key={customerPhone} phone={customerPhone} /> : null}
         </div>
       </div>
 

@@ -663,6 +663,25 @@ test('selecting a paid ticket and returning through the original card preserves 
   assert.deepEqual(findElement(restored.tree, node => typeof node.props?.onUpdateQuantity === 'function').props.cart, dirtyCart);
 });
 
+test('completed receipt retains the final total without carrying it into the next order', () => {
+  const h = renderPageWorkspace('', historicalOrder());
+  const receipt = {saleId:'sale-test',total:99000,payments:[{amount:99000}],subtotal:99000,discount:0};
+  h.checkout.onReceiptReady(receipt);
+  h.checkout.resetWorkspace();
+  const result = h.render();
+  const metric = tree => findElement(tree, node => 'saleTotal' in (node.props ?? {}) && 'occupiedTablesCount' in node.props);
+  assert.equal(metric(result.tree).props.saleTotal,99000);
+  assert.equal(metric(result.tree).props.completed,true);
+  const panel=findElement(result.tree,node=>node.props?.receipt?.saleId==='sale-test');
+  assert.ok(panel);
+  panel.props.onClose();
+  assert.equal(metric(h.render().tree).props.saleTotal,0);
+  h.checkout.onReceiptReady(receipt);
+  const again=h.render();
+  findElement(again.tree,node=>typeof node.props?.onNewOrder==='function').props.onNewOrder();
+  assert.equal(metric(h.render().tree).props.saleTotal,0);
+});
+
 test('the total metric follows the selected paid order, not the empty or unrelated editable cart', () => {
   for (const subtotal of [68000, undefined]) {
     const workspace = renderPageWorkspace('', historicalOrder(), { paidSubtotal: subtotal });

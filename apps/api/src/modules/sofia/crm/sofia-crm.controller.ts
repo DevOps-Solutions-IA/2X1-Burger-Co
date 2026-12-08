@@ -47,6 +47,12 @@ export class SofiaCrmController {
     return this.crmService.listCustomers(dto, { allowPhoneSearch: true });
   }
 
+  @Post('customers/service-notice-status')
+  @Roles('admin', 'supervisor', 'cashier')
+  serviceNoticeStatus(@Body() dto: ResolveCustomerByPhoneDto) {
+    return this.crmService.serviceNoticeStatus(dto.phone);
+  }
+
   @Post('customers/resolve')
   @Roles('admin', 'supervisor')
   @Permissions('orders.update')

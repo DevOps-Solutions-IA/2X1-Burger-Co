@@ -108,11 +108,11 @@ export class AutomaticNoticeSourceService {
     const matches = await tx.customerIdentity.findMany({ where: { type: 'PHONE', valueHash: { in: hashes } },
       include: { customer: { select: { status: true } } }, orderBy: { id: 'asc' } });
     const identity = matches.find(match => match.valueHash === hashes[0]) ?? matches[0];
-    if (!identity || matches.some(match => match.customerId !== identity.customerId) || identity.customer.status !== 'ACTIVE'
-      || (expectedCustomerId && expectedCustomerId !== identity.customerId)
-      || (policy.customerMode === 'ALLOWLIST' && !policy.allowedCustomerIds.includes(identity.customerId))) {
-      blocked('VERIFIED_CUSTOMER_REQUIRED');
-    }
+    if (!identity) blocked('CUSTOMER_IDENTITY_NOT_REGISTERED');
+    if (matches.some(match => match.customerId !== identity.customerId)
+      || (expectedCustomerId && expectedCustomerId !== identity.customerId)) blocked('CUSTOMER_IDENTITY_AMBIGUOUS');
+    if (identity.customer.status !== 'ACTIVE') blocked('CUSTOMER_INACTIVE');
+    if (policy.customerMode === 'ALLOWLIST' && !policy.allowedCustomerIds.includes(identity.customerId)) blocked('CUSTOMER_NOT_IN_SELECTED_LIST');
     if (lock) {
       await tx.$queryRaw`SELECT id FROM crm_customers WHERE id = ${identity.customerId} FOR UPDATE NOWAIT`;
       await tx.$queryRaw`SELECT id FROM crm_customer_identities WHERE id = ${identity.id} FOR SHARE NOWAIT`;
