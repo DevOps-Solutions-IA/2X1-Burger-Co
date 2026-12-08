@@ -376,7 +376,7 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
     })).resolves.toMatchObject({ result: 'BLOCKED', reasonCode: 'CONSENT_REVOKED' });
   });
 
-  it('stages a real in-transit delivery event but suppresses dispatch without transactional authorization', async () => {
+  it('does not re-enqueue a legacy delivery notice and suppresses a historical intent without authorization', async () => {
     const seed = await seedTestData(prisma);
     const account = await prisma.whatsappProviderAccount.create({
       data: {
@@ -451,38 +451,39 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
       idempotencyKey: `delivery:notification:${order.id}:1`,
     });
 
-    const previousEnabled = process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
-    const previousStart = process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
-    const previousRecipient = process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
-    let event: Awaited<ReturnType<typeof deliveryWorkflow.transition>>;
-    try {
-      process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = 'true';
-      process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = new Date(Date.now() - 1_000).toISOString();
-      process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256 =
-        createHash('sha256').update('573000000002').digest('hex');
-      event = await deliveryWorkflow.transition({
-        orderTicketId: order.id,
-        expectedVersion: assignment.version,
-        toStatus: DeliveryWorkflowStatus.IN_TRANSIT,
-        actorId: seed.adminUser.id,
-        reasonCode: 'DOMAIN_EVENT_NOTIFICATION_TEST',
-        idempotencyKey: `delivery:notification:${order.id}:2`,
-      });
-      await deliveryConsequences.runOnce();
-    } finally {
-      if (previousEnabled === undefined) delete process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
-      else process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = previousEnabled;
-      if (previousStart === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
-      else process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = previousStart;
-      if (previousRecipient === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
-      else process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256 = previousRecipient;
-    }
-    const intent = await prisma.notificationIntent.findFirstOrThrow({
-      where: {
-        aggregateType: 'DELIVERY_WORKFLOW_EVENT',
-        aggregateId: order.id,
-        aggregateVersion: event.version,
-      },
+    const event = await deliveryWorkflow.transition({
+      orderTicketId: order.id,
+      expectedVersion: assignment.version,
+      toStatus: DeliveryWorkflowStatus.IN_TRANSIT,
+      actorId: seed.adminUser.id,
+      reasonCode: 'DOMAIN_EVENT_NOTIFICATION_TEST',
+      idempotencyKey: `delivery:notification:${order.id}:2`,
+    });
+    const persistedEvent = await prisma.deliveryWorkflowEvent.findUniqueOrThrow({
+      where: { orderTicketId_version: { orderTicketId: order.id, version: event.version } },
+    });
+    expect(persistedEvent.toStatus).toBe(DeliveryWorkflowStatus.IN_TRANSIT);
+    await deliveryConsequences.runOnce();
+    // SERVIDA is now the canonical trigger. The old reconciliation job must
+    // still apply delivery consequences, but cannot generate a duplicate send.
+    const legacyBinding = {
+      aggregateType: 'DELIVERY_WORKFLOW_EVENT',
+      aggregateId: order.id,
+      aggregateVersion: event.version,
+    };
+    expect(await prisma.notificationIntent.count({ where: legacyBinding })).toBe(0);
+    // Seed the historical record that a restored database could still carry.
+    const intent = await outbox.enqueue({
+      ...legacyBinding,
+      sourceEventId: persistedEvent.id,
+      eventType: 'IN_TRANSIT',
+      customerId: null,
+      conversationId: conversation.id,
+      channel: CustomerConsentChannel.WHATSAPP,
+      purpose: CustomerConsentPurpose.SERVICE,
+      factEnvelope: { usage: 'deliveryDispatch', body: 'Tu pedido va en camino.' },
+      policyOutcome: 'ALLOWED',
+      expiresAt: new Date(Date.now() + 10 * 60_000),
     });
     expect(intent).toMatchObject({
       eventType: 'IN_TRANSIT',
@@ -491,7 +492,7 @@ describe('Phase 6 PostgreSQL notification pipeline', () => {
       policyOutcome: 'ALLOWED',
     });
 
-    // A rollout flag authorizes intent staging, not transactional provider dispatch.
+    // A historical ALLOWED record cannot authorize transactional provider dispatch.
     // With no channel activation or owner authorization, the policy must fail closed.
     const decision = await dispatchPolicy.evaluate(intent);
     expect(decision.allowed).toBe(false);
