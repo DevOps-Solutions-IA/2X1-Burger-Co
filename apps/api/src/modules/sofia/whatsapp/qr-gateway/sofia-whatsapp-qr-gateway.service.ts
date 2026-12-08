@@ -15,6 +15,7 @@ import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '@prisma/client';
 import type {
   BaileysEventMap,
+  BinaryNode,
   WASocket,
   WAMessageContent,
 } from '@whiskeysockets/baileys';
@@ -2489,3 +2490,6 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy, OnApplica
     });
   }
 }
+
+export type OfflineBatchGatewayNode = BinaryNode;
+export type OfflineBatchGatewaySocket = Pick<WASocket, 'ws' | 'registerSocketEndHandler'>;

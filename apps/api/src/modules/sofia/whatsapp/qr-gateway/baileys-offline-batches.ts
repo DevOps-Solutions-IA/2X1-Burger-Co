@@ -1,12 +1,12 @@
-import type { BinaryNode, WASocket } from '@whiskeysockets/baileys';
+import type { OfflineBatchGatewayNode, OfflineBatchGatewaySocket } from './sofia-whatsapp-qr-gateway.service';
 
 const BATCH_SIZE = 100;
 const COMPLETION_GRACE_MS = 1000;
 
 /** Baileys 7.0.1 requests the first batch itself (upstream #2926). */
 export function continueBaileysOfflineBatches(
-  socket: Pick<WASocket, 'ws' | 'registerSocketEndHandler'>,
-  requestBatch: (node: BinaryNode, isPending: () => boolean) => Promise<void>,
+  socket: OfflineBatchGatewaySocket,
+  requestBatch: (node: OfflineBatchGatewayNode, isPending: () => boolean) => Promise<void>,
 ): void {
   const { ws } = socket;
   let receiving = false;
@@ -20,7 +20,7 @@ export function continueBaileysOfflineBatches(
     nextBatch = undefined;
   }
 
-  function onFrame(frame: BinaryNode | Uint8Array) {
+  function onFrame(frame: OfflineBatchGatewayNode | Uint8Array) {
     if (!receiving || frame instanceof Uint8Array || frame.attrs.offline === undefined) return;
     if (++received !== BATCH_SIZE) return;
 
