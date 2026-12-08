@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation';
 
 import { useAuth } from '@/features/auth/auth-provider';
 import { canAccessRoute } from '@/features/auth/access-control';
-// PWA interface removed — not used in this layout
 export default function WaiterLayoutClient({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -20,6 +19,14 @@ export default function WaiterLayoutClient({ children }: { children: React.React
       router.replace('/waiter/login');
     }
   }, [loading, router, user]);
+
+  useEffect(() => {
+    if (!user || !canAccess || !('serviceWorker' in navigator)) return;
+    void navigator.serviceWorker.register('/sw.js', { scope: '/waiter', updateViaCache: 'none' }).catch((error: unknown) => {
+      // Installing the PWA must not interrupt online order taking.
+      console.warn('No se pudo registrar el servicio de Meseros.', error);
+    });
+  }, [canAccess, user]);
 
   if (loading || !user) {
     return (

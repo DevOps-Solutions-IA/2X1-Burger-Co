@@ -373,7 +373,7 @@ test.describe('POS receipt, ordinary recovery and browser thermal settings', () 
     const testPrint = page.getByRole('button', { name: 'Probar impresi\u00f3n', exact: true });
     const save = async (on: boolean, paperWidthMm: 58 | 80) => {
       const pending = page.waitForResponse(response => isResponse(response, 'PATCH', '/settings'));
-      await page.getByRole('button', { name: 'Guardar configuraci\u00f3n', exact: true }).click();
+      await page.locator('form#negocio').getByRole('button', { name: 'Guardar configuraci\u00f3n', exact: true }).click();
       const response = await pending;
       expect(response.status()).toBe(200);
       const body = response.request().postDataJSON() as { items: Array<{ key: string; value: unknown }> };

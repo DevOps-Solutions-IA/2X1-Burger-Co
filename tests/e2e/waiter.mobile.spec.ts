@@ -351,16 +351,29 @@ test.describe.serial('Waiter table-only flows', () => {
 
   test('waiter panel exposes manifest and service worker', async ({ page }) => {
     await loginAsWaiter(page);
-    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
+    const manifestPath = '/pwa/waiter.webmanifest';
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', manifestPath);
 
-    const manifestResponse = await page.request.get('/manifest.webmanifest');
+    const manifestResponse = await page.request.get(manifestPath);
     expect(manifestResponse.ok()).toBeTruthy();
-    const manifest = await manifestResponse.json();
-    expect(manifest.name).toBe('2X1 Burger Co · Meseros');
-
-    await page.waitForFunction(async () => {
-      const registration = await navigator.serviceWorker.getRegistration('/sw.js');
-      return Boolean(registration);
+    expect(await manifestResponse.json()).toMatchObject({
+      id: '/waiter',
+      name: '2X1 Burger Co · Meseros',
+      scope: '/waiter',
+      start_url: '/waiter/login',
     });
+
+    await expect.poll(async () => page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration('/waiter');
+      return registration?.active?.state === 'activated' && {
+        scope: new URL(registration.scope).pathname,
+        script: new URL(registration.active.scriptURL).pathname,
+      };
+    })).toEqual({ scope: '/waiter', script: '/sw.js' });
+    expect(await page.evaluate(async () => {
+      const result = await caches.match('/waiter');
+      const legacyKeys = (await caches.keys()).filter(key => key.startsWith('inventory-fastfood-waiter-'));
+      return { privatePageCached: Boolean(result), legacyKeys };
+    })).toEqual({ privatePageCached: false, legacyKeys: [] });
   });
 });

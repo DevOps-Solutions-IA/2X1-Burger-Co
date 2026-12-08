@@ -1345,9 +1345,11 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       await expect(save).toHaveText('Actualizar comanda');
       await expect(waiterLine(food).getByText('3', { exact: true })).toBeVisible();
       await expect(waiterLine(drink).getByText('1', { exact: true })).toBeVisible();
-      const pos = await tvContext.newPage();
+      const posContext = await browser.newContext({ baseURL });
+      const pos = await posContext.newPage();
       try {
         await guardBrowser(pos);
+        await login(pos, 'admin');
         await pos.goto('/pos');
         await expect(pos.getByTestId('pos-page')).toBeVisible();
         await pos.getByTestId(`order-card-${mixed.number.toLowerCase()}`).click();
@@ -1359,7 +1361,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
         }
         expect(browserFailures.get(pos)).toEqual([]);
       } finally {
-        await pos.close();
+        await posContext.close();
       }
       const after = await financialSnapshot(admin);
       expect({ ...after, orderIds: financialBefore.orderIds }).toEqual(financialBefore);
@@ -1386,13 +1388,15 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
     { width: 1920, height: 1080, reducedMotion: true },
   ]) {
     test(viewport.height + 'p' + (viewport.reducedMotion ? ' reduced-motion' : '') +
-      ': equal FIFO cards grow for two, fill rows up to capacity and admit overflow only on SERVIDA', async ({ page }) => {
+      ': equal FIFO cards grow for two, fill rows up to capacity and admit overflow only on SERVIDA', async ({ page, browser, baseURL }) => {
       const size = { width: viewport.width, height: viewport.height };
       await page.setViewportSize(size);
       await guardBrowser(page);
       const admin = await login(page, 'admin');
       await clearIsolatedBacklog(admin);
-      const tv = await page.context().newPage();
+      // The anonymous TV must not remove the authenticated POS session.
+      const tvContext = await browser.newContext({ baseURL });
+      const tv = await tvContext.newPage();
       await tv.setViewportSize(size);
       await tv.emulateMedia({ reducedMotion: viewport.reducedMotion ? 'reduce' : 'no-preference' });
       await guardBrowser(tv);
@@ -1536,7 +1540,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
           await tv.clock.resume();
         }
       } finally {
-        await tv.close();
+        await tvContext.close();
         await serveFixtures(admin, fixtures.filter(order => order.id !== servedId));
         expect(browserFailures.get(tv)).toEqual([]);
         expect(browserFailures.get(page)).toEqual([]);
@@ -1719,6 +1723,9 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       const after = await financialSnapshot(admin);
       expect({ ...after, orderIds: before.orderIds }).toEqual(before);
       expect(after.orderIds).toEqual([...before.orderIds, arrival.id, ...burst.map(order => order.id)].sort());
+      // Restore a real staff session before checking audio outside the guest board.
+      await prepareGuestKitchen(tv);
+      await login(tv, 'admin');
       await tv.goto('/pos');
       await expect(tv.getByTestId('pos-page')).toBeVisible();
       expect((await nativeAudio(tv)).created).toBe(0);
