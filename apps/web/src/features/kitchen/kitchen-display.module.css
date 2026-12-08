@@ -72,6 +72,7 @@
 .destination { display: inline-flex; align-self: flex-start; padding: calc(1 * var(--kds-unit)) calc(7 * var(--kds-unit)); border-radius: calc(5 * var(--kds-unit)); background: var(--ticket-accent); color: var(--kds-ink); font-size: calc(15 * var(--kds-unit)); line-height: calc(22 * var(--kds-unit)); font-weight: 800; }
 .identity { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 calc(8 * var(--kds-unit)); }
 .waiter { margin: 0; font-size: calc(18 * var(--kds-unit)); line-height: calc(24 * var(--kds-unit)); font-weight: 600; overflow-wrap: anywhere; }
+.waiter[data-detail='customer'] { flex: 1 0 100%; min-width: 0; }
 .waiter[hidden] { display: none; }
 .timing { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 calc(8 * var(--kds-unit)); font-size: calc(16 * var(--kds-unit)); line-height: calc(24 * var(--kds-unit)); font-weight: 600; font-variant-numeric: tabular-nums; }
 /* Status never changes queue priority, service type, or card dimensions by color. */

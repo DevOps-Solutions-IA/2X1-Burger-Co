@@ -83,13 +83,16 @@ test('creation time is Bogota 12-hour AM/PM, including midnight and noon', () =>
 });
 
 test('destination and elapsed use operational labels and readable units, including days', () => {
-  const { kitchenDestination, formatKitchenElapsed } = load('kitchen-display');
+  const { kitchenDestination, kitchenHeaderDetail, formatKitchenElapsed } = load('kitchen-display');
   assert.equal(kitchenDestination(order('1')), 'Mesa08');
   assert.equal(kitchenDestination(order('1', { table: { label: '08' } })), '08');
   assert.equal(kitchenDestination(order('1', { type: 'COUNTER' })), 'Mostrador');
   assert.equal(kitchenDestination(order('1', { type: 'TAKEAWAY' })), 'Para llevar');
   assert.equal(kitchenDestination(order('1', { type: 'DELIVERY' })), 'Domicilio');
-  assert.equal(kitchenDestination(order('1', { type: 'DELIVERY', customerName: ' Ana Pérez ' })), 'Domicilio · Ana Pérez');
+  assert.equal(kitchenDestination(order('1', { type: 'DELIVERY', customerName: ' Ana Pérez ' })), 'Domicilio');
+  assert.deepEqual(kitchenHeaderDetail(order('1', { type: 'DELIVERY', customerName: ' Ana Pérez ' })),
+    { kind: 'customer', text: 'Cliente: Ana Pérez' });
+  assert.equal(kitchenHeaderDetail(order('1', { type: 'DELIVERY', customerName: '   ' })), null);
   assert.equal(kitchenDestination(order('1', { type: 'DELIVERY', customerName: '   ', counterLabel: 'Mostrador incorrecto' })), 'Domicilio');
 
   const now = Date.parse('2026-11-04T14:12:00Z');

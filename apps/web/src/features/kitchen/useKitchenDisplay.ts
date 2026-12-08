@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { KitchenBoardOrder } from './kitchen-queue';
 import { fitKitchenCards, type KitchenBoardCard } from './kitchen-card-layout';
-import { kitchenDestination, kitchenWaiterLabel, kitchenService } from './kitchen-display';
+import { kitchenDestination, kitchenHeaderDetail, kitchenService } from './kitchen-display';
 
 export function useKitchenDisplay(orders: KitchenBoardOrder[]) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -35,7 +35,7 @@ export function useKitchenDisplay(orders: KitchenBoardOrder[]) {
       const scale = Number.parseFloat(getComputedStyle(viewport).fontSize) / 20;
       const header = host.querySelector<HTMLElement>('[data-measure="header"]')!;
       const title = host.querySelector<HTMLElement>('[data-measure="title"]')!;
-      const waiter = host.querySelector<HTMLElement>('[data-measure="waiter"]')!;
+      const detailProbe = host.querySelector<HTMLElement>('[data-measure="detail"]')!;
       const turn = host.querySelector<HTMLElement>('[data-measure="turn"]')!;
       const probe = host.querySelector<HTMLElement>('[data-measure="block"]')!;
       const destination = host.querySelector<HTMLElement>('[data-measure="destination"]')!;
@@ -57,9 +57,10 @@ export function useKitchenDisplay(orders: KitchenBoardOrder[]) {
           badge.textContent = position === 1 ? 'LÍDER' : position === 2 ? 'SIGUIENTE' : '';
           created.textContent = 'Creada 12:59 PM';
           elapsed.textContent = 'SIN TIEMPO · 999999 d 23 h 59 min';
-          const label = kitchenWaiterLabel(order);
-          waiter.hidden = !label;
-          waiter.textContent = label ? `Mesero: ${label}` : '';
+          const detail = kitchenHeaderDetail(order);
+          detailProbe.hidden = !detail;
+          detailProbe.dataset.detail = detail?.kind ?? '';
+          detailProbe.textContent = detail?.text ?? '';
           const headerHeight = Math.ceil(header.getBoundingClientRect().height);
           const content = blocks.reduce((sum, block) => {
             const key = `${block.kind}:${block.text}`;
@@ -83,7 +84,7 @@ export function useKitchenDisplay(orders: KitchenBoardOrder[]) {
       } finally {
         // Keep probes textless between synchronous measurements, so text/role
         // locators cannot mistake hidden templates for visible kitchen tickets.
-        for (const element of [title, waiter, turn, probe, destination, badge, created, elapsed]) element.textContent = '';
+        for (const element of [title, detailProbe, turn, probe, destination, badge, created, elapsed]) element.textContent = '';
       }
     };
     const schedule = (force = false) => {

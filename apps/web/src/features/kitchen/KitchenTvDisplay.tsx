@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { kitchenQueueOpenedAt, type KitchenBoardOrder } from './kitchen-queue';
-import { type KitchenTiming, kitchenTimingStatus, kitchenBogotaTime, kitchenCreationHour, kitchenDestination, kitchenWaiterLabel, kitchenService } from './kitchen-display';
+import { type KitchenTiming, kitchenTimingStatus, kitchenBogotaTime, kitchenCreationHour, kitchenDestination, kitchenHeaderDetail, kitchenService } from './kitchen-display';
 import type { KitchenBoardCard } from './kitchen-card-layout';
 import { useKitchenContentScroll } from './useKitchenContentScroll';
 import { useKitchenDisplay } from './useKitchenDisplay';
@@ -38,7 +38,7 @@ function Elapsed({ openedAt, measuring = false, policy }: { openedAt: string; me
 function TicketHeader({ order, position, measuring = false, policy }: {
   order: KitchenBoardOrder; position: number; measuring?: boolean; policy?: KitchenTiming;
 }) {
-  const waiter = kitchenWaiterLabel(order);
+  const detail = kitchenHeaderDetail(order);
   return <header className={styles.ticketHeader} data-measure="header" data-testid={measuring ? undefined : 'kitchen-ticket-header'}>
     <div className={styles.titleRow}>
       <h2 className={styles.title} data-measure="title" data-testid={measuring ? undefined : 'kitchen-ticket-title'}>{measuring ? '' : kitchenDestination(order)}</h2>
@@ -49,8 +49,9 @@ function TicketHeader({ order, position, measuring = false, policy }: {
     </div>
     <div className={styles.identity}>
       <span className={styles.destination} data-measure="destination">{measuring ? '' : kitchenService(order).label}</span>
-      <p className={styles.waiter} data-measure="waiter" hidden={!waiter}>
-        {measuring ? '' : `Mesero: ${waiter ?? ''}`}
+      <p className={styles.waiter} data-measure="detail" data-detail={detail?.kind} hidden={!detail}
+        data-testid={measuring || detail?.kind !== 'customer' ? undefined : 'kitchen-ticket-customer'}>
+        {measuring ? '' : detail?.text}
       </p>
     </div>
     <div className={styles.timing}>

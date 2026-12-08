@@ -148,8 +148,10 @@ test('the operational header shows the delivery type and projected name without 
       customerPhone: 'PRIVATE_PHONE', deliveryAddress: 'PRIVATE_ADDRESS' };
     const before = JSON.stringify(ticket);
     const html = view({ query: { data: [ticket] } }).render('KitchenTvPage');
-    const title = type === 'DELIVERY' ? 'Domicilio · Cliente de prueba' : 'Cliente de prueba';
+    const title = type === 'DELIVERY' ? 'Domicilio' : 'Cliente de prueba';
     assert.ok(html.includes(`>${title}</h2>`));
+    if (type === 'DELIVERY') assert.match(html, /Para empacar.*Cliente: Cliente de prueba.*Creada/);
+    else assert.doesNotMatch(html, /Cliente: Cliente de prueba/);
     assert.doesNotMatch(html, /Referencia|CMD-named|PRIVATE_PHONE|PRIVATE_ADDRESS|SECRET_CUSTOMER|SECRET_PHONE/);
     assert.equal(JSON.stringify(ticket), before);
   }

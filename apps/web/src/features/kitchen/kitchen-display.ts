@@ -15,14 +15,23 @@ type Geometry = {
 export function kitchenDestination(order: KitchenBoardOrder) {
   if (order.type === 'DINE_IN') return order.table?.label ?? 'Sin mesa asignada';
   const customer = order.customerName?.trim();
-  // The anonymous device snapshot never includes a customer's name.
-  if (order.type === 'DELIVERY') return customer ? `${kitchenTypeLabels.DELIVERY} · ${customer}` : kitchenTypeLabels.DELIVERY;
+  if (order.type === 'DELIVERY') return kitchenTypeLabels.DELIVERY;
   return order.counterLabel || customer || kitchenTypeLabels[order.type];
 }
 
 export function kitchenWaiterLabel(order: KitchenBoardOrder) {
   if (order.type !== 'DINE_IN' && order.type !== 'TAKEAWAY') return null;
   return order.waiterLabel ?? order.assignedWaiter?.fullName ?? null;
+}
+
+export function kitchenHeaderDetail(order: KitchenBoardOrder): { kind: 'customer' | 'waiter'; text: string } | null {
+  if (order.type === 'DELIVERY') {
+    // The anonymous device snapshot never includes a customer's name.
+    const customer = order.customerName?.trim();
+    return customer ? { kind: 'customer', text: `Cliente: ${customer}` } : null;
+  }
+  const waiter = kitchenWaiterLabel(order);
+  return waiter ? { kind: 'waiter', text: `Mesero: ${waiter}` } : null;
 }
 
 export function kitchenService(order: Pick<KitchenBoardOrder, 'type'>): { kind: 'pack' | 'table' | 'counter'; label: string } {
@@ -105,7 +114,7 @@ export function paginateKitchenOrders(orders: KitchenBoardOrder[], geometry: Geo
     characters += blocks.reduce((sum, block) => sum + block.text.length, 0);
     blockCount += blocks.length;
     if (characters > 600000 || blockCount > 20000 || orders.length > 10000 ||
-      kitchenDestination(order).length > 512 || (order.number?.length ?? 0) > 256 || (order.assignedWaiter?.fullName.length ?? 0) > 512) {
+      kitchenDestination(order).length > 512 || (kitchenHeaderDetail(order)?.text.length ?? 0) > 520 || (order.number?.length ?? 0) > 256 || (order.assignedWaiter?.fullName.length ?? 0) > 512) {
       throw new Error('El contenido supera el limite seguro de pantalla; no se ha recortado.');
     }
     const available = geometry.height - geometry.measureHeader(order, index + 1);

@@ -150,8 +150,15 @@ test('authenticated operational kitchen labels delivery above the items without 
   });
   await p.goto(origin + '/cocina/operativa');
   const title = p.getByTestId('kitchen-ticket-title');
-  await expect(title).toHaveText('Domicilio · ' + deliveryCustomer, { timeout: 30000 });
-  const geom = await title.evaluate(node => {
+  await expect(title).toHaveText('Domicilio', { timeout: 30000 });
+  const label = p.getByTestId('kitchen-ticket-customer');
+  await expect(label).toHaveText('Cliente: ' + deliveryCustomer);
+  const [packBox, labelBox, createdBox] = await Promise.all([
+    p.getByText('Para empacar', { exact: true }).boundingBox(), label.boundingBox(),
+    p.getByTestId('kitchen-ticket-header').locator('time').boundingBox(),
+  ]);
+  assert.ok(packBox.y < labelBox.y && createdBox.y > labelBox.y, 'customer belongs between packing and creation');
+  const geom = await label.evaluate(node => {
     const range = document.createRange();
     range.selectNodeContents(node);
     const b = node.getBoundingClientRect();
@@ -180,6 +187,7 @@ test('anonymous kitchen shows delivery type and never fetches named orders', { s
   const p = await ctx.newPage();
   await p.goto(origin + '/cocina');
   await expect(p.getByTestId('kitchen-ticket-title')).toHaveText('Domicilio', { timeout: 30000 });
+  await expect(p.getByTestId('kitchen-ticket-customer')).toHaveCount(0);
   await p.goto(origin + '/cocina/operativa');
   await expect(p.getByTestId('kitchen-login-shell')).toBeVisible({ timeout: 30000 });
   await expect(p.getByText(deliveryCustomer, { exact: false })).toHaveCount(0);
