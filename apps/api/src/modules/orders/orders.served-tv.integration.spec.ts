@@ -8,7 +8,8 @@ import { resetDatabase } from '../../tests/helpers/test-data';
 import type { KitchenTransitionDto } from './dto/kitchen-transition.dto';
 import type { ListOperationalOrdersDto } from './dto/list-operational-orders.dto';
 import { OrdersService } from './orders.service';
-import { CustomerNotificationService } from './customer-notifications/customer-notification.service';
+import { AutomaticNoticeService } from '../whatsapp-channel/automatic-notices/automatic-notice.service';
+import { AUTOMATIC_NOTICE_POLICY_KEY } from '../whatsapp-channel/automatic-notices/automatic-notice.contract';
 import { captureKitchenServedSnapshot } from './kitchen-preparation-progress';
 
 describe('Kitchen TV and served handover use the original ticket (isolated PG)', () => {
@@ -209,53 +210,46 @@ describe('Kitchen TV and served handover use the original ticket (isolated PG)',
     expect((await orders.findWaiterActive(f.waiter)).map(x => x.id)).not.toContain(f.order.id);
   });
 
-  it('one SERVIDA operator gesture stages at most one pickup notification, never sends', async () => {
+  it('one SERVIDA gesture records at most one canonical pickup notice and never sends on a paused channel', async () => {
     const f = await fixture('TAKEAWAY');
-    const notifications = app.get(CustomerNotificationService);
-    const spy = jest.spyOn(notifications, 'onTakeawayServed');
-    const oldEnabled = process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
-    const oldStart = process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
-    try {
-      process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = 'true';
-      process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = new Date(Date.now() - 1000).toISOString();
-      const served = await orders.transitionKitchen(f.order.id, serveDto(f.order.revision), f.cashier);
-      expect(served).toMatchObject({
-        servedAt: expect.any(Date), alreadyServed: false,
-        notification: { sent: false, status: 'BLOCKED' },
-      });
-      expect(spy).toHaveBeenCalledTimes(1);
-      const notice = await prisma.notificationIntent.findMany({ where: {
-        aggregateId: f.order.id, eventType: 'READY_FOR_PICKUP',
-      } });
-      expect(notice).toHaveLength(1);
-      expect(notice[0]!.status).toBe('SUPPRESSED');
-      expect(await prisma.whatsappOutboundMessage.count()).toBe(0);
-      const again = await orders.transitionKitchen(f.order.id, serveDto(f.order.revision), f.cashier);
-      expect(again).toMatchObject({ alreadyServed: true });
-      expect(spy).toHaveBeenCalledTimes(1);
-      expect(await prisma.notificationIntent.count({ where: { aggregateId: f.order.id } })).toBe(1);
-      expect((await tv()).items.find(row => row.id === f.order.id)).toBeUndefined();
-    } finally {
-      spy.mockRestore();
-      if (oldEnabled === undefined) delete process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
-      else process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = oldEnabled;
-      if (oldStart === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
-      else process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = oldStart;
-    }
+    await prisma.setting.createMany({ data: [
+      { key: AUTOMATIC_NOTICE_POLICY_KEY, value: {
+        schemaVersion: 1, revision: 1, paused: false, accountId: 'fixture-account',
+        enabled: { PURCHASE: true, PAYMENT: true, TAKEAWAY_SERVED: true, DELIVERY_KITCHEN_EXIT: true, CASH_CLOSED: true },
+        customerMode: 'COMMERCIAL_CONTEXT', allowedCustomerIds: [], dailyLimit: 25,
+        perDestinationDailyLimit: 5, remindersEnabled: true,
+      } },
+      { key: 'whatsapp.channel.v1', value: { schemaVersion: 1, revision: 1, enabled: true, paused: true } },
+    ] });
+    const served = await orders.transitionKitchen(f.order.id, serveDto(f.order.revision), f.cashier);
+    expect(served).toMatchObject({
+      servedAt: expect.any(Date), alreadyServed: false,
+      notification: { event: 'TAKEAWAY_SERVED', status: 'SUPPRESSED', reason: 'CHANNEL_PAUSED' },
+    });
+    const notice = await prisma.whatsappAutomaticNotice.findMany({ where: { sourceId: f.order.id } });
+    expect(notice).toHaveLength(1);
+    expect(notice[0]).toMatchObject({ event: 'TAKEAWAY_SERVED', status: 'SUPPRESSED', reason: 'CHANNEL_PAUSED' });
+    const again = await orders.transitionKitchen(f.order.id, serveDto(f.order.revision), f.cashier);
+    expect(again).toMatchObject({ alreadyServed: true });
+    expect(await prisma.whatsappAutomaticNotice.count({ where: { sourceId: f.order.id } })).toBe(1);
+    expect(await prisma.notificationIntent.count({ where: { aggregateId: f.order.id } })).toBe(0);
+    expect(await prisma.whatsappOutboundMessage.count()).toBe(0);
+    expect((await tv()).items.find(row => row.id === f.order.id)).toBeUndefined();
   });
 
-  it('SERVIDA succeeds and leaves kitchen even when WhatsApp registration crashes', async () => {
+  it('SERVIDA succeeds and leaves kitchen even when canonical WhatsApp registration fails', async () => {
     const f = await fixture('TAKEAWAY');
-    const notifications = app.get(CustomerNotificationService);
-    const spy = jest.spyOn(notifications, 'onTakeawayServed')
+    const notices = app.get(AutomaticNoticeService);
+    const spy = jest.spyOn(notices, 'policy')
       .mockRejectedValue(new Error('private provider credential - never reveal'));
     try {
       const served = await orders.transitionKitchen(f.order.id, serveDto(f.order.revision), f.cashier);
       expect(served).toMatchObject({ alreadyServed: false, notification: {
-        status: 'NOT_REGISTERED', sent: false, reasonCode: 'NOTIFICATION_REGISTRATION_UNCONFIRMED',
+        status: 'ERROR', reason: 'NOTICE_CAPTURE_FAILED',
       } });
       expect(JSON.stringify(served)).not.toContain('private provider credential');
       expect((await tv()).items.find(row => row.id === f.order.id)).toBeUndefined();
+      expect(await prisma.whatsappAutomaticNotice.count({ where: { sourceId: f.order.id } })).toBe(0);
       expect(await prisma.whatsappOutboundMessage.count()).toBe(0);
     } finally {
       spy.mockRestore();
