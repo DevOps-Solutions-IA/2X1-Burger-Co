@@ -134,3 +134,54 @@ for (const [width, height] of [[320, 568], [375, 812], [390, 844], [430, 932], [
     }
   });
 }
+
+const kitchenOpenedAt = '2026-12-08T19:00:00.000Z';
+const deliveryCustomer = 'María Fernanda de la Peña Rodríguez';
+const namedDelivery = {
+  id: 'order-qa', number: 'CMD-QA', revision: 1, status: 'OPEN', type: 'DELIVERY',
+  servedAt: null, openedAt: kitchenOpenedAt, updatedAt: kitchenOpenedAt,
+  customerName: deliveryCustomer, table: null, notes: null,
+  items: [{ id: 'line-qa', productId: 'p-qa', product: { name: 'Producto QA', code: 'QA' },
+    quantity: 1, notes: null, modifiersSnapshot: [] }],
+};
+test('authenticated operational kitchen labels delivery above the items without clipping the name', { skip: !port }, async t => {
+  const p = await createPage(t, 390, 844, 'admin', {
+    '/orders/kitchen/queue': { items: [namedDelivery], total: 1, page: 1, limit: 10000, snapshotComplete: true },
+  });
+  await p.goto(origin + '/cocina/operativa');
+  const title = p.getByTestId('kitchen-ticket-title');
+  await expect(title).toHaveText('Domicilio · ' + deliveryCustomer, { timeout: 30000 });
+  const geom = await title.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const b = node.getBoundingClientRect();
+    return [...range.getClientRects()].every(r => r.left >= b.left - 1 && r.right <= b.right + 1 && r.bottom <= b.bottom + 1);
+  });
+  assert.ok(geom, 'delivery name wraps without clipping');
+  await expect(p.getByTestId('kitchen-ticket-content')).toContainText('Producto QA');
+});
+
+test('anonymous kitchen shows delivery type and never fetches named orders', { skip: !port }, async t => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  t.after(() => ctx.close());
+  let privateReads = 0;
+  await ctx.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/kitchen-display/snapshot') return route.fulfill({ json: {
+      cashState: 'OPEN', sessionKey: 'a'.repeat(32), timing: { attention: 20, delayed: 25 },
+      orders: [{ id: 'b'.repeat(32), type: 'DELIVERY', openedAt: kitchenOpenedAt,
+        kitchenPendingSince: null, kitchenRoundId: 'd'.repeat(32), table: null,
+        counterLabel: null, waiterLabel: null, notes: null,
+        items: [{ id: 'c'.repeat(32), product: { name: 'Producto QA' }, quantity: 1, notes: null, modifiersSnapshot: [] }] }],
+    } });
+    if (path === '/api/orders/kitchen/queue') privateReads++;
+    return route.fulfill({ status: 401, json: { message: 'Sin sesión' } });
+  });
+  const p = await ctx.newPage();
+  await p.goto(origin + '/cocina');
+  await expect(p.getByTestId('kitchen-ticket-title')).toHaveText('Domicilio', { timeout: 30000 });
+  await p.goto(origin + '/cocina/operativa');
+  await expect(p.getByTestId('kitchen-login-shell')).toBeVisible({ timeout: 30000 });
+  await expect(p.getByText(deliveryCustomer, { exact: false })).toHaveCount(0);
+  assert.equal(privateReads, 0);
+});

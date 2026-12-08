@@ -142,13 +142,14 @@ test('TV uses exact table title without redundant references and keeps the secon
   assert.doesNotMatch(html, /<button|Actualizar|SERVIDA/);
 });
 
-test('non-table cards feature only the projected customer name as the large title', () => {
+test('the operational header shows the delivery type and projected name without contact data', () => {
   for (const type of ['COUNTER', 'TAKEAWAY', 'DELIVERY']) {
     const ticket = { ...order('named', 'OPEN', type), customerName: '  Cliente de prueba  ',
       customerPhone: 'PRIVATE_PHONE', deliveryAddress: 'PRIVATE_ADDRESS' };
     const before = JSON.stringify(ticket);
     const html = view({ query: { data: [ticket] } }).render('KitchenTvPage');
-    assert.match(html, /<h2 class="title"[^>]*>Cliente de prueba<\/h2>/);
+    const title = type === 'DELIVERY' ? 'Domicilio · Cliente de prueba' : 'Cliente de prueba';
+    assert.ok(html.includes(`>${title}</h2>`));
     assert.doesNotMatch(html, /Referencia|CMD-named|PRIVATE_PHONE|PRIVATE_ADDRESS|SECRET_CUSTOMER|SECRET_PHONE/);
     assert.equal(JSON.stringify(ticket), before);
   }

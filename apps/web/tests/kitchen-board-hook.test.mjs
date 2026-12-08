@@ -229,7 +229,7 @@ test('real customer titles wrap without clipping or leaking contacts and remain 
     }));
     assert.deepEqual(result.map(card => card.id), orders.slice(0, result.length).map(order => order.id));
     for (const card of result) {
-      assert.equal(card.title, card.id === '3' ? 'Mesa08' : customerName);
+      assert.equal(card.title, card.id === '3' ? 'Mesa08' : card.id === '2' ? `Domicilio · ${customerName}` : customerName);
       assert.ok(card.prominent && card.titleFits && card.contentFits, `${width}: ${JSON.stringify(card)}`);
       assert.doesNotMatch(card.text, /Referencia|CMD-|PRIVATE_PHONE|PRIVATE_ADDRESS/);
     }

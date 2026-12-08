@@ -14,7 +14,10 @@ type Geometry = {
 
 export function kitchenDestination(order: KitchenBoardOrder) {
   if (order.type === 'DINE_IN') return order.table?.label ?? 'Sin mesa asignada';
-  return order.counterLabel || order.customerName?.trim() || kitchenTypeLabels[order.type];
+  const customer = order.customerName?.trim();
+  // The anonymous device snapshot never includes a customer's name.
+  if (order.type === 'DELIVERY') return customer ? `${kitchenTypeLabels.DELIVERY} · ${customer}` : kitchenTypeLabels.DELIVERY;
+  return order.counterLabel || customer || kitchenTypeLabels[order.type];
 }
 
 export function kitchenWaiterLabel(order: KitchenBoardOrder) {
