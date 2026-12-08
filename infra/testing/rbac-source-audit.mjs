@@ -78,7 +78,14 @@ for (const file of files.sort()) {
       const jwt = classJwt || hasGuard(member, 'JwtAuthGuard');
       const effectiveRoles = [...new Set([...classRoles, ...roles(member)])];
       const customPolicy = customPolicies.get(controllerName);
-      const policy = publicRoute
+      // The device board predates the JWT staff view and intentionally serves
+      // only a sanitized snapshot anonymously. Bind this audit classification
+      // to one GET handler and its rate/no-store guard, never the controller.
+      const publicKitchenSnapshot = controllerName === 'KitchenDeviceController'
+        && path.relative(root, file) === 'apps/api/src/modules/orders/kitchen-device.controller.ts'
+        && route.method === 'GET' && prefix === 'kitchen-display' && suffix === 'snapshot'
+        && member.name.getText() === 'snapshot' && hasGuard(member, 'KitchenSnapshotGuard');
+      const policy = publicRoute || (!jwt && effectiveRoles.length === 0 && publicKitchenSnapshot)
         ? 'PUBLIC_EXPLICIT'
         : jwt
           ? effectiveRoles.length > 0 ? 'JWT_ROLES' : 'JWT_AUTHENTICATED'
