@@ -340,7 +340,15 @@ async function fullServiceQueue(session: Session) {
   return kitchenQueue(session, false);
 }
 
+async function prepareGuestKitchen(page: Page) {
+  // These cases exercise the anonymous projection, not the staff queue.
+  // The setup client retains its test-only bearer token for fixture requests.
+  await page.goto('about:blank');
+  await page.context().clearCookies();
+}
+
 async function openTv(page: Page) {
+  await prepareGuestKitchen(page);
   const pending = page.waitForResponse(isTvQueue, { timeout: updateTimeout });
   await page.goto('/cocina');
   await pending;
@@ -876,6 +884,28 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
     expect(reads.filter(read => read !== 'GET /api/kitchen-display/snapshot' && read !== 'POST /api/auth/refresh')).toEqual([]);
     expect(await page.context().cookies()).toEqual([]);
     expect(browserFailures.get(page)).toEqual([]);
+  });
+
+  test('authenticated staff see the delivery name on the same canonical kitchen route', async ({ page }) => {
+    await guardBrowser(page);
+    const admin = await login(page, 'admin');
+    const orders: Order[] = [];
+    try {
+      await clearIsolatedBacklog(admin);
+      const customerName = 'Client fixture for authorized Kitchen';
+      const order = await createOrder(admin, admin, 'DELIVERY', false, { customerName, notes: 'Sin sal', itemNotes: ['Sin cebolla'] });
+      orders.push(order);
+      const staffQueue = page.waitForResponse(response => isResponse(response, 'GET', '/orders/kitchen/queue') && response.status() === 200);
+      await page.goto('/cocina');
+      await staffQueue;
+      const card = page.locator(`[data-testid="kitchen-ticket"][data-order-id="${order.id}"]`);
+      await expect(card.getByTestId('kitchen-ticket-title')).toHaveText('Domicilio');
+      await expect(card.getByTestId('kitchen-ticket-customer')).toHaveText(`Cliente: ${customerName}`);
+      await expect(page).toHaveURL(/\/cocina$/);
+    } finally {
+      await serveFixtures(admin, orders);
+      expect(browserFailures.get(page)).toEqual([]);
+    }
   });
 
   test('waiter workspaces isolate saved orders, legitimate local drafts and empty free tables', async ({ page, browser, baseURL }) => {
@@ -1650,8 +1680,8 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       await expect(operatorPage.getByTestId('pos-page')).toBeVisible();
       expect((await nativeAudio(operatorPage)).created).toBe(0);
       fixtures.push(await createOrder(admin, admin, 'COUNTER', false));
-      // Real HttpOnly session cookies, not injected auth/storage. New document has no gesture.
-      await operatorPage.goto('about:blank');
+      // Exercise the guest board while retaining the setup client's bearer token.
+      await prepareGuestKitchen(operatorPage);
       tv = await context.newPage();
       await guardBrowser(tv);
       await instrumentNativeAudio(tv);
@@ -1728,6 +1758,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       admin = await login(operatorPage, 'admin');
       await clearIsolatedBacklog(admin);
       await instrumentNativeAudio(kitchen);
+      await prepareGuestKitchen(operatorPage);
       const firstRead = kitchen.waitForResponse(isTvQueue);
       await kitchen.goto('/cocina');
       await firstRead;
@@ -1765,6 +1796,7 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
     };
     try {
       fixtures.push(await createOrder(admin, admin, 'COUNTER', false));
+      await prepareGuestKitchen(page);
       await page.route(queuePattern, abortQueue);
       await page.goto('/cocina');
       await expect(page.locator('main').getByRole('alert')).toContainText('No se pudo confirmar la cola', { timeout: updateTimeout });
