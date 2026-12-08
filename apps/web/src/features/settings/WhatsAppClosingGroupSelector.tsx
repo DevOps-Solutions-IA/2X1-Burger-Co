@@ -129,7 +129,7 @@ export function WhatsAppClosingGroupSelector({ available = false }: { available?
       {saved && verified && !draftId ? <p role="status" className="text-xs text-emerald-800">Grupo de cierres guardado. No se ha realizado ningún envío.</p> : null}
     </> : null}
     <p className="text-xs leading-5 text-stone-600">
-      {verified ? available ? 'Destino autorizado para el cierre.' : 'Destino confirmado. Pendiente de autorización de envío.' : null}
+      {verified ? available ? 'Envío automático al cerrar caja.' : 'Destino confirmado. Revisa la disponibilidad de los avisos automáticos.' : null}
     </p>
   </section>;
 }

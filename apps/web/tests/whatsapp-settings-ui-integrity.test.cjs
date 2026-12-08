@@ -83,3 +83,21 @@ test('la respuesta incierta al guardar reconcilia con lectura y nunca repite la 
   assert.doesNotMatch(recovery, /select.mutate|method: 'POST'/);
   assert.match(selector, /saved && verified && !draftId/);
 });
+
+test('los historiales están paginados sin eliminar registros y la configuración técnica es secundaria', () => {
+  const panel = load('web/src/features/settings/AutomaticWhatsappNotices.tsx');
+  assert.match(panel, /const HISTORY_PAGE_SIZE = 5/);
+  assert.match(panel, /history\.slice\(activeHistoryPage \* HISTORY_PAGE_SIZE/);
+  assert.match(panel, /rows\.slice\(active \* HISTORY_PAGE_SIZE/);
+  assert.match(panel, /recent\.map/);
+  assert.doesNotMatch(panel, /query\.data\.history\.map/);
+  assert.match(panel, /<HistoryPager count=\{history\.length\}/);
+  assert.match(panel, /<HistoryPager count=\{rows\.length\}/);
+  assert.match(panel, /Configuración avanzada/);
+  assert.match(panel, /No requieren aprobación individual/);
+  assert.doesNotMatch(panel, /Política de destinatarios|Destinatarios y límites/);
+  assert.match(panel, /consentimiento de servicio del cliente/);
+  const group = load('web/src/features/settings/WhatsAppClosingGroupSelector.tsx');
+  assert.doesNotMatch(group, /Pendiente de autorización de envío/);
+  assert.match(group, /Envío automático al cerrar caja/);
+});
