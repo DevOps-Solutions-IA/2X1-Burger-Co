@@ -137,6 +137,32 @@ describe('FC05 canonical QR transport, external journal and receipt (no provider
     expect(await h.transport.readDeliveryReceipt({ ...receiptInput, payloadHash: sha256('other') })).toBeNull();
   });
 
+  it('reconciles individual receipts carrying only a verified provider LID mapping', async () => {
+    const h=harness();
+    const result=await h.dispatch();
+    if(result.status!=='ACCEPTED') throw Error('Expected acceptance');
+    const id=h.socket.sendMessage.mock.calls[0]![2].messageId;
+    const receiptInput={accountHash:h.accountHash,payloadHash:h.input.payloadHash,providerMessageHash:result.providerMessageHash};
+    const getPNForLID=jest.fn().mockResolvedValue(null);
+    Object.assign(h.socket,{signalRepository:{lidMapping:{getPNForLID}}});
+    const lid='123456789012345@lid';
+    const update=(fromMe:boolean,status=3)=>[{key:{id,remoteJid:lid,fromMe},update:{status}}];
+    await h.internals.onRealMessageUpdates(update(true),h.socket,1);
+    expect(await h.transport.readDeliveryReceipt(receiptInput)).toBeNull();
+    getPNForLID.mockResolvedValue('573000000002@s.whatsapp.net');
+    await h.internals.onRealMessageUpdates(update(true),h.socket,1);
+    expect(await h.transport.readDeliveryReceipt(receiptInput)).toBeNull();
+    getPNForLID.mockResolvedValue('573000000001@s.whatsapp.net');
+    await h.internals.onRealMessageUpdates(update(false),h.socket,1);
+    expect(await h.transport.readDeliveryReceipt(receiptInput)).toBeNull();
+    await h.internals.onRealMessageUpdates(update(true,2),h.socket,1);
+    expect(await h.transport.readDeliveryReceipt(receiptInput)).toBeNull();
+    await h.internals.onRealMessageUpdates(update(true),h.socket,1);
+    expect(getPNForLID).toHaveBeenCalledWith(lid);
+    expect(await h.transport.readDeliveryReceipt(receiptInput)).toMatchObject({hash:expect.stringMatching(/^[a-f0-9]{64}$/)});
+    expect(h.socket.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['disabled', 'epoch', 'wrong-account', 'wrong-target', 'channel-paused', 'source-changed', 'release-change', 'journal-change', 'expired', 'allowlist-broadened', 'recipient-not-signed'])(
     'blocks %s before provider I/O', async scenario => {
       const h = harness();

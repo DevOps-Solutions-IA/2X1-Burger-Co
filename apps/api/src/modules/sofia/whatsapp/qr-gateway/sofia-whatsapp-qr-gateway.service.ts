@@ -1365,7 +1365,12 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       const messageId = item.key.id;
       const remoteJid = item.key.remoteJid ?? '';
       const status = this.normalizedDeliveryStatus(item.update.status);
-      const recipient = this.phoneFromMessageAddress(remoteJid, item.key.remoteJidAlt);
+      // Baileys individual receipts may carry only a LID (no remoteJidAlt).
+      // Resolve through the provider-maintained reverse mapping, never guess
+      // a telephone from LID digits. Journal matching still binds account,
+      // canonical PN destination and exact pre-reserved message ID.
+      const recipient = this.phoneFromMessageAddress(remoteJid, item.key.remoteJidAlt)
+        ?? (this.lidIdentity(remoteJid) ? await this.resolveStoredLidPhone(socket, remoteJid) : null);
       // A delivery receipt can only come from the authenticated, fenced provider event.
       // Match the exact account, destination and pre-reserved provider message ID.
       if (item.key.fromMe === true && messageId && /^[A-Za-z0-9_-]{1,256}$/.test(messageId)
