@@ -849,11 +849,11 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       if (url.pathname.startsWith('/api/')) reads.push(`${req.method()} ${url.pathname}${url.search}`);
     });
     expect(await page.context().cookies()).toEqual([]);
-    for (const route of ['/TV', '/cocina', '/cocina/pantalla', '/cocina/vincular']) {
+    for (const route of ['/TV', '/cocina', '/cocina/pantalla', '/cocina/vincular', '/cocina/operativa']) {
       const pending = page.waitForResponse(isTvQueue, { timeout: updateTimeout });
       await page.goto(route);
       const response = await pending;
-      expect(new URL(page.url()).pathname).toBe(route === '/cocina/pantalla' ? route : '/cocina');
+      expect(new URL(page.url()).pathname).toBe('/cocina');
       expect(response.headers()['cache-control']).toBe('no-store');
       expect(response.headers()['x-robots-tag']).toBe('noindex, nofollow');
       expect(await response.request().headerValue('cookie')).toBeNull();
@@ -869,8 +869,11 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
       await page.screenshot({ path: path.join(requiredEnv('EPHEMERAL_EVIDENCE_DIR'),
         `cocina-access-${viewport.width}.png`), fullPage: true });
     }
-    expect(reads.length).toBeGreaterThanOrEqual(4);
-    expect(new Set(reads)).toEqual(new Set(['GET /api/kitchen-display/snapshot']));
+    // The same URL restores an existing staff session when present. A guest
+    // can make the anonymous refresh probe, but must not load the private queue.
+    expect(reads.filter(read => read === 'GET /api/kitchen-display/snapshot').length).toBeGreaterThanOrEqual(5);
+    expect(reads.filter(read => read === 'POST /api/auth/refresh').length).toBeLessThanOrEqual(5);
+    expect(reads.filter(read => read !== 'GET /api/kitchen-display/snapshot' && read !== 'POST /api/auth/refresh')).toEqual([]);
     expect(await page.context().cookies()).toEqual([]);
     expect(browserFailures.get(page)).toEqual([]);
   });
