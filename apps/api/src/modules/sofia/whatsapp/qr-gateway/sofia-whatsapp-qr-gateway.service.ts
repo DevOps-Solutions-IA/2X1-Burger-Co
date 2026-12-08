@@ -1,3 +1,4 @@
+import type { AutomaticNoticeTransport } from '../../../whatsapp-channel/automatic-notices/automatic-notice-worker.service';
 import {
   BadRequestException,
   ForbiddenException,
@@ -242,6 +243,124 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       && account.externalAccountHash === sha256(binding.providerAccountId)
       && account.businessIdentityHash === sha256(binding.businessIdentity)
       && account.sessionOwnerHash === sha256(binding.sessionOwner);
+  }
+
+  /**
+   * Commercial notifications only. No public endpoint exposes this transport.
+   * The worker's transaction must hold the canonical source, policy, recipient and attempt.
+   * External reservation and the QR ownership fence both precede the only provider invocation.
+   */
+  async sendAutomaticNotice(input: Parameters<AutomaticNoticeTransport['dispatch']>[0],
+    tx: Prisma.TransactionClient): ReturnType<AutomaticNoticeTransport['dispatch']> {
+    const rejected = { status: 'REJECTED_BEFORE_IO' as const };
+    const unknown = { status: 'UNKNOWN' as const };
+    let invoked = false;
+    try {
+      input = Object.freeze({ ...input, grant: { ...input.grant, allowedServices: { ...input.grant.allowedServices }, allowedCustomerIds: [...input.grant.allowedCustomerIds], allowedRecipientHashes: [...input.grant.allowedRecipientHashes], cashGroupHashes: [...input.grant.cashGroupHashes] },
+        target: input.target.kind === 'GROUP' ? { kind: 'GROUP' as const, selection: { ...input.target.selection } } : { ...input.target },
+        expiresAt: new Date(input.expiresAt), document: input.document ? { ...input.document, bytes: Buffer.from(input.document.bytes) } : null });
+      const { AutomaticNoticeAuthority } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice-authority.service');
+      const { AutomaticNoticeSourceService } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice-source.service');
+      const { AutomaticNoticeService, noticeKey } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice.service');
+      const { NOTICE_CONTRACT, AUTOMATIC_NOTICE_POLICY_KEY, noticeEvent, noticeFacts, parentNoticeEvent, verifyAutomaticGrant } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice.contract');
+      const { WhatsappClosingGroupService } = await import('../../../whatsapp-channel/whatsapp-closing-group.service');
+      const authority = this.moduleRef?.get(AutomaticNoticeAuthority, { strict: false });
+      const sources = this.moduleRef?.get(AutomaticNoticeSourceService, { strict: false });
+      const notices = this.moduleRef?.get(AutomaticNoticeService, { strict: false });
+      if (!authority?.isEnabled() || !sources || !notices) return rejected;
+      // Copy mutable input bytes before awaiting any database or socket operation.
+      const document = input.document ? { ...input.document, bytes: Buffer.from(input.document.bytes) } : null;
+      const documentHash = document ? sha256(document.bytes) : null;
+      if (document && (documentHash !== document.sha256 || document.bytes.length > 10 * 1024 * 1024
+        || !document.bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))
+        || !/^[A-Za-z0-9._-]{1,120}\.pdf$/.test(document.fileName))) return rejected;
+      if (!input.body.trim() || input.body.length > 2000) return rejected;
+      const socket = this.real.socket, lease = this.activeLease, verified = this.real.verifiedBinding;
+      if (!socket || !lease || !verified || this.real.connectionStatus !== 'CONNECTED' || this.intentionalShutdown) return rejected;
+      const token = lease.fencingToken;
+      const result = await this.runFencedOwnerEffect(socket, token, async () => {
+        if (!(await this.getQrRuntimeGate()).allowed) return rejected;
+        const locked = await tx.$queryRaw<Array<{ key: string }>>`SELECT key FROM whatsapp_automatic_notices WHERE key = ${input.key} FOR UPDATE NOWAIT`;
+        const settings = await tx.$queryRaw<Array<{ key: string }>>`SELECT key FROM settings WHERE key IN (${AUTOMATIC_NOTICE_POLICY_KEY}, ${WHATSAPP_CHANNEL_POLICY_SETTING_KEY}) ORDER BY key FOR SHARE NOWAIT`;
+        if (locked.length !== 1 || settings.length !== 2) return rejected;
+        const row = await tx.whatsappAutomaticNotice.findUnique({ where: { key: input.key } });
+        if (!row || row.status !== 'IN_FLIGHT' || row.attemptId !== input.attemptId
+          || row.authorizationId !== input.grant.authorizationId || row.payloadHash !== input.payloadHash
+          || row.documentHash !== documentHash || !row.leaseUntil || row.leaseUntil <= new Date()
+          || row.expiresAt <= new Date() || input.expiresAt.getTime() !== row.leaseUntil.getTime()) return rejected;
+        const event = noticeEvent.safeParse(row.event), facts = noticeFacts.safeParse(row.facts);
+        if (!event.success || !facts.success || noticeKey(event.data, row.sourceId) !== row.key
+          || deterministicNotificationHash(facts.data) !== row.factsHash
+          || facts.data.accountHash !== input.accountHash || facts.data.accountVersion !== input.accountVersion) return rejected;
+        const policy = await notices.policy(tx);
+        if (!policy || policy.paused || !policy.enabled[parentNoticeEvent(event.data)] || !(await notices.channelEnabled(tx))
+          || deterministicNotificationHash(policy) !== row.policyHash
+          || (event.data !== parentNoticeEvent(event.data) && !policy.remindersEnabled)) return rejected;
+        const prepared = await sources.read({ ...row, event: event.data }, policy, tx, true);
+        if (deterministicNotificationHash(prepared.facts) !== row.factsHash || prepared.body !== input.body
+          || deterministicNotificationHash(prepared.target) !== deterministicNotificationHash(input.target)
+          || Boolean(prepared.render) !== Boolean(document)) return rejected;
+        const payloadHash = deterministicNotificationHash({ contract: NOTICE_CONTRACT, key: row.key,
+          factsHash: row.factsHash, policyHash: row.policyHash, authorizationId: row.authorizationId,
+          bodyHash: sha256(prepared.body), documentHash });
+        if (payloadHash !== input.payloadHash) return rejected;
+        const account = await tx.whatsappProviderAccount.findUnique({ where: { id: policy.accountId } });
+        const live = this.connectedAccountBinding(socket, token);
+        if (!account || account.configurationVersion !== input.accountVersion || account.externalAccountHash !== input.accountHash
+          || !live.ok || !this.sameVerifiedTransactionalBinding(live.value, verified)
+          || !this.matchesVerifiedTransactionalAccount(account, verified)) return rejected;
+        let jid: string;
+        let groupHash: string | undefined;
+        if (prepared.target.kind === 'GROUP') {
+          if (event.data !== 'CASH_CLOSED' || !document) return rejected;
+          const groups = this.moduleRef?.get(WhatsappClosingGroupService, { strict: false });
+          if (!groups) return rejected;
+          const selected = await groups.assertSelectionForTransport(prepared.target.selection, tx);
+          groupHash = selected.groupHash;
+          jid = selected.groupJid;
+          if (groupHash !== prepared.target.selection.groupHash || sha256(jid) !== groupHash) return rejected;
+        } else {
+          if (event.data === 'CASH_CLOSED' || !/^\d{6,20}$/.test(prepared.target.phone)) return rejected;
+          jid = prepared.target.phone + '@s.whatsapp.net';
+        }
+        const verify = () => {
+          const deployment = authority.deployment();
+          return deployment && verifyAutomaticGrant(deployment.envelope, deployment,
+            { policy, accountHash: account.externalAccountHash, occurredAt: row.occurredAt, groupHash });
+        };
+        const grant = verify();
+        if (!grant || deterministicNotificationHash(grant) !== deterministicNotificationHash(input.grant)
+          || (!grant.allowVerifiedConsentMode && prepared.target.kind === 'CUSTOMER'
+            && !grant.allowedRecipientHashes.includes(sha256(prepared.target.phone)))) return rejected;
+        const reserved = authority.reserve({ key: row.key, accountHash: account.externalAccountHash, jid, payloadHash,
+          authorizationId: grant.authorizationId, attemptId: input.attemptId, dailyLimit: policy.dailyLimit,
+          perDestinationDailyLimit: policy.perDestinationDailyLimit, expiresAt: input.expiresAt });
+        if (!reserved) return rejected;
+        // Revalidate deployment revocation, live lease/socket and expiry synchronously after durable reservation.
+        const finalGrant = verify();
+        const finalLive = this.connectedAccountBinding(socket, token);
+        if (!finalGrant || deterministicNotificationHash(finalGrant) !== deterministicNotificationHash(grant)
+          || !finalLive.ok || !this.sameVerifiedTransactionalBinding(finalLive.value, verified)
+          || this.real.socket !== socket || this.real.verifiedBinding !== verified || this.activeLease?.fencingToken !== token
+          || this.real.connectionStatus !== 'CONNECTED' || this.intentionalShutdown || input.expiresAt <= new Date()) return rejected;
+        let timeout: NodeJS.Timeout | undefined;
+        try {
+          invoked = true;
+          const sent = await Promise.race([
+            socket.sendMessage(jid, document
+              ? { document: document.bytes, mimetype: 'application/pdf', fileName: document.fileName, caption: prepared.body }
+              : { text: prepared.body }, { messageId: reserved.messageId }),
+            new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('FC05_SEND_TIMEOUT')), 15_000); }),
+          ]);
+          if (sent?.key?.id !== reserved.messageId || sent.key.fromMe !== true || sent.key.remoteJid !== jid) return unknown;
+          const acceptedAt = new Date();
+          const acceptanceHash = authority.acceptance(reserved.record, acceptedAt);
+          return { status: 'ACCEPTED' as const, providerMessageHash: reserved.record.providerMessageHash, acceptanceHash, acceptedAt };
+        } catch { return unknown; }
+        finally { if (timeout) clearTimeout(timeout); }
+      });
+      return result ?? rejected;
+    } catch { return invoked ? unknown : rejected; }
   }
 
   /** Dedicated externally approved transport. Legacy provider/test-send remain blocked. */
@@ -1011,6 +1130,11 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
         this.onRealMessageUpdates(updates, socket, fencingToken),
       );
     });
+    socket.ev.on('message-receipt.update', (updates) => {
+      void this.runIfCurrentOwner(socket, fencingToken, () =>
+        this.onAutomaticGroupReceipts(updates, socket, fencingToken),
+      );
+    });
   }
 
   private async onRealConnectionUpdate(
@@ -1242,6 +1366,23 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       const remoteJid = item.key.remoteJid ?? '';
       const status = this.normalizedDeliveryStatus(item.update.status);
       const recipient = this.phoneFromMessageAddress(remoteJid, item.key.remoteJidAlt);
+      // A delivery receipt can only come from the authenticated, fenced provider event.
+      // Match the exact account, destination and pre-reserved provider message ID.
+      if (item.key.fromMe === true && messageId && /^[A-Za-z0-9_-]{1,256}$/.test(messageId)
+        && (status === 'DELIVERED' || status === 'READ')) {
+        const jid = recipient ? recipient + '@s.whatsapp.net' : null;
+        if (jid) {
+          try {
+            const { AutomaticNoticeAuthority } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice-authority.service');
+            const authority = this.moduleRef?.get(AutomaticNoticeAuthority, { strict: false });
+            if (authority?.isEnabled()) await this.runFencedOwnerEffect(socket, fencingToken, () => {
+              const live = this.connectedAccountBinding(socket, fencingToken);
+              if (!live.ok || this.real.verifiedBinding !== binding || !this.sameVerifiedTransactionalBinding(live.value, binding)) return;
+              authority.recordReceipt(sha256(binding.providerAccountId), jid, messageId, new Date());
+            });
+          } catch { this.logger.warn('FC05_RECEIPT_PERSISTENCE_UNCONFIRMED'); }
+        }
+      }
       if (!messageId || !recipient || !status) continue;
       try {
         await this.runFencedOwnerEffect(socket, fencingToken, () =>
@@ -1268,6 +1409,29 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
           `Baileys status event rejected: ${this.sanitizeErrorMessage(error instanceof Error ? error.message : String(error)) ?? 'UNKNOWN_ERROR'}`,
         );
       }
+    }
+  }
+
+  private async onAutomaticGroupReceipts(updates: BaileysEventMap['message-receipt.update'], socket: WASocket, fencingToken: number) {
+    const binding = this.real.verifiedBinding;
+    if (!binding || !updates.length) return;
+    for (const item of updates) {
+      const jid = item.key.remoteJid ?? '', id = item.key.id ?? '', participant = item.receipt.userJid;
+      if (item.key.fromMe !== true || !/^[0-9]{5,40}(?:-[0-9]{1,20})?@g\.us$/.test(jid)
+        || !/^[A-Za-z0-9_-]{1,256}$/.test(id) || typeof participant !== 'string'
+        || !(Number(item.receipt.receiptTimestamp ?? 0) > 0 || Number(item.receipt.readTimestamp ?? 0) > 0)) continue;
+      const phone = this.phoneFromPnJid(participant), lid = this.lidIdentity(participant);
+      if ((!phone && !lid) || phone === binding.providerAccountId || lid === binding.businessIdentity) continue;
+      try {
+        const { AutomaticNoticeAuthority } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice-authority.service');
+        const authority = this.moduleRef?.get(AutomaticNoticeAuthority, { strict: false });
+        if (authority?.isEnabled()) await this.runFencedOwnerEffect(socket, fencingToken, () => {
+          const live = this.connectedAccountBinding(socket, fencingToken);
+          if (!live.ok || this.real.verifiedBinding !== binding || !this.sameVerifiedTransactionalBinding(live.value, binding)) return;
+          // A group receipt proves delivery to at least one member, not every participant.
+          authority.recordReceipt(sha256(binding.providerAccountId), jid, id, new Date());
+        });
+      } catch { this.logger.warn('FC05_GROUP_RECEIPT_PERSISTENCE_UNCONFIRMED'); }
     }
   }
 
@@ -1497,6 +1661,7 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       socket.ev.removeAllListeners('connection.update');
       socket.ev.removeAllListeners('messages.upsert');
       socket.ev.removeAllListeners('messages.update');
+      socket.ev.removeAllListeners('message-receipt.update');
     } catch {
       // best effort
     }

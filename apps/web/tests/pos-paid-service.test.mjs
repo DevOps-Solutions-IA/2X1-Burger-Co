@@ -40,7 +40,7 @@ const { PosActiveOrdersPanel } = load('features/pos/PosActiveOrdersPanel.tsx', {
   '@/lib/order-display': { getOperationalOrderDisplayCode: () => 'Comanda' },
   './pos.helpers': { getOrderTypeVisual: type => ({ label: type, pillClass: '' }), orderStatusLabels: { OPEN: 'Abierta' } },
   './pos-order-presentation': load('features/pos/pos-order-presentation.ts'),
-  './PosCustomerNotificationButton': { PosCustomerNotificationButton: () => null },
+  './PosAutomaticNotice': { PosAutomaticNotice: () => null },
 });
 
 test('POS searches the original number, customer and table across active and paid unserved contexts', () => {
@@ -207,7 +207,7 @@ function paidDetails({ data = paid('one', { subtotal: '68000', notes: 'Sin cebol
     '@/features/kitchen/ServeOrderButton': { ServeOrderButton: props => {
       actions.push(props); return React.createElement('button', { disabled: props.disabled }, 'SERVIDA');
     } },
-    './PosCustomerNotificationButton': { PosCustomerNotificationButton: () => null },
+    './PosAutomaticNotice': { PosAutomaticNotice: () => null },
     '@/components/ui/card': { Card: ({ children, ...props }) => React.createElement('section', props, children) },
     '@/components/ui/button': { Button: ({ variant, size, ...props }) => React.createElement('button', props) },
     '@/lib/api': { apiFetch: async () => data }, '@/lib/money-format': { formatMoney: value => `COP ${value}` },

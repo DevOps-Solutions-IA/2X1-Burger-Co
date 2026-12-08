@@ -4,12 +4,13 @@ import test from 'node:test';
 
 const root = new URL('../src/features/settings/', import.meta.url);
 const settings = readFileSync(new URL('WhatsAppSettingsPanel.tsx', root), 'utf8');
+const automatic = readFileSync(new URL('AutomaticWhatsappNotices.tsx', root), 'utf8');
 const selector = readFileSync(new URL('WhatsAppClosingGroupSelector.tsx', root), 'utf8');
 
 test('selector de grupo aparece inmediatamente debajo del uso Cierre de caja', () => {
-  assert.match(settings, /cashClose: 'Cierre de caja'/);
-  assert.match(settings, /usage === 'cashClose' \? <WhatsAppClosingGroupSelector/);
-  assert.ok(settings.indexOf("usage === 'cashClose'") > settings.indexOf('whatsappUsageKeys.map'));
+  assert.match(settings, /<AutomaticWhatsappNotices /);
+  assert.match(automatic, /service === 'CASH_CLOSED' \? [^\n]*<WhatsAppClosingGroupSelector/);
+  assert.ok(automatic.indexOf("service === 'CASH_CLOSED'") > automatic.indexOf('Object.keys(noticeServices)'));
   assert.match(selector, /data-testid="whatsapp-cash-close-group-selector"/);
   assert.match(selector, /Grupo para cierre de caja/);
   assert.doesNotMatch(settings, /<WhatsAppOperationalReadiness/);

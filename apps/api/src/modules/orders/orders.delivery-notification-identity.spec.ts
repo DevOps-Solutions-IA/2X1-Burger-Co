@@ -1,146 +1,67 @@
 import 'reflect-metadata';
+import { OrderTicketStatus, OrderTicketType } from '@prisma/client';
+import type { AuthUser } from '../../common/types/auth-user.type';
+import { AutomaticNoticeService } from '../whatsapp-channel/automatic-notices/automatic-notice.service';
 import { OrdersService } from './orders.service';
-import { createHash } from 'node:crypto';
 
-const previousEnabled = process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
-const previousStart = process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
-const previousRecipient = process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
-beforeAll(() => {
-  process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = 'true';
-  process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = new Date(Date.now() - 1000).toISOString();
-  process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256 = createHash('sha256').update('573000001999').digest('hex');
-});
-afterAll(() => {
-  if (previousEnabled === undefined) delete process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
-  else process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = previousEnabled;
-  if (previousStart === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
-  else process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = previousStart;
-  if (previousRecipient === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
-  else process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256 = previousRecipient;
-});
+const actor: AuthUser = {
+  sub: 'actor-1', email: 'test@example.invalid', fullName: 'Test operator', sessionVersion: 1,
+  roles: ['cashier'], permissions: ['orders.update'],
+};
 
-function setup(existing: unknown) {
+function setup(type: OrderTicketType) {
+  const order = { id: 'order-1', type, status: OrderTicketStatus.OPEN as OrderTicketStatus,
+    revision: 3, servedAt: null as Date | null, kitchenPendingSince: null, items: [], assignedRiderId: null,
+    deliveryWorkflowStatus: 'PENDING_ASSIGNMENT', deliveryDispatchedAt: null };
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),
-    notificationIntent: { findUnique: jest.fn().mockResolvedValue(existing), findFirst: jest.fn().mockResolvedValue(null) },
-    orderTicket: { findUnique: jest.fn().mockResolvedValue(null) },
-    whatsappConversation: { findUnique: jest.fn() },
-    whatsappInboundEvent: { findMany: jest.fn().mockResolvedValue([]) },
-    whatsappProviderAccount: { findFirst: jest.fn(() => { throw new Error('GLOBAL_ACCOUNT_LOOKUP_FORBIDDEN'); }) },
+    product: { findMany: jest.fn().mockResolvedValue([]) },
+    orderTicket: {
+      findUnique: jest.fn(async () => ({ ...order })),
+      update: jest.fn(async () => {
+        Object.assign(order, { status: 'SERVED', servedAt: new Date(), revision: 4 });
+        return { ...order };
+      }),
+    },
   };
   const prisma = { $transaction: jest.fn().mockImplementation(async callback => callback(tx)) };
-  const outbox = { enqueue: jest.fn().mockResolvedValue({ id: 'notification-1' }) };
-  const service = new OrdersService(prisma as never, {} as never, {} as never, {} as never,
-    {} as never, {} as never, {} as never, outbox as never);
-  const run = (toStatus = 'IN_TRANSIT') => (service as unknown as { enqueueDeliveryWorkflowNotification(input: unknown): Promise<void> })
-    .enqueueDeliveryWorkflowNotification({ event: { id: 'event-1', toStatus, version: 3, createdAt: new Date() },
-      order: { id: 'order-1', number: 'DOM-1', customerName: 'Carlos Pérez' } });
-  return { run, tx, outbox };
+  const notices = { captureServed: jest.fn().mockResolvedValue({ status: 'PENDING', reason: null }) };
+  const audit = { log: jest.fn() };
+  const modules = { get: jest.fn().mockReturnValue(notices) };
+  const realtime = { publishOrderUpdated: jest.fn(), publishOperationalRefresh: jest.fn() };
+  const service = new OrdersService(prisma as never, audit as never, {} as never, realtime as never,
+    {} as never, {} as never, {} as never, {} as never, modules as never);
+  return { order, tx, notices, audit, modules, realtime, service,
+    serve: () => service.transitionKitchen(order.id, { action: 'MARK_SERVED', expectedRevision: 3 }, actor) };
 }
 
-it('automatic producer reuses the canonical event intent even when manual suppression won first', async () => {
-  const h = setup({ id: 'manual-first', status: 'SUPPRESSED', aggregateId: 'order-1', aggregateVersion: 3, eventType: 'IN_TRANSIT' });
-  await h.run();
-  expect(h.tx.$queryRaw).toHaveBeenCalledTimes(1);
-  expect(h.outbox.enqueue).not.toHaveBeenCalled();
-  expect(h.tx.orderTicket.findUnique).not.toHaveBeenCalled();
+it.each([OrderTicketType.TAKEAWAY, OrderTicketType.COUNTER, OrderTicketType.DELIVERY])(
+  '%s captures automatically in the authenticated SERVIDA transaction with immutable kitchen evidence',
+  async type => {
+    const h = setup(type);
+    const result = await h.serve();
+    expect(result).toMatchObject({ status: 'SERVED', notification: { status: 'PENDING' } });
+    expect(h.modules.get).toHaveBeenCalledWith(AutomaticNoticeService, { strict: false });
+    expect(h.notices.captureServed).toHaveBeenCalledWith(h.tx,
+      expect.objectContaining({ id: h.order.id, type, revision: 4, servedAt: expect.any(Date) }), actor.sub);
+    expect(h.audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'KITCHEN_TRANSITION',
+      newValues: expect.objectContaining({ revision: 4, servedAt: result.servedAt }),
+    }), h.tx);
+    expect(h.order).toMatchObject({ assignedRiderId: null, deliveryDispatchedAt: null });
+    expect(h.realtime.publishOrderUpdated).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('does not capture a second notice on the duplicate gesture', async () => {
+  const h = setup(OrderTicketType.DELIVERY);
+  await h.serve();
+  await expect(h.serve()).resolves.toMatchObject({ alreadyServed: true });
+  expect(h.notices.captureServed).toHaveBeenCalledTimes(1);
 });
 
-function bind(h: ReturnType<typeof setup>) {
-  const order = { customerPhone: '3000001999', whatsappDeliveryOrder: { conversationId: 'conversation-1' },
-    orderCheckout: { customerId: 'customer-1', sofiaDraft: { conversationId: 'conversation-1' } } };
-  const account = { id: 'account-1', provider: 'qr_gateway', status: 'VERIFIED_RECEIVE_ONLY' };
-  const conversation = { id: 'conversation-1', customerId: 'customer-1', phone: '573000001999',
-    provider: 'qr_gateway', handoffVersion: 4, messages: [] as { provider: string; providerMessageId: string }[],
-    outboundMessages: [{ account }] };
-  h.tx.orderTicket.findUnique.mockResolvedValue(order);
-  h.tx.whatsappConversation.findUnique.mockResolvedValue(conversation);
-  return { order, account, conversation };
-}
-
-it('dispatch binds only the exact verified conversation account and carries usage in the same event identity', async () => {
-  const h = setup(null); const b = bind(h); const before = JSON.stringify(b);
-  await h.run();
-  expect(h.outbox.enqueue).toHaveBeenCalledWith(expect.objectContaining({
-    eventType: 'IN_TRANSIT', sourceEventId: 'event-1', aggregateVersion: 3, policyOutcome: 'ALLOWED',
-    conversationId: 'conversation-1', customerId: 'customer-1', factEnvelope: expect.objectContaining({
-      usage: 'deliveryDispatch', accountId: 'account-1', conversationId: 'conversation-1',
-      expectedConversationVersion: 4, recipientIdentityHash: createHash('sha256').update(b.conversation.phone).digest('hex'),
-    }),
-  }), expect.any(Date), h.tx);
-  expect(h.tx.whatsappProviderAccount.findFirst).not.toHaveBeenCalled();
-  expect(h.outbox.enqueue.mock.calls[0]![0].factEnvelope.body)
-    .toBe('¡Carlos! 🛵💨 Tu pedido va en camino. ¡Muy pronto estará contigo!');
-  expect(JSON.stringify(b)).toBe(before);
-});
-
-it('uses a persisted inbound account association when no prior outbound account exists', async () => {
-  const h = setup(null); const b = bind(h); b.conversation.outboundMessages = [];
-  b.conversation.messages.push({ provider: 'qr_gateway', providerMessageId: 'inbound-1' });
-  h.tx.whatsappInboundEvent.findMany.mockResolvedValue([{ account: b.account }]);
-  await h.run();
-  expect(h.outbox.enqueue).toHaveBeenCalledWith(expect.objectContaining({ policyOutcome: 'ALLOWED',
-    factEnvelope: expect.objectContaining({ accountId: 'account-1', usage: 'deliveryDispatch' }) }), expect.any(Date), h.tx);
-  expect(h.tx.whatsappProviderAccount.findFirst).not.toHaveBeenCalled();
-});
-
-it.each(['conflicting-links', 'recipient-mismatch', 'customer-mismatch', 'unverified-account', 'missing-account', 'ambiguous-account'])(
-  'suppresses dispatch instead of guessing canonical binding: %s', async scenario => {
-  const h = setup(null); const b = bind(h);
-  if (scenario === 'conflicting-links') b.order.orderCheckout.sofiaDraft.conversationId = 'another-conversation';
-  if (scenario === 'recipient-mismatch') b.conversation.phone = '573000002999';
-  if (scenario === 'customer-mismatch') b.conversation.customerId = 'another-customer';
-  if (scenario === 'unverified-account') b.account.status = 'DISABLED';
-  if (scenario === 'missing-account') b.conversation.outboundMessages = [];
-  if (scenario === 'ambiguous-account') b.conversation.outboundMessages.push({ account: { ...b.account, id: 'another-account' } });
-  await h.run();
-  expect(h.outbox.enqueue).toHaveBeenCalledWith(expect.objectContaining({ policyOutcome: 'SUPPRESSED',
-    factEnvelope: expect.objectContaining({ notificationBindingAvailable: false, usage: 'deliveryDispatch' }) }), expect.any(Date), h.tx);
-  expect(h.tx.whatsappProviderAccount.findFirst).not.toHaveBeenCalled();
-});
-
-it.each(['ASSIGNED', 'DELIVERED', 'ISSUE'])(
-  'does not issue unrelated automated WhatsApp notifications when workflow becomes %s', async status => {
-  const h = setup(null); bind(h);
-  await h.run(status);
-  expect(h.outbox.enqueue).not.toHaveBeenCalled();
-  expect(h.tx.whatsappProviderAccount.findFirst).not.toHaveBeenCalled();
-});
-
-it('does not create outbound delivery intents without a verified test recipient phone', async () => {
-  const h = setup(null);
-  await h.run();
-  expect(h.outbox.enqueue).not.toHaveBeenCalled();
-  expect(h.tx.whatsappProviderAccount.findFirst).not.toHaveBeenCalled();
-});
-
-it('an existing event intent with a mismatched aggregate cannot be silently accepted', async () => {
-  const h = setup({ id: 'conflict', aggregateId: 'another-order', aggregateVersion: 3, eventType: 'IN_TRANSIT' });
-  await expect(h.run()).rejects.toMatchObject({ status: 409 });
-  expect(h.outbox.enqueue).not.toHaveBeenCalled();
-});
-
-it('does not replay an old IN_TRANSIT event after rollout or with missing explicit launch', async () => {
-  const oldDate = process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
-  const h = setup(null); bind(h);
-  try {
-    process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = new Date(Date.now() + 60_000).toISOString();
-    await h.run();
-    expect(h.outbox.enqueue).not.toHaveBeenCalled();
-    expect(h.tx.$queryRaw).not.toHaveBeenCalled();
-    delete process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
-    await h.run();
-    expect(h.outbox.enqueue).not.toHaveBeenCalled();
-  } finally {
-    if (oldDate === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
-    else process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = oldDate;
-  }
-});
-
-it('a prior SERVIDA departure notice prevents a second notice at workflow dispatch', async () => {
-  const h = setup(null); bind(h);
-  h.tx.notificationIntent.findFirst.mockResolvedValue({ id: 'kitchen-notice' } as never);
-  await h.run();
-  expect(h.outbox.enqueue).not.toHaveBeenCalled();
-  expect(h.tx.orderTicket.findUnique).not.toHaveBeenCalled();
+it('rejects unauthenticated kitchen authority before attempting a notice', async () => {
+  const h = setup(OrderTicketType.DELIVERY);
+  await expect(h.service.transitionKitchen(h.order.id, { action: 'MARK_SERVED', expectedRevision: 3 },
+    { ...actor, permissions: [] })).rejects.toMatchObject({ status: 403 });
+  expect(h.notices.captureServed).not.toHaveBeenCalled();
 });

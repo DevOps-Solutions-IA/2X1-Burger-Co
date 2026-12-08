@@ -98,7 +98,7 @@ export class WhatsappTransactionalDocumentService {
       || (raw.kind === 'DELIVERY_ORDER' && stored.eventType !== 'INVOICE')) throw new Error('DOCUMENT_EVENT_SOURCE_INVALID');
     const source: TransactionalDocumentSource = { kind: raw.kind, id: raw.id, version: Number(raw.version) };
     this.assertId(source.id);
-    await this.lockSource(source, tx);
+    await this.lockCanonicalSource(source, tx);
     const canonical = source.kind === 'SALE' ? await this.describeSale(source.id, tx) : await this.describeOrder(source.id, tx);
     this.assertBinding(canonical, envelope);
     const body = canonicalTransactionalDocumentBody(source.kind);
@@ -107,7 +107,7 @@ export class WhatsappTransactionalDocumentService {
     }
   }
 
-  private async lockSource(source: TransactionalDocumentSource, tx: Prisma.TransactionClient) {
+  async lockCanonicalSource(source: TransactionalDocumentSource, tx: Prisma.TransactionClient) {
     const saleId = source.kind === 'SALE' ? source.id : null;
     const initialSale = saleId ? await tx.sale.findUnique({ where: { id: saleId }, select: { orderTicketId: true } }) : null;
     const orderId = source.kind === 'DELIVERY_ORDER' ? source.id : initialSale?.orderTicketId ?? null;
@@ -283,11 +283,18 @@ export class WhatsappTransactionalDocumentService {
     if (envelope.body !== body || envelope.bodyHash !== createHash('sha256').update(body).digest('hex')) {
       throw new Error('DOCUMENT_CANONICAL_BODY_REQUIRED');
     }
+    return this.renderCanonicalDocument(before);
+  }
+
+  async renderCanonicalDocument(binding: CanonicalDocumentBinding): Promise<PrivateTransactionalDocument> {
+    const source = binding.documentSource;
+    const canonical = () => source.kind === 'SALE' ? this.describeSale(source.id) : this.describeOrder(source.id);
+    this.assertBinding(await canonical(), binding);
     // Dynamic imports + ModuleRef avoid constructor/module cycles with the financial authorities.
     const bytes = source.kind === 'SALE'
       ? await this.modules.get((await import('../../sales/sales.service')).SalesService, { strict: false }).generateReceiptPdf(source.id)
       : await this.modules.get((await import('../../orders/orders.service')).OrdersService, { strict: false }).renderCanonicalDeliveryReceiptForIntent(source.id);
-    this.assertBinding(await canonical(), envelope);
+    this.assertBinding(await canonical(), binding);
     if (!Buffer.isBuffer(bytes) || bytes.length === 0 || bytes.subarray(0, 5).toString() !== '%PDF-') {
       throw new Error('DOCUMENT_RENDER_RESULT_INVALID');
     }

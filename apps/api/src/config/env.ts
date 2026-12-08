@@ -55,6 +55,14 @@ const envSchema = z
     WHATSAPP_QR_ALLOW_REAL_SEND: envBoolean.default(false),
     WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED: envBoolean.default(false),
     WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED: envBoolean.default(false),
+    FC05_AUTOMATIC_TRANSPORT_ENABLED: envBoolean.default(false),
+    FC05_AUTOMATIC_DEPLOYMENT_ID: optionalTrimmedString,
+    FC05_AUTOMATIC_OWNER_PUBLIC_KEY_FILE: optionalTrimmedString,
+    FC05_AUTOMATIC_OWNER_KEY_SHA256: optionalTrimmedString,
+    FC05_AUTOMATIC_GRANT_FILE: optionalTrimmedString,
+    FC05_AUTOMATIC_EPOCH_FILE: optionalTrimmedString,
+    FC05_AUTOMATIC_JOURNAL_ROOT: optionalTrimmedString,
+    FC05_AUTOMATIC_JOURNAL_IDENTITY_SHA256: optionalTrimmedString,
     WHATSAPP_QR_ALLOW_RECEIVE: envBoolean.default(false),
     WHATSAPP_QR_SANDBOX_ONLY: envBoolean.default(true),
     WHATSAPP_QR_DISCOVERY_MODE: envBoolean.default(false),
@@ -194,6 +202,14 @@ const envSchema = z
         message: 'CRM_IDENTITY_HASH_ROTATION_KEYS_MUST_DIFFER',
         path: ['CRM_IDENTITY_HASH_SECRET_PREVIOUS_KEYS'],
       });
+    }
+    if (data.FC05_AUTOMATIC_TRANSPORT_ENABLED && (data.NODE_ENV !== 'production' || data.WHATSAPP_QR_ALLOW_REAL_SEND
+      || data.WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED || data.WHATSAPP_TRANSACTIONAL_LOCAL_CANARY_ENABLED
+      || !data.FC05_AUTOMATIC_DEPLOYMENT_ID || !data.FC05_AUTOMATIC_OWNER_PUBLIC_KEY_FILE
+      || !/^[a-f0-9]{64}$/.test(data.FC05_AUTOMATIC_OWNER_KEY_SHA256 ?? '')
+      || !data.FC05_AUTOMATIC_GRANT_FILE || !data.FC05_AUTOMATIC_EPOCH_FILE
+      || !data.FC05_AUTOMATIC_JOURNAL_ROOT || !/^[a-f0-9]{64}$/.test(data.FC05_AUTOMATIC_JOURNAL_IDENTITY_SHA256 ?? ''))) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['FC05_AUTOMATIC_TRANSPORT_ENABLED'], message: 'FC05_DEPLOYMENT_CONFIGURATION_REQUIRED' });
     }
     if (data.WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED && data.NODE_ENV !== 'production') {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['WHATSAPP_TRANSACTIONAL_COMMERCIAL_ENABLED'],

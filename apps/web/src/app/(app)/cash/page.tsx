@@ -1,5 +1,7 @@
 'use client';
 
+import { noticeReasonLabel } from '@/features/settings/automatic-whatsapp-notices';
+
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -391,21 +393,12 @@ export default function CashPage() {
     onSuccess: async (response) => {
       const whatsappNotification = response?.notifications?.whatsapp;
       toast.success('Caja cerrada e informe guardado');
-      if (whatsappNotification?.success) {
-        toast.success('Cierre enviado por WhatsApp');
-      } else if (whatsappNotification?.status === 'APPROVAL_PENDING') {
-        toast.info('Cierre de WhatsApp pendiente de aprobación.');
-      } else if (whatsappNotification?.status === 'UNKNOWN_RESULT') {
-        toast.warning('No se pudo confirmar el envío. Revisa las notificaciones antes de repetirlo.');
-      } else if (whatsappNotification?.status === 'ALREADY_REQUESTED') {
-        toast.info('La solicitud de cierre ya está registrada.');
-      } else if (whatsappNotification?.reason && whatsappNotification.reason !== 'WHATSAPP_LEGACY_TRANSPORT_RETIRED') {
-        const labels: Record<string,string> = {
-          CASH_CLOSE_GROUP_SELECTION_REQUIRED: 'Selecciona un grupo en Configuración de WhatsApp.',
-          CASH_CLOSE_GROUP_MEMBERSHIP_REQUIRED: 'Verifica que WhatsApp pertenece al grupo seleccionado.',
-          WHATSAPP_VERIFIED_BINDING_REQUIRED: 'Conecta WhatsApp para enviar cierres.',
-        };
-        toast.info(labels[whatsappNotification.reason] ?? 'Cierre guardado; el envío por WhatsApp no está disponible.');
+      if (whatsappNotification?.status === 'PENDING') {
+        toast.info('Informe de WhatsApp pendiente de envío.');
+      } else if (whatsappNotification?.status === 'UNKNOWN') {
+        toast.warning('Resultado desconocido para el informe de WhatsApp.');
+      } else if (whatsappNotification?.status === 'SUPPRESSED' || whatsappNotification?.status === 'ERROR') {
+        toast.info(noticeReasonLabel(whatsappNotification.reason) ?? 'Informe de WhatsApp no disponible.');
       }
       setClosingNotes('');
       setClosingBreakdown(createBreakdownState());

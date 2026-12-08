@@ -58,6 +58,7 @@ function buttonView({ request, onServed, disabled = false,
         calls.push({ url, init });
         return request ? request(url, init) : { id: 'order/1', revision: 5, status: 'PAID', servedAt: '2026-11-04T12:00:00Z', alreadyServed: false };
       } };
+      if (dependency === '@/features/settings/automatic-whatsapp-notices') return load('../settings/automatic-whatsapp-notices.ts');
       if (dependency.startsWith('./')) return load(`${dependency.slice(2)}.ts`);
       return require(dependency);
     }, module, module.exports);
@@ -166,27 +167,27 @@ test('a failed consumer refresh after successful POST does not offer a duplicate
 test('one SERVIDA gesture never describes a queued or blocked WhatsApp notice as sent', async () => {
   const queued = buttonView({ request: async () => ({
     id: 'order/1', revision: 5, status: 'SERVED', servedAt: new Date().toISOString(),
-    alreadyServed: false, notification: { status: 'APPROVAL_PENDING', sent: false },
+    alreadyServed: false, notification: { status: 'PENDING', reason: null },
   }) });
   await queued.button().props.onClick();
   assert.equal(queued.notices.length, 1);
   assert.equal(queued.notices[0].tone, 'info');
-  assert.match(queued.notices[0].message, /aún no se ha enviado/);
+  assert.match(queued.notices[0].message, /pendiente/i);
 
   const missing = buttonView({ request: async () => ({
     id: 'order/1', revision: 5, status: 'SERVED', servedAt: new Date().toISOString(),
-    alreadyServed: false, notification: { status: 'NOT_REGISTERED', sent: false },
+    alreadyServed: false, notification: { status: 'SUPPRESSED', reason: 'SERVICE_CONSENT_REQUIRED' },
   }) });
   await missing.button().props.onClick();
   assert.equal(missing.notices.length, 1);
   assert.equal(missing.notices[0].tone, 'warning');
-  assert.match(missing.notices[0].message, /no se envió/);
+  assert.match(missing.notices[0].message, /no tiene permiso registrado/);
 });
 
 test('serving remains one click without extra WhatsApp dialog or approval button', async () => {
   const view = buttonView({ request: async () => ({
     id: 'order/1', revision: 5, status: 'SERVED', servedAt: new Date().toISOString(),
-    alreadyServed: false, notification: { status: 'DISABLED', sent: false },
+    alreadyServed: false,
   }) });
   await view.button().props.onClick();
   assert.equal(view.calls.length, 1);

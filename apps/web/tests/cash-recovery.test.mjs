@@ -57,6 +57,7 @@ function workspace({ selected = sale, actor = user, request, pending = false, re
   const toastErrors = [];
   const mutations = [];
   const mocks = new Proxy({
+    '@/features/settings/automatic-whatsapp-notices': { noticeReasonLabel: () => null },
     react: {
       useEffect: () => {},
       useState: (initial) => {

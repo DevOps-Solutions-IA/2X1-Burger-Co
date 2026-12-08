@@ -26,6 +26,14 @@ export class WhatsappTransactionalApprovalsService {
     });
   }
 
+  history() {
+    return this.prisma.sofiaCommand.findMany({
+      where: { commandType: 'WHATSAPP_SEND_TRANSACTIONAL', scope: { in: scopes } },
+      select: { ...selection, failureClass: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100,
+    });
+  }
+
   async approve(id: string, body: unknown, actorId: string) {
     const parsed = approvalBody.safeParse(body);
     if (!parsed.success || !z.uuid().safeParse(id).success) throw new BadRequestException('WHATSAPP_APPROVAL_INVALID');
@@ -63,6 +71,12 @@ export class WhatsappTransactionalApprovalsController {
   @Roles('admin', 'supervisor')
   @Permissions('settings.read')
   list() { return this.service.list(); }
+
+  @Get('history')
+  @Header('Cache-Control', 'no-store')
+  @Roles('admin', 'supervisor')
+  @Permissions('settings.read')
+  history() { return this.service.history(); }
 
   @Patch(':id/approve')
   @Header('Cache-Control', 'no-store')

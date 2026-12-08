@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-provider';
 import { apiFetch } from '@/lib/api';
+import { noticeReasonLabel, noticeStatusLabels, noticeStatusSchema } from '@/features/settings/automatic-whatsapp-notices';
 import { kitchenTvQueueKey } from './kitchen-query-keys';
 
 export interface ServeOrderButtonProps {
@@ -21,8 +22,7 @@ const servedResultSchema = z.object({
   id: z.string(), revision: z.number().int().nonnegative(),
   status: z.enum(['SERVED', 'PAID', 'PAYMENT_PENDING']), servedAt: z.string().min(1), alreadyServed: z.boolean(),
   notification: z.object({
-    status: z.enum(['DISABLED', 'APPROVAL_PENDING', 'ALREADY_REQUESTED', 'BLOCKED', 'UNKNOWN_RESULT', 'NOT_REGISTERED']),
-    sent: z.literal(false),
+    status: noticeStatusSchema, reason: z.string().nullable(),
   }).optional(),
 });
 
@@ -83,12 +83,12 @@ export function ServeOrderButton({
       if (result.id !== orderId) throw new Error('Respuesta de comanda incompatible.');
       confirmed = true;
       setOutcome({ key, error: null });
-      // Toast persists after the kitchen card disappears. Never imply "enviado"
-      // because the independent WhatsApp approval/dispatch stage has not finished.
-      if (result.notification?.status === 'APPROVAL_PENDING') {
-        toast.info('Comanda servida. El aviso de WhatsApp está pendiente de aprobación; aún no se ha enviado.');
-      } else if (result.notification && !['DISABLED', 'ALREADY_REQUESTED'].includes(result.notification.status)) {
-        toast.warning('Comanda servida. WhatsApp no se envió; revisa los avisos desde Configuración.');
+      if (result.notification) {
+        const { status, reason } = result.notification;
+        const message = `Comanda servida. Aviso de WhatsApp: ${noticeStatusLabels[status].toLowerCase()}.`;
+        if (status === 'SUPPRESSED' || status === 'ERROR' || status === 'UNKNOWN') {
+          toast.warning(`${message} ${noticeReasonLabel(reason) ?? ''}`.trim());
+        } else toast.info(message);
       }
       await refresh();
       await onServed?.();

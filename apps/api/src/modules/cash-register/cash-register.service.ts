@@ -1,3 +1,4 @@
+import { AutomaticNoticeService } from '../whatsapp-channel/automatic-notices/automatic-notice.service';
 import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
@@ -222,14 +223,17 @@ export class CashRegisterService {
       }, tx);
       const closureSnapshot = await this.reportsService.captureDailyClosure(closed.id, actorId, dto.notes, tx);
       await this.invalidateAllWaiterSessions(actorId, closed.id, tx);
-      let whatsappDispatch: {success:boolean;skipped:boolean;reason:string;status?:string;notificationIntentId?:string|null} = {
-        success:false,skipped:true,reason:'WHATSAPP_LEGACY_TRANSPORT_RETIRED',
+      const notice = this.moduleRef
+        ? await this.moduleRef.get(AutomaticNoticeService, { strict: false }).captureClosure(tx, closed, actorId)
+        : null;
+      const whatsappDispatch = {
+        success: false,
+        skipped: !notice || notice.status === 'SUPPRESSED',
+        reason: notice?.reason ?? (notice ? 'NOTICE_PENDING' : 'NOTICE_SERVICE_DISABLED'),
+        status: notice?.status ?? 'DISABLED',
+        notificationIntentId: null,
+        ...((notice && 'key' in notice) ? { automaticNoticeKey: notice.key } : {}),
       };
-      if(this.moduleRef) {
-        const { WhatsappCashCloseGroupService }=await import('../whatsapp-channel/transactional-send/whatsapp-cash-close-group.service');
-        const request=await this.moduleRef.get(WhatsappCashCloseGroupService,{strict:false}).captureAtClose(closed.id,actorId,tx);
-        whatsappDispatch={success:false,skipped:request.status==='BLOCKED',reason:request.reasonCode,status:request.status,notificationIntentId:request.notificationIntentId};
-      }
       return { closedSession: closed, closureSnapshot, whatsappDispatch };
     });
 

@@ -21,12 +21,11 @@ import { ServeOrderButton } from '@/features/kitchen/ServeOrderButton';
 import { useKitchenTvQueue } from '@/features/kitchen/useKitchenTvQueue';
 import { PosActiveOrdersPanel } from '@/features/pos/PosActiveOrdersPanel';
 import { PosPaidOrderDetails } from '@/features/pos/PosPaidOrderDetails';
-import { PosCustomerNotificationButton } from '@/features/pos/PosCustomerNotificationButton';
+import { PosAutomaticNotice, PosSaleNoticeStatus } from '@/features/pos/PosAutomaticNotice';
 import { PosCartPanel } from '@/features/pos/PosCartPanel';
 import { PosDeliveryPanel } from '@/features/pos/PosDeliveryPanel';
 import { getDeliveryAvailability, getDeliverySearchIssue } from '@/features/pos/delivery-availability';
 import { PosLastReceiptPanel } from '@/features/pos/PosLastReceiptPanel';
-import { PosWhatsappReceiptModal } from '@/features/pos/PosWhatsappReceiptModal';
 import { PosOrderCommitActions } from '@/features/pos/PosOrderCommitActions';
 import { PosOperationalMetrics } from '@/features/pos/PosOperationalMetrics';
 import { PosOrderMetadataPanel } from '@/features/pos/PosOrderMetadataPanel';
@@ -157,8 +156,6 @@ export default function PosPage() {
   const customerLookup = { data: (customerSearch.data ?? [])[0] ?? null, isFetched: customerSearch.isFetched };
   const [orderNotes, setOrderNotes] = useState('');
   const [lastReceipt, setLastReceipt] = useState<ThermalReceiptData | null>(null);
-  const [receiptWhatsappSaleId, setReceiptWhatsappSaleId] = useState<string | null>(null);
-  const [receiptWhatsappPhone, setReceiptWhatsappPhone] = useState('');
   const [manualSaleTotal, setManualSaleTotal] = useState('');
   const [manualTotalEdited, setManualTotalEdited] = useState(false);
   const [reloadPending, setReloadPending] = useState(false);
@@ -1351,11 +1348,6 @@ export default function PosPage() {
     cartHeading.current?.focus({ preventScroll: true });
     cartHeading.current?.scrollIntoView({ block: 'start', inline: 'nearest' });
   };
-  // Only the matching checkout sale owns this recipient, never the editable draft or business profile.
-  const canonicalReceiptPhone = lastReceipt && checkoutOrder.data?.sale?.id === lastReceipt.saleId &&
-    typeof checkoutOrder.data.sale.customerPhone === 'string'
-    ? checkoutOrder.data.sale.customerPhone.trim() || null : null;
-
   const storedServiceOrder = orderSaveState.current.order;
   const serviceDraftDirty = Boolean(storedServiceOrder && (
     !isPosCartSnapshotUnchanged(cart, storedServiceOrder) ||
@@ -1449,9 +1441,8 @@ export default function PosPage() {
             isLoading={activeOrders.isLoading}
             activeOrderId={selectedPaidOrderId ?? activeOrderId}
             notificationAction={!selectedPaidOrderId && storedServiceOrder && activeOrderId === storedServiceOrder.id &&
-              ['TAKEAWAY', 'DELIVERY'].includes(storedServiceOrder.type) && storedServiceOrder.status !== 'CANCELLED' ? (
-                <PosCustomerNotificationButton orderId={storedServiceOrder.id} revision={storedServiceOrder.revision}
-                  type={storedServiceOrder.type} disabled={serviceDraftDirty || saveOrder.isPending || checkoutOrder.isPending ||
+              ['TAKEAWAY', 'COUNTER', 'DELIVERY'].includes(storedServiceOrder.type) && storedServiceOrder.status !== 'CANCELLED' ? (
+                <PosAutomaticNotice orderId={storedServiceOrder.id} disabled={serviceDraftDirty || saveOrder.isPending || checkoutOrder.isPending ||
                     cancelOrder.isPending || Boolean(orderSaveState.current.reloadRequired) || orderSaveState.current.busy} />
               ) : undefined}
             pendingServiceOrders={serviceQueue.data}
@@ -1551,16 +1542,7 @@ export default function PosPage() {
             }}
             onClose={() => setLastReceipt(null)}
           />
-          {lastReceipt ? <div className="mt-2">
-            <Button type="button" size="sm" variant="secondary" data-testid="pos-whatsapp-receipt-open"
-              disabled={!canonicalReceiptPhone}
-              onClick={() => {
-                if (!lastReceipt || !canonicalReceiptPhone) return;
-                setReceiptWhatsappPhone(canonicalReceiptPhone);
-                setReceiptWhatsappSaleId(lastReceipt.saleId);
-              }}>Solicitar comprobante por WhatsApp</Button>
-            {!canonicalReceiptPhone ? <p role="status" className="mt-2 text-xs text-stone-600">No hay teléfono canónico en la venta actual. La solicitud de WhatsApp está bloqueada; no se usará el teléfono del borrador ni del negocio.</p> : null}
-          </div> : null}
+          {lastReceipt ? <PosSaleNoticeStatus saleId={lastReceipt.saleId} /> : null}
 
           <PosOrderMetadataPanel
             orderType={orderType}
@@ -1714,14 +1696,6 @@ export default function PosPage() {
         </Card>}
       </div>
 
-      {lastReceipt && receiptWhatsappSaleId === lastReceipt.saleId ? <PosWhatsappReceiptModal
-        key={lastReceipt.saleId}
-        lastReceipt={lastReceipt}
-        receiptWhatsappPhone={receiptWhatsappPhone}
-        canonicalCustomerPhone={canonicalReceiptPhone}
-        onReceiptWhatsappPhoneChange={setReceiptWhatsappPhone}
-        onClose={() => { setReceiptWhatsappSaleId(null); setReceiptWhatsappPhone(''); }}
-      /> : null}
     </fieldset>
   );
 }

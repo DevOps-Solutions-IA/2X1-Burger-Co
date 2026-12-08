@@ -7,8 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { WhatsappPaidSaleNotifications } from '../whatsapp-channel/transactional-documents/whatsapp-paid-sale-notifications';
-import { resolveTransactionalRecipient } from '../whatsapp-channel/transactional-documents/transactional-recipient';
+import { AutomaticNoticeService } from '../whatsapp-channel/automatic-notices/automatic-notice.service';
 import {
   CashMovementType,
   CashSessionStatus,
@@ -71,10 +70,6 @@ import { DeliveryWorkflowService, type TransitionDeliveryWorkflowCommand } from 
 import { DeliveryWorkflowError } from '../delivery-operations/persistence/delivery-workflow.repository';
 import { DeliveryLocationPolicy } from '../delivery-operations/delivery-location.policy';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service';
-import { CustomerNotificationService } from './customer-notifications/customer-notification.service';
-import { deliveryOnTheWayMessage } from './customer-notifications/customer-notification.copy';
-import { orderCreatedWithinNoticeRollout, orderNoticeRolloutAllows } from './customer-notifications/customer-notification.rollout';
-import { commercialOrderNoticeMode, isOperationalOrderNoticeRecipient } from './customer-notifications/customer-notification.pilot-guard';
 import { assertMoney, calculateOrderTotal, resolveDesiredOrderTotal } from './order-total-adjustment';
 
 const SPATIAL_DESTINATION_PROVENANCE = ['CHECKOUT_COORDINATES', 'SERVER_GEOCODING', 'GOOGLE_PLACE', 'ORS_PLACE'];
@@ -1154,10 +1149,14 @@ export class OrdersService {
           status: transitioned.status,
           revision: transitioned.revision,
           action: dto.action,
+          servedAt: transitioned.servedAt,
         },
       }, tx);
 
-      return transitioned;
+      const notification = nextStatus === OrderTicketStatus.SERVED && this.modules
+        ? await this.modules.get(AutomaticNoticeService, { strict: false }).captureServed(tx, transitioned, actor.sub)
+        : null;
+      return { ...transitioned, ...(notification ? { notification } : {}) };
     });
 
     this.realtimeService.publishOrderUpdated({
@@ -1303,29 +1302,15 @@ export class OrdersService {
         newValues: { status: updated.status, revision: updated.revision,
           servedAt: updated.servedAt, kitchenServedSnapshot: servedSnapshot, action: 'MARK_SERVED' },
       }, tx);
-      return { ...updated, alreadyServed: false };
+      const notification = this.modules
+        ? await this.modules.get(AutomaticNoticeService, { strict: false }).captureServed(tx, updated, actor.sub)
+        : null;
+      return { ...updated, alreadyServed: false, ...(notification ? { notification } : {}) };
     });
     if (!result.alreadyServed) {
       this.realtimeService.publishOrderUpdated({ entityId: result.id, status: result.status,
         orderType: result.type, actorId: actor.sub });
       this.realtimeService.publishOperationalRefresh('orders');
-    }
-    // A kitchen transition and an outbound message have different authorities.
-    // SERVIDA is already committed: never let a disconnected WhatsApp account
-    // undo kitchen progress or imply a message was sent.
-    if (!result.alreadyServed && (result.type === OrderTicketType.TAKEAWAY || result.type === OrderTicketType.DELIVERY) && this.modules) {
-      try {
-        const notices = this.modules.get(CustomerNotificationService, { strict: false });
-        const notification = result.type === OrderTicketType.TAKEAWAY
-          ? await notices.onTakeawayServed(result.id, result.revision, actor, result.servedAt!)
-          : await notices.onDeliveryServed(result.id, result.revision, actor, result.servedAt!);
-        return { ...result, notification };
-      } catch {
-        return { ...result, notification: {
-          status: 'NOT_REGISTERED' as const, sent: false as const,
-          reasonCode: 'NOTIFICATION_REGISTRATION_UNCONFIRMED',
-        } };
-      }
     }
     return result;
   }
@@ -3907,7 +3892,6 @@ export class OrdersService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 
     if (!result) return null;
-    await this.enqueueDeliveryWorkflowNotification(result);
     this.publishOperationalAlert(result.alert);
     for (const alert of result.resolvedAlerts) {
       this.publishOperationalAlert({ ...alert, status: OperationalAlertStatus.RESOLVED });
@@ -3917,12 +3901,6 @@ export class OrdersService {
 
   async reconcilePendingDeliveryWorkflowConsequences(limit = 25): Promise<number> {
     const boundedLimit = Math.max(1, Math.min(limit, 100));
-    const now = new Date();
-    // Never let reconciliation resurrect old notifications from before the
-    // tightly scoped rollout. Historical audit/alert recovery remains separate.
-    const notificationCutoff = orderNoticeRolloutAllows(now, now)
-      ? new Date(Math.max(Date.parse(process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT!), now.getTime() - 15 * 60_000))
-      : new Date('9999-01-01T00:00:00.000Z');
     const candidates = await this.prisma.$queryRaw<Array<{
       orderTicketId: string;
       version: number;
@@ -3935,18 +3913,6 @@ export class OrdersService {
         SELECT 1
         FROM audit_logs audit
         WHERE audit.idempotency_key = CONCAT('delivery:workflow:event:', event.id)
-      ) OR (
-        event.to_status::text = 'IN_TRANSIT'
-        AND event.created_at >= ${notificationCutoff}
-        AND NOT EXISTS (
-          SELECT 1
-          FROM notification_intents notification
-          WHERE notification.aggregate_type IN ('DELIVERY_WORKFLOW_EVENT', 'ORDER_CUSTOMER_NOTIFICATION')
-            AND notification.aggregate_id = event.order_ticket_id
-            AND notification.event_type = 'IN_TRANSIT'
-            AND notification.channel = 'WHATSAPP'
-            AND notification.purpose = 'SERVICE'
-        )
       )
       ORDER BY event.created_at ASC
       LIMIT ${boundedLimit}
@@ -3961,126 +3927,6 @@ export class OrdersService {
       if (reconciled) completed += 1;
     }
     return completed;
-  }
-
-  private async enqueueDeliveryWorkflowNotification(result: {
-    event: {
-      id: string;
-      toStatus: DeliveryWorkflowStatus;
-      version: number;
-      createdAt: Date;
-    };
-    order: {
-      id: string;
-      number: string;
-      customerName?: string | null;
-    };
-  }): Promise<void> {
-    const message = this.deliveryWorkflowCustomerMessage(result.event.toStatus, result.order.number, result.order.customerName);
-    // Scope is strictly operator order-ready/delivery-dispatch, not status
-    // marketing or Sofia; only actual IN_TRANSIT evidence can stage a dispatch.
-    if (!message || message.eventType !== 'IN_TRANSIT' || !orderNoticeRolloutAllows(result.event.createdAt)) return;
-    await this.prisma.$transaction(async tx => {
-    await tx.$queryRaw`SELECT id FROM order_tickets WHERE id = ${result.order.id} FOR UPDATE`;
-    const existing = await tx.notificationIntent.findUnique({
-      where: { aggregateType_sourceEventId_channel_purpose: {
-        aggregateType: 'DELIVERY_WORKFLOW_EVENT', sourceEventId: result.event.id, channel: 'WHATSAPP', purpose: 'SERVICE',
-      } },
-      select: { id: true, aggregateId: true, aggregateVersion: true, eventType: true },
-    });
-    if (existing) {
-      if (existing.aggregateId !== result.order.id || existing.aggregateVersion !== result.event.version
-        || existing.eventType !== message.eventType) {
-        throw new ConflictException({ code: 'NOTIFICATION_EVENT_IDENTITY_CONFLICT' });
-      }
-      return;
-    }
-    const priorDeparture = await tx.notificationIntent.findFirst({ where: {
-      aggregateType: { in: ['ORDER_CUSTOMER_NOTIFICATION', 'DELIVERY_WORKFLOW_EVENT'] },
-      aggregateId: result.order.id, eventType: 'IN_TRANSIT', channel: 'WHATSAPP', purpose: 'SERVICE',
-    }, select: { id: true } });
-    if (priorDeparture) return;
-    const binding = await tx.orderTicket.findUnique({
-      where: { id: result.order.id },
-      select: {
-        customerPhone: true, createdAt: true,
-        whatsappDeliveryOrder: { select: { conversationId: true } },
-        orderCheckout: {
-          select: {
-            customerId: true,
-            sofiaDraft: { select: { conversationId: true } },
-          },
-        },
-      },
-    });
-    // Pilot mode stays single-recipient; commercial staging requires an independently
-    // signed account grant at dispatch, and still requires canonical inbound evidence.
-    if (!isOperationalOrderNoticeRecipient(binding?.customerPhone)) return;
-    if (commercialOrderNoticeMode() && (!binding || !orderCreatedWithinNoticeRollout(binding.createdAt))) return;
-    const recipient = await resolveTransactionalRecipient(tx, {
-      conversationIds: [binding?.whatsappDeliveryOrder?.conversationId,
-        binding?.orderCheckout?.sofiaDraft?.conversationId].filter((id): id is string => Boolean(id)),
-      customerId: binding?.orderCheckout?.customerId ?? null,
-      phone: binding?.customerPhone ?? null,
-    }, false, commercialOrderNoticeMode());
-    const usage = result.event.toStatus === DeliveryWorkflowStatus.IN_TRANSIT ? { usage: 'deliveryDispatch' } : {};
-    const bodyHash = createHash('sha256').update(message.body).digest('hex');
-    await this.notificationOutbox.enqueue({
-      eventType: message.eventType,
-      sourceEventId: result.event.id,
-      aggregateType: 'DELIVERY_WORKFLOW_EVENT',
-      aggregateId: result.order.id,
-      aggregateVersion: result.event.version,
-      customerId: recipient.allowed ? recipient.customerId : null,
-      conversationId: recipient.allowed ? recipient.conversationId : null,
-      channel: CustomerConsentChannel.WHATSAPP,
-      purpose: CustomerConsentPurpose.SERVICE,
-      factEnvelope: recipient.allowed
-        ? {
-            ...usage,
-            orderNumber: result.order.number,
-            workflowStatus: result.event.toStatus,
-            conversationId: recipient.conversationId,
-            accountId: recipient.accountId,
-            recipientIdentityHash: recipient.recipientIdentityHash,
-            expectedConversationVersion: recipient.expectedConversationVersion,
-            body: message.body,
-            bodyHash,
-          }
-        : {
-            ...usage,
-            orderNumber: result.order.number,
-            workflowStatus: result.event.toStatus,
-            notificationBindingAvailable: false,
-          },
-      policyOutcome: recipient.allowed ? 'ALLOWED' : 'SUPPRESSED',
-      policyReason: recipient.allowed ? null : recipient.reasonCode,
-      expiresAt: new Date(result.event.createdAt.getTime() + 24 * 60 * 60 * 1_000),
-    }, new Date(), tx);
-    });
-  }
-
-  private deliveryWorkflowCustomerMessage(
-    status: DeliveryWorkflowStatus,
-    orderNumber: string,
-    customerName?: string | null,
-  ): { eventType: string; body: string } | null {
-    if (status === DeliveryWorkflowStatus.ASSIGNED) {
-      return { eventType: 'DELIVERY_ASSIGNED', body: `Tu pedido ${orderNumber} fue asignado para entrega.` };
-    }
-    if (status === DeliveryWorkflowStatus.IN_TRANSIT) {
-      return { eventType: 'IN_TRANSIT', body: deliveryOnTheWayMessage(customerName) };
-    }
-    if (status === DeliveryWorkflowStatus.DELIVERED) {
-      return { eventType: 'DELIVERED', body: `Tu pedido ${orderNumber} fue marcado como entregado.` };
-    }
-    if (status === DeliveryWorkflowStatus.ISSUE) {
-      return {
-        eventType: 'DELIVERY_PROBLEM',
-        body: `Tu pedido ${orderNumber} requiere revisión del equipo de entrega.`,
-      };
-    }
-    return null;
   }
 
   private sanitizeDeliveryWorkflowNote(value: string | undefined): string | null {
@@ -4341,7 +4187,7 @@ export class OrdersService {
         tx,
       );
 
-      if (this.modules) await this.modules.get(WhatsappPaidSaleNotifications,{strict:false}).enqueue(sale.id,actorId,tx);
+      if (this.modules) await this.modules.get(AutomaticNoticeService, { strict: false }).captureSale(tx, sale.id, actorId);
       return { order: updatedOrder, sale };
     });
 

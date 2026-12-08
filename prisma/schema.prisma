@@ -2883,3 +2883,51 @@ model IngredientPackageConversion {
   @@unique([ingredientId,presentationCode])
   @@map("ingredient_package_conversions")
 }
+
+model WhatsappAutomaticNotice {
+  key                 String                               @id
+  event               String
+  sourceId            String
+  sourceVersion       Int
+  occurredAt          DateTime
+  actorId             String
+  policyHash          String
+  facts               Json?
+  factsHash           String?
+  status              String
+  reason              String?
+  expiresAt           DateTime
+  nextCheckAt         DateTime
+  leaseUntil          DateTime?
+  attemptId           String?
+  authorizationId     String?
+  payloadHash         String?
+  documentHash        String?
+  quotaAccountHash    String?
+  quotaRecipientHash  String?
+  quotaDay            String?
+  providerMessageHash String?                              @unique
+  acceptanceHash      String?
+  receiptHash         String?
+  acceptedAt          DateTime?
+  deliveredAt         DateTime?
+  createdAt           DateTime                             @default(now())
+  transitions         WhatsappAutomaticNoticeTransition[]
+
+  @@index([status, nextCheckAt])
+  @@index([sourceId, event])
+  @@index([quotaAccountHash, quotaDay, quotaRecipientHash], map: "whatsapp_automatic_notices_daily_quota_idx")
+  @@map("whatsapp_automatic_notices")
+}
+
+model WhatsappAutomaticNoticeTransition {
+  id        String                  @id @default(cuid())
+  noticeKey String
+  status    String
+  reason    String?
+  createdAt DateTime                @default(now())
+  notice    WhatsappAutomaticNotice @relation(fields: [noticeKey], references: [key], onDelete: Restrict)
+
+  @@index([noticeKey, createdAt], map: "whatsapp_automatic_notice_transitions_noticeKey_createdAt_idx")
+  @@map("whatsapp_automatic_notice_transitions")
+}

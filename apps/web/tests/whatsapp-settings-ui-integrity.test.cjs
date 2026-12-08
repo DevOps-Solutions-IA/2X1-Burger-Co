@@ -12,14 +12,16 @@ test('Configuración de WhatsApp no muestra el diagnóstico interno de avisos op
   const panel = load('web/src/features/settings/WhatsAppSettingsPanel.tsx');
   assert.doesNotMatch(panel, /WhatsAppOperationalReadiness/);
   assert.match(panel, /<WhatsAppSystemChannel\s*\/>/);
-  assert.match(panel, /<TransactionalWhatsappApprovals\s*\/>/);
+  assert.doesNotMatch(panel, /<TransactionalWhatsappApprovals/);
+  assert.match(panel, /<AutomaticWhatsappNotices /);
 });
 
-test('el selector de grupo se sitúa inmediatamente debajo de Cierre de caja', () => {
-  const panel = load('web/src/features/settings/WhatsAppSettingsPanel.tsx');
-  assert.match(panel, /cashClose:\s*'Cierre de caja'/);
-  assert.match(panel, /usage\s*===\s*'cashClose'\s*\?\s*<WhatsAppClosingGroupSelector\s+available=/);
-  assert.match(panel, /whatsappUsageKeys\.map\(usage/);
+test('el grupo, la política y el historial aparecen en los avisos automáticos', () => {
+  const panel = load('web/src/features/settings/AutomaticWhatsappNotices.tsx');
+  assert.match(panel, /<WhatsAppClosingGroupSelector /);
+  assert.match(panel, /noticeServices/);
+  assert.match(panel, /Historial de avisos/);
+  assert.doesNotMatch(panel, /Aprobar solicitud/);
 });
 
 test('el selector solo expone identificadores opacos y no promete envío', () => {
@@ -61,10 +63,12 @@ test('las secciones de configuración conservan accesos directos y cinco servici
   const panel = load('web/src/features/settings/WhatsAppSettingsPanel.tsx');
   for (const id of ['negocio','operacion','proteccion']) assert.match(settings,new RegExp(`id="${id}"`));
   assert.match(settings, /Secciones de configuración/);
-  assert.match(panel, /commercialKeys = whatsappUsageKeys.filter\(usage => usage !== 'sofia'\)/);
-  assert.match(panel, /de 5 servicios disponibles/);
-  assert.match(panel, /md:grid-cols-2/);
-  assert.match(panel, /Habilitar servicio:/);
+  assert.match(panel, /<AutomaticWhatsappNotices /);
+  assert.match(panel, /Guardar preferencia de SOFIA/);
+  const services = load('web/src/features/settings/automatic-whatsapp-notices.ts');
+  for (const service of ['PURCHASE', 'PAYMENT', 'TAKEAWAY_SERVED', 'DELIVERY_KITCHEN_EXIT', 'CASH_CLOSED']) {
+    assert.match(services, new RegExp(service));
+  }
 });
 
 

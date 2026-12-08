@@ -1,4 +1,4 @@
-import { randomUUID, createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { adjustmentOperationSnapshot, createGlobalAdjustmentActor, createGlobalAdjustmentFixture, useGlobalAdjustmentTestDatabase } from '../../tests/helpers/global-adjustment.fixture';
@@ -44,28 +44,7 @@ describe('POS customer notification atomicity and event identity (isolated Postg
       orderTicketId: order.id, version: 1, idempotencyKey: randomUUID(), fromStatus: 'ASSIGNED', toStatus: 'IN_TRANSIT',
       actorId: f.actor.sub, reasonCode: 'ISOLATED_NOTIFICATION_TEST',
     } });
-    const automatic = async () => {
-      const previous = process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
-      const previousStart = process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
-      const previousRecipient = process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
-      try {
-        process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = 'true';
-        process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = new Date(Date.now() - 1000).toISOString();
-        process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256 =
-          createHash('sha256').update('573000000000').digest('hex');
-        await (orders as unknown as {
-          enqueueDeliveryWorkflowNotification(input: unknown): Promise<void>;
-        }).enqueueDeliveryWorkflowNotification({ order, event });
-      } finally {
-        if (previous === undefined) delete process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED;
-        else process.env.WHATSAPP_ORDER_EVENT_NOTICES_ENABLED = previous;
-        if (previousStart === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT;
-        else process.env.WHATSAPP_ORDER_NOTICES_STARTED_AT = previousStart;
-        if (previousRecipient === undefined) delete process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256;
-        else process.env.WHATSAPP_ORDER_NOTICES_TEST_PHONE_SHA256 = previousRecipient;
-      }
-    };
-    return { ...f, order, event, automatic,
+    return { ...f, order, event,
       command: { eventType: 'IN_TRANSIT' as const, expectedRevision: order.revision, confirmed: true } };
   }
 
@@ -82,25 +61,20 @@ describe('POS customer notification atomicity and event identity (isolated Postg
     expect(await adjustmentOperationSnapshot(prisma)).toEqual(before);
   });
 
-  it.each(['manual-first', 'automatic-first', 'concurrent'] as const)(
-    '%s records only one canonical delivery-event intent and never sends', async mode => {
-      const f = await delivery();
-      const before = await adjustmentOperationSnapshot(prisma);
-      if (mode === 'manual-first') {
-        await notices.request(f.order.id, f.command, f.actor); await f.automatic();
-      } else if (mode === 'automatic-first') {
-        await f.automatic(); await notices.request(f.order.id, f.command, f.actor);
-      } else {
-        await Promise.all([notices.request(f.order.id, f.command, f.actor), f.automatic()]);
-      }
-      const intents = await prisma.notificationIntent.findMany();
-      expect(intents).toHaveLength(1);
-      expect(intents[0]).toMatchObject({ sourceEventId: f.event.id, aggregateType: 'DELIVERY_WORKFLOW_EVENT',
-        aggregateId: f.order.id, aggregateVersion: 1, status: 'SUPPRESSED' });
-      expect(await prisma.whatsappOutboundMessage.count()).toBe(0);
-      expect(await adjustmentOperationSnapshot(prisma)).toEqual(before);
-    },
-  );
+  it('legacy manual requests remain idempotent while IN_TRANSIT reconciliation creates no new notices', async () => {
+    const f = await delivery();
+    const before = await adjustmentOperationSnapshot(prisma);
+    await orders.reconcilePendingDeliveryWorkflowConsequences();
+    expect(await prisma.notificationIntent.count()).toBe(0);
+    await Promise.all([notices.request(f.order.id, f.command, f.actor), notices.request(f.order.id, f.command, f.actor)]);
+    const intents = await prisma.notificationIntent.findMany();
+    expect(intents).toHaveLength(1);
+    expect(intents[0]).toMatchObject({ sourceEventId: f.event.id, aggregateType: 'DELIVERY_WORKFLOW_EVENT',
+      aggregateId: f.order.id, aggregateVersion: 1, status: 'SUPPRESSED' });
+    expect(await prisma.whatsappAutomaticNotice.count({ where: { sourceId: f.order.id } })).toBe(0);
+    expect(await prisma.whatsappOutboundMessage.count()).toBe(0);
+    expect(await adjustmentOperationSnapshot(prisma)).toEqual(before);
+  });
 
   it('a later order revision cannot retry a financial/provider UNKNOWN_RESULT', async () => {
     const f = await pickup();

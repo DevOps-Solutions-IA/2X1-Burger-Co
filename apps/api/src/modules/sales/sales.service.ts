@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { WhatsappPaidSaleNotifications } from '../whatsapp-channel/transactional-documents/whatsapp-paid-sale-notifications';
+import { AutomaticNoticeService } from '../whatsapp-channel/automatic-notices/automatic-notice.service';
 import QRCode from 'qrcode';
 import { randomUUID } from 'node:crypto';
 import {
@@ -805,7 +805,7 @@ export class SalesService {
     );
 
     if (this.modules && !options?.orderTicketId) {
-      await this.modules.get(WhatsappPaidSaleNotifications,{strict:false}).enqueue(createdSale.id,actorId,tx);
+      await this.modules.get(AutomaticNoticeService, { strict: false }).captureSale(tx, createdSale.id, actorId);
     }
     return createdSale;
   }

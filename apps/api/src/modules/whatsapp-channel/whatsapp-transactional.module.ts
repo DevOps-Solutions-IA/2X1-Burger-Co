@@ -1,3 +1,9 @@
+import { AutomaticNoticeAuthority } from './automatic-notices/automatic-notice-authority.service';
+import { AutomaticNoticeQrTransport } from './automatic-notices/automatic-notice-qr-transport.service';
+import { AutomaticNoticeController } from './automatic-notices/automatic-notice.controller';
+import { AutomaticNoticeService } from './automatic-notices/automatic-notice.service';
+import { AutomaticNoticeSourceService } from './automatic-notices/automatic-notice-source.service';
+import { AutomaticNoticeTransport, AutomaticNoticeWorker } from './automatic-notices/automatic-notice-worker.service';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from '../../prisma/prisma.module';
@@ -23,8 +29,9 @@ import { WhatsappTransactionalApprovalsController, WhatsappTransactionalApproval
   providers:[
     WhatsappTransactionalDocumentService,WhatsappTransactionalDocumentProducer,WhatsappCashCloseSourceService,WhatsappCashCloseGroupService,
     WhatsappTransactionalCommandHandler,WhatsappTransactionalRuntimeGate,WhatsappPaidSaleNotifications,
-    WhatsappTransactionalApprovalsService],
-  controllers: [WhatsappTransactionalApprovalsController],
+    WhatsappTransactionalApprovalsService, AutomaticNoticeService, AutomaticNoticeSourceService, AutomaticNoticeWorker,
+    AutomaticNoticeAuthority, { provide: AutomaticNoticeTransport, useClass: AutomaticNoticeQrTransport }],
+  controllers: [WhatsappTransactionalApprovalsController, AutomaticNoticeController],
   exports:[WhatsappTransactionalPolicyModule,
     WhatsappTransactionalDocumentProducer,WhatsappTransactionalRuntimeGate],
 })
