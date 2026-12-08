@@ -106,8 +106,10 @@ test('cocina is the canonical route and legacy TV redirects without duplicating 
   const routes = path.resolve(root, '../../app/(kitchen)');
   const canonical = path.join(routes, 'cocina/page.tsx');
   assert.ok(existsSync(canonical));
-  assert.match(readFileSync(canonical, 'utf8'), /return <KitchenDevicePage \/>/);
-  assert.match(readFileSync(path.join(routes, 'cocina/pantalla/page.tsx'), 'utf8'), /return <KitchenDevicePage \/>/);
+  assert.match(readFileSync(canonical, 'utf8'), /return <KitchenUnifiedPage \/>/);
+  for (const alias of ['pantalla', 'operativa']) {
+    assert.match(readFileSync(path.join(routes, `cocina/${alias}/page.tsx`), 'utf8'), /redirect\('\/cocina'\)/);
+  }
   assert.match(readFileSync(path.join(routes, 'cocina/vincular/page.tsx'), 'utf8'), /redirect\('\/cocina'\)/);
   const legacy = readFileSync(path.join(routes, 'TV/page.tsx'), 'utf8');
   assert.match(legacy, /redirect\('\/cocina'\)/);

@@ -144,11 +144,11 @@ const namedDelivery = {
   items: [{ id: 'line-qa', productId: 'p-qa', product: { name: 'Producto QA', code: 'QA' },
     quantity: 1, notes: null, modifiersSnapshot: [] }],
 };
-test('authenticated operational kitchen labels delivery above the items without clipping the name', { skip: !port }, async t => {
+test('the single kitchen route with session puts the delivery customer between packing and creation', { skip: !port }, async t => {
   const p = await createPage(t, 390, 844, 'admin', {
     '/orders/kitchen/queue': { items: [namedDelivery], total: 1, page: 1, limit: 10000, snapshotComplete: true },
   });
-  await p.goto(origin + '/cocina/operativa');
+  await p.goto(origin + '/cocina');
   const title = p.getByTestId('kitchen-ticket-title');
   await expect(title).toHaveText('Domicilio', { timeout: 30000 });
   const label = p.getByTestId('kitchen-ticket-customer');
@@ -189,7 +189,8 @@ test('anonymous kitchen shows delivery type and never fetches named orders', { s
   await expect(p.getByTestId('kitchen-ticket-title')).toHaveText('Domicilio', { timeout: 30000 });
   await expect(p.getByTestId('kitchen-ticket-customer')).toHaveCount(0);
   await p.goto(origin + '/cocina/operativa');
-  await expect(p.getByTestId('kitchen-login-shell')).toBeVisible({ timeout: 30000 });
+  await expect(p).toHaveURL(origin + '/cocina');
+  await expect(p.getByTestId('kitchen-ticket-title')).toHaveText('Domicilio', { timeout: 30000 });
   await expect(p.getByText(deliveryCustomer, { exact: false })).toHaveCount(0);
   assert.equal(privateReads, 0);
 });

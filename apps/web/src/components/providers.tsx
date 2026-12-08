@@ -28,9 +28,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       }),
   );
 
-  const anonymousKitchen = pathname === '/TV' || pathname === '/cocina' ||
-    (pathname?.startsWith('/cocina/') && pathname !== '/cocina/operativa');
-  if (anonymousKitchen) {
+  const anonymousKitchenAlias = pathname === '/TV' || pathname?.startsWith('/cocina/');
+  if (anonymousKitchenAlias) {
     return <ErrorBoundary>{children}</ErrorBoundary>;
   }
 

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { KitchenDevicePage } from '@/features/kitchen/KitchenDevicePage';
+import { KitchenUnifiedPage } from '@/features/kitchen/KitchenUnifiedPage';
 
 export const metadata: Metadata = {
   title: 'Cocina | 2X1 Burger Co',
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function CocinaPage() {
-  return <KitchenDevicePage />;
+  return <KitchenUnifiedPage />;
 }
