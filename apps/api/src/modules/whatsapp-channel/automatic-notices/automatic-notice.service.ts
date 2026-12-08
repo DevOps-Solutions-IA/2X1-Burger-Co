@@ -33,7 +33,7 @@ export class AutomaticNoticeService {
     const row = await tx.setting.findUnique({ where: { key: AUTOMATIC_NOTICE_POLICY_KEY } });
     const parsed = automaticPolicy.safeParse(row?.value);
     if (!parsed.success || row?.isPublic) return null;
-    // Old normal-operation policy is read as service context. The historical
+    // Old normal-operation policy is read as order-phone routing. The historical
     // stored policy is retained; signed canary grants cannot authorize this mode.
     return parsed.data.customerMode === 'VERIFIED_CONSENT'
       ? { ...parsed.data, customerMode: 'COMMERCIAL_CONTEXT' }

@@ -137,7 +137,7 @@ export function AutomaticWhatsappNotices({ scope, canWrite }: { scope: string; c
           <details className="rounded-xl border border-stone-200 px-3">
             <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Configuración avanzada</summary>
             <div className="space-y-3 pb-3">
-              <p className="text-xs leading-5 text-stone-600">Los avisos de pedidos y pagos se envían automáticamente en el contexto de una conversación del cliente. Los límites técnicos protegen la estabilidad y evitan duplicados.</p>
+              <p className="text-xs leading-5 text-stone-600">Los avisos de pedidos y pagos se envían automáticamente al número de WhatsApp del pedido o la venta, aunque no exista un chat previo. Los límites técnicos protegen la estabilidad y evitan duplicados.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-sm">Límite diario del negocio
                   <input type="number" min={1} max={2000} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-stone-300 px-3"

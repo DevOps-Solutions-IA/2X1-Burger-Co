@@ -7,7 +7,7 @@ const origin=`http://127.0.0.1:${port}`;
 let browser;
 before(async()=>{if(port)browser=await chromium.launch()});
 after(async()=>{await browser?.close()});
-const perms=['auth.me','sales.read','orders.read','orders.create','orders.update','orders.checkout','cash.read','reports.read','inventory.read','products.read','tables.read','settings.read','delivery.read','delivery.update'];
+const perms=['auth.me','sales.read','orders.read','orders.create','orders.update','orders.checkout','cash.read','reports.read','inventory.read','products.read','ingredients.read','tables.read','settings.read','delivery.read','delivery.update'];
 const alerts=Array.from({length:193},(_,i)=>({productId:`p-${i}`,productName:`Producto de prueba ${i}`,name:`Producto de prueba ${i}`,currentStock:0,stockMin:10}));
 const mov=Array.from({length:50},(_,i)=>({id:`m-${i}`,type:'SALE',quantity:'-1',occurredAt:'2026-12-05T17:36:00.000Z',ingredient:{name:`Insumo ${i}`}}));
 const report={journey:{status:'ABIERTA'},cash:{expectedAmount:0},sales:{total:0,count:0,itemsSold:0,bestSellers:[],byProduct:[]},expenses:{total:0,count:0},metrics:{netProfit:0},replenishment:{productOutOfStock:alerts},operations:{activeOrdersCount:0,occupiedTablesCount:0}};
@@ -75,4 +75,62 @@ for(const [width,height] of [[320,568],[390,844],[430,932],[844,390]]) {
    await p.locator('.operational-scroll').evaluate(n=>{n.scrollTop=0});
   }
  });
+}
+
+const catalogEditFixtures = {
+  ...longLists,
+  '/ingredients': [{
+    ...stockFixtures[0], name: 'Insumo de prueba', unitId: 'unit', unit: { abbreviation: 'und' },
+    isActive: true, costPrice: 200,
+  }],
+};
+for (const [width, height] of [[320, 568], [375, 812], [390, 844], [430, 932], [1440, 900]]) {
+  test(`product and ingredient edit action labels fit their buttons at ${width}px`, { skip: !port }, async t => {
+    const p = await createPage(t, width, height, 'admin', catalogEditFixtures);
+    for (const [path, card, saveLabel, createLabel] of [
+      ['/products', 'product-card', 'Guardar cambios', 'Crear producto'],
+      ['/ingredients', 'ingredient-card', 'Guardar cambios del insumo', 'Crear insumo'],
+    ]) {
+      await p.goto(origin + path);
+      await p.getByTestId(card).first().click({ timeout: 30000 });
+      const save = p.getByRole('button', { name: saveLabel, exact: true });
+      const form = save.locator('xpath=ancestor::form');
+      const remove = form.getByRole('button', { name: 'Eliminar', exact: true });
+      const cancel = form.getByRole('button', { name: 'Cancelar', exact: true });
+      await save.scrollIntoViewIfNeeded();
+      for (const button of [save, remove, cancel]) {
+        await expect(button).toBeVisible();
+        const g = await button.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          const rects = [];
+          while (text.nextNode()) {
+            if (!text.currentNode.textContent.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(text.currentNode);
+            rects.push(...Array.from(range.getClientRects(), r => r.toJSON()));
+          }
+          return {
+            box: box.toJSON(), rects,
+            left: box.left + parseFloat(style.paddingLeft),
+            right: box.right - parseFloat(style.paddingRight),
+          };
+        });
+        assert.ok(g.box.height >= 44 && g.box.left >= 0 && g.box.right <= width + 1, JSON.stringify(g));
+        assert.ok(g.rects.length > 0 && g.rects.every(r => r.left >= g.left - 1 && r.right <= g.right + 1
+          && r.top >= g.box.top && r.bottom <= g.box.bottom), JSON.stringify(g));
+      }
+      if (width < 640) {
+        const main = await save.boundingBox();
+        const secondary = await remove.boundingBox();
+        const tertiary = await cancel.boundingBox();
+        assert.ok(main.y + main.height <= secondary.y);
+        assert.ok(Math.abs(secondary.y - tertiary.y) <= 1);
+        assert.ok(Math.abs(main.width - (tertiary.x + tertiary.width - secondary.x)) <= 1);
+      }
+      await cancel.click();
+      await expect(p.getByRole('button', { name: createLabel, exact: true })).toBeVisible();
+    }
+  });
 }

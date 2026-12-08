@@ -61,7 +61,8 @@ suite('FC05 real PostgreSQL, actual QR adapter, real external journal, test sock
     expect(await db.whatsappAutomaticNotice.count()).toBe(0);
     fixture = await createGlobalAdjustmentFixture(db);
 
-    const customer = await db.customer.create({ data: { identities: { create: {
+    const operational = process.env.FC05_TEST_OPERATIONAL_MODE === '1';
+    const customer = operational ? null : await db.customer.create({ data: { identities: { create: {
       type: 'PHONE', valueHash: createHmac('sha256', resolveCrmHashSecrets(app.get(ConfigService))[0])
         .update(`PHONE:${phone}`).digest('hex'), valueMasked: '***0001',
     } }, consents: { create: {
@@ -75,8 +76,8 @@ suite('FC05 real PostgreSQL, actual QR adapter, real external journal, test sock
     const enabled = { PURCHASE: true, PAYMENT: true, TAKEAWAY_SERVED: true, DELIVERY_KITCHEN_EXIT: true, CASH_CLOSED: true };
     await db.setting.createMany({ data: [
       { key: AUTOMATIC_NOTICE_POLICY_KEY, value: {
-        schemaVersion: 1, revision: 1, paused: false, accountId: account.id, enabled, customerMode: 'ALLOWLIST',
-        allowedCustomerIds: [customer.id], dailyLimit: 25, perDestinationDailyLimit: 5, remindersEnabled: true,
+        schemaVersion: 1, revision: 1, paused: false, accountId: account.id, enabled, customerMode: operational ? 'COMMERCIAL_CONTEXT' : 'ALLOWLIST',
+        allowedCustomerIds: customer ? [customer.id] : [], dailyLimit: 25, perDestinationDailyLimit: 5, remindersEnabled: true,
       } },
       { key: 'whatsapp.channel.v1', value: { schemaVersion: 1, revision: 1, enabled: true, paused: false } },
       { key: 'WHATSAPP_CLOSING_GROUP_SELECTION_V1', value: { schemaVersion: 1, revision: 1,
@@ -89,7 +90,7 @@ suite('FC05 real PostgreSQL, actual QR adapter, real external journal, test sock
     const keys = generateKeyPairSync('ed25519');
     const claims: AutomaticGrant = {
       contract: NOTICE_CONTRACT, deploymentId, authorizationId: 'test-authorization', epoch: 1,
-      accountId: account.id, accountHash, allowedServices: enabled, allowVerifiedConsentMode: false, allowedCustomerIds: [customer.id], allowedRecipientHashes: [sha256('57' + phone)], allowReminders: true,
+      accountId: account.id, accountHash, allowedServices: enabled, allowVerifiedConsentMode: false, allowedCustomerIds: customer ? [customer.id] : [], allowedRecipientHashes: [sha256('57' + phone)], allowReminders: true,
       maxDaily: 25, maxPerDestinationDaily: 5, cashGroupHashes: [groupHash],
       validFrom: new Date(Date.now() - 60_000).toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
     };
@@ -97,7 +98,6 @@ suite('FC05 real PostgreSQL, actual QR adapter, real external journal, test sock
     fs.writeFileSync(paths.public, keys.publicKey.export({ type: 'spki', format: 'pem' }), { mode: 0o600 });
     fs.writeFileSync(paths.grant, JSON.stringify({ claims, signature: sign(null, authorizationBytes(claims), keys.privateKey).toString('base64url') }), { mode: 0o600 });
     fs.writeFileSync(paths.epoch, JSON.stringify({ deploymentId, activeEpoch: 1 }), { mode: 0o600 });
-    const operational = process.env.FC05_TEST_OPERATIONAL_MODE === '1';
     if (operational) for (const path of Object.values(paths)) fs.unlinkSync(path);
     const config = app.get(ConfigService);
     const values: Record<string, unknown> = { NODE_ENV: 'production', FC05_AUTOMATIC_TRANSPORT_ENABLED: true, FC05_AUTOMATIC_OPERATIONAL_ENABLED: operational,
@@ -140,6 +140,7 @@ suite('FC05 real PostgreSQL, actual QR adapter, real external journal, test sock
     const served = await db.orderTicket.findUniqueOrThrow({ where: { id: delivery.id } });
     expect(served).toMatchObject({ status: 'SERVED', assignedRiderId: null, deliveryWorkflowStatus: 'PENDING_ASSIGNMENT', deliveryDispatchedAt: null });
     expect(await db.whatsappConversation.count()).toBe(0);
+    if (process.env.FC05_TEST_OPERATIONAL_MODE === '1') expect(await db.customerConsent.count()).toBe(0);
     const capture = await db.whatsappAutomaticNotice.findFirstOrThrow({ where: { sourceId: delivery.id } });
     expect(capture).toMatchObject({ event: 'DELIVERY_KITCHEN_EXIT', sourceVersion: served.revision, status: 'PENDING' });
     expect(accepted).not.toHaveBeenCalled();
@@ -168,6 +169,7 @@ suite('FC05 real PostgreSQL, actual QR adapter, real external journal, test sock
     expect(await db.sofiaCommand.count({ where: { commandType: 'WHATSAPP_SEND_TRANSACTIONAL' } })).toBe(0);
     expect(accepted).toHaveBeenCalledTimes(5);
     expect(accepted.mock.calls.filter(([jid]) => jid === groupJid)).toHaveLength(1);
+    expect(accepted.mock.calls.filter(([jid]) => jid === '57' + phone + '@s.whatsapp.net')).toHaveLength(4);
     expect(accepted.mock.calls.filter(([, content]) => content.document?.subarray(0,5).toString() === '%PDF-')).toHaveLength(2);
     expect(fs.readdirSync(journal).filter(n => n.startsWith('k-'))).toHaveLength(5);
     expect(fs.readdirSync(journal).filter(n => n.startsWith('a-'))).toHaveLength(5);

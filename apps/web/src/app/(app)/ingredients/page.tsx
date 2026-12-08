@@ -382,18 +382,19 @@ export default function IngredientsPage() {
                 <Textarea value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
               </Field>
             </div>
-            <div className="flex gap-3 md:col-span-2">
-              <Button type="submit" className="flex-1" disabled={saveIngredient.isPending}>
+            <div className="grid min-w-0 grid-cols-2 gap-2 md:col-span-2 lg:flex lg:flex-wrap lg:gap-3">
+              <Button type="submit" className="col-span-2 h-auto min-h-11 whitespace-normal py-2 leading-tight lg:flex-[1_1_12rem]" disabled={saveIngredient.isPending}>
                 {saveIngredient.isPending ? 'Guardando insumo...' : selectedIngredient ? 'Guardar cambios del insumo' : 'Crear insumo'}
               </Button>
               {selectedIngredient ? (
                 <Button
                   type="button"
                   variant="secondary"
+                  className="h-auto min-h-11 whitespace-normal px-2 py-2 leading-tight"
                   disabled={deleteIngredient.isPending}
                   onClick={() => setConfirmDelete({ id: selectedIngredient.id, name: selectedIngredient.name })}
                 >
-                  <Trash2 className="mr-1.5 h-4 w-4" />
+                  <Trash2 aria-hidden="true" className="h-4 w-4 shrink-0" />
                   Eliminar
                 </Button>
               ) : null}
@@ -401,6 +402,7 @@ export default function IngredientsPage() {
                 <Button
                   type="button"
                   variant="secondary"
+                  className="h-auto min-h-11 whitespace-normal px-2 py-2 leading-tight"
                   onClick={() => {
                     setSelectedIngredient(null);
                     setForm(initialForm);

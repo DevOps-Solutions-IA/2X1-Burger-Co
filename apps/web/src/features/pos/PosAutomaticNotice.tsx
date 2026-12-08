@@ -23,7 +23,7 @@ export function PosAutomaticNotice({ orderId, disabled }: { orderId: string; dis
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
   });
   const records = query.isError || !allowed ? [] : query.data ?? [];
-  const original = records.find(row => row.event === 'TAKEAWAY_SERVED' || row.event === 'DELIVERY_DISPATCHED');
+  const original = records.find(row => row.event === 'TAKEAWAY_SERVED' || row.event === 'DELIVERY_KITCHEN_EXIT');
   const hasReminder = records.some(row => row.event.endsWith('_REMINDER'));
   if (!allowed || !original) return null;
   const canRequest = user?.permissions.includes('orders.update') && !hasReminder && !reminder.data

@@ -40,6 +40,9 @@ function harness() {
     servedAt: now(), kitchenPendingSince: null, assignedRiderId: null, deliveryWorkflowStatus: 'PENDING_ASSIGNMENT',
     customerPhone: phone, orderCheckout: null };
   const pastOrders = new Map<string, typeof order>();
+  const saleDestination: { customerPhone: string | null; orderTicket: { customerPhone: string | null } | null } = {
+    customerPhone: phone, orderTicket: null,
+  };
   const rows = new Map<string, WhatsappAutomaticNotice>();
   const transitions: string[] = [];
   const consent = { status: 'GRANTED', version: 1, grantedAt: new Date(baseTime.getTime() - 120_000),
@@ -75,7 +78,7 @@ function harness() {
     notificationIntent: { findFirst: historical },
     auditLog: { findMany: jest.fn(async ({ where }: { where: { entityId: string } }) =>
       [{ id: `audit-${where.entityId}` }]) },
-    sale: { findUnique: jest.fn(async () => ({ soldAt: order.servedAt, customerPhone: phone, orderTicket: null })),
+    sale: { findUnique: jest.fn(async () => ({ soldAt: order.servedAt, ...saleDestination })),
       findUniqueOrThrow: jest.fn(async () => ({ soldAt: order.servedAt, orderTicketId: null })) },
     whatsappAutomaticNoticeTransition: { create: jest.fn(async ({ data }: { data: { status: string } }) => { transitions.push(data.status); }) },
     whatsappAutomaticNotice: {
@@ -129,7 +132,7 @@ function harness() {
     deployment: async () => ({ ...trust, ready, envelope: authorization(claims) }), dispatch: sent, readDeliveryReceipt: receipt,
   };
   return { pastOrders, policy, claims, trust, rows, order, consent, identity, account, accountSelect, transitions, historical, raw, docs, notices,
-    conversation, inbound, memory, tx,
+    conversation, inbound, memory, tx, saleDestination,
     worker: () => new AutomaticNoticeWorker(prisma, notices, sources, transport),
     operationalWorker: () => new AutomaticNoticeWorker(prisma, notices, sources, {
       dispatch: sent, readDeliveryReceipt: receipt, deployment: async () => ({mode:'operational', deploymentId:sha256('operational test'),activeEpoch:1,verifiedAccountId:account.id,ready}),
@@ -241,41 +244,78 @@ test('missing CRM registration is distinguished from inactive identity and conse
   expect(inactive.sent).not.toHaveBeenCalled();
 });
 
-test('ordinary customer-initiated service works without a CRM identity or opt-in', async () => {
+test('normal mode queues payment and a PDF without CRM permission or an inbound chat', async () => {
   const h = harness();
   h.policy.customerMode = 'VERIFIED_CONSENT';
-  h.identity.valueHash = '0'.repeat(64);
-  expect(await h.capture()).toMatchObject({status:'PENDING'});
-  await h.operationalWorker().drain();
-  expect(h.sent).toHaveBeenCalledTimes(1);
-  expect(h.tx.customerConsent.findFirst).not.toHaveBeenCalled();
-  expect([...h.rows.values()][0]?.facts).toMatchObject({destination:{basis:'INBOUND_SERVICE_CONTEXT',customerId:null}});
-});
-
-test('customer-initiated service does not require an affirmative CRM preference', async () => {
-  const h = harness();
-  h.policy.customerMode = 'COMMERCIAL_CONTEXT';
-  h.tx.customerConsent.findFirst.mockResolvedValue(null as never);
-  expect(await h.capture()).toMatchObject({status:'PENDING'});
-  await h.operationalWorker().drain();
-  expect(h.sent).toHaveBeenCalledTimes(1);
-});
-
-test('context mode preserves actual opt-outs and requires matching account evidence', async () => {
-  const h = harness();
-  h.policy.customerMode = 'COMMERCIAL_CONTEXT';
+  h.identity.customer.status = 'INACTIVE';
   h.consent.status = 'REVOKED';
-  expect(await h.capture()).toMatchObject({status:'SUPPRESSED',reason:'CUSTOMER_OPTED_OUT'});
+  h.memory.mockResolvedValue({ id: 'opt-out' });
+  h.tx.whatsappConversation.findMany.mockResolvedValue([]);
+  h.inbound.mockResolvedValue([]);
+  await h.sale();
+  await h.sale();
+  await h.operationalWorker().drain();
+  expect(h.sent.mock.calls.map(([call]) => [call.key, call.document?.fileName ?? null, call.target])).toEqual([
+    ['fc05:PURCHASE:sale-test', 'purchase.pdf', { kind: 'CUSTOMER', phone: '573000000001' }],
+    ['fc05:PAYMENT:sale-test', null, { kind: 'CUSTOMER', phone: '573000000001' }],
+  ]);
+  expect(h.tx.customerConsent.findFirst).not.toHaveBeenCalled();
+  expect(h.tx.customerIdentity.findMany).not.toHaveBeenCalled();
+  expect(h.tx.whatsappConversation.findMany).not.toHaveBeenCalled();
+  expect([...h.rows.values()][0]?.facts).toMatchObject({ destination: { basis: 'ORDER_PHONE', recipientHash: sha256('573000000001') } });
+});
+
+test.each(['TAKEAWAY', 'DELIVERY'] as const)('normal mode routes %s to the same chat address regardless of CRM', async type => {
+  const h = harness();
+  h.policy.customerMode = 'COMMERCIAL_CONTEXT';
+  h.order.type = type;
+  h.identity.customerId = 'duplicate-crm';
+  h.conversation.customerId = 'other-crm';
+  expect(await h.capture()).toMatchObject({ status: 'PENDING' });
+  await h.operationalWorker().drain();
+  expect(h.sent).toHaveBeenCalledTimes(1);
+  expect(h.sent.mock.calls[0]?.[0].target).toEqual({ kind: 'CUSTOMER', phone: '573000000001' });
+});
+
+test.each(['', '30001', 'abc3000000001'])('normal mode records a missing or invalid order phone (%p) without dispatch', async raw => {
+  const h = harness();
+  h.policy.customerMode = 'COMMERCIAL_CONTEXT';
+  h.order.customerPhone = raw;
+  expect(await h.capture()).toMatchObject({ status: 'SUPPRESSED', reason: 'CUSTOMER_PHONE_REQUIRED' });
+  await h.operationalWorker().drain();
+  expect(h.sent).not.toHaveBeenCalled();
+});
+
+test('linked sales use the order phone, never a stale snapshot or CRM fallback', async () => {
+  const h = harness();
+  h.policy.customerMode = 'COMMERCIAL_CONTEXT';
+  h.saleDestination.orderTicket = { customerPhone: '+57 (300) 000-0002' };
+  await h.sale();
+  await h.operationalWorker().drain();
+  expect(h.sent.mock.calls.map(([call]) => call.target)).toEqual([
+    { kind: 'CUSTOMER', phone: '573000000002' }, { kind: 'CUSTOMER', phone: '573000000002' },
+  ]);
+
   const missing = harness();
   missing.policy.customerMode = 'COMMERCIAL_CONTEXT';
-  missing.inbound.mockResolvedValue([]);
-  expect(await missing.capture()).toMatchObject({status:'SUPPRESSED',reason:'WHATSAPP_ACCOUNT_BINDING_REQUIRED'});
-  const revoked = harness();
-  revoked.policy.customerMode = 'COMMERCIAL_CONTEXT';
-  await revoked.capture();
-  revoked.memory.mockResolvedValue({id:'opt-out'});
-  await revoked.operationalWorker().drain();
-  expect(revoked.sent).not.toHaveBeenCalled();
+  missing.saleDestination.orderTicket = { customerPhone: null };
+  await missing.sale();
+  expect([...missing.rows.values()]).toHaveLength(2);
+  for (const row of missing.rows.values()) {
+    expect(row).toMatchObject({ status: 'SUPPRESSED', reason: 'CUSTOMER_PHONE_REQUIRED' });
+  }
+  await missing.operationalWorker().drain();
+  expect(missing.sent).not.toHaveBeenCalled();
+});
+
+test('normal mode cannot dispatch to a number changed after capture', async () => {
+  const h = harness();
+  h.policy.customerMode = 'COMMERCIAL_CONTEXT';
+  expect(await h.capture()).toMatchObject({ status: 'PENDING' });
+  h.order.customerPhone = '3000000002';
+  await h.operationalWorker().drain();
+  expect(h.sent).not.toHaveBeenCalled();
+  expect([...h.rows.values()][0]).toMatchObject({ status: 'SUPPRESSED', reason: 'SOURCE_OR_RECIPIENT_CHANGED' });
 });
 
 test('a signed limited grant cannot be repurposed for context mode', async () => {

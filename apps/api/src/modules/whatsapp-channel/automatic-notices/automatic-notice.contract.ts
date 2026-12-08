@@ -42,6 +42,7 @@ export const noticeFacts = z.strictObject({
       identityHash: noticeHash, consentVersion: z.number().int().positive(), consentEvidence: noticeHash }),
     z.strictObject({ kind: z.literal('CUSTOMER'), basis: z.literal('INBOUND_SERVICE_CONTEXT'),
       recipientHash: noticeHash, conversationId: noticeId, customerId: noticeId.nullable() }),
+    z.strictObject({ kind: z.literal('CUSTOMER'), basis: z.literal('ORDER_PHONE'), recipientHash: noticeHash }),
     z.strictObject({ kind: z.literal('GROUP'), selection: groupSelection }),
   ]),
 });

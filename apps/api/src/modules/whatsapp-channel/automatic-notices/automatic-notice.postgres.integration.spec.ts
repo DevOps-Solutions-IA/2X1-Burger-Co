@@ -1,14 +1,11 @@
-import { ConfigService } from '@nestjs/config';
-import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import { createGlobalAdjustmentActor, createGlobalAdjustmentFixture } from '../../../tests/helpers/global-adjustment.fixture';
 import { closeTestApp } from '../../../tests/helpers/test-app';
-import { resolveCrmHashSecrets } from '../../sofia/crm/crm-hash-secrets';
 import { CashRegisterService } from '../../cash-register/cash-register.service';
 import { OrdersService } from '../../orders/orders.service';
-import { AUTOMATIC_NOTICE_POLICY_KEY, NOTICE_CONTRACT, authorizationBytes, sha256, type AutomaticGrant } from './automatic-notice.contract';
+import { AUTOMATIC_NOTICE_POLICY_KEY, sha256 } from './automatic-notice.contract';
 import { AutomaticNoticeService } from './automatic-notice.service';
 import { AutomaticNoticeSourceService } from './automatic-notice-source.service';
 import { AutomaticNoticeTransport, AutomaticNoticeWorker } from './automatic-notice-worker.service';
@@ -43,13 +40,6 @@ suite('FC05 real Prisma/PostgreSQL, no provider network', () => {
     expect(await db.whatsappAutomaticNotice.count()).toBe(0);
     fixture = await createGlobalAdjustmentFixture(db);
 
-    const customer = await db.customer.create({ data: { identities: { create: {
-      type: 'PHONE', valueHash: createHmac('sha256', resolveCrmHashSecrets(app.get(ConfigService))[0])
-        .update(`PHONE:${phone}`).digest('hex'), valueMasked: '***0001',
-    } }, consents: { create: {
-      purpose: 'SERVICE', channel: 'WHATSAPP', status: 'GRANTED', source: 'TEST_ONLY', version: 1,
-      evidenceHash: sha256('test-only-consent'), grantedAt: new Date(),
-    } } } });
     const account = await db.whatsappProviderAccount.create({ data: {
       provider: 'qr_gateway', externalAccountHash: accountHash, businessIdentityHash: sha256('test-only-business'),
       sessionOwnerHash: sha256('test-only-owner'), status: 'VERIFIED_RECEIVE_ONLY', lastVerifiedAt: new Date(),
@@ -57,23 +47,16 @@ suite('FC05 real Prisma/PostgreSQL, no provider network', () => {
     const enabled = { PURCHASE: true, PAYMENT: true, TAKEAWAY_SERVED: true, DELIVERY_KITCHEN_EXIT: true, CASH_CLOSED: true };
     await db.setting.createMany({ data: [
       { key: AUTOMATIC_NOTICE_POLICY_KEY, value: {
-        schemaVersion: 1, revision: 1, paused: false, accountId: account.id, enabled, customerMode: 'ALLOWLIST',
-        allowedCustomerIds: [customer.id], dailyLimit: 25, perDestinationDailyLimit: 5, remindersEnabled: true,
+        schemaVersion: 1, revision: 1, paused: false, accountId: account.id, enabled, customerMode: 'COMMERCIAL_CONTEXT',
+        allowedCustomerIds: [], dailyLimit: 25, perDestinationDailyLimit: 5, remindersEnabled: true,
       } },
       { key: 'whatsapp.channel.v1', value: { schemaVersion: 1, revision: 1, enabled: true, paused: false } },
       { key: 'WHATSAPP_CLOSING_GROUP_SELECTION_V1', value: { schemaVersion: 1, revision: 1,
         groupJid, groupHash, groupLabel: 'Synthetic group', accountHash, selectedAt: new Date().toISOString() } },
     ] });
-    const keys = generateKeyPairSync('ed25519');
-    const claims: AutomaticGrant = {
-      contract: NOTICE_CONTRACT, deploymentId: 'test-deployment', authorizationId: 'test-authorization', epoch: 1,
-      accountId: account.id, accountHash, allowedServices: enabled, allowVerifiedConsentMode: false, allowedCustomerIds: [customer.id], allowedRecipientHashes: [sha256('57' + phone)], allowReminders: true,
-      maxDaily: 25, maxPerDestinationDaily: 5, cashGroupHashes: [groupHash],
-      validFrom: new Date(Date.now() - 60_000).toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
-    };
     const transport: AutomaticNoticeTransport = {
-      deployment: async () => ({ key: keys.publicKey, deploymentId: claims.deploymentId, activeEpoch: claims.epoch, ready: true,
-        envelope: { claims, signature: sign(null, authorizationBytes(claims), keys.privateKey).toString('base64url') } }),
+      deployment: async () => ({ mode: 'operational', deploymentId: sha256('test-deployment'),
+        activeEpoch: 1, verifiedAccountId: account.id, ready: true }),
       dispatch: accepted,
       readDeliveryReceipt: async () => null,
     };
@@ -96,6 +79,16 @@ suite('FC05 real Prisma/PostgreSQL, no provider network', () => {
     const served = await db.orderTicket.findUniqueOrThrow({ where: { id: delivery.id } });
     expect(served).toMatchObject({ status: 'SERVED', assignedRiderId: null, deliveryWorkflowStatus: 'PENDING_ASSIGNMENT', deliveryDispatchedAt: null });
     expect(await db.whatsappConversation.count()).toBe(0);
+    expect(await db.customerConsent.count()).toBe(0);
+    const noPhone = await db.orderTicket.create({ data: { number: `FC05-${randomUUID()}`, type: 'TAKEAWAY',
+      createdById: fixture.actor.sub, cashSessionId: fixture.cashSession.id } });
+    await orders.transitionKitchen(noPhone.id, { action: 'MARK_SERVED', expectedRevision: noPhone.revision }, fixture.actor);
+    expect(await db.whatsappAutomaticNotice.findFirstOrThrow({ where: { sourceId: noPhone.id } }))
+      .toMatchObject({ status: 'SUPPRESSED', reason: 'CUSTOMER_PHONE_REQUIRED' });
+    expect(await db.whatsappAutomaticNoticeTransition.count({ where: {
+      noticeKey: 'fc05:TAKEAWAY_SERVED:' + noPhone.id, status: 'SUPPRESSED',
+    } })).toBe(1);
+    await db.orderTicket.update({ where: { id: noPhone.id }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
     const capture = await db.whatsappAutomaticNotice.findFirstOrThrow({ where: { sourceId: delivery.id } });
     expect(capture).toMatchObject({ event: 'DELIVERY_KITCHEN_EXIT', sourceVersion: served.revision, status: 'PENDING' });
     expect(accepted).not.toHaveBeenCalled();
@@ -117,7 +110,13 @@ suite('FC05 real Prisma/PostgreSQL, no provider network', () => {
     const close = await app.get(CashRegisterService).close({ actualAmount: 135_000 }, fixture.actor.sub);
     expect(close).toMatchObject({ status: 'CLOSED', notifications: { whatsapp: { status: 'PENDING' } } });
     await worker.drain();
-    const rows = await db.whatsappAutomaticNotice.findMany();
+    const rows = await db.whatsappAutomaticNotice.findMany({ where: { sourceId: { not: noPhone.id } } });
+    const customerSends = accepted.mock.calls.map(([input]) => input).filter(input => input.target.kind === 'CUSTOMER');
+    expect(customerSends).toHaveLength(4);
+    expect(customerSends.every(input => input.target.kind === 'CUSTOMER' && input.target.phone === '57' + phone)).toBe(true);
+    expect(customerSends.find(input => input.key.startsWith('fc05:PURCHASE:'))?.document?.bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(customerSends.find(input => input.key.startsWith('fc05:PAYMENT:'))).toMatchObject({ document: null, body: expect.stringContaining('recibimos el pago') });
+    expect(customerSends.find(input => input.key.startsWith('fc05:TAKEAWAY_SERVED:'))?.body).toContain('listo para recoger');
     expect(rows.map(row => row.event).sort()).toEqual(['CASH_CLOSED', 'DELIVERY_KITCHEN_EXIT', 'PAYMENT', 'PURCHASE', 'TAKEAWAY_SERVED']);
     expect(rows.every(row => row.status === 'ACCEPTED' && !row.deliveredAt)).toBe(true);
     expect(rows.filter(row => row.sourceId === checkout.sale.id)).toHaveLength(2);

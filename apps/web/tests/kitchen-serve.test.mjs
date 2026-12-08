@@ -176,12 +176,12 @@ test('one SERVIDA gesture never describes a queued or blocked WhatsApp notice as
 
   const missing = buttonView({ request: async () => ({
     id: 'order/1', revision: 5, status: 'SERVED', servedAt: new Date().toISOString(),
-    alreadyServed: false, notification: { status: 'SUPPRESSED', reason: 'SERVICE_CONSENT_REQUIRED' },
+    alreadyServed: false, notification: { status: 'SUPPRESSED', reason: 'CUSTOMER_PHONE_REQUIRED' },
   }) });
   await missing.button().props.onClick();
   assert.equal(missing.notices.length, 1);
   assert.equal(missing.notices[0].tone, 'warning');
-  assert.match(missing.notices[0].message, /no tiene permiso registrado/);
+  assert.match(missing.notices[0].message, /Falta un número de WhatsApp válido/);
 });
 
 test('serving remains one click without extra WhatsApp dialog or approval button', async () => {

@@ -9,7 +9,6 @@ import { acquireCrmLogicalIdentityLock } from '../../sofia/crm/crm-advisory-lock
 import { WhatsappClosingGroupService } from '../whatsapp-closing-group.service';
 import { CASH_CLOSE_GROUP_BODY, WhatsappCashCloseSourceService } from '../transactional-documents/whatsapp-cash-close-source.service';
 import { canonicalTransactionalDocumentBody, normalizeTransactionalPhone, WhatsappTransactionalDocumentService } from '../transactional-documents/whatsapp-transactional-document.service';
-import { resolveTransactionalRecipient } from '../transactional-documents/transactional-recipient';
 import { noticeHash, sha256, parentNoticeEvent, type NoticeEvent, type NoticeFacts, type AutomaticPolicy } from './automatic-notice.contract';
 
 type Context = Readonly<{ event: NoticeEvent; sourceId: string; sourceVersion: number; occurredAt: Date; actorId: string }>;
@@ -56,13 +55,16 @@ export class AutomaticNoticeSourceService {
         soldAt: true, customerPhone: true, orderTicket: { select: orderSelect },
       } });
       if (!sale || sale.soldAt.getTime() !== occurredAt.getTime() || sourceVersion !== 1) blocked('SOURCE_CHANGED');
-      if (sale.customerPhone && sale.orderTicket?.customerPhone
+      if (policy.customerMode !== 'COMMERCIAL_CONTEXT' && sale.customerPhone && sale.orderTicket?.customerPhone
         && normalizeTransactionalPhone(sale.customerPhone) !== normalizeTransactionalPhone(sale.orderTicket.customerPhone)) {
         blocked('CUSTOMER_IDENTITY_AMBIGUOUS');
       }
+      // On a linked sale, the order is authoritative. An unlinked POS sale
+      // carries its own destination; neither path infers a number from CRM.
+      const rawPhone = policy.customerMode === 'COMMERCIAL_CONTEXT' && sale.orderTicket
+        ? sale.orderTicket.customerPhone : sale.customerPhone ?? sale.orderTicket?.customerPhone;
+      const recipient = await this.recipient(rawPhone, sale.orderTicket?.orderCheckout?.customerId, policy, tx, lock);
       const binding = await this.documents.describeSale(sourceId, tx);
-      const recipient = await this.recipient(sale.customerPhone ?? sale.orderTicket?.customerPhone,
-        sale.orderTicket?.orderCheckout?.customerId, policy, tx, lock);
       return { facts: { ...base, sourceHash: binding.documentBindingHash, destination: recipient.evidence } satisfies NoticeFacts,
         body: event === 'PURCHASE' ? canonicalTransactionalDocumentBody('SALE') : 'Confirmamos que recibimos el pago de tu compra.',
         target: { kind: 'CUSTOMER' as const, phone: recipient.phone },
@@ -103,45 +105,20 @@ export class AutomaticNoticeSourceService {
     policy: AutomaticPolicy, tx: Prisma.TransactionClient, lock: boolean): Promise<{ phone: string; evidence: Extract<NoticeFacts['destination'], { kind: 'CUSTOMER' }> }> {
     const phone = raw && /^[+0-9() .-]+$/.test(raw) ? normalizeTransactionalPhone(raw) : null;
     if (!phone) blocked('CUSTOMER_PHONE_REQUIRED');
+    if (policy.customerMode === 'COMMERCIAL_CONTEXT') {
+      // The gateway always targets the same canonical phone JID on the
+      // verified account. WhatsApp therefore uses the existing chat when
+      // present; no CRM conversation has to exist or be created to send.
+      // The source row is locked during final dispatch to fence phone edits.
+      return { phone, evidence: { kind: 'CUSTOMER', basis: 'ORDER_PHONE', recipientHash: sha256(phone) } };
+    }
+
     const secrets = resolveCrmHashSecrets(this.config);
     if (lock) await acquireCrmLogicalIdentityLock(tx, 'customer-phone', [phone.slice(2)]);
     const hashes = secrets.map(secret => createHmac('sha256', secret).update(`PHONE:${phone.slice(2)}`).digest('hex'));
     const matches = await tx.customerIdentity.findMany({ where: { type: 'PHONE', valueHash: { in: hashes } },
       include: { customer: { select: { status: true } } }, orderBy: { id: 'asc' } });
     const identity = matches.find(match => match.valueHash === hashes[0]) ?? matches[0];
-    if (policy.customerMode === 'COMMERCIAL_CONTEXT') {
-      if (matches.some(match => match.customerId !== identity?.customerId)
-        || (expectedCustomerId && identity && expectedCustomerId !== identity.customerId)) blocked('CUSTOMER_IDENTITY_AMBIGUOUS');
-      const context = await resolveTransactionalRecipient(tx, {
-        conversationIds: [], customerId: expectedCustomerId ?? null, phone,
-      }, true, true);
-      if (!context.allowed) blocked(context.reasonCode);
-      if (context.accountId !== policy.accountId
-        || (identity && context.customerId && identity.customerId !== context.customerId)) blocked('CUSTOMER_IDENTITY_AMBIGUOUS');
-      const customerId = context.customerId ?? identity?.customerId ?? expectedCustomerId ?? null;
-      if (lock) {
-        await tx.$queryRaw`SELECT id FROM whatsapp_conversations WHERE id = ${context.conversationId} FOR UPDATE NOWAIT`;
-        if (customerId) {
-          await tx.$queryRaw`SELECT id FROM crm_customers WHERE id = ${customerId} FOR UPDATE NOWAIT`;
-          await tx.$queryRaw`SELECT id FROM crm_customer_consents WHERE customer_id = ${customerId} FOR SHARE NOWAIT`;
-        }
-        await tx.$queryRaw`SELECT id FROM sofia_customer_memories WHERE phone_normalized = ${phone.slice(2)} OR phone_normalized = ${phone} FOR SHARE NOWAIT`;
-        return this.recipient(phone, expectedCustomerId, policy, tx, false);
-      }
-      // Absence of an opt-in is not a refusal. Respect actual opt-outs,
-      // without requiring a CRM customer record or writing consent.
-      const memory = await tx.sofiaCustomerMemory.findFirst({ where: {
-        OR: [{ phoneNormalized: { in: [phone, phone.slice(2)] } }, ...(customerId ? [{ customerId }] : [])],
-        consentState: 'OPTED_OUT',
-      }, select: { id: true } });
-      const latest = customerId ? await tx.customerConsent.findFirst({ where: {
-        customerId, purpose: 'SERVICE', channel: 'WHATSAPP',
-      }, orderBy: { version: 'desc' } }) : null;
-      if (memory || latest?.status === 'REVOKED' || latest?.revokedAt) blocked('CUSTOMER_OPTED_OUT');
-      return { phone, evidence: { kind: 'CUSTOMER', basis: 'INBOUND_SERVICE_CONTEXT',
-        recipientHash: sha256(phone), conversationId: context.conversationId, customerId } };
-    }
-
     if (!identity) blocked('CUSTOMER_IDENTITY_NOT_REGISTERED');
     if (matches.some(match => match.customerId !== identity.customerId)
       || (expectedCustomerId && expectedCustomerId !== identity.customerId)) blocked('CUSTOMER_IDENTITY_AMBIGUOUS');
