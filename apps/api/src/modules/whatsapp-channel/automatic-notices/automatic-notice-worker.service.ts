@@ -143,7 +143,8 @@ export class AutomaticNoticeWorker implements OnModuleInit, OnApplicationShutdow
     if (leaseUntil <= new Date()) return;
     const quotaAccountHash = facts.data.accountHash;
     const quotaRecipientHash = deterministicNotificationHash(facts.data.destination.kind === 'GROUP'
-      ? { groupHash: facts.data.destination.selection.groupHash } : { customerId: facts.data.destination.customerId });
+      ? { groupHash: facts.data.destination.selection.groupHash } : 'recipientHash' in facts.data.destination
+        ? { recipientHash: facts.data.destination.recipientHash } : { customerId: facts.data.destination.customerId });
     const quotaDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota', dateStyle: 'short' }).format(new Date());
     const claimed = await this.prisma.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`fc05-quota:${quotaAccountHash}:${quotaDay}`}, 0))`;

@@ -111,23 +111,6 @@ describe('SofiaCrmService', () => {
     executeRaw.mockResolvedValue(1);
   });
 
-  it('checks exact service preference without creating an identity or consent', async () => {
-    identityFindMany.mockResolvedValue([]);
-    expect(await service.serviceNoticeStatus('3237963047')).toEqual({status:'NOT_REGISTERED'});
-    identityFindMany.mockResolvedValue([{customerId:'a',customer:{status:'ACTIVE'}},{customerId:'b',customer:{status:'ACTIVE'}}]);
-    expect(await service.serviceNoticeStatus('3237963047')).toEqual({status:'AMBIGUOUS'});
-    identityFindMany.mockResolvedValue([{customerId:'a',customer:{status:'ACTIVE'}}]);
-    consentFindFirst.mockResolvedValue(null);
-    expect(await service.serviceNoticeStatus('3237963047')).toEqual({status:'CONSENT_REQUIRED'});
-    consentFindFirst.mockResolvedValue({status:'REVOKED',revokedAt:new Date()});
-    expect(await service.serviceNoticeStatus('3237963047')).toEqual({status:'REVOKED'});
-    consentFindFirst.mockResolvedValue({status:'GRANTED',grantedAt:new Date(0),revokedAt:null,evidenceHash:'a'.repeat(64)});
-    expect(await service.serviceNoticeStatus('+57 323 796 3047')).toEqual({status:'READY'});
-    expect(await service.serviceNoticeStatus('not-a-number')).toEqual({status:'INVALID_PHONE'});
-    expect(consentCreate).not.toHaveBeenCalled();
-    expect(auditLog).not.toHaveBeenCalled();
-  });
-
   it('never serializes the normalized phone from an internal identity', async () => {
     identityFindMany.mockImplementation(({ where }) => Promise.resolve([{
       id: 'identity-1',

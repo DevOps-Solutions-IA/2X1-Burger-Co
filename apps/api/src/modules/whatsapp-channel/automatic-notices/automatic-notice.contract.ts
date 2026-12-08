@@ -23,7 +23,7 @@ export const automaticPolicy = z.strictObject({
   paused: z.boolean(),
   enabled: switches,
   accountId: noticeId,
-  customerMode: z.enum(['VERIFIED_CONSENT', 'ALLOWLIST']),
+  customerMode: z.enum(['VERIFIED_CONSENT', 'ALLOWLIST', 'COMMERCIAL_CONTEXT']),
   allowedCustomerIds: z.array(noticeId).max(200),
   dailyLimit: z.number().int().min(1).max(2000),
   perDestinationDailyLimit: z.number().int().min(1).max(100),
@@ -37,9 +37,11 @@ export const noticeFacts = z.strictObject({
   sourceHash: noticeHash,
   accountHash: noticeHash,
   accountVersion: z.number().int().positive(),
-  destination: z.discriminatedUnion('kind', [
+  destination: z.union([
     z.strictObject({ kind: z.literal('CUSTOMER'), customerId: noticeId, identityId: noticeId,
       identityHash: noticeHash, consentVersion: z.number().int().positive(), consentEvidence: noticeHash }),
+    z.strictObject({ kind: z.literal('CUSTOMER'), basis: z.literal('INBOUND_SERVICE_CONTEXT'),
+      recipientHash: noticeHash, conversationId: noticeId, customerId: noticeId.nullable() }),
     z.strictObject({ kind: z.literal('GROUP'), selection: groupSelection }),
   ]),
 });
@@ -86,6 +88,7 @@ export function verifyAutomaticGrant(input: unknown, trust: Readonly<{
   const signatureBytes = Buffer.from(signature, 'base64url');
   if (claims.deploymentId !== trust.deploymentId || claims.epoch !== trust.activeEpoch || expected.policy.paused
     || claims.accountId !== expected.policy.accountId || claims.accountHash !== expected.accountHash
+    || expected.policy.customerMode === 'COMMERCIAL_CONTEXT'
     || (expected.policy.customerMode === 'VERIFIED_CONSENT' && !claims.allowVerifiedConsentMode)
     || (!claims.allowVerifiedConsentMode && expected.policy.allowedCustomerIds.some(id => !claims.allowedCustomerIds.includes(id)))
     || expected.policy.dailyLimit > claims.maxDaily

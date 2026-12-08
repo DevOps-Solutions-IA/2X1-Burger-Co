@@ -55,7 +55,7 @@ function HistoricalNotices({ scope }: { scope: string }) {
   </details>;
 }
 const defaultPolicy: NoticePolicy = {
-  schemaVersion: 1, revision: 0, accountId: '', paused: false, customerMode: 'VERIFIED_CONSENT', allowedCustomerIds: [],
+  schemaVersion: 1, revision: 0, accountId: '', paused: false, customerMode: 'COMMERCIAL_CONTEXT', allowedCustomerIds: [],
   dailyLimit: 100, perDestinationDailyLimit: 5, remindersEnabled: false,
   enabled: { PURCHASE: false, PAYMENT: false, TAKEAWAY_SERVED: false, DELIVERY_KITCHEN_EXIT: false, CASH_CLOSED: false },
 };
@@ -133,23 +133,11 @@ export function AutomaticWhatsappNotices({ scope, canWrite }: { scope: string; c
             <input type="checkbox" checked={current.remindersEnabled} onChange={event => change({ remindersEnabled: event.target.checked })} />
             Permitir un recordatorio por pedido
           </label>
-          {current.customerMode === 'ALLOWLIST' ? <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Está activa una lista específica de clientes. Puedes revisar el alcance en Configuración avanzada.</p> : null}
+          {current.customerMode === 'ALLOWLIST' ? <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Está activa una configuración de laboratorio restringida. No corresponde a la operación habitual.</p> : null}
           <details className="rounded-xl border border-stone-200 px-3">
             <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Configuración avanzada</summary>
             <div className="space-y-3 pb-3">
-              <p className="text-xs leading-5 text-stone-600">Controles técnicos de destinatarios y volumen. No solicitan confirmación por mensaje. Los avisos respetan el teléfono registrado y el consentimiento de servicio del cliente.</p>
-              <label className="block text-sm">Alcance de los avisos
-                <select className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-stone-300 px-3" value={current.customerMode}
-                  onChange={event => change({ customerMode: event.target.value === 'ALLOWLIST' ? 'ALLOWLIST' : 'VERIFIED_CONSENT' })}>
-                  <option value="ALLOWLIST">Solo clientes de una lista específica</option>
-                  <option value="VERIFIED_CONSENT">Operación habitual (clientes habilitados)</option>
-                </select>
-              </label>
-              {current.customerMode === 'ALLOWLIST' ? <label className="block text-sm">IDs de clientes autorizados, separados por espacio
-                <textarea className="mt-1 block min-h-11 w-full rounded-lg border border-stone-300 px-3 py-2"
-                  defaultValue={current.allowedCustomerIds.join(' ')}
-                  onChange={event => change({ allowedCustomerIds: event.target.value.trim().split(/\s+/).filter(Boolean) })} />
-              </label> : null}
+              <p className="text-xs leading-5 text-stone-600">Los avisos de pedidos y pagos se envían automáticamente en el contexto de una conversación del cliente. Los límites técnicos protegen la estabilidad y evitan duplicados.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-sm">Límite diario del negocio
                   <input type="number" min={1} max={2000} className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-stone-300 px-3"

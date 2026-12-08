@@ -32,7 +32,12 @@ export class AutomaticNoticeService {
   async policy(tx: Pick<Prisma.TransactionClient, 'setting'>): Promise<AutomaticPolicy | null> {
     const row = await tx.setting.findUnique({ where: { key: AUTOMATIC_NOTICE_POLICY_KEY } });
     const parsed = automaticPolicy.safeParse(row?.value);
-    return parsed.success && !row?.isPublic ? parsed.data : null;
+    if (!parsed.success || row?.isPublic) return null;
+    // Old normal-operation policy is read as service context. The historical
+    // stored policy is retained; signed canary grants cannot authorize this mode.
+    return parsed.data.customerMode === 'VERIFIED_CONSENT'
+      ? { ...parsed.data, customerMode: 'COMMERCIAL_CONTEXT' }
+      : parsed.data;
   }
 
   async channelEnabled(tx: Pick<Prisma.TransactionClient, 'setting'>): Promise<boolean> {

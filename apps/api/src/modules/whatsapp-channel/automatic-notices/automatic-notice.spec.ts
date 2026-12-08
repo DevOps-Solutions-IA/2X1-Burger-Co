@@ -53,7 +53,14 @@ function harness() {
   const raw = jest.fn().mockResolvedValue([]);
   const accountQuery = jest.fn().mockResolvedValue(account);
   const historical = jest.fn().mockResolvedValue(null);
+  const conversation = { id:'conversation-test', phone, provider:'qr_gateway', customerId:null as string|null,
+    handoffVersion:0, outboundMessages:[], messages:[{provider:'qr_gateway',providerMessageId:'received-test'}] };
+  const inbound = jest.fn(async () => [{account:{id:account.id,provider:account.provider,status:account.status}}]);
+  const memory = jest.fn<Promise<{id:string}|null>, []>().mockResolvedValue(null);
   const tx = {
+    whatsappConversation: { findMany: jest.fn(async () => [conversation]) },
+    whatsappInboundEvent: { findMany: inbound },
+    sofiaCustomerMemory: { findFirst: memory },
     $queryRaw: raw, $executeRaw: raw,
     setting: { findUnique: jest.fn(async ({ where }: { where: { key: string } }) => ({
       isPublic: false, value: where.key === AUTOMATIC_NOTICE_POLICY_KEY ? structuredClone(policy) :
@@ -122,7 +129,11 @@ function harness() {
     deployment: async () => ({ ...trust, ready, envelope: authorization(claims) }), dispatch: sent, readDeliveryReceipt: receipt,
   };
   return { pastOrders, policy, claims, trust, rows, order, consent, identity, account, accountSelect, transitions, historical, raw, docs, notices,
+    conversation, inbound, memory, tx,
     worker: () => new AutomaticNoticeWorker(prisma, notices, sources, transport),
+    operationalWorker: () => new AutomaticNoticeWorker(prisma, notices, sources, {
+      dispatch: sent, readDeliveryReceipt: receipt, deployment: async () => ({mode:'operational', deploymentId:sha256('operational test'),activeEpoch:1,verifiedAccountId:account.id,ready}),
+    }),
     sent, receipt, offline: () => { ready = false; }, online: () => { ready = true; },
     capture: () => notices.captureServed(prisma, order, 'operator-test'),
     sale: () => notices.captureSale(prisma, 'sale-test', 'operator-test'),
@@ -228,6 +239,51 @@ test('missing CRM registration is distinguished from inactive identity and conse
   expect(await inactive.capture()).toMatchObject({status:'SUPPRESSED',reason:'CUSTOMER_INACTIVE'});
   expect(missing.sent).not.toHaveBeenCalled();
   expect(inactive.sent).not.toHaveBeenCalled();
+});
+
+test('ordinary customer-initiated service works without a CRM identity or opt-in', async () => {
+  const h = harness();
+  h.policy.customerMode = 'VERIFIED_CONSENT';
+  h.identity.valueHash = '0'.repeat(64);
+  expect(await h.capture()).toMatchObject({status:'PENDING'});
+  await h.operationalWorker().drain();
+  expect(h.sent).toHaveBeenCalledTimes(1);
+  expect(h.tx.customerConsent.findFirst).not.toHaveBeenCalled();
+  expect([...h.rows.values()][0]?.facts).toMatchObject({destination:{basis:'INBOUND_SERVICE_CONTEXT',customerId:null}});
+});
+
+test('customer-initiated service does not require an affirmative CRM preference', async () => {
+  const h = harness();
+  h.policy.customerMode = 'COMMERCIAL_CONTEXT';
+  h.tx.customerConsent.findFirst.mockResolvedValue(null as never);
+  expect(await h.capture()).toMatchObject({status:'PENDING'});
+  await h.operationalWorker().drain();
+  expect(h.sent).toHaveBeenCalledTimes(1);
+});
+
+test('context mode preserves actual opt-outs and requires matching account evidence', async () => {
+  const h = harness();
+  h.policy.customerMode = 'COMMERCIAL_CONTEXT';
+  h.consent.status = 'REVOKED';
+  expect(await h.capture()).toMatchObject({status:'SUPPRESSED',reason:'CUSTOMER_OPTED_OUT'});
+  const missing = harness();
+  missing.policy.customerMode = 'COMMERCIAL_CONTEXT';
+  missing.inbound.mockResolvedValue([]);
+  expect(await missing.capture()).toMatchObject({status:'SUPPRESSED',reason:'WHATSAPP_ACCOUNT_BINDING_REQUIRED'});
+  const revoked = harness();
+  revoked.policy.customerMode = 'COMMERCIAL_CONTEXT';
+  await revoked.capture();
+  revoked.memory.mockResolvedValue({id:'opt-out'});
+  await revoked.operationalWorker().drain();
+  expect(revoked.sent).not.toHaveBeenCalled();
+});
+
+test('a signed limited grant cannot be repurposed for context mode', async () => {
+  const h = harness();
+  h.policy.customerMode = 'COMMERCIAL_CONTEXT';
+  await h.capture();
+  await h.worker().drain();
+  expect(h.sent).not.toHaveBeenCalled();
 });
 
 test('an unauthorized contact is suppressed at capture and remains suppressed after consent changes', async () => {

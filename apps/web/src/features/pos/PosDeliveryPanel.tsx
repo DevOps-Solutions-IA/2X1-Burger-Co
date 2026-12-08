@@ -1,6 +1,5 @@
 'use client';
 
-import { PosWhatsappPreference } from './PosWhatsappPreference';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -209,7 +208,6 @@ export function PosDeliveryPanel({
           ) : customerLookupFetched && customerPhone.length >= 10 ? (
             <p className="mt-1 text-[11px] text-stone-500">Sin coincidencia exacta en la libreta de clientes</p>
           ) : null}
-          {/^(?:57)?[0-9]{10}$/.test(customerPhone.replace(/[^0-9]/g,'')) ? <PosWhatsappPreference key={customerPhone} phone={customerPhone} /> : null}
         </div>
       </div>
 

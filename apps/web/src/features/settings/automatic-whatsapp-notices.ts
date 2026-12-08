@@ -10,7 +10,7 @@ export const noticeServices = {
 
 export const noticePolicySchema = z.object({
   schemaVersion: z.literal(1), revision: z.number(), paused: z.boolean(), accountId: z.string(),
-  customerMode: z.enum(['VERIFIED_CONSENT', 'ALLOWLIST']), allowedCustomerIds: z.array(z.string()),
+  customerMode: z.enum(['VERIFIED_CONSENT', 'ALLOWLIST', 'COMMERCIAL_CONTEXT']), allowedCustomerIds: z.array(z.string()),
   dailyLimit: z.number(), perDestinationDailyLimit: z.number(), remindersEnabled: z.boolean(),
   enabled: z.object({ PURCHASE: z.boolean(), PAYMENT: z.boolean(), TAKEAWAY_SERVED: z.boolean(),
     DELIVERY_KITCHEN_EXIT: z.boolean(), CASH_CLOSED: z.boolean() }),
@@ -31,6 +31,12 @@ export const noticeStatusLabels: Record<z.infer<typeof noticeStatusSchema>, stri
 };
 export function noticeReasonLabel(reason: string | null | undefined) {
   switch (reason) {
+    case 'WHATSAPP_CONVERSATION_REQUIRED': return 'No hay una conversación de WhatsApp asociada al teléfono del pedido.';
+    case 'WHATSAPP_ACCOUNT_BINDING_REQUIRED': return 'No se pudo confirmar el canal de la conversación del cliente.';
+    case 'WHATSAPP_BINDING_AMBIGUOUS':
+    case 'WHATSAPP_ACCOUNT_BINDING_AMBIGUOUS':
+    case 'WHATSAPP_RECIPIENT_BINDING_INVALID': return 'No se pudo identificar de forma inequívoca el destinatario.';
+    case 'CUSTOMER_OPTED_OUT': return 'El cliente solicitó no recibir mensajes.';
     case 'CUSTOMER_PHONE_REQUIRED': return 'Falta un teléfono válido del cliente.';
     case 'CUSTOMER_IDENTITY_NOT_REGISTERED': return 'El teléfono no tiene un cliente registrado para avisos de servicio.';
     case 'CUSTOMER_INACTIVE': return 'El cliente está inactivo.';

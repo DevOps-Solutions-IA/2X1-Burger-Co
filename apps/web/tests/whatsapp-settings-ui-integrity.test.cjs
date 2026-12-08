@@ -96,7 +96,8 @@ test('los historiales están paginados sin eliminar registros y la configuració
   assert.match(panel, /Configuración avanzada/);
   assert.match(panel, /No requieren aprobación individual/);
   assert.doesNotMatch(panel, /Política de destinatarios|Destinatarios y límites/);
-  assert.match(panel, /consentimiento de servicio del cliente/);
+  assert.match(panel, /contexto de una conversación del cliente/);
+  assert.doesNotMatch(panel, /Alcance de los avisos|IDs de clientes autorizados/);
   const group = load('web/src/features/settings/WhatsAppClosingGroupSelector.tsx');
   assert.doesNotMatch(group, /Pendiente de autorización de envío/);
   assert.match(group, /Envío automático al cerrar caja/);

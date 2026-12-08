@@ -140,32 +140,6 @@ export class SofiaCrmService {
     });
   }
 
-  // Read-only lookup by the same exact identity as automatic notices.
-  // Never expose customer names, hashes, or other contact details here.
-  async serviceNoticeStatus(rawPhone: string) {
-    const phone = /^[+0-9() .-]+$/.test(rawPhone) ? normalizePhone(rawPhone) : null;
-    if (!phone) return { status: 'INVALID_PHONE' as const };
-    const hashes = this.identityHashes(phone);
-    return this.prisma.$transaction(async tx => {
-      const identities = await tx.customerIdentity.findMany({
-        where: { type: CustomerIdentityType.PHONE, valueHash: { in: [...hashes] } },
-        select: { customerId: true, customer: { select: { status: true } } },
-      });
-      if (!identities.length) return { status: 'NOT_REGISTERED' as const };
-      const identity = identities[0]!;
-      if (identities.some(x => x.customerId !== identity.customerId)) return { status: 'AMBIGUOUS' as const };
-      if (identity.customer.status !== 'ACTIVE') return { status: 'INACTIVE' as const };
-      const consent = await tx.customerConsent.findFirst({
-        where: { customerId: identity.customerId, purpose: 'SERVICE', channel: 'WHATSAPP' },
-        orderBy: { version: 'desc' },
-      });
-      if (consent?.status === 'REVOKED' || consent?.revokedAt) return { status: 'REVOKED' as const };
-      if (consent?.status === 'GRANTED' && consent.grantedAt && consent.grantedAt <= new Date()
-        && /^[a-f0-9]{64}$/.test(consent.evidenceHash)) return { status: 'READY' as const };
-      return { status: 'CONSENT_REQUIRED' as const };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
-  }
-
   async listCustomers(dto: ListCustomersDto, options: { allowPhoneSearch?: boolean } = {}) {
     const query = normalizeSearchText(dto.q);
     const containsPhone = /\d(?:[\s()+-]*\d){6}/.test(dto.q ?? '');
