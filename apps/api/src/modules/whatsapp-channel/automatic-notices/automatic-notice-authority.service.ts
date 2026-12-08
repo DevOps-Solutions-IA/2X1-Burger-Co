@@ -167,6 +167,18 @@ export class AutomaticNoticeAuthority {
     writeExclusive(root, 'a-' + record.providerMessageHash + '.json', { record, acceptanceHash, acceptedAt: observedAt.toISOString() });
     return acceptanceHash;
   }
+  // Route status events by the exact durable reservation, not by an ID prefix.
+  // This check does not create a receipt or change notice state.
+  ownsStatus(accountHash: string, jid: string, providerId: string): boolean {
+    if (!this.isEnabled()) return false;
+    const root = this.root(), hash = automaticProviderHash(accountHash, jid, providerId);
+    const mapping = join(root, 'm-' + hash + '.json');
+    if (!pathExists(mapping)) return false;
+    const record = reservationSchema.parse(JSON.parse(readPrivate(mapping)));
+    requireCondition(record.accountHash === accountHash && record.recipientHash === sha256(jid)
+      && record.providerMessageHash === hash);
+    return true;
+  }
   // Called exclusively from the verified Baileys event path, not from any HTTP status endpoint.
   recordReceipt(accountHash: string, jid: string, providerId: string, receivedAt: Date) {
     if (!this.isEnabled()) return;

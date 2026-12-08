@@ -1371,21 +1371,29 @@ export class SofiaWhatsappQrGatewayService implements OnModuleDestroy {
       // canonical PN destination and exact pre-reserved message ID.
       const recipient = this.phoneFromMessageAddress(remoteJid, item.key.remoteJidAlt)
         ?? (this.lidIdentity(remoteJid) ? await this.resolveStoredLidPhone(socket, remoteJid) : null);
-      // A delivery receipt can only come from the authenticated, fenced provider event.
-      // Match the exact account, destination and pre-reserved provider message ID.
-      if (item.key.fromMe === true && messageId && /^[A-Za-z0-9_-]{1,256}$/.test(messageId)
-        && (status === 'DELIVERED' || status === 'READ')) {
-        const jid = recipient ? recipient + '@s.whatsapp.net' : null;
-        if (jid) {
-          try {
-            const { AutomaticNoticeAuthority } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice-authority.service');
-            const authority = this.moduleRef?.get(AutomaticNoticeAuthority, { strict: false });
-            if (authority?.isEnabled()) await this.runFencedOwnerEffect(socket, fencingToken, () => {
+      // Only the authenticated socket owner may route an automatic status.
+      // Automatic notices and legacy outbound messages use different ledgers.
+      // A matched automatic status must never fall into the legacy inbox.
+      if (item.key.fromMe === true && recipient && status && messageId && /^[A-Za-z0-9_-]{1,256}$/.test(messageId)) {
+        const jid = recipient + '@s.whatsapp.net';
+        try {
+          const { AutomaticNoticeAuthority } = await import('../../../whatsapp-channel/automatic-notices/automatic-notice-authority.service');
+          const authority = this.moduleRef?.get(AutomaticNoticeAuthority, { strict: false });
+          if (authority?.isEnabled()) {
+            const routed = await this.runFencedOwnerEffect(socket, fencingToken, () => {
               const live = this.connectedAccountBinding(socket, fencingToken);
-              if (!live.ok || this.real.verifiedBinding !== binding || !this.sameVerifiedTransactionalBinding(live.value, binding)) return;
-              authority.recordReceipt(sha256(binding.providerAccountId), jid, messageId, new Date());
+              if (!live.ok || this.real.verifiedBinding !== binding || !this.sameVerifiedTransactionalBinding(live.value, binding)) return undefined;
+              const accountHash = sha256(binding.providerAccountId);
+              if (!authority.ownsStatus(accountHash, jid, messageId)) return false;
+              if (status === 'DELIVERED' || status === 'READ') authority.recordReceipt(accountHash, jid, messageId, new Date());
+              return true;
             });
-          } catch { this.logger.warn('FC05_RECEIPT_PERSISTENCE_UNCONFIRMED'); }
+            if (routed !== false) continue;
+          }
+        } catch {
+          // An uncertain journal or stale owner must not cause legacy side effects.
+          this.logger.warn('FC05_RECEIPT_PERSISTENCE_UNCONFIRMED');
+          continue;
         }
       }
       if (!messageId || !recipient || !status) continue;

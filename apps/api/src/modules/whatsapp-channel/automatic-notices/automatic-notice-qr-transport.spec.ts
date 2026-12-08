@@ -103,7 +103,7 @@ describe('FC05 canonical QR transport, external journal and receipt (no provider
     const transport = new AutomaticNoticeQrTransport(authority, gateway);
     const dispatch = () => transport.dispatch(input, tx as unknown as Prisma.TransactionClient);
     return { authority, transport, dispatch, input, config, grant, writeGrant, writeEpoch, paths, journal, socket, internals, row,
-      account, accountHash, policy, facts, source, notices, tx, groups, groupJid, groupHash };
+      account, accountHash, policy, facts, source, notices, tx, groups, groupJid, groupHash, inbound };
   }
 
   it.each([false, true])('dispatches through the real adapter for group=%s, records acceptance and rejects duplicate reservation', async group => {
@@ -135,6 +135,24 @@ describe('FC05 canonical QR transport, external journal and receipt (no provider
     } else await h.internals.onRealMessageUpdates([{ key: { id: options.messageId, remoteJid: jid, fromMe: true }, update: { status: 3 } }], h.socket, 1);
     expect(await h.transport.readDeliveryReceipt(receiptInput)).toMatchObject({ hash: expect.stringMatching(/^[a-f0-9]{64}$/) });
     expect(await h.transport.readDeliveryReceipt({ ...receiptInput, payloadHash: sha256('other') })).toBeNull();
+  });
+
+  it('routes only exact automatic reservations away from the legacy status consumer', async () => {
+    const h = harness();
+    const result = await h.dispatch();
+    if (result.status !== 'ACCEPTED') throw Error('Expected acceptance');
+    const [jid,,options] = h.socket.sendMessage.mock.calls[0]!;
+    const update = (id:string, remoteJid:string, status:number) => [{key:{id,remoteJid,fromMe:true},update:{status}}];
+    await h.internals.onRealMessageUpdates(update(options.messageId,jid,2),h.socket,1);
+    expect(h.inbound.processInboundWebhook).not.toHaveBeenCalled();
+    expect(await h.transport.readDeliveryReceipt({accountHash:h.accountHash,payloadHash:h.input.payloadHash,providerMessageHash:result.providerMessageHash})).toBeNull();
+    for (const status of [3,4,3]) await h.internals.onRealMessageUpdates(update(options.messageId,jid,status),h.socket,1);
+    expect(h.inbound.processInboundWebhook).not.toHaveBeenCalled();
+    expect(fs.readdirSync(h.journal).filter(n=>n.startsWith('d-'))).toHaveLength(1);
+    await h.internals.onRealMessageUpdates(update('different-message',jid,3),h.socket,1);
+    await h.internals.onRealMessageUpdates(update(options.messageId,'573000000002@s.whatsapp.net',3),h.socket,1);
+    expect(h.inbound.processInboundWebhook).toHaveBeenCalledTimes(2);
+    expect(h.socket.sendMessage).toHaveBeenCalledTimes(1);
   });
 
   it('reconciles individual receipts carrying only a verified provider LID mapping', async () => {
