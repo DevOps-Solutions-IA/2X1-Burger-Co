@@ -33,6 +33,7 @@ export class AutomaticNoticeWorker implements OnModuleInit, OnApplicationShutdow
   private readonly logger = new Logger(AutomaticNoticeWorker.name);
   private timer?: NodeJS.Timeout;
   private stopped = false;
+  private activeDrain?: Promise<void>;
 
   constructor(private readonly prisma: PrismaService, private readonly notices: AutomaticNoticeService,
     private readonly sources: AutomaticNoticeSourceService, @Optional() private readonly transport?: AutomaticNoticeTransport) {}
@@ -48,7 +49,15 @@ export class AutomaticNoticeWorker implements OnModuleInit, OnApplicationShutdow
     this.timer.unref();
   }
 
-  async drain() {
+  drain(): Promise<void> {
+    // Independent notices can fence the same source order (e.g. SERVIDA and its
+    // sale PDF). Join the existing batch instead of competing for its NOWAIT locks.
+    return this.activeDrain ??= Promise.resolve().then(() => this.drainBatch()).finally(() => {
+      this.activeDrain = undefined;
+    });
+  }
+
+  private async drainBatch() {
     if (!this.transport) return;
     const now = new Date();
     const rows = await this.prisma.whatsappAutomaticNotice.findMany({ where: { OR: [

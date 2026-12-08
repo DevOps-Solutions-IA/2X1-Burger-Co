@@ -165,6 +165,43 @@ test('the five canonical captures send independently, with a single purchase PDF
   expect([...h.rows.values()].every(row => row.status === 'ACCEPTED' && row.deliveredAt == null)).toBe(true);
 });
 
+test('concurrent drain callers share one source-fenced batch and release it on completion', async () => {
+  const h = harness();
+  h.order.type = 'TAKEAWAY';
+  h.saleDestination.orderTicket = { customerPhone: phone };
+  await h.capture();
+  await h.sale();
+  const worker = h.worker();
+  const readBatch = h.tx.whatsappAutomaticNotice.findMany;
+  const first = worker.drain();
+  const joined = worker.drain();
+  expect(joined).toBe(first);
+  await Promise.all([first, joined]);
+  expect(readBatch).toHaveBeenCalledTimes(1);
+  expect(h.sent.mock.calls.map(([call]) => call.key.split(':')[1]).sort()).toEqual(['PAYMENT', 'PURCHASE', 'TAKEAWAY_SERVED']);
+  expect([...h.rows.values()].map(row => row.status)).toEqual(['ACCEPTED', 'ACCEPTED', 'ACCEPTED']);
+
+  await worker.drain();
+  expect(readBatch).toHaveBeenCalledTimes(2);
+  expect(h.sent).toHaveBeenCalledTimes(3);
+});
+
+test('a rejected shared drain does not block the next scheduled batch', async () => {
+  const h = harness();
+  await h.capture();
+  const worker = h.worker();
+  const readBatch = h.tx.whatsappAutomaticNotice.findMany;
+  readBatch.mockRejectedValueOnce(new Error('isolated database temporarily unavailable'));
+  const first = worker.drain();
+  expect(worker.drain()).toBe(first);
+  await expect(first).rejects.toThrow('isolated database temporarily unavailable');
+  expect(h.sent).not.toHaveBeenCalled();
+
+  await worker.drain();
+  expect(readBatch).toHaveBeenCalledTimes(2);
+  expect(h.sent).toHaveBeenCalledTimes(1);
+});
+
 test('delivery SERVIDA can notify without rider or inbound, followed by IN_TRANSIT without duplication', async () => {
   const h = harness();
   await Promise.all([h.capture(), h.capture(), h.capture()]);
