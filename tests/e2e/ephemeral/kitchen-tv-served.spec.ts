@@ -1100,23 +1100,11 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
             await expect(details).toContainText(`2 ${only(order.items).product.name}`);
             await expect(details).toContainText('Solo lectura');
             await expect(page.getByTestId('pos-delivery-save')).toHaveCount(0);
-            if (order.type === 'TAKEAWAY' || order.type === 'DELIVERY') {
-              const notification = details.locator('dialog').filter({
-                has: page.getByRole('heading', { name: 'Aviso al cliente', exact: true, includeHidden: true }),
-              });
-              await expect(notification).toHaveCount(1);
-              await expect(notification).toBeHidden();
-              await expect(details.locator('dialog[open]')).toHaveCount(0);
-              // The approved POS preview now confirms through its submit button.
-              // A closed preview cannot submit or make the paid order editable.
-              const approval = notification.locator('button[type="submit"]');
-              await expect(approval).toHaveText('Solicitar aviso');
-              await expect(approval).toBeHidden();
-              await expect(approval).toBeDisabled();
-              await expect(details.locator('input, textarea, select, [contenteditable]:not([contenteditable="false"])')).toHaveCount(0);
-            } else {
-              await expect(details.locator('input')).toHaveCount(0);
-            }
+            // Paid orders are read-only. SERVIDA captures the automatic
+            // operational notice; the retired manual request dialog must not return.
+            await expect(details.locator('dialog')).toHaveCount(0);
+            await expect(details.getByRole('button', { name: 'Solicitar aviso', exact: true, includeHidden: true })).toHaveCount(0);
+            await expect(details.locator('input, textarea, select, [contenteditable]:not([contenteditable="false"])')).toHaveCount(0);
             served = details.getByRole('button', { name: 'SERVIDA', exact: true });
           } else {
             await page.getByTestId(`order-card-${order.number.toLowerCase()}`).click();
