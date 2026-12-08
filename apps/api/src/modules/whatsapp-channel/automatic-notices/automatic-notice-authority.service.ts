@@ -126,12 +126,11 @@ export class AutomaticNoticeAuthority {
     const lock = join(root, '.reservation-lock');
     // A crash/uncertain fsync leaves a permanent fence; never steal or clear it automatically.
     fs.mkdirSync(lock, { mode: 0o700 }); syncDirectory(root);
-    let completed = false;
-    try {
+    const reserveDurably = () => {
       const keyHash = sha256(input.key), day = dayNow(), recipientHash = sha256(input.jid);
       const accountHash = noticeHash.parse(input.accountHash);
       const keyFile = 'k-' + keyHash + '.json';
-      if (pathExists(join(root, keyFile))) { completed = true; return null; }
+      if (pathExists(join(root, keyFile))) return null;
       const files = fs.readdirSync(root).filter(n => n.startsWith('q-' + day + '-'));
       let total = 0, recipient = 0;
       for (const file of files) {
@@ -142,7 +141,7 @@ export class AutomaticNoticeAuthority {
           total++; if (value.recipientHash === recipientHash) recipient++;
         }
       }
-      if (total >= input.dailyLimit || recipient >= input.perDestinationDailyLimit) { completed = true; return null; }
+      if (total >= input.dailyLimit || recipient >= input.perDestinationDailyLimit) return null;
       const messageId = randomBytes(16).toString('hex').toUpperCase();
       const providerMessageHash = automaticProviderHash(accountHash, input.jid, messageId);
       const record = reservationSchema.parse({ keyHash, day, accountHash, recipientHash,
@@ -153,11 +152,20 @@ export class AutomaticNoticeAuthority {
       writeExclusive(root, 'q-' + day + '-' + keyHash + '.json', record);
       writeExclusive(root, 'm-' + providerMessageHash + '.json', record);
       requireCondition(this.root() === root && input.expiresAt > new Date());
-      completed = true;
       return { messageId, record };
-    } finally {
-      if (completed) { fs.rmdirSync(lock); try { syncDirectory(root); } catch (error) { fs.mkdirSync(lock, { mode: 0o700 }); throw error; } }
+    };
+    // Only successful evaluation (including a quota/duplicate refusal) may
+    // remove the fence. Any earlier exception leaves it in place.
+    const result = reserveDurably();
+    fs.rmdirSync(lock);
+    try {
+      syncDirectory(root);
+    } catch (error) {
+      // An uncertain directory sync must never authorize a second dispatch.
+      fs.mkdirSync(lock, { mode: 0o700 });
+      throw error;
     }
+    return result;
   }
   acceptance(record: Reservation, observedAt: Date) {
     const root = this.root();
