@@ -84,7 +84,7 @@ async function fixture(t, headerHeight = 100) {
           style: { width: '1880px', height: '960px', fontSize: '20px' } }),
         React.createElement('div', { ref: layout.measurementRef },
           React.createElement('div', { 'data-measure': 'header', style: { height: `${headerHeight}px` } },
-            ...['title', 'waiter', 'turn', 'destination', 'badge', 'created', 'elapsed'].map(name =>
+            ...['title', 'detail', 'turn', 'destination', 'badge', 'created', 'elapsed'].map(name =>
               React.createElement('span', { key: name, 'data-measure': name }))),
           React.createElement('p', { 'data-measure': 'block',
             style: { margin: 0, fontSize: '20px', lineHeight: '24px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } })));

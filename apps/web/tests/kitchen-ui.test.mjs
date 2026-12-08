@@ -215,7 +215,7 @@ test('TV keeps an exceptionally long order whole and enables automatic reading w
 test('measurement host retains every exact probe without impersonating a visible ticket', () => {
   const html = view({ query: { data: [order('probe')] } }).render('KitchenTvPage');
   const host = html.slice(html.indexOf('data-testid="kitchen-measurement"'));
-  for (const probe of ['header', 'title', 'waiter', 'turn', 'block', 'destination', 'badge', 'created', 'elapsed']) {
+  for (const probe of ['header', 'title', 'detail', 'turn', 'block', 'destination', 'badge', 'created', 'elapsed']) {
     assert.ok(host.includes(`data-measure="${probe}"`), probe);
   }
   assert.doesNotMatch(host, /data-testid="kitchen-ticket"|CMD-probe|Burger doble/);
