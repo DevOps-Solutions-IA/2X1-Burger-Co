@@ -102,3 +102,14 @@ test('los historiales están paginados sin eliminar registros y la configuració
   assert.doesNotMatch(group, /Pendiente de autorización de envío/);
   assert.match(group, /Envío automático al cerrar caja/);
 });
+
+test('CRM customer detail has no affirmative permission workflow for service notifications', () => {
+  const navigation = load('web/src/features/sofia/navigation.ts');
+  const detail = load('web/src/app/(app)/sofia/crm/customers/[customerId]/page.tsx');
+  const preferences = load('web/src/features/sofia/crm/customer-360/ContactPreferences.tsx');
+  assert.doesNotMatch(navigation, /label: 'Consentimientos'/);
+  assert.doesNotMatch(detail, /ConsentsPanel/);
+  assert.doesNotMatch(preferences, /GrantOptIn|Otorgar consentimiento/);
+  assert.match(preferences, /solicitud expresa/);
+  assert.match(preferences, /useSofiaCrmRevokeOptIn/);
+});

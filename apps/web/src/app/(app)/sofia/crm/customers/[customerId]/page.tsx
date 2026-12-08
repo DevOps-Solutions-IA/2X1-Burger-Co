@@ -13,7 +13,6 @@ import { formatDate } from '@/lib/format';
 import { IdentityPanel } from '@/features/sofia/crm/customer-360/IdentityPanel';
 import { TagsPanel } from '@/features/sofia/crm/customer-360/TagsPanel';
 import { SegmentsPanel } from '@/features/sofia/crm/customer-360/SegmentsPanel';
-import { ConsentsPanel } from '@/features/sofia/crm/customer-360/ConsentsPanel';
 import { ActivityPanel } from '@/features/sofia/crm/customer-360/ActivityPanel';
 import { LeadPanel } from '@/features/sofia/crm/customer-360/LeadPanel';
 import { TasksPanel } from '@/features/sofia/crm/customer-360/TasksPanel';
@@ -113,7 +112,6 @@ export default function SofiaCustomer360Page() {
               {activeSection === 'identity' && <IdentityPanel customer={data} />}
               {activeSection === 'tags' && <TagsPanel customer={data} />}
               {activeSection === 'segments' && <SegmentsPanel customer={data} />}
-              {activeSection === 'consents' && <ConsentsPanel customer={data} />}
               {activeSection === 'activity' && <ActivityPanel customerId={customerId} />}
               {activeSection === 'lead' && <LeadPanel customerId={customerId} />}
               {activeSection === 'tasks' && <TasksPanel customerId={customerId} />}

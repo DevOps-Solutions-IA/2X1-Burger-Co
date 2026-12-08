@@ -91,7 +91,6 @@ export const SOFIA_CRM_SECTIONS: SofiaNavSection[] = [
 
 export type SofiaCustomer360SectionKey =
   | 'identity'
-  | 'consents'
   | 'tags'
   | 'segments'
   | 'activity'
@@ -110,7 +109,6 @@ export const SOFIA_CUSTOMER_360_SECTIONS: SofiaCustomer360Section[] = [
   { key: 'identity', label: 'Datos del cliente', description: 'Información de contacto protegida y fechas de registro.' },
   { key: 'tags', label: 'Etiquetas', description: 'Etiquetas asignadas al cliente.' },
   { key: 'segments', label: 'Segmentos', description: 'Segmentos a los que pertenece el cliente.' },
-  { key: 'consents', label: 'Consentimientos', description: 'Consentimientos de contacto por canal y propósito, con evidencia.' },
   { key: 'activity', label: 'Actividad', description: 'Historial de interacciones del cliente.' },
   { key: 'lead', label: 'Oportunidades', description: 'Oportunidades comerciales del cliente.' },
   { key: 'tasks', label: 'Tareas', description: 'Tareas de seguimiento vinculadas a este cliente.' },

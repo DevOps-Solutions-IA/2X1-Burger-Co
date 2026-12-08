@@ -279,7 +279,10 @@ export class SofiaCrmService {
         const previous = await this.latestConsent(customerId, dto, tx);
         if (previous?.status === CustomerConsentStatus.REVOKED
           && previous.source === source && previous.evidenceHash === evidenceHash) return previous;
-        if (!previous || previous.status !== CustomerConsentStatus.GRANTED) {
+        const directStopRequest = dto.purpose === 'SERVICE' && dto.channel === 'WHATSAPP'
+          && source === 'CUSTOMER_STOP_REQUEST';
+        if (directStopRequest && previous?.status === CustomerConsentStatus.REVOKED) return previous;
+        if ((!previous || previous.status !== CustomerConsentStatus.GRANTED) && !directStopRequest) {
           throw new BadRequestException('No existe un opt-in vigente para revocar.');
         }
         const consent = await tx.customerConsent.create({
@@ -290,8 +293,8 @@ export class SofiaCrmService {
             status: CustomerConsentStatus.REVOKED,
             source,
             evidenceHash,
-            version: previous.version + 1,
-            grantedAt: previous.grantedAt,
+            version: (previous?.version ?? 0) + 1,
+            grantedAt: previous?.grantedAt ?? null,
             revokedAt: new Date(),
           },
         });

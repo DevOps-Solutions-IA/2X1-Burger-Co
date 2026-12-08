@@ -1,3 +1,4 @@
+import { ContactPreferences } from './ContactPreferences';
 import { Phone, ShieldCheck } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -64,6 +65,8 @@ export function IdentityPanel({ customer }: { customer: SofiaCrmCustomerDetail }
           </ul>
         )}
       </Card>
+
+      <ContactPreferences customer={customer} />
 
       <Card className="border-stone-200 bg-stone-50/60">
         <div className="flex items-start gap-2.5">

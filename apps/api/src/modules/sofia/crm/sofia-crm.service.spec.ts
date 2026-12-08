@@ -351,6 +351,16 @@ describe('SofiaCrmService', () => {
     );
   });
 
+  it('records an explicit stop request without inventing a previous opt-in', async () => {
+    consentFindFirst.mockResolvedValue(null);
+    const result = await service.revokeOptIn('customer-1',
+      {...consentDto,purpose:'SERVICE',channel:'WHATSAPP',source:'CUSTOMER_STOP_REQUEST'},
+      actor(['supervisor'], ['orders.update']));
+    expect(result).toMatchObject({status:CustomerConsentStatus.REVOKED,version:1,grantedAt:null});
+    expect(result.revokedAt).toBeInstanceOf(Date);
+    expect(auditLog).toHaveBeenCalledWith(expect.objectContaining({action:'CRM_CONSENT_REVOKED'}),consentTransactionClient);
+  });
+
   it('blocks every campaign send attempt and only records blocked deliveries', async () => {
     campaignFindUnique.mockResolvedValue({
       id: 'campaign-1',
