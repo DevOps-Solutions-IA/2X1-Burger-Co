@@ -251,7 +251,7 @@ export default function PosPage() {
 
   const activeOrders = useQuery({
     queryKey: ['orders-active'],
-    queryFn: () => apiFetch<ActiveOrder[]>('/orders?activeOnly=true'),
+    queryFn: ({ signal }) => apiFetch<ActiveOrder[]>('/orders?activeOnly=true', { signal, cache: 'no-store' }),
     refetchInterval: 4000,
   });
   const canReadPendingService = Boolean(user?.sub && user.permissions?.includes('orders.read') &&
@@ -1020,7 +1020,7 @@ export default function PosPage() {
       queryClient.invalidateQueries({ queryKey: ['pos-prepared-availability'] }),
       queryClient.invalidateQueries({ queryKey: ['pos-cart-availability'] }),
       queryClient.invalidateQueries({ queryKey: ['tables'] }),
-      queryClient.invalidateQueries({ queryKey: ['orders-active'] }),
+      queryClient.invalidateQueries({ queryKey: ['orders-active'] }, { throwOnError: true }),
       queryClient.invalidateQueries({ queryKey: ['cash-current'] }),
       queryClient.invalidateQueries({ queryKey: ['current-cash'] }),
       queryClient.invalidateQueries({ queryKey: ['daily-report'] }),
@@ -1033,6 +1033,20 @@ export default function PosPage() {
       queryClient.invalidateQueries({ queryKey: ['best-sellers'] }),
       queryClient.invalidateQueries({ queryKey: ['daily-closures'] }),
     ]);
+  };
+
+  const refreshOperationalInBackground = () => {
+    void invalidateOperationalQueries().catch(() => {
+      toast.warning('La operación se guardó, pero no se pudo actualizar toda la vista.');
+    });
+  };
+
+  const removeSettledActiveOrder = (orderId: string) => {
+    // A fetch started before the write must not put the old editable card back.
+    // Only touch the active list, not the separate paid-to-serve queues.
+    void queryClient.cancelQueries({ queryKey: ['orders-active'], exact: true });
+    queryClient.setQueryData<ActiveOrder[]>(['orders-active'], orders =>
+      orders?.filter(order => order.id !== orderId));
   };
 
   const createReceiptData = (sale: CompletedSale): ThermalReceiptData => ({
@@ -1294,12 +1308,12 @@ export default function PosPage() {
 
       return persistOrder();
     },
-    onSuccess: async () => {
+    onSuccess: () => {
       toast.success(activeOrderId ? 'Pedido guardado' : 'Pedido abierto — listo para el siguiente');
       // Limpiar workspace para agilidad: nuevo pedido sin clicks extra
       resetWorkspace();
       clearWorkspaceContext();
-      await invalidateOperationalQueries();
+      refreshOperationalInBackground();
     },
     onError: (error) => {
       if (orderType === 'DELIVERY' && deliveryQuoteNeedsRefresh(error)) {
@@ -1315,18 +1329,19 @@ export default function PosPage() {
   });
 
   const cancelOrder = useMutation({
-    mutationFn: () =>
-      activeOrderId
-        ? apiFetch(`/orders/${activeOrderId}`, {
+    mutationFn: (orderId: string | null) =>
+      orderId
+        ? apiFetch(`/orders/${orderId}`, {
             method: 'PATCH',
             body: JSON.stringify({ status: 'CANCELLED' }),
           })
         : Promise.reject(new Error('No hay comanda activa')),
-    onSuccess: async () => {
+    onSuccess: (_response, orderId) => {
+      if (orderId) removeSettledActiveOrder(orderId);
       toast.success('Comanda cancelada');
       resetWorkspace();
       clearWorkspaceContext();
-      await invalidateOperationalQueries();
+      refreshOperationalInBackground();
     },
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : 'No pudimos cancelar la comanda. Intenta de nuevo.'),
@@ -1344,7 +1359,8 @@ export default function PosPage() {
     onReceiptReady: setLastReceipt,
     resetWorkspace,
     clearWorkspaceContext,
-    invalidateOperationalQueries,
+    removeSettledActiveOrder,
+    refreshOperationalInBackground,
   });
 
   const workspacePending = routeContextPending || saveOrder.isPending || checkoutOrder.isPending || cancelOrder.isPending || reloadPending;
@@ -1701,7 +1717,7 @@ export default function PosPage() {
               resetWorkspace();
             }}
             onSaveOrder={() => saveOrder.mutate()}
-            onCancelOrder={() => cancelOrder.mutate()}
+            onCancelOrder={() => cancelOrder.mutate(activeOrderId)}
             onCheckoutOrder={() => checkoutOrder.mutate()}
           />
           {canServeStoredOrder && serviceDraftDirty ? (

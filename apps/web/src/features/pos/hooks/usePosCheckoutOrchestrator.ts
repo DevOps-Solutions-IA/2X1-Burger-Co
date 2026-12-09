@@ -30,7 +30,8 @@ type UsePosCheckoutOrchestratorParams = {
   onReceiptReady: (receipt: ThermalReceiptData) => void;
   resetWorkspace: () => void;
   clearWorkspaceContext: () => void;
-  invalidateOperationalQueries: () => Promise<void>;
+  removeSettledActiveOrder: (orderId: string) => void;
+  refreshOperationalInBackground: () => void;
 };
 
 export function usePosCheckoutOrchestrator({
@@ -45,7 +46,8 @@ export function usePosCheckoutOrchestrator({
   onReceiptReady,
   resetWorkspace,
   clearWorkspaceContext,
-  invalidateOperationalQueries,
+  removeSettledActiveOrder,
+  refreshOperationalInBackground,
 }: UsePosCheckoutOrchestratorParams) {
   return useMutation({
     retry: false,
@@ -83,12 +85,13 @@ export function usePosCheckoutOrchestrator({
         }),
       });
     },
-    onSuccess: async (response) => {
+    onSuccess: (response) => {
+      removeSettledActiveOrder(response.order.id);
       onReceiptReady(createReceiptData(response.sale));
       toast.success('Comanda cobrada y mesa liberada');
       resetWorkspace();
       clearWorkspaceContext();
-      await invalidateOperationalQueries();
+      refreshOperationalInBackground();
     },
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : 'No pudimos cobrar la comanda. Revisa pagos y vuelve a intentar.'),

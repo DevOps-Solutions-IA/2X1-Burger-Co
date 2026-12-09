@@ -85,7 +85,7 @@ let browser;
 before(async () => { if (port) browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
-async function openPage(t, width, height, path = '/pos') {
+async function openPage(t, width, height, path = '/pos', apiOverride) {
   const context = await browser.newContext({
     viewport: { width, height }, serviceWorkers: 'block', reducedMotion: 'reduce',
     locale: 'es-CO', timezoneId: 'America/Bogota', hasTouch: width < 1280,
@@ -101,6 +101,7 @@ async function openPage(t, width, height, path = '/pos') {
     }
     if (url.pathname.startsWith('/api/')) {
       const path = url.pathname.slice(4);
+      if (await apiOverride?.(route, path, req)) return;
       // Never forward an API request, including auth and availability POSTs.
       if (req.method() === 'GET' || ['/auth/refresh', '/catalog/availability', '/catalog/availability/individual'].includes(path)) {
         return route.fulfill({ json: fixtures[path] ?? [] });
@@ -413,4 +414,79 @@ test('owner mobile jornada closes when switching to desktop and navigation scrol
   const scroll = await nav.evaluate(n => { n.scrollTop = n.scrollHeight; return { top: n.scrollTop, height: n.scrollHeight, client: n.clientHeight }; });
   expect(scroll.height).toBeGreaterThan(scroll.client);
   expect(scroll.top).toBeGreaterThan(0);
+});
+
+
+test('checkout unlocks the next comanda on the first click while operational reads are still blocked', { skip: !port }, async (t) => {
+  const paymentMethod = { id: 'qa-cash-payment', code: 'cash', name: 'Efectivo', isActive: true };
+  const makeOrder = (id, number) => ({
+    id, number, revision: 1, status: 'PAYMENT_PENDING', type: 'TAKEAWAY', table: null, tableId: null,
+    customerName: 'Cliente ' + number, customerPhone: null, deliveryFee: 0, deliveryReference: null,
+    deliveryDistanceKm: null, deliveryZoneLabel: null, notes: null, subtotal: 18000, manualCharge: 0,
+    discount: 0, updatedAt: '2026-11-27T14:00:00Z',
+    items: [{ productId: product.id, quantity: 1, unitPrice: 18000, totalPrice: 18000, notes: null, product }],
+  });
+  const a = makeOrder('qa-a', 'QA-A');
+  const b = makeOrder('qa-b', 'QA-B');
+  let checkoutWrites = 0;
+  let checkedOut = false;
+  let started;
+  const checkoutStarted = new Promise(resolve => { started = resolve; });
+  let confirm;
+  const confirmation = new Promise(resolve => { confirm = resolve; });
+  let release;
+  const refreshBarrier = new Promise(resolve => { release = resolve; });
+  let waitingReads = 0;
+  const page = await openPage(t, 1440, 1000, '/pos', async (route, path, req) => {
+    const method = req.method();
+    let response;
+    if (method === 'GET' && path === '/payment-methods') response = [paymentMethod];
+    else if (method === 'GET' && path === '/orders') {
+      if (checkedOut) { waitingReads++; await refreshBarrier; }
+      response = checkedOut ? [b] : [a, b];
+    } else if (method === 'PATCH' && path === '/orders/qa-a') response = { ...a, revision: 2 };
+    else if (method === 'PUT' && path === '/orders/qa-a/items') response = { ...a, revision: 3 };
+    else if (method === 'POST' && path === '/orders/qa-a/checkout') {
+      checkoutWrites++;
+      started();
+      await confirmation;
+      checkedOut = true;
+      response = { order: { ...a, status: 'PAID', revision: 4 }, sale: {
+        id: 'qa-sale', number: 'QA-SALE', status: 'PAID', createdById: 'qa', soldAt: a.updatedAt,
+        channel: 'PARA_LLEVAR', subtotal: 18000, discount: 0, total: 18000,
+        items: a.items, payments: [{ paymentMethod, amount: 18000, receivedAmount: 18000, changeAmount: 0 }],
+      } };
+    } else return false;
+    await route.fulfill({ json: response });
+    return true;
+  });
+  try {
+    const cardA = page.getByTestId('order-card-qa-a');
+    const cardB = page.getByTestId('order-card-qa-b');
+    await cardA.click();
+    await page.getByTestId('pos-checkout-order').click();
+    await page.getByRole('button', { name: 'Sí, cobrar y cerrar' }).click();
+    await checkoutStarted;
+    await expect(cardB).toBeDisabled();
+    await expect(cardA).toHaveCount(1);
+    const confirmationReleasedAt = performance.now();
+    confirm();
+    await expect.poll(() => waitingReads, { timeout: 1500 }).toBeGreaterThan(0);
+    // The request is still outstanding, so Playwright cannot silently wait for it to finish.
+    await expect(cardB).toBeEnabled({ timeout: 1500 });
+    await expect(cardA).toHaveCount(0, { timeout: 1500 });
+    await cardB.click({ timeout: 1500 });
+    await expect(page.locator('#pos-draft-heading')).toHaveText('Editar pedido');
+    t.diagnostic('Confirmation to next selection (loopback): ' + Math.round(performance.now() - confirmationReleasedAt) + ' ms');
+    await expect(page.getByTestId('pos-checkout-order')).toBeEnabled();
+    const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/api/orders' &&
+      response.request().method() === 'GET');
+    release();
+    await refreshed;
+    await expect(cardB).toHaveClass(/border-brand-400/);
+    expect(checkoutWrites).toBe(1);
+  } finally {
+    confirm();
+    release();
+  }
 });
