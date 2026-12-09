@@ -10,7 +10,11 @@ const source = ts.transpileModule(readFileSync(filename, 'utf8'), {
     jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 
-async function observe(outcome) {
+class ApiError extends Error {
+  constructor(status) { super('controlled profile failure'); this.status = status; }
+}
+
+async function observe(initialRefresh, profileStatuses = []) {
   const effects = [];
   const values = [];
   let requests = 0, profileReads = 0, clears = 0;
@@ -29,12 +33,19 @@ async function observe(outcome) {
   };
   const profile = { sub: 'test-subject', roles: [], permissions: [] };
   const api = {
-    tryRefreshToken: async () => {
+    ApiError,
+    refreshSessionForBootstrap: async () => {
       requests++;
-      if (outcome === 'throw') throw new Error('controlled failure');
-      return outcome === 'ok';
+      if (initialRefresh === 'throw') throw new Error('controlled failure');
+      return initialRefresh;
     },
-    meRequest: async () => { profileReads++; return profile; },
+    meRequest: async ({ bootstrap, signal }) => {
+      assert.equal(bootstrap, true);
+      assert.ok(signal instanceof AbortSignal);
+      const status = profileStatuses[profileReads++];
+      if (status !== undefined && status !== 200) throw new ApiError(status);
+      return profile;
+    },
     clearAccessToken: () => { clears++; },
     onSessionExpired: () => () => {},
   };
@@ -50,29 +61,63 @@ async function observe(outcome) {
   module.exports.AuthProvider({ children: null });
   assert.equal(effects.length, 2);
   effects[0]();
-  // Let the exact asynchronous bootstrap complete, including the predecessor's 500ms retry.
+  // Let the exact asynchronous bootstrap complete, including the bounded 400ms profile-read retry.
   await new Promise(resolve => setTimeout(resolve, 700));
-  return { requests, profileReads, clears, user: values[0], loading: values[1], profile };
+  return { requests, profileReads, clears, user: values[0], loading: values[1],
+    bootstrapUnavailable: values[3], profile };
 }
 
-test('bootstrap does not replay a rejected or ambiguous refresh', async () => {
-  const x = await observe('false');
-  assert.equal(x.requests, 1);
-  assert.equal(x.profileReads, 0);
-  assert.equal(x.user, null);
-  assert.equal(x.loading, false);
+const ok = { refreshed: true };
+test('401 and 403 on refresh remain unauthorized without any replay or profile access', async () => {
+  for (const status of [401, 403]) {
+    const x = await observe({ refreshed: false, failureReason: 'unauthorized', status });
+    assert.equal(x.requests, 1);
+    assert.equal(x.profileReads, 0);
+    assert.equal(x.user, null);
+    assert.equal(x.bootstrapUnavailable, false);
+    assert.equal(x.loading, false);
+  }
+});
+test('transient refresh is distinguished without replaying the rotating POST', async () => {
+  for (const status of [0, 429, 503]) {
+    const x = await observe({ refreshed: false, failureReason: 'transient', status });
+    assert.equal(x.requests, 1);
+    assert.equal(x.profileReads, 0);
+    assert.equal(x.user, null);
+    assert.equal(x.bootstrapUnavailable, true);
+    assert.equal(x.loading, false);
+  }
 });
 test('successful bootstrap loads the profile once', async () => {
-  const x = await observe('ok');
+  const x = await observe(ok);
   assert.equal(x.requests, 1);
   assert.equal(x.profileReads, 1);
   assert.equal(x.user, x.profile);
+  assert.equal(x.bootstrapUnavailable, false);
   assert.equal(x.loading, false);
 });
-test('bootstrap exception clears local state without replay', async () => {
-  const x = await observe('throw');
+test('safe GET /auth/me retries once after 503 without a second refresh POST', async () => {
+  const x = await observe(ok, [503, 200]);
   assert.equal(x.requests, 1);
-  assert.equal(x.profileReads, 0);
+  assert.equal(x.profileReads, 2);
+  assert.equal(x.user, x.profile);
+  assert.equal(x.bootstrapUnavailable, false);
+});
+test('repeated /auth/me transport or provider failures reach the recovery UI', async () => {
+  const x = await observe(ok, [0, 429]);
+  assert.equal(x.requests, 1);
+  assert.equal(x.profileReads, 2);
+  assert.equal(x.user, null);
+  assert.equal(x.bootstrapUnavailable, true);
   assert.equal(x.clears, 1);
-  assert.equal(x.loading, false);
+});
+test('confirmed /auth/me 401 or 403 stays fail-closed without retry', async () => {
+  for (const status of [401, 403]) {
+    const x = await observe(ok, [status]);
+    assert.equal(x.requests, 1);
+    assert.equal(x.profileReads, 1);
+    assert.equal(x.user, null);
+    assert.equal(x.bootstrapUnavailable, false);
+    assert.equal(x.clears, 1);
+  }
 });

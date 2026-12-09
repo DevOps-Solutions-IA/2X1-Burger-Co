@@ -5,27 +5,30 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AppShell } from '@/components/app-shell';
 import { useAuth } from '@/features/auth/auth-provider';
+import { SessionRecovery } from '@/features/auth/SessionRecovery';
 import { canAccessRoute, resolveDefaultRoute } from '@/features/auth/access-control';
 import { Button } from '@/components/ui/button';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, loading } = useAuth();
+  const { user, loading, bootstrapUnavailable } = useAuth();
   const safePathname = pathname ?? '/dashboard';
   const canAccess = canAccessRoute(safePathname, user?.permissions);
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (!loading && !bootstrapUnavailable && !user) {
       router.replace('/login');
     }
-  }, [loading, router, user]);
+  }, [loading, bootstrapUnavailable, router, user]);
 
   useEffect(() => {
     if (!loading && (user?.roles.includes('waiter') || user?.roles.includes('delivery'))) {
       router.replace(resolveDefaultRoute(user));
     }
   }, [loading, router, safePathname, user]);
+
+  if (bootstrapUnavailable) return <SessionRecovery />;
 
   if (loading || !user) {
     return (

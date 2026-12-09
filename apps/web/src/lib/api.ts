@@ -409,7 +409,7 @@ export async function logoutRequest() {
   });
 }
 
-export async function meRequest() {
+export async function meRequest(options?: { bootstrap: true; signal: AbortSignal }) {
   return apiFetch<{
     sub: string;
     email: string;
@@ -417,7 +417,12 @@ export async function meRequest() {
     lastLoginAt?: string | null;
     roles: string[];
     permissions: string[];
-  }>('/auth/me');
+  }>('/auth/me', options ? { signal: options.signal, cache: 'no-store' } : undefined,
+    options ? { skipAuthRefresh: true } : undefined);
+}
+
+export function refreshSessionForBootstrap() {
+  return refreshSessionSingleFlight();
 }
 
 export async function tryRefreshToken() {

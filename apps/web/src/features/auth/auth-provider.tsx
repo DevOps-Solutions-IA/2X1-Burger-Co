@@ -20,7 +20,7 @@ import {
   meRequest,
   onSessionExpired,
   setAccessToken,
-  tryRefreshToken,
+  refreshSessionForBootstrap,
   waiterLoginRequest,
 } from '@/lib/api';
 
@@ -37,6 +37,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   loggingOut: boolean;
+  bootstrapUnavailable: boolean;
   login: (email: string, password: string) => Promise<AuthUser>;
   loginWaiter: (name: string, accessCode: string) => Promise<AuthUser>;
   loginDelivery: (name: string, accessCode: string) => Promise<AuthUser>;
@@ -46,39 +47,64 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function isTransientBootstrapError(error: unknown) {
+  return !(error instanceof ApiError) || error.status === 0 || error.status === 408 ||
+    error.status === 429 || error.status >= 500;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [bootstrapUnavailable, setBootstrapUnavailable] = useState(false);
   const queryClient = useQueryClient();
   const lastSessionToastAt = useRef(0);
 
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
       try {
-        // Refresh rotates a single-use credential. Do not replay an
-        // ambiguous or rejected bootstrap request automatically.
-        const refreshed = await tryRefreshToken();
-
-        if (!refreshed) {
-          setLoading(false);
+        // A timeout or gateway error does not tell us if the server rotated
+        // the credential. Never automatically replay the refresh POST.
+        const refresh = await refreshSessionForBootstrap();
+        if (cancelled) return;
+        if (!refresh.refreshed) {
+          setBootstrapUnavailable(refresh.failureReason === 'transient');
           return;
         }
 
-        const profile = await meRequest();
-        setUser(profile);
-      } catch {
+        // Only retry the idempotent profile read, and never rotate again.
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 5000);
+          try {
+            const profile = await meRequest({ bootstrap: true, signal: controller.signal });
+            if (!cancelled) setUser(profile);
+            return;
+          } catch (error) {
+            if (!isTransientBootstrapError(error) || attempt === 1) throw error;
+          } finally {
+            clearTimeout(timeout);
+          }
+          await new Promise(resolve => setTimeout(resolve, 400));
+          if (cancelled) return;
+        }
+      } catch (error) {
+        if (cancelled) return;
         clearAccessToken();
         setUser(null);
+        setBootstrapUnavailable(isTransientBootstrapError(error));
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(
     () =>
       onSessionExpired((reason) => {
+        setBootstrapUnavailable(false);
         clearAccessToken();
         setUser(null);
         const now = Date.now();
@@ -99,11 +125,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       loading,
       loggingOut,
+      bootstrapUnavailable,
       login: async (email: string, password: string) => {
         const result = await loginRequest(email, password);
         setAccessToken(result.accessToken);
         setUser(result.user);
         setLoggingOut(false);
+        setBootstrapUnavailable(false);
         return result.user;
       },
       loginWaiter: async (name: string, accessCode: string) => {
@@ -111,6 +139,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAccessToken(result.accessToken);
         setUser(result.user);
         setLoggingOut(false);
+        setBootstrapUnavailable(false);
         return result.user;
       },
       loginDelivery: async (name: string, accessCode: string) => {
@@ -118,6 +147,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAccessToken(result.accessToken);
         setUser(result.user);
         setLoggingOut(false);
+        setBootstrapUnavailable(false);
         return result.user;
       },
       logout: async () => {
@@ -165,7 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
     }),
-    [loading, user, loggingOut, queryClient],
+    [loading, user, loggingOut, bootstrapUnavailable, queryClient],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

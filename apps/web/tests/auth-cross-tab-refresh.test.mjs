@@ -11,11 +11,13 @@ const source=ts.transpileModule(readFileSync(new URL('../src/lib/api.ts',import.
 // Load the real API client in two real Chromium pages. A local test-only
 // server models a rotating HttpOnly cookie, rejects reuse, and records overlap.
 test('two browser tabs serialize refresh cookie rotation without sharing bearer tokens',async t=>{
-  let generation=0, active=0, peak=0, calls=0, reuse=0;
+  let generation=0, active=0, peak=0, calls=0, reuse=0, refreshStatus=0, profileReads=0;
   const server=createServer(async(req,res)=>{
     const headers={'Content-Type':'application/json'};
     if(req.url==='/api/auth/refresh'){
-      calls++;active++;peak=Math.max(peak,active);
+      calls++;
+      if (refreshStatus) {res.writeHead(refreshStatus,headers);res.end('{}');return;}
+      active++;peak=Math.max(peak,active);
       const cookie=(req.headers.cookie??'').match(/(?:^|; )test_refresh=(\d+)/)?.[1];
       await new Promise(r=>setTimeout(r,120));
       active--;
@@ -23,6 +25,9 @@ test('two browser tabs serialize refresh cookie rotation without sharing bearer 
       generation++;
       res.writeHead(200,{...headers,'Set-Cookie':'test_refresh='+generation+'; Path=/; HttpOnly; SameSite=Lax'});
       res.end(JSON.stringify({accessToken:'fixture-'+generation}));return;
+    }
+    if(req.url==='/api/auth/me'){
+      profileReads++;res.writeHead(503,headers);res.end('{}');return;
     }
     res.writeHead(200,{'Content-Type':'text/html','Set-Cookie':'test_refresh=0; Path=/; HttpOnly; SameSite=Lax'});res.end('<!doctype html><title>Test</title>');
   });
@@ -53,5 +58,20 @@ test('two browser tabs serialize refresh cookie rotation without sharing bearer 
     assert.equal(reuse,0);
     assert.ok(result.every(x=>x.ok));
     assert.notEqual(result[0].token,result[1].token);
+    refreshStatus=503;
+    const transient=await pages[0].evaluate(()=>window.api.refreshSessionForBootstrap());
+    assert.deepEqual(transient,{refreshed:false,failureReason:'transient',status:503});
+    assert.equal(calls,3);
+    refreshStatus=401;
+    const unauthorized=await pages[0].evaluate(()=>window.api.refreshSessionForBootstrap());
+    assert.deepEqual(unauthorized,{refreshed:false,failureReason:'unauthorized',status:401});
+    assert.equal(calls,4);
+    const me=await pages[0].evaluate(async()=>{
+      try {await window.api.meRequest({bootstrap:true,signal:new AbortController().signal});}
+      catch(error){return error.status;}
+    });
+    assert.equal(me,503);
+    assert.equal(profileReads,1);
+    assert.equal(calls,4);
   }finally{await context.close();}
 });

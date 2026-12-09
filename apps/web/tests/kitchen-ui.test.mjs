@@ -19,7 +19,7 @@ const order = (id, status = 'OPEN', type = 'COUNTER') => ({
   total: 999999, customer: { name: 'SECRET_CUSTOMER', phone: 'SECRET_PHONE' },
 });
 
-function view({ user = actor, loading = false, query = {}, audioStatus = 'ready', device = { state: 'checking' }, loggingOut = false } = {}) {
+function view({ user = actor, loading = false, query = {}, audioStatus = 'ready', device = { state: 'checking' }, loggingOut = false, bootstrapUnavailable = false } = {}) {
   let queueCalls = 0;
   const queueOptions = [];
   const serveProps = [];
@@ -33,7 +33,8 @@ function view({ user = actor, loading = false, query = {}, audioStatus = 'ready'
     }).outputText;
     const module = { exports: {} };
     vm.runInThisContext(`(function(require,module,exports){${source}\n})`, { filename })((dependency) => {
-      if (dependency === '@/features/auth/auth-provider') return { useAuth: () => ({ user, loading, loggingOut }) };
+      if (dependency === '@/features/auth/auth-provider') return { useAuth: () => ({ user, loading, loggingOut, bootstrapUnavailable }) };
+      if (dependency === '@/features/auth/SessionRecovery') return load('../auth/SessionRecovery.tsx');
       if (dependency === './useKitchenTvQueue') return { useKitchenTvQueue: (options) => {
         queueCalls++; queueOptions.push(options); return snapshot;
       } };
@@ -429,6 +430,13 @@ test('one Cocina route shows real table and waiter only with the authorized staf
   assert.ok(limited.includes('href="/login?cocina=1"'));
   assert.doesNotMatch(limited, /Terraza 12|Ana Operadora/);
   assert.equal(anon.queueCalls(), 0);
+  const recovering = view({ user: null, bootstrapUnavailable: true, device, query: { data: [privateOrder] } });
+  const fallback = recovering.render('KitchenUnifiedPage');
+  assert.match(fallback, /No pudimos verificar la sesión/);
+  assert.match(fallback, /Volver a verificar/);
+  assert.match(fallback, /Mesa abcd9870/);
+  assert.doesNotMatch(fallback, /Terraza 12|Ana Operadora|cocina=1/);
+  assert.equal(recovering.queueCalls(), 0);
   const auth = view({ user: actor, device, query: { data: [privateOrder] } });
   const full = auth.render('KitchenUnifiedPage');
   assert.match(full, /Terraza 12/);

@@ -4,21 +4,22 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 
 import { useAuth } from '@/features/auth/auth-provider';
+import { SessionRecovery } from '@/features/auth/SessionRecovery';
 import { canAccessRoute } from '@/features/auth/access-control';
 export default function WaiterLayoutClient({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, loading } = useAuth();
+  const { user, loading, bootstrapUnavailable } = useAuth();
 
 
 
   const safePathname = pathname ?? '/waiter';
   const canAccess = canAccessRoute(safePathname, user?.permissions);
   useEffect(() => {
-    if (!loading && !user) {
+    if (!loading && !bootstrapUnavailable && !user) {
       router.replace('/waiter/login');
     }
-  }, [loading, router, user]);
+  }, [loading, bootstrapUnavailable, router, user]);
 
   useEffect(() => {
     if (!user || !canAccess || !('serviceWorker' in navigator)) return;
@@ -27,6 +28,8 @@ export default function WaiterLayoutClient({ children }: { children: React.React
       console.warn('No se pudo registrar el servicio de Meseros.', error);
     });
   }, [canAccess, user]);
+
+  if (bootstrapUnavailable) return <SessionRecovery />;
 
   if (loading || !user) {
     return (
