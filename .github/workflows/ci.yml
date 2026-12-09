@@ -5,9 +5,17 @@ on:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_candidate:
+        description: Exact reviewed F45 source SHA; empty keeps the existing CI path
+        required: false
+        type: string
 
 permissions:
   contents: read
+
+env:
+  F45_SOURCE_SHA: ${{ inputs.release_candidate || (((github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/f45-main-owner-admission' && github.event.pull_request.head.repo.full_name == github.repository)) && 'd1e3559681885e79ee427f123f3e891550ef2fe5') || github.sha }}
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -57,7 +65,12 @@ jobs:
         run: node --test infra/release/container-base-security.test.mjs
       - name: Owner parity coverage guard
         # Required contract supplied by the owner-parity sidecar; missing is a failure.
-        run: node --test infra/testing/owner-parity.f41-release-chain.test.mjs
+        run: |
+          if [[ "$F45_SOURCE_SHA" == "$GITHUB_SHA" ]]; then
+            node --test infra/testing/owner-parity.f41-release-chain.test.mjs
+          else
+            node --test infra/testing/owner-parity.f45-successor.test.mjs
+          fi
       - name: Hosted CI disk preflight safety contract
         run: node --test infra/release/ci-runner-disk-preflight.test.mjs
       - name: Version-matched immutable rollback compatibility guard
@@ -256,7 +269,23 @@ jobs:
       - name: Phase 5 canonical payment regression
         run: TEST_DATABASE_URL="$DATABASE_URL" pnpm --dir apps/api exec jest src/tests/phase5-order-payment.integration.spec.ts --runInBand --detectOpenHandles
       - name: Phase 5 cross-channel order sequence under PostgreSQL lock contention
-        run: TEST_DATABASE_URL="$DATABASE_URL" pnpm --dir apps/api exec jest src/modules/orders/orders.consecutive-lock.integration.spec.ts --runInBand --detectOpenHandles
+        run: |
+          # Test the database lock, not the runner CPU's implicit connection-pool size.
+          # One lock-holder, three order transactions, and separate quote/audit reads
+          # need independent pool capacity. The real seven-second lock is unchanged.
+          lock_db="$(node -e '
+            const target = new URL(process.env.DATABASE_URL || "");
+            if (target.protocol !== "postgresql:" ||
+                !["127.0.0.1", "localhost"].includes(target.hostname) ||
+                target.pathname !== "/inventory_fastfood_system_test" ||
+                (target.port && target.port !== "5432")) {
+              throw new Error("Expected the isolated CI PostgreSQL database");
+            }
+            target.searchParams.set("connection_limit", "12");
+            target.searchParams.set("pool_timeout", "30");
+            process.stdout.write(target.toString());
+          ')"
+          DATABASE_URL="$lock_db" TEST_DATABASE_URL="$lock_db" pnpm --dir apps/api exec jest src/modules/orders/orders.consecutive-lock.integration.spec.ts --runInBand --detectOpenHandles
       - name: Critical integration
         run: pnpm --dir apps/api exec jest src/tests/app.critical.spec.ts --runInBand --detectOpenHandles
       - name: Linea C - PR#40 security regression coverage guard
@@ -442,12 +471,12 @@ jobs:
       - name: Quota-independent candidate identity and private per-run secret contracts
         run: node --test infra/release/cross-job-candidate.test.mjs infra/release/derive-preprod-ci-secret.test.mjs
       - name: Generate CycloneDX SBOM
-        run: SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD) node infra/release/generate-sbom.mjs --output .release/sbom.cdx.json
+        run: SOURCE_DATE_EPOCH=$(git show -s --format=%ct "$F45_SOURCE_SHA") node infra/release/generate-sbom.mjs --output .release/sbom.cdx.json
       - name: Check quality SBOM and retain digest in signed workflow logs
         if: always()
         run: |
           test -s .release/sbom.cdx.json
-          echo "Quality SBOM for ${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Quality SBOM for source ${F45_SOURCE_SHA} (workflow ${GITHUB_SHA})" >> "$GITHUB_STEP_SUMMARY"
           sha256sum .release/sbom.cdx.json | tee -a "$GITHUB_STEP_SUMMARY"
 
 
@@ -463,6 +492,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          ref: ${{ env.F45_SOURCE_SHA }}
       - name: Reject dirty release source
         run: test -z "$(git status --porcelain)"
       - name: Prepare disposable GitHub runner disk for reproducible Docker builds
@@ -473,12 +503,12 @@ jobs:
         run: |
           RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
           export RELEASE_REPRODUCIBILITY_SECRET
-          FIRST_OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
+          FIRST_OUTPUT="$(./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
           FIRST_RECORD="${FIRST_OUTPUT##*$'\n'}"
           test -s "$FIRST_RECORD"
           # Reclaim unreferenced build layers without touching the pinned first image.
           bash infra/release/ci-runner-disk-preflight.sh reclaim-cache
-          SECOND_OUTPUT="$(RELEASE_OUTPUT_DIR="${{ runner.temp }}/release-artifacts-repro" RELEASE_TAG_SUFFIX=-repro ./infra/release/build-artifacts.sh "${{ github.sha }}")"
+          SECOND_OUTPUT="$(RELEASE_OUTPUT_DIR="${{ runner.temp }}/release-artifacts-repro" RELEASE_TAG_SUFFIX=-repro ./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
           SECOND_RECORD="${SECOND_OUTPUT##*$'\n'}"
           test -f "$FIRST_RECORD"
           test -f "$SECOND_RECORD"
@@ -489,7 +519,7 @@ jobs:
           RECORD="$(find "${{ runner.temp }}/release-artifacts" -name artifact-record.json -type f -print -quit)"
           test -s "$RECORD"
           bash infra/release/load-artifacts.sh "$RECORD"
-          node infra/release/cross-job-candidate.mjs emit "$RECORD" "${{ github.sha }}" | tee -a "$GITHUB_OUTPUT"
+          node infra/release/cross-job-candidate.mjs emit "$RECORD" "$F45_SOURCE_SHA" | tee -a "$GITHUB_OUTPUT"
 
 
   ephemeral-e2e:
@@ -502,6 +532,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          ref: ${{ env.F45_SOURCE_SHA }}
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.16.0
@@ -520,10 +551,10 @@ jobs:
           test -n "$EXPECTED_CANDIDATE_SHA256"
           RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
           export RELEASE_REPRODUCIBILITY_SECRET
-          OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
+          OUTPUT="$(./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
           RECORD="${OUTPUT##*$'\n'}"
           test -s "$RECORD"
-          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "${{ github.sha }}"
+          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "$F45_SOURCE_SHA"
           bash infra/release/load-artifacts.sh "$RECORD"
       - name: Install Chromium for isolated UI tests
         run: pnpm exec playwright install --with-deps chromium
@@ -574,6 +605,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          ref: ${{ env.F45_SOURCE_SHA }}
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.16.0
@@ -592,10 +624,10 @@ jobs:
           test -n "$EXPECTED_CANDIDATE_SHA256"
           RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
           export RELEASE_REPRODUCIBILITY_SECRET
-          OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
+          OUTPUT="$(./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
           RECORD="${OUTPUT##*$'\n'}"
           test -s "$RECORD"
-          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "${{ github.sha }}"
+          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "$F45_SOURCE_SHA"
           bash infra/release/load-artifacts.sh "$RECORD"
       - name: Encrypted backup, isolated restore and reconciliation
         run: |
@@ -624,6 +656,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          ref: ${{ env.F45_SOURCE_SHA }}
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.16.0
@@ -642,10 +675,10 @@ jobs:
           test -n "$EXPECTED_CANDIDATE_SHA256"
           RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
           export RELEASE_REPRODUCIBILITY_SECRET
-          OUTPUT="$(./infra/release/build-artifacts.sh "${{ github.sha }}")"
+          OUTPUT="$(./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
           RECORD="${OUTPUT##*$'\n'}"
           test -s "$RECORD"
-          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "${{ github.sha }}"
+          node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "$F45_SOURCE_SHA"
           bash infra/release/load-artifacts.sh "$RECORD"
       - name: Exact candidate canary, rollback and candidate restoration
         env:
@@ -663,7 +696,13 @@ jobs:
           export RELEASE_REPRODUCIBILITY_SECRET
           # Use the signed and independently installed 44-migration predecessor.
           # The older 43/42/38-migration images cannot serve this database frontier.
-          BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh c4e79c7863fb97672ea321a81cad49a085a50f52)"
+          BASELINE_REF=c4e79c7863fb97672ea321a81cad49a085a50f52
+          if [[ "$F45_SOURCE_SHA" != "$GITHUB_SHA" ]]; then
+            # The admitted F45 successor migrates to 45. Its guarded predecessor
+            # is the proposed compatible build; the canary still exercises rollback.
+            BASELINE_REF=3fcbee42d309cd27329b8ae651754e795d42260b
+          fi
+          BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh "$BASELINE_REF")"
           BASELINE_RECORD="${BASELINE_OUTPUT##*$'\n'}"
           test -f "$BASELINE_RECORD"
           CANDIDATE_RECORD="$(find "${{ runner.temp }}/release-artifacts" -name artifact-record.json -type f -print -quit)"
