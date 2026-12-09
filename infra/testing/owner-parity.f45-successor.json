@@ -1,0 +1,1898 @@
+{
+  "version": 1,
+  "historicalAnchor": "18fe3506aefd61d8241361dee6eaec5a4f1afeab",
+  "approval": {
+    "kind": "DIRECT_OWNER_SCOPE_APPROVAL",
+    "candidate": "d1e3559681885e79ee427f123f3e891550ef2fe5",
+    "tree": "2056103e04f5bf6901d799456699715098540f5a",
+    "purpose": "CERTIFICATION_ONLY",
+    "productionGo": false,
+    "decision": "Apruebo el alcance de d1e3559681885e79ee427f123f3e891550ef2fe5 para certificación, sin autorizar el despliegue a producción."
+  },
+  "approvedSource": {
+    "head": "d1e3559681885e79ee427f123f3e891550ef2fe5",
+    "tree": "2056103e04f5bf6901d799456699715098540f5a",
+    "parent": "b082a112715cbfd6877769258e6109a2e4feae7c",
+    "base": "18fe3506aefd61d8241361dee6eaec5a4f1afeab",
+    "pathCount": 189,
+    "changes": [
+      {
+        "path": "apps/api/package.json",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "1d2b6551f08e5c705d1df7162e7a04c4bd8f30d8",
+        "newBlob": "6f6e8270fc45ab1d2a7331e0bf18029e1b3e35ed",
+        "newSha256": "f710d694b4f6abf91ffeca206c4d8be5127ff1fee2e329e171d173af202d709b"
+      },
+      {
+        "path": "apps/api/src/config/env.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "2eaa4f04d5fbd57f558dbaac5be6e734230523c6",
+        "newBlob": "43a2cae8ec9e1ba079a9e404ae331de5cb0ac5b3",
+        "newSha256": "3cc532703a4a9ffe7de22def9bd317e7aaf6ba50787d2dc858ad280df977b171"
+      },
+      {
+        "path": "apps/api/src/delivery/delivery-location.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "481dd5b30e0961847eca9b3bb79c91aff5d8cf4d",
+        "newBlob": "15f97764c172008fd2373865b92c1c7c79071e35",
+        "newSha256": "87ad158f1da1def231fa1d77e64a5c386aa1b04200cb3749a99256a73ab358e9"
+      },
+      {
+        "path": "apps/api/src/delivery/providers/delivery-external-data.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "1e744c56978e0466a50084c8e57b3ad2599d31d1",
+        "newBlob": "ee427a954b4352dc0bd72a3982d1d4dbf594f710",
+        "newSha256": "ff9612277c9e4ab50a7e2b43b93182bbbc1fc4c43e780d3a8cc2047c00646767"
+      },
+      {
+        "path": "apps/api/src/delivery/providers/google-budget-wiring.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "9ba5e6876c3c552b3964012deb0f1feb7878ac6b",
+        "newBlob": "09f23855f80d642e53ce26117ba4e80615972b94",
+        "newSha256": "16a234275665057d8c7d612240348336875f767879349b2e17ee8b5aaa1e4624"
+      },
+      {
+        "path": "apps/api/src/delivery/providers/google-commercial-readiness.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "f52a422110e6020781f762c2c686fa6cea4a81ee",
+        "newSha256": "f5201e1a4d3f12228b9cb509a9bd8e196d2b121dfc086ea667a4a610af6bec46"
+      },
+      {
+        "path": "apps/api/src/delivery/providers/google-place-candidate.integration.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "5259382ae584515931b1f592a35f0766fbaa8f2e",
+        "newSha256": "fda0289aca86728621749dce3d0a223fa0e1f2cc42db7a62c432e15024089a08"
+      },
+      {
+        "path": "apps/api/src/delivery/providers/google-place-candidate.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "6d60244dfc3faab99da42e51c70b5a8725ea7b49",
+        "newSha256": "2d58e858c69d42473946804a6d1982a0ba5814cebd732df1c74790ef00b2f11d"
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/cash-register.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "0960ee0cdcfe078963aac676abbc92112b310147",
+        "newBlob": "84f5d188bd187719c1fe2d4c0c3a3eb94c5c5563",
+        "newSha256": "b9bee18301c5383e89561aebec86e126491ba020d34e7413588754e7a47b69df"
+      },
+      {
+        "path": "apps/api/src/modules/cash-register/fc04-atomic-group-recovery.integration.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "66026ddf6a1c7aea361e78be9dff5c15804d29ae",
+        "newSha256": "0744bc4eaedeff3669feabb765e900f7ceccddf4641d66d9f0b4610a5ea026c3"
+      },
+      {
+        "path": "apps/api/src/modules/inventory/phase3-approved-catalog-operations.integration.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "8657d06786c9abd74ed80e795823ac5ef16426ad",
+        "newBlob": "ce9b2dec2a0a823023d38f10eff6f2dfc0eb12bf",
+        "newSha256": "7045d709fde871f2fd1f1a5ceebfb536e03db6130fc49cf538c9c334061fa666"
+      },
+      {
+        "path": "apps/api/src/modules/notifications/notification-outbox.worker.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "fbb6497b6e0107d0086c8504d2a4084ca7de0751",
+        "newBlob": "06e8a30e7a43513536f0bea5f298ddae9df9e276",
+        "newSha256": "1880b88cb014d737b5380ce57b4d26c02f2539a2da784e006975a0f94343c9d0"
+      },
+      {
+        "path": "apps/api/src/modules/notifications/persistence/prisma-notification-intent.repository.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "b93de0c3eccd6e30961489ead394ece998a44db6",
+        "newBlob": "6b15578c922dba9d38d1d25ea25c7200c3dab80f",
+        "newSha256": "5cdf9027fe7ca4bbd6541735955dc27bc478dfba875eee3f78052d0c9cbd9bd9"
+      },
+      {
+        "path": "apps/api/src/modules/notifications/persistence/prisma-notification-intent.repository.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "3231daf40f130e2c01c4f90cad42b9ddfb3d725a",
+        "newBlob": "b68e7674996b9b5362e84c36dd736c542b6721f1",
+        "newSha256": "5d5f47a0ce1a8dd541408b7393c386bf1671ef2cd6905e12694bb8f568c1bf60"
+      },
+      {
+        "path": "apps/api/src/modules/notifications/phase6-notification-pipeline.integration.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "99bd3138971596c78787e6770f4a1e65f0c99bd8",
+        "newBlob": "e4510d1f5d383acdcd43cbe5ad96fe2e2aeb607a",
+        "newSha256": "f9b5d6ad14b12ebb5841a847dfabc303742746e9bb98ed9efdfff86ce3e0a450"
+      },
+      {
+        "path": "apps/api/src/modules/orders/kitchen-device.controller.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "7d4f71942ee3d9f815309f4f96016a6b1fbc5338",
+        "newSha256": "64e353d3a8e3ea57a7e07b2adc2f0092fd16b5018501b510eb4641247d34d322"
+      },
+      {
+        "path": "apps/api/src/modules/orders/kitchen-device.controller.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "82bcb77cbfd3e50f9bbbbb4c1351ef0e0e21c8a5",
+        "newSha256": "448a140775698fb58d72cddaac6e35f86c06b6a0ed2823881cf3a0c4e805c64e"
+      },
+      {
+        "path": "apps/api/src/modules/orders/kitchen-device.service.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "44cd9bed030550eabc61f45ad8e4658633fdd58d",
+        "newSha256": "f50b04522eb4e791047e04f5dc57943e9042c8a664e159f788721f8015d5405f"
+      },
+      {
+        "path": "apps/api/src/modules/orders/kitchen-device.service.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "d3bf978086c900b6697b9f5b6826d2d4fbb162d5",
+        "newSha256": "2806a5ab986440d9f4c0eaeb6b3b93269d79bfc7a18961509b3580e1a3b0da0b"
+      },
+      {
+        "path": "apps/api/src/modules/orders/kitchen-public-projection.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "fad1dd2c4837edbc700a228db4999685a74efd98",
+        "newSha256": "170892bc42e41f1b625cd27c0613b328feb43f0ecf1c918555bad15e701ffd2f"
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.customer-notifications.integration.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "e7395bcd92f4dbf4ca1af0e3d36cd50b96a4d04c",
+        "newBlob": "ebb710d664703179d90b30cefce3b93d215c7a05",
+        "newSha256": "d4ed1b15ca171614309616142c0dbe81da8cb2def89f9d2a3f09a1360817c87b"
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.delivery-notification-identity.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "4b430bad6679105335e582037648596f4ef35888",
+        "newBlob": "1cf21d4f4cae140bb394227208515a089cca8502",
+        "newSha256": "286648eed17bdea5ad23a911af95f6a2247373a43c328e88b9843c758a8a290d"
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.delivery-paid.integration.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "5e016858b27f22eb800238781c18db3837193b28",
+        "newBlob": "fa36171ede0e45c49144d35f4617adb7c6d94486",
+        "newSha256": "d3dcd946f4cec2578baafe8ac3689c07b9883f69fc35286351c37b4ee6e5bca0"
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.kitchen-tv-privacy.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "c6d6590e4ef5644eaab77ff8497934921f06f15a",
+        "newBlob": "0b47b4d0c2ea417bda79a2180bc1c59c9b1e63bb",
+        "newSha256": "02e6135403e310d6ffa65c93c4323cf00b684783f26e81ce452eb6e9ad8e4585"
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.module.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "01a4c05bef06ce1f235d08d3f4579039f1f3de17",
+        "newBlob": "e3b226661cbf6a7c37de4164204f0da3fa348a60",
+        "newSha256": "108cfc026314b3e5634bed3a91805ccaf7603ec5f47d57d11d7cb8ab3954d9c4"
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.phase8-kitchen-authority.integration.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "e24ebe051ad549ece9a052a45e7ecae21a7c1679",
+        "newBlob": "6f771fed2359311540e35939db5cdb7c19657a49",
+        "newSha256": "fe9fbfd06162476f4f029769199d9f740c4f6e2eb0ad02dfd2b4525a98c0a398"
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.served-tv.integration.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "e1323aa2eec365a477a60e494b4b2f2d6059d397",
+        "newBlob": "95ba410f6945d0e3fa3c2e78c32cf9038b225627",
+        "newSha256": "13834ece32f836f4b28a6afff4846baf3cffd199d15a797aae93cded360a7826"
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "c3e39b7f705fc149ee8daadc69bd33b31aca9da2",
+        "newBlob": "18f767c63247a93e9e942912356e52c94658aff1",
+        "newSha256": "d63e4603660679527d060f4e37bdb278937832c654fe92048d584b57d76dc54f"
+      },
+      {
+        "path": "apps/api/src/modules/reports/cash-close-inventory.integration.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "b89a300a2cb8134f615ebd4096ec09c4c77c3d3e",
+        "newSha256": "a192f807b820f52e1e465e05d8386a5efd2125e7f8ab4e7f1df0540f3fcba1d3"
+      },
+      {
+        "path": "apps/api/src/modules/reports/cash-close-inventory.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "bfc316d4fb98e842a3198a21d329738e2f5eb302",
+        "newSha256": "a14a554a41218ef9d71de83ec70ab53f59b70f4786f7f41fd7300d2eed5bd644"
+      },
+      {
+        "path": "apps/api/src/modules/reports/cash-close-report.renderer.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "9b2954b5119fe7a031c1e7eda9afdd012c636554",
+        "newBlob": "64dd7e014f5abc909bf91addad17aa1efbbf1ed9",
+        "newSha256": "5a45950558a0264bc2df9c15e29a8db69ed64b2e1931195a692126dd22c8bb7f"
+      },
+      {
+        "path": "apps/api/src/modules/reports/reports.period-reconciliation.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "7ceeba5493aa3c1f753483a9d26f0d093f8d9ff8",
+        "newBlob": "8fec27932c47efff7ae672bf5ab4f0a9d2e132ae",
+        "newSha256": "7d7a51008dcb64c1c4ef259f180f985dc61ddbe71a6db39cfc53e56dd3c8d2f6"
+      },
+      {
+        "path": "apps/api/src/modules/reports/reports.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "1e280cbf38ed6282ae130789d4273120f22c86c7",
+        "newBlob": "e1b827959783ad90dd562d9d29b223e5f1be6810",
+        "newSha256": "fa062ffd7743ff784d54b49374b092dbdf722a4b82ff8759b26b371cce37e972"
+      },
+      {
+        "path": "apps/api/src/modules/sales/sales.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "f101b8e501d9f09c81b35114a567142f7b0be6ac",
+        "newBlob": "16ed4c587aaffb87ca313f7b97d45662c54ecd67",
+        "newSha256": "0cc8617f9d94f15855f2b0abed6a5406e34486ddd368790d2696bd38724213a1"
+      },
+      {
+        "path": "apps/api/src/modules/secure-command/command-handler.registry.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "85e6b8908653946b47e92d24e438bfeff371a4f0",
+        "newBlob": "627ec634416238ec252dcf1b17621d7383346d83",
+        "newSha256": "3653f24245a8dc08f0fdb6fb788a0c1a4edb8b73c216f8986d21e082e50f1118"
+      },
+      {
+        "path": "apps/api/src/modules/secure-command/command-idempotency.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "cf373f42ad46e9ae19c352ee415045bd0a66be77",
+        "newBlob": "d295c8591387b2a9075df328bb6f37177ba9b751",
+        "newSha256": "0c3222ef6da221a7604324230161d17733c5dc4630a95d4704a125bd631eb5d5"
+      },
+      {
+        "path": "apps/api/src/modules/settings/backup-status.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "27e05b2271554c7314c395f51412e15e6a66baf0",
+        "newSha256": "caf2b910e86776de2337f0fadf6a919a94f5ef7684be747cece9856b95a7a78a"
+      },
+      {
+        "path": "apps/api/src/modules/settings/settings.service.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "615c827dca97624e9d49e322184a013c8f9fb633",
+        "newBlob": "744014acebcf91f0d5e9cc272cb5595f9052fbc0",
+        "newSha256": "d8b871554c5be577c26d69444d79096c12346c7c3ac6a3f3a8e9dec2e062d49c"
+      },
+      {
+        "path": "apps/api/src/modules/settings/settings.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "ce0087bf63a9989063ad006ad47fd13e05c31c8f",
+        "newBlob": "a4ea57323bfc4d6e96436d4b6c8d4312dadb83f7",
+        "newSha256": "ff92501704bd1155f1cc4d1adbc16b496b7e4f90cd8f5056e06d29d58d07021c"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/crm/sofia-crm.service.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "9a7ceaf16c6b4b1234e44ac36b16a198a89ab419",
+        "newBlob": "7a152d02abc063398e9638057d96a1b71d5e6be4",
+        "newSha256": "da4527961ab8bf9921cd92712923fff2fec1368e46383f482612d3a404a7b464"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/crm/sofia-crm.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "5c439d28892a7ae79140aeb4d9e8fcd40189eba5",
+        "newBlob": "40d776437c57464d26606bdce76858141e0d8968",
+        "newSha256": "4b0b31cea9b2c02c3744a260d111e23f46ec1d55ec9999928501f4e14d0f8776"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/whatsapp/qr-gateway/baileys-offline-batches.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "3a83e0b97d3bed0a957e2e982b7e9ce2aa8b3882",
+        "newSha256": "fda79b45ec519f5444fda280455b4092c03672daebda42451ac759e646b58333"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-auto-resume.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "d57449d6b6c3c37d9fda867b113d7f2beb987f77",
+        "newSha256": "771feaa13f31e3f7795a2743dcafe4fc5dd5c97719da5834f49abd92ed75acfc"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.service.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "757b6ae4b45131a1348ef259c57ed518234ae565",
+        "newBlob": "b810b0a14faed667ce79ce8109a9c64dc9f79d18",
+        "newSha256": "9c6bcdd24f3a7203de8ecf78e8c8dc2d4b01e34d55e3344a929f77b52710b402"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "56b16eb6582b0ddb6f9c335a7a59b40ca1b8fcc7",
+        "newBlob": "5d8d53230fbbcac026fada3b26de139559aa2dc7",
+        "newSha256": "9782fabab2085364fb7108a77620f22652f9f5fa363fb00616c0b88f26c195c5"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-web-version.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "8b8290c25c774691a3ff86e5dc6d68e14f70768b",
+        "newBlob": "4b7e30f467da57407eff8f76c1a2de941a54868a",
+        "newSha256": "cc7014b1d473bad0fd3b39abb0fc282f8a67766b91b68ce0526559e6779a4ad8"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/automatic-notices/automatic-notice-authority.service.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "e26fd53c2398bd6eb836c8285afe257d37b7dc32",
+        "newSha256": "e9ab4fb516c5b760b0159910ef1dbe26c61480b957d6d961da25ef4e6bdc0a83"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/automatic-notices/automatic-notice-qr-transport.service.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "90f75fa5a1faf55074db839931b0824ba5a881fd",
+        "newSha256": "16331f26e27e48b45351dfd3f43f30659416ed16e6cdba0f8fcf6403ff8a7d9a"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/automatic-notices/automatic-notice-qr-transport.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "2f285722f55f0df7cf7d0b77a68614d6f40dc1e1",
+        "newSha256": "1515fb88139472322f84215ba1af2e0cae3beb59609f7f208d902c6dd916bd12"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/automatic-notices/automatic-notice-source.service.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "8a44e46fad1ceda2fae2b20ea9fdef6e3d87890f",
+        "newSha256": "bb69451211f1b6aed27798a18566eb955dfbc39670b9b5205add7e896bf420f3"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/automatic-notices/automatic-notice-worker.service.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "037f92ee992cc8c3d35ffbaa09975e2917232943",
+        "newSha256": "7dcfb7a02813cd064969300971792e9d34ca30664aeef543002199086116e779"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/automatic-notices/automatic-notice.contract.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "1da142af65f21568394426b41a7fb343a13ef793",
+        "newSha256": "50375475a84cc5b6262d8b415190c5591973f23a8c8fb12c867a6acf635e4f43"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/automatic-notices/automatic-notice.controller.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "78ab25f018894eef409345da784e8c77691ebdf7",
+        "newSha256": "bec8cb0a9c92555caa110964fd41040c9a2092b0794fcee45777c64bbaabce14"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/automatic-notices/automatic-notice.postgres.integration.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "8c29bef62bb6985bf36df2b903349e61f4f5a112",
+        "newSha256": "8a7d3df91b2e382e1fb77c3a39b857321f99caa55db6d0bfe875af682225d9f1"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/automatic-notices/automatic-notice.real-adapter.postgres.integration.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "4f2daaae019c70716a74132b98ae9fafc59674e6",
+        "newSha256": "600d35a3a4f51914897870ecedba5ac1497a241243e9e6f653068d84c1354ea8"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/automatic-notices/automatic-notice.service.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "665384c8bb8ebe18e7314f911ac8ccdeb06adcaf",
+        "newSha256": "397f9f689bbbe3185010a1d2ce1b4d1c4c2d6ef3f74f211599f5b9c56013f520"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/automatic-notices/automatic-notice.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "130cb5c5897afa3099468a41b0e8b6f1dfbbba58",
+        "newSha256": "d8151feef766cc9a68db1b62f28e1ba2a9331f45eac7541d16ddf5d38cb040d5"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-authorization/README.md",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "d5448b03c7ab5e858251b6d6de130a01d9e7fa78",
+        "newBlob": "b65e7341c6ddc40d5ac2721bc0269df0952cbeb7",
+        "newSha256": "a8f61757b98ccdbb578b000860de74470cf4d5bee14ecc476593c21fc8b976fb"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-authorization/index.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "a0c2384a3afa715dc643a78641f8707619065178",
+        "newBlob": "9e4faf673790dd824acc22d173fc3b42e40f6d3d",
+        "newSha256": "d902da35564fe1d2057aa0a32b17c6cf9fd841616b7d975ab65e360f34e112f0"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-authorization/transactional-authorization.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "8ad50364461d584bdf54f68bcdc10bc9a2481f1a",
+        "newBlob": "902c8fc0a6872cb9226dc0247af373820ddff03e",
+        "newSha256": "ba8e7e4ba4f531fb72d785a33825e6085b9af06ebd08944256aecabb10f3e650"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-authorization/transactional-authorization.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "a878fe13b045b83357c09bc5fa6cd76d04411d97",
+        "newBlob": "3d860e82fbb8c24969b9cb7c0d9d547128a4857a",
+        "newSha256": "02cf27f8870bfd3c9483c0a75c4f1c2fb7eda9f8c45e12b9759cbff5e70d105d"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-cash-close-source.service.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "fcb7735dcc21af41dd0a9906f82cfc1b47589536",
+        "newSha256": "c07a9e56b2e715a79f03369284c179f1864552525788422a2797f4a73b2855a3"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-cash-close-source.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "924fda2b9541c041534dd3e89894f18f7a4af482",
+        "newSha256": "a8fc860306de603d5dab9fd2edd3f5a47a0e5659bce4f762d6373bf4089a0640"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document-producer.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "9da1872f50fc7f96b2bae4c7fd0c67a765a8d3e4",
+        "newBlob": "6646214cc06f3462a728db18e627fb9c362b8e86",
+        "newSha256": "2abbca92e09eeadd2bf29fe15f32a6cf34bfa1332cf0cadb1235dd8e7e2f96ac"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-documents/whatsapp-transactional-document.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "b2202ae4f2432a346a08e01e496781ac633343d1",
+        "newBlob": "e9331d4fc8b21be601dbcb4507b48dabf677bbf9",
+        "newSha256": "b4a498760c87795afacf1201d29596e8f2f12b3b1afa6c3060685abb7d22a567"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-send/whatsapp-approved-qr-transport.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "382af352d00c0e6802943fe1858f83bc526f4bc9",
+        "newBlob": "7ffc2a8d9000ab691e418a6f38c3d4fbc786ed3d",
+        "newSha256": "27d896fdc806fb309e4b903916ccf9699fc5a2727e4eeb3b9471be24b43ba718"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-send/whatsapp-cash-close-group.contract.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "f9ce2498a3bef6676c9adb0e6d32f35e103e7a25",
+        "newSha256": "eddad086c16e0c0d84a03a658f2cdeda7bd3553711b677e5922ad017f916bde0"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-send/whatsapp-cash-close-group.service.spec.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "74deb095c5b5d76238bd5f21c236bab732e0c235",
+        "newSha256": "fa5cdbcdf299a66a7641ebb6e6c931d4d8ea94cd894c70d719dba4945794da5a"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/transactional-send/whatsapp-cash-close-group.service.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "b21e00a65c0640236a639aa869d6c0a0aeaece82",
+        "newSha256": "5f21b60054fca0a90db6376d55753f648d770245cb298b69ecffc80b6cdc2bb7"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/whatsapp-channel.module.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "b72b7ba7d778a004428cd51b2f119e4f081f0614",
+        "newBlob": "b3d0eda00933ba1d4c290e3b341063856aaf10a9",
+        "newSha256": "74f58b000c6bf7e1ed2a2383ffa6bf5dad979903fa25e228cabfb54b31671856"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/whatsapp-closing-group.service.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "4241ec588bb537ad656937ff9d9ecc1fe130d491",
+        "newBlob": "ea91d7effc01dfa87f8897722b424e1f74434b9b",
+        "newSha256": "d5c9e0702835a6e4069ae920551cd7450fdc3b1da9412fee20437a632ebda204"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/whatsapp-closing-group.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "7b27a4096cc049fdcba3f9b630e9d733a031dfaa",
+        "newBlob": "25b21be7e3fef110edb1ce4f248b9c23ae86d7c7",
+        "newSha256": "3725f467c0659314c70ac95728cc0a928e99c8050ecb18bc05ed8f5b6ff8661e"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/whatsapp-transactional-approvals.controller.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "fe7c0651d7a48c3cbaadc6399b5f83a444815f19",
+        "newBlob": "9f194242950739f91d19c27e6870f4bf3a47cb0b",
+        "newSha256": "2586c75268fdd394a99ccd3d3ab48fee05a9521f8e9fdf9484c9d1247ac79403"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-channel/whatsapp-transactional.module.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "a88bf72379a5f5e17dec152c0d6ab6d7d9ea8214",
+        "newBlob": "c99a24674bb7d69ee8974dfa244ee514c7913e7a",
+        "newSha256": "ee41dcdd179bd3df87c034828a2648aae674643548e66c9c3450b2ab39171556"
+      },
+      {
+        "path": "apps/api/src/modules/whatsapp-control-plane/whatsapp-control-plane.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "271943d6355fe1b176a848d8a586dae284a8c4a3",
+        "newBlob": "00a1a15bedbb5a9324ea4e83efe07b0a7757e345",
+        "newSha256": "42ed8679e306c46cca1217c70c2112a14dda207d4836ab7b356bb62afe7f9eed"
+      },
+      {
+        "path": "apps/web/public/apple-touch-icon.png",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "2c46c2795779e48a91097beb7ec6018583f841e9",
+        "newSha256": "ede6d14b8c7ca0f1fdf49d88a199e5f924687ae3c7676146e54ea96aa66ce7ac"
+      },
+      {
+        "path": "apps/web/public/manifest.webmanifest",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "d3bde4da596665342ae7e417b7e195fa7c03d88b",
+        "newSha256": "cf551e5d637b5beaf6660ee2093483f8fd3d8cae453994d4d84547e538fe01da"
+      },
+      {
+        "path": "apps/web/public/pwa/brand-icon-192.png",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "3774ff7829e93ab3b7ec49b5b7e3bf9362ea725e",
+        "newSha256": "00a01541ca8f3b5d92de8191c88220f3d8a0ba1660d252d7a2f2beedec3a8516"
+      },
+      {
+        "path": "apps/web/public/pwa/brand-icon-512.png",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "e2bd0aa228ba99baabcecd327508aa4e4f08c3ad",
+        "newSha256": "35af79caf1741340036d639cf483cfc9d07349c3d1e43e10adefad589ad93ae5"
+      },
+      {
+        "path": "apps/web/public/pwa/brand-maskable-512.png",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "7f903dbb0f8f61616650bbaddfcaffba771a74d9",
+        "newSha256": "a1e266ae911d1636ee630c7462a4ea3ffd22507ce3323cf6f4204512e56a95ff"
+      },
+      {
+        "path": "apps/web/public/pwa/delivery.webmanifest",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "b49c54558c6860fd43f029462f8da4d0c455b544",
+        "newSha256": "bf913bcd853b6c0c904c6787150e9736871a8916b0a3aff4dcec3340f3808d3a"
+      },
+      {
+        "path": "apps/web/public/pwa/waiter.webmanifest",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "0ba4d14c577752b092bb85a357c0b228cc02a060",
+        "newSha256": "eb69218aa66dcb076da36437e615bcff5c473b94846cd6a6a2cf2dd647df142d"
+      },
+      {
+        "path": "apps/web/public/sw.js",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "6c2e9642268c873bf7e66e3560724712d02dd3e1",
+        "newBlob": "5edd360b06ea021e30bf224625f4d3eb8f4b3d65",
+        "newSha256": "9d56148f0e4422a1a17303e7326f3cb48ff9a4f80c3ec49ba5a3e67418ca4e17"
+      },
+      {
+        "path": "apps/web/src/app/(app)/cash/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "a0f706a36a31dd635874d3be726bbd7ee32e7c73",
+        "newBlob": "b76de8c220a65853d6a1b9c5bfd4591248c27163",
+        "newSha256": "8be61c404b78afcd28fa1ac7e12e78be0c14fd29b56a0ba5396669a0600cf485"
+      },
+      {
+        "path": "apps/web/src/app/(app)/dashboard/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "d18d9c08d93ee57301eb30637bc8787196991b9b",
+        "newBlob": "e961b0002196dad6a1416d543a9debf319cac2a8",
+        "newSha256": "e35e38e4e3ceb51946b6955352a72c290ebb9090cd51fcb53498b5dcf6fed418"
+      },
+      {
+        "path": "apps/web/src/app/(app)/ingredients/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "d65fb7dca7a806b5883fabe78815a95958585c25",
+        "newBlob": "be6c5552c8995dabd0e1da037e0e5fe70be3e9eb",
+        "newSha256": "5a715299ab4f37b67b209c9777823df53dd732e5e386ccf12b56a4e3a78c6a2c"
+      },
+      {
+        "path": "apps/web/src/app/(app)/inventory/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "e65c9cd4a2db40c4a6d6f11b837b345938eff3a7",
+        "newBlob": "9d73913f0d41ad75a37204bd3a44a46079d7a010",
+        "newSha256": "43b6b317a5f70db6640a33df313278d8c5cc30ff287f3b1b0ddecf27bcddb247"
+      },
+      {
+        "path": "apps/web/src/app/(app)/layout.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "eda54ab50d1b250d61835efb4fa0b1bf8d5005cf",
+        "newBlob": "445a4e556e5e05f312dc272b2064dbb83ce1d875",
+        "newSha256": "eaf131910b0249968565900d06d4515d567fff12e5a44ac7f84d7c2dbd6082a7"
+      },
+      {
+        "path": "apps/web/src/app/(app)/pos/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "d44021d1eef832f8a96f4e5b0ade9940b4801eeb",
+        "newBlob": "721d0f2aa3533aada37fffe315fcb60516fd413b",
+        "newSha256": "2ffa113532cb7d808c28220a3d1e5053fdc79dbc5c9a4f3fe1d3ac971e676de8"
+      },
+      {
+        "path": "apps/web/src/app/(app)/products/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "48974c048f075317638de6842ced6b5668a20b89",
+        "newBlob": "d165d5165043c4fd86ecaeb7511713619137401f",
+        "newSha256": "2d4a52dcf349c71185312a0c8cbb5bafbcea7fe1bee3d443b33e96aae2eb0aaf"
+      },
+      {
+        "path": "apps/web/src/app/(app)/settings/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "06fffc91b3f62eebdab4c4c70bee0e9f38d17718",
+        "newBlob": "c37e00ad4ff7c96c1b9d182252b432c01a3a29cf",
+        "newSha256": "8e0f90352fcd28fcfbdeb6c35df18612bb361e50a94217ba1430b14c26edba53"
+      },
+      {
+        "path": "apps/web/src/app/(app)/sofia/crm/customers/[customerId]/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "eb15b1aef1b8ec449d3d7c04ffef741dab051416",
+        "newBlob": "9d79f79506f0f772445776b4264e475d9c5286fe",
+        "newSha256": "cd4911edfc7c2a45bebe0cd051117fdb1a04ae19f087c8f5a1a7c2c18f85a79d"
+      },
+      {
+        "path": "apps/web/src/app/(delivery)/delivery-layout.client.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "7f95e20cc08495df2ce9a3c63adcdea537470ab8",
+        "newBlob": "91246038131517966473361b0094995ae6f34832",
+        "newSha256": "b80b9b7d430e65899e3523ec0b28c239190d5a264e0f182f0957095cde87a1d7"
+      },
+      {
+        "path": "apps/web/src/app/(delivery)/delivery/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "5baecf09301923f7dae9f78390cb920d299149f6",
+        "newBlob": "747a7340b6f2da70b80dafe6d8c26c22bbd0a6be",
+        "newSha256": "47b96cd7de4f4683d5f05da5b8f982b35ab59c723e649e4e1046517c198a6eb4"
+      },
+      {
+        "path": "apps/web/src/app/(delivery)/layout.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "99838f5615ffb5d289bbebe71389d42ab600867a",
+        "newBlob": "df0c445e8f440a52544f7aa5beecb8d0ff6318a4",
+        "newSha256": "0d716b63fc488cddf8aa388689c96a253ed10bcebf4c250f35741575deeb4e0e"
+      },
+      {
+        "path": "apps/web/src/app/(kitchen)/cocina/operativa/page.tsx",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "40afd3c5cd2e151faea10f27111e25d78f392a24",
+        "newSha256": "5c8ad4f101f9956d850d9effdcd5aea1b087c7db3174268c7d75d851595ccee0"
+      },
+      {
+        "path": "apps/web/src/app/(kitchen)/cocina/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "aa68ef37d2aaa0e6567481f823abc56865f0a69e",
+        "newBlob": "4d94f2ce9c44ca0207a3569b60f6f7a0948a30cc",
+        "newSha256": "cb3ef90ea97d969e57a8d6293aee6ff6a8f840b03469c5376bd567850324dc8c"
+      },
+      {
+        "path": "apps/web/src/app/(kitchen)/cocina/pantalla/page.tsx",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "40afd3c5cd2e151faea10f27111e25d78f392a24",
+        "newSha256": "5c8ad4f101f9956d850d9effdcd5aea1b087c7db3174268c7d75d851595ccee0"
+      },
+      {
+        "path": "apps/web/src/app/(kitchen)/cocina/vincular/page.tsx",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "6ff41c958eff969727f54fcf1822153e02247e34",
+        "newSha256": "eecb3ba2768148045aae2d272dd91334cff4396268460ae9d8713d8866f4cc0c"
+      },
+      {
+        "path": "apps/web/src/app/(kitchen)/layout.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "e6d300fa7ec41f63a11f2456041adaef475adcd8",
+        "newBlob": "facc9c513a4adfaa5045c674349a9915ed0947a0",
+        "newSha256": "8e6ab716131b3584f2a4454401437bd02e34d23262bcf8176b00834df99f9f45"
+      },
+      {
+        "path": "apps/web/src/app/(waiter)/layout.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "6818d90160e2a7508e176e8a3fea6809c2499f09",
+        "newBlob": "c64f6914c8dc76c120ec44031230192015ecf186",
+        "newSha256": "169a5300d5c6599bb1c459abccd50f3ef790a3bae4be264edc8370ab159c25f7"
+      },
+      {
+        "path": "apps/web/src/app/(waiter)/waiter-layout.client.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "a945693031c49fa697b4c0be8b1d443e805e9e32",
+        "newBlob": "b132ea6096400b678090638953ae72b3621b2c85",
+        "newSha256": "52d3765ee8d94c4f724def73e1ee82a42095048dc05b6a90a9e86b20c82a164d"
+      },
+      {
+        "path": "apps/web/src/app/(waiter)/waiter/page.client.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "6187701615c17768a84dedfb2ebfc14ca82ddca4",
+        "newBlob": "e02d8f12497e8dba190ac4c298d6bfe847b9fd8a",
+        "newSha256": "70792eda26b1ce0ec0e0aefb42620f4a575a02d6bce11aa472732f5fc927d18a"
+      },
+      {
+        "path": "apps/web/src/app/delivery/login/layout.tsx",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "3e4d23469082321bd4dd5f018851140be984abc1",
+        "newSha256": "6efe9d75356381d13ca6be02869579bd702b35184c01a490c85f02936003048e"
+      },
+      {
+        "path": "apps/web/src/app/delivery/login/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "63c53774fb2b73107d95c3fe93759ad6eff40764",
+        "newBlob": "48a98026eaf7efe113ec7892859b1182750702e4",
+        "newSha256": "950f5e44362eda7c7eb55e5ca3dab1a64f4df95b0167b67f9c779ed44db4f5cf"
+      },
+      {
+        "path": "apps/web/src/app/globals.css",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "4985df8c61e3d27e1087dd448a35bcce816334f3",
+        "newBlob": "bc0977d372db9bb9328fb684012747262d710cd5",
+        "newSha256": "b5120d418f7049c3c52814227938a3b1b56e1165f528e91dc69ffec23c103a61"
+      },
+      {
+        "path": "apps/web/src/app/layout.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "d815d527f29fbbe2b54c7f94825d202a2c130f6e",
+        "newBlob": "a0df0efe95630c5b86139214fd9859ed86e48ae0",
+        "newSha256": "173adaaeb988527767c23dd050b2053ceaf912e2b5246c48b99414d18d2587af"
+      },
+      {
+        "path": "apps/web/src/app/login/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "788b819f782690529f7ccf49c14ce93c68db44ff",
+        "newBlob": "e97e90b5e1c0eb31622f489b681fac7dd27c3c46",
+        "newSha256": "0b3a1f8382e2c236bd00f48371b44fd6baecc50292d7243f1776a52ee589231d"
+      },
+      {
+        "path": "apps/web/src/app/manifest.ts",
+        "status": "D",
+        "oldMode": "100644",
+        "newMode": "000000",
+        "oldBlob": "daaf810581085e52ee22074a1385c7eeab3f5011",
+        "newBlob": "0000000000000000000000000000000000000000",
+        "newSha256": null
+      },
+      {
+        "path": "apps/web/src/app/pagos/[token]/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "4e78e4d8782fec035b4b4d8964fa7f743917bc73",
+        "newBlob": "6417118479f0637123d990cde4f2f76e9fd0490c",
+        "newSha256": "bcb24d71846c92ced8847d0732ba7eac298e17cbd0067d59af0962ca14b60353"
+      },
+      {
+        "path": "apps/web/src/app/waiter/login/layout.tsx",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "5aeccdc2156f6ba1050deeb49ef4268f5a652a8b",
+        "newSha256": "d0b496fe6378754077403f9d142865836adf029c703567111133c3490d899496"
+      },
+      {
+        "path": "apps/web/src/app/waiter/login/page.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "843163d185fdffd713bf335ca846cbb4119adde9",
+        "newBlob": "319a67447c9c0b7865ff8301ce83b60d544e6221",
+        "newSha256": "0c013c58caefc8a93b1f59a2fe9abbd823c373787915a04fa34b555e838d1e2b"
+      },
+      {
+        "path": "apps/web/src/components/app-shell.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "5aa09c0ede9de7b49c6470e9a517158db520ba53",
+        "newBlob": "3bcfa0d4dfb37564c7cb6f4a1f278c1e9b05c4b5",
+        "newSha256": "f05d3b9c91b7fcf4fd7eed7ca8f4090c97624bd7d969659ae1352365cd650471"
+      },
+      {
+        "path": "apps/web/src/components/providers.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "2be5002c82d6584361e0913cad77e2652ab93e68",
+        "newBlob": "0fdd66f8b877ea0d644e687f987ec5e80d031521",
+        "newSha256": "acf84d6dae38f445138940cafe160a6bea0892b1844c5c6fdbe034f162da0da1"
+      },
+      {
+        "path": "apps/web/src/components/ui/card.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "bfb663fe13e50bd0b1e8b65811004726829883d7",
+        "newBlob": "da07556b00733cd1c950e66e0ad906c8bdc0b29b",
+        "newSha256": "c509b1e3fd7e271dc205b207a19b6b05bed39564a1d970b728498e3cafad5313"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/KitchenDevicePage.tsx",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "34db889f5bf9b7350ee8990305d2f235d9a70124",
+        "newSha256": "4e59c8ea11560a4d22244ff7a7ee81a2c068fd88827395c230f5a21c8ab04a1e"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/KitchenTvDisplay.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "388812e6ab6e1b7423dd02c6be529cff78aa5690",
+        "newBlob": "4b8d6016299cc58d24500d428dc8a2650285177e",
+        "newSha256": "ff04d0c0e7f3466cd89f5e7cf7122edac2c38c3c77939943989af1e14b7e328e"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/KitchenTvPage.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "fbf6ffaddedc94b1c12f69a5b064108697da7034",
+        "newBlob": "1f39a6e9e65fe018e4dae0fd2572e4230c94a4da",
+        "newSha256": "569428232b0e0d27eef2502def4d541a1228c18c5fb606009a4cb2e6e12f3a26"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/KitchenUnifiedPage.tsx",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "5bda901aeb30fa1f120b51a5e2d01b32f8edd973",
+        "newSha256": "3c998f2af80264bfcb13867ec67f5a2827bd9eb83d6d5644e2e576d8760fbfa9"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/ServeOrderButton.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "5e5bbe8581663ac5daecfac337d9468cb647230c",
+        "newBlob": "9ff88baab740cba61b26cbc1add3eacee97a9376",
+        "newSha256": "eb949264ede18b25d05643ea9f9eefe969005877515642819a7b351362b4797a"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/kitchen-arrival.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "3be5c58f22d7c266d916c0924d3cd887b8d694a1",
+        "newBlob": "773f85419cb6b0fe60af1c2603f8e28edc3c2c03",
+        "newSha256": "04ee4c35e9a6355476001ac814bfad6f2f9723e71a2b938fb476f3434a7ae64c"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/kitchen-card-layout.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "99d461f21aa775c036404da1b3971c5f3432b3f8",
+        "newBlob": "a199c873a2636445e8b299973f2a29ff5c27339a",
+        "newSha256": "e1411cf6168cb6050e76fd4d2dcbfd30c811e9364fe4ed29ac0d3620d849f6a9"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/kitchen-display.module.css",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "e622fc2416650b21ddb5e95c8283b3acc9732708",
+        "newBlob": "aa18b27c79c1f7bd009757c0d601011a1a6e7b85",
+        "newSha256": "a9c6aa309187858f08fb9ffbc99a950163b3421797f7172c8582b266d1efa06f"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/kitchen-display.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "81b0f8c048aaf8acc7b0366def48c10ca5d57e11",
+        "newBlob": "c0dd017f6e14e97ffdb3b04a94e176ca6b71518a",
+        "newSha256": "78de1d339a3af88a27092dcdc06ef594c8de7d9425396d04d94a68b649195d48"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/kitchen-queue.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "9feab7f2ca6146ecca8ca5a8e218e2cbb8d95ef8",
+        "newBlob": "a8d95b901da9585f6692d9706754c3144a7e460a",
+        "newSha256": "8ab4383cefb6e0c778c157cb4db18b338282096da9b86f08418c349fe1e90fb5"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/useKitchenAlerts.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "30688dfbf2e783403b78c1ef0c8217860d6d5739",
+        "newBlob": "7039c9d44be49a1772758cf669b75d3f5b82e6bd",
+        "newSha256": "06c3da87afa76d456cd802d70092a37c7b88f48b78210a662dd250642b066ce0"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/useKitchenDeviceQueue.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "53f450462f202f8534db5e758f559b0edc4c651f",
+        "newSha256": "3b1d85d760e36a85419269d4121371f484961a1d7745c42a3d98b1208fdfd1ec"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/useKitchenDisplay.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "0df53816fdeee9e9103290e5bc9e5e8121f31d56",
+        "newBlob": "377a3c5265746d2a08da9b10f0077cdcfb4aafc7",
+        "newSha256": "2338d14ae5d314590d75dbc524348b711963372f11e969c19138fa869d44ffac"
+      },
+      {
+        "path": "apps/web/src/features/pos/PosAutomaticNotice.tsx",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "336e93388472c2a8a0f3f35893a8e648815263e1",
+        "newSha256": "9639e7eff07045e170d8049a6638cae84123839d8dfc1404d8895ce5a53d254b"
+      },
+      {
+        "path": "apps/web/src/features/pos/PosCustomerNotificationButton.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "b80545cd246a222c451921ef060c8a2043358715",
+        "newBlob": "1a45f98f7abf9b09522860b9799e71848929d733",
+        "newSha256": "98260ff317bffd20cf8b29415cc15612dfb92acd57f318be9c40e506b5195eca"
+      },
+      {
+        "path": "apps/web/src/features/pos/PosDeliveryPanel.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "38b5daf11736e1500a318886e701ca07e0cefc2a",
+        "newBlob": "a96779721b253f884b8412710d385ae4757fedac",
+        "newSha256": "dfb706d47dc0ce6257d7e1dbbd03eeb769dcb3dca23a58888d4db10d62a4572a"
+      },
+      {
+        "path": "apps/web/src/features/pos/PosLastReceiptPanel.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "e83af3391cf09b9e292716ba5eaba8c523169a3a",
+        "newBlob": "1c63fb12e2124cd4ab90f773672d2f3ddadbbb1c",
+        "newSha256": "4f5b8c1f4ce8a44377fc9ca40ae58e24e45aab10d865d105d2b2fcd91898aeec"
+      },
+      {
+        "path": "apps/web/src/features/pos/PosOperationalMetrics.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "d034f222c83bbf59dc659191600f0fb55e8453dd",
+        "newBlob": "6cfc61a1748c11e1558ca364dd638fa14ce709db",
+        "newSha256": "c8f9e378b7c2116d20a33b38f0e287e0443af320d84a3e7d19b7c39101bc0c5b"
+      },
+      {
+        "path": "apps/web/src/features/pos/PosPaidOrderDetails.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "62124e7ef4fa5201baab215c9c88278eb2ae3b5f",
+        "newBlob": "894e0944847caa48a96df739e881ed2ad826911d",
+        "newSha256": "be719acfef18db3e1aefa4a8179bd445364f5de2483eda06636bcae0ea83f106"
+      },
+      {
+        "path": "apps/web/src/features/pos/PosProductBrowser.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "ef9473058c38a0b7ee0b28c1ac3932ec8e3b2031",
+        "newBlob": "cf1ccadacd4d2c535920270dbbddaf7a86202e1f",
+        "newSha256": "cb52ecf1b25d4e1f0767e73f65c3132fc5b4e1b8ed3c14b4ae7d6054e958b08c"
+      },
+      {
+        "path": "apps/web/src/features/settings/AutomaticWhatsappNotices.tsx",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "1dc04cfcb380b52c37cfa1aafca4d7258f0a4008",
+        "newSha256": "cb3d7d262e5c25aa46a29724661d749a7dc347877fe34330a4c5e56e40aa94db"
+      },
+      {
+        "path": "apps/web/src/features/settings/KitchenDeviceSettingsPanel.tsx",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "a22ef6ecfb39fea8c35d52e2da5e6415682a7d2a",
+        "newSha256": "66af18e95eb8ac46811ba8b72739adf85491a761f828bec7e06af96880668f99"
+      },
+      {
+        "path": "apps/web/src/features/settings/TransactionalWhatsappApprovals.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "56bfe8790915fb5bb8cee43338eeb816e34c9a84",
+        "newBlob": "244dc66a763a33a19e0f2851def1ca92c4a63e1c",
+        "newSha256": "41fae99c61aff9a0a5f22dca428931c0709c8d0435b7c24ffc84efc46214ffa7"
+      },
+      {
+        "path": "apps/web/src/features/settings/WhatsAppClosingGroupSelector.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "31649254cece7024c91c9aaa63cd15772601974e",
+        "newBlob": "a3160aa7c013cce55bf7e75b301395328b3f75f8",
+        "newSha256": "16d227f9c01e17794d3652c5bd2ff7ab78f6d4019ab88c23574625e26d55fbe1"
+      },
+      {
+        "path": "apps/web/src/features/settings/WhatsAppSettingsPanel.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "99ee00dd0839284b6afd0527fc044600166e5262",
+        "newBlob": "e9c017a0ec408f299fcf00dd553d13e3d9f373f3",
+        "newSha256": "78dbabb0757d6dab6f2dc54c6f21bdcec882bf45fd2dbfd316e9ae5dfd8db709"
+      },
+      {
+        "path": "apps/web/src/features/settings/WhatsAppSystemChannel.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "6d2b5724fe99b2a7465de2bd9dad4254c75eb399",
+        "newBlob": "8fa1c35717802117998beaf09512d2636972245e",
+        "newSha256": "dbf749e329613bd2b762dc57aab99c5df299ee1ea3159ee83c0f4f7a295228b3"
+      },
+      {
+        "path": "apps/web/src/features/settings/automatic-whatsapp-notices.ts",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "fdc5ffef2c56d6e6ffe8cade5fe5177d12533fe4",
+        "newSha256": "eadfa4b0fd21c82370215da5eb2ccc987237d84e07ad77fcc3ae233abf0f3bf2"
+      },
+      {
+        "path": "apps/web/src/features/settings/whatsapp-control-contracts.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "806bd772a29d24bc3670437fb783ae4baf937711",
+        "newBlob": "9f96ae69beec56121ecda132e4719e3408f816d1",
+        "newSha256": "94072347e5c8d3d5507340b379da9152729b63c3f785ddd836fedcf61d58cc14"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/ConsentsPanel.tsx",
+        "status": "D",
+        "oldMode": "100644",
+        "newMode": "000000",
+        "oldBlob": "bbd05b503b833e971f6f78e377bc67716941f4ad",
+        "newBlob": "0000000000000000000000000000000000000000",
+        "newSha256": null
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/ContactPreferences.tsx",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "e9a35ca3ab5ffce57e117c70eefdba36fa67a7f7",
+        "newSha256": "bdf84d55a5822326d79f380f47e39b873346941f1b58324d294916d474c55374"
+      },
+      {
+        "path": "apps/web/src/features/sofia/crm/customer-360/IdentityPanel.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "c205e36a74c0d92eff5721c68f8752d8f59289f9",
+        "newBlob": "0563b4a29340cbab11cf6281fbda3de5b527f293",
+        "newSha256": "bdaad286725d873a5086fafb89903f94218da2ea9e7453b32e1a1f33fcfeb010"
+      },
+      {
+        "path": "apps/web/src/features/sofia/navigation.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "0f5fc2685d031d292cf77730079cb04a7ee4a4ea",
+        "newBlob": "1315e6d5a63417ef466ab7d035e2c495b8c03498",
+        "newSha256": "b91aefc601ca242eb008d3fab674591c21e3f338ebc997e01738e8ada7d0f8cb"
+      },
+      {
+        "path": "apps/web/src/features/sofia/operational-summary.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "102c5cb4a0ce47628e05c2da51c248c333d72f77",
+        "newBlob": "6b53357aaba77643426eb5c6072c0758984f9893",
+        "newSha256": "77823583d7357d520a6ee7a5c9114c2592bab105e84078eb1322fa2dc6cc2a10"
+      },
+      {
+        "path": "apps/web/tests/cash-recovery.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "78e85e7ad1464f7bf7525486a339cc9775ae8ded",
+        "newBlob": "e183055b2a0850d78bdf69401a42fd67718725f1",
+        "newSha256": "c2385fc066b860c121b01bf8c54a5c7d62ee6c9acb0a8409d0e38df96e6816c7"
+      },
+      {
+        "path": "apps/web/tests/dashboard-bounded.browser.test.mjs",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "d34d4082d3fbf078746bfe6005392a5d1ae867af",
+        "newSha256": "15f5ee53b96a01792dc0356bee1fce7f78fb027afe07f863689e40a15f69c060"
+      },
+      {
+        "path": "apps/web/tests/kitchen-arrival.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "d2515c87b1d59c96ea4d9f014a8a932b1f9074d8",
+        "newBlob": "24e8a9791b2c94b8ca50e7aa53ddb46ef7afc001",
+        "newSha256": "9ca4943aab4560160f0903427c2b78d99c8a7f25967c35cabc17f8e0cf41522e"
+      },
+      {
+        "path": "apps/web/tests/kitchen-board-hook.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "a4da1c8832a29c16f3618fb16e36741bdb36e973",
+        "newBlob": "1c4b6e21b1eaa3194311f76bc61d23d197b39b80",
+        "newSha256": "10b9d603d9d2369c348b257d2493906d1378ee9c400cb24f7f93a95eee0b25e6"
+      },
+      {
+        "path": "apps/web/tests/kitchen-device.test.mjs",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "4e9e73de954c060ddfec796d8f0ca97e8c2d4557",
+        "newSha256": "a61b60519caa2f77736304a8271adabe85ee170eb2540e1d79bcf977327d13ff"
+      },
+      {
+        "path": "apps/web/tests/kitchen-display.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "9d494db428d46e47d6fc8f20e330b136cf9d6234",
+        "newBlob": "b54b625a90f80fae603729c396da0b98c49b08ed",
+        "newSha256": "c456f455787ffd58428a7ce9b2a061df6360034a0915149a5edd3a0192355b36"
+      },
+      {
+        "path": "apps/web/tests/kitchen-serve.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "387eed5c5405d8e8de7eb726b02392b977aefde9",
+        "newBlob": "f375e1ac16463f0373b93a7483e875e8d0d316d2",
+        "newSha256": "051fc4ae5909f9d2c1055aae9b743e4211e60b52dab18e8ffa88b9aa62e87616"
+      },
+      {
+        "path": "apps/web/tests/kitchen-ui.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "039971f9b0be26675ed124cf20773cd37559cfdc",
+        "newBlob": "a14d85188a192c8d53f6d963b1894f3e3e6376c7",
+        "newSha256": "f8306c393cb5c18032faca0df54c47be726df21120d13e2d6168231d321ad105"
+      },
+      {
+        "path": "apps/web/tests/mobile-viewport-brand.browser.test.mjs",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "3c95234f27e08cb1e1187b5db7f837b0487058b4",
+        "newSha256": "694fbedbdf27de158b6aa1652c7a32c2f81fd77131c6d8eae5839b4723d4b2f1"
+      },
+      {
+        "path": "apps/web/tests/pos-customer-notification.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "797758104773f9c5629a57eced70ff660dd750f8",
+        "newBlob": "d9f280ddfbad8d6d719ca449acd8abb18c08cd55",
+        "newSha256": "ae143302d41a8f6483827d6e208b53e4d30ac2108298ee55baa3b07985d88909"
+      },
+      {
+        "path": "apps/web/tests/pos-global-adjustment.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "7e8fe661fc7f64461dddef2e37097178796463e0",
+        "newBlob": "e008df6cf4e0593a8d89aa5a16bc16a1bf587686",
+        "newSha256": "70d249c177b513f3e4cac6dc030e375a94611122cb148a04225bdd4c27e92c1a"
+      },
+      {
+        "path": "apps/web/tests/pos-paid-service.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "9cc677df4cb4aaa43994ecaaa15d92d9977e3be3",
+        "newBlob": "f39881340bbd69f3a19c2383fe001cba0d432d50",
+        "newSha256": "61165ee5ea3c24a999e1753a8fd46b32213b641917a5ed25f7412cf079bc7b65"
+      },
+      {
+        "path": "apps/web/tests/receipt-business-settings.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "5eaf030834698fb839af3f5ab045c691c34658ad",
+        "newBlob": "50a0db316e51c25227cf93f2e780c3a9e28d56fb",
+        "newSha256": "488a15fbc7b24ed09eefae73de5a5fb12c6de825c17de523f186a88366e1b98d"
+      },
+      {
+        "path": "apps/web/tests/transactional-whatsapp-wiring.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "ac837c41a7d99c4aae091eb162e604b8b91629e6",
+        "newBlob": "24f1f0c56380cd23395191d106ef13b6d5d2925e",
+        "newSha256": "e3c7cdc4832a89ae85c7b864be06938a54e019cbfd5a70752b8fdb6782f2bae6"
+      },
+      {
+        "path": "apps/web/tests/transactional-whatsapp.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "38155a0c713eddb9c3dbaed85741672e9ae185a0",
+        "newBlob": "1373c9aadf90350dfd793e3ccd682b3ed976b52a",
+        "newSha256": "ffc9a1f0284eeec7b84b29e09ea2264e2ddbbd02d571820cf64afc0f5c37123d"
+      },
+      {
+        "path": "apps/web/tests/whatsapp-closing-group.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "26226bb3fd4c6d2283afc6b227676e496fc08b50",
+        "newBlob": "76d8c3764d9cb6fd9fb838f91091f4dfb2ba7777",
+        "newSha256": "b0557752e7ba980c83a9929fa49f1756b40cfba0334deac143ed8ea18bf8449d"
+      },
+      {
+        "path": "apps/web/tests/whatsapp-control-contracts.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "9a47ae36f875879e74c8768a2e107cb45c275793",
+        "newBlob": "4926e572c805b3325e019c173bda86ebc420e32d",
+        "newSha256": "f2ab30f12a2cc48d0fe4d2b4525c5c9da185f7b9bbc49e7b47dc794246a50852"
+      },
+      {
+        "path": "apps/web/tests/whatsapp-settings-ui-integrity.test.cjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "77fc06d5e19d07391726e73e0ec1ede90420211f",
+        "newBlob": "80f593d6f92ac1bd02da66d04fc3f2c3f5f02c81",
+        "newSha256": "a2e56c7603af15cbd9acac2e31386f7dcd4e212e68a08dbcfac89c1c83ddf534"
+      },
+      {
+        "path": "docs/architecture/fc05-automatic-whatsapp.md",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "e86ddb94c5164c8e2648ce6714f08a370b2e3c3d",
+        "newSha256": "fe27d41e3d4c8bede7b084845e1161f0fa8e00c3aa61b95d02a545072e8eaad1"
+      },
+      {
+        "path": "docs/catalogo/catalogo-3301-aprobado-20261128.json",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "453a17a3e9200869353ce685225e805abbc7dc22",
+        "newBlob": "a24bcbf2240a2e67c921a7042ba7a11374f891d5",
+        "newSha256": "2e81a73e858295e007412e0641c736671d2850d5391dd1a5eaf94797b4de2ff0"
+      },
+      {
+        "path": "docs/reports/2026-12-08-whatsapp-avisos-numero-pedido.md",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "20c8dd61c0caeb496bccb67bd33000eac0a66d06",
+        "newSha256": "27be16cca8d247f8b8a566b0032a040ebd479b027004f52e04581598383fb9f4"
+      },
+      {
+        "path": "infra/environments/production/v2/backup-scheduler.md",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "008ada8a4d6804410dcce03bfa28c6a10731170e",
+        "newSha256": "5d773eb60e9a0062da186f27d76a40a0d671867a8ab793443952172e7a29aa96"
+      },
+      {
+        "path": "infra/environments/production/v2/delivery-google-activation.md",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "56c65ea7f4134345143801ca83c26066116e857d",
+        "newSha256": "678cb24e6ecd2e0d5f906f2fb0fc1d99357dec8b3fecb57f4de7bb891e0c8034"
+      },
+      {
+        "path": "infra/environments/production/v2/delivery-google.profile.json",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "695949a1d86f33de323381a6abb1a564d65692db",
+        "newSha256": "3f24ff6e7dc1fcec1ed338f6b19c708f50d0b97b01ae17365343f9ff9adaa306"
+      },
+      {
+        "path": "infra/release/backup-systemd.test.mjs",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "32e84cce6172beecbb180b0f2a048b5e8cbe5dd3",
+        "newSha256": "04066983cab1f8da52ef50b6dee040c829114742d237aad8c27dd670be9e2265"
+      },
+      {
+        "path": "infra/release/check-delivery-google-profile.mjs",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "c41dcdf556e903289a1da25a6b42d6d5591d952a",
+        "newSha256": "55c583105deb6fd23369ca917b80262b61e94af3ee62f266e203f0c45183b70e"
+      },
+      {
+        "path": "infra/release/check-delivery-google-profile.test.mjs",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "d23aa7c3565f10298ab27108ee69c69233c10af6",
+        "newSha256": "e642f43b6d837cc468b8a98b838ae9649fddc13c4b7a394f48ab99cd1adcc90e"
+      },
+      {
+        "path": "infra/scripts/backup.sh",
+        "status": "M",
+        "oldMode": "100755",
+        "newMode": "100755",
+        "oldBlob": "1a1265757b59d16edbf29ac2f7315c09d3b7585c",
+        "newBlob": "50408889dbc6e013c4faf2116697b07c4e7219ac",
+        "newSha256": "d0331717d7e01af53c5203422d5d44766cbe0c9bd71bbb92b65177ce3e252b1d"
+      },
+      {
+        "path": "infra/scripts/inspect-backup-server.mjs",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "519666262ad15e5d4cde3305cde0f3cce6b74191",
+        "newSha256": "f63d14e911e8a7bb5dc644f91e0d748a3e972a84dc886e4c45b98850fe57e15e"
+      },
+      {
+        "path": "infra/scripts/render-backup-systemd.mjs",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "d47cc96ca7d47b201ceeedf369fa95d6ca600f74",
+        "newSha256": "25480acbcfc466e055f9433bd5e7d645b0d39f3c17b57a4b59370d7f67f58a82"
+      },
+      {
+        "path": "infra/scripts/whatsapp-transactional-grant.test.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "0014c0d0fcfc5ac199b3b54f7f7a7c527c6f9e4e",
+        "newBlob": "e6125802e1f957ea0829d85b6344558e980a722b",
+        "newSha256": "72818e65b4a6807013e0f790fc068bddfa16dbef324824d685f8d34a1e8fcf19"
+      },
+      {
+        "path": "infra/scripts/whatsapp-transactional-grant.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "821c574c8263c069d360827dcb0da596d39ee6a1",
+        "newBlob": "8d43d894dc78af5857ff3df24d793a7313656113",
+        "newSha256": "21b389117d689a74ab451740d38e7d3649d17f57ffdc86186ba53319bcd79450"
+      },
+      {
+        "path": "infra/testing/fc05-automatic-notice-db.sh",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "345025c5c4f931f27a378d23a21227f513e8fddc",
+        "newSha256": "7a97e39745deb2af755757380f03c9453fa36503937c7da812f8e2513b3fdf70"
+      },
+      {
+        "path": "infra/testing/phase3-approved-catalog-rehearsal.sh",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "acb3b71522d098d5e46254665e096dd3582315f1",
+        "newBlob": "260ba735793a2c9e4dc07c936ad8cbd2ef721ec5",
+        "newSha256": "8a04f50a0bb93d0fbceaa79a001cc8436750c3387e5f5d3f554f087d430d347e"
+      },
+      {
+        "path": "infra/testing/rbac-source-audit.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "ea118ae50b6a1535a8ea702b9eac3724f27dd95d",
+        "newBlob": "a419a0f289faf57ea4c39536614b9e699d88b97b",
+        "newSha256": "2c81c68ec2e2678dc601eee87547ce538673d1c20c36a75414f6f81de5a5da86"
+      },
+      {
+        "path": "pnpm-lock.yaml",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "ebf390becae9591b65d8d382c1363f920d35a982",
+        "newBlob": "0338311c2f13a41a6b3efced0b2139819e020533",
+        "newSha256": "f5eaa791485554f96c8f40563015c5d8ccef184b695f6fc9c32b0d36eec89527"
+      },
+      {
+        "path": "prisma/migrations/20261207010000_whatsapp_automatic_notices/migration.sql",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "686750fd1aa3fed3e0b45dacb2a375acc64293c6",
+        "newSha256": "6e6f8158a7dafa2101a13fa4bb6f6ba91c0f8e9bb49627d34e64774c27ad4245"
+      },
+      {
+        "path": "prisma/schema.prisma",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "fee8a0e8a87f7d90dfcc9a231f2173536f78e7b7",
+        "newBlob": "33e5667dbb6fc46d105dcb61fb78834f4a704766",
+        "newSha256": "d77efb3e798501914bea9bb168f71d6b59682e6b74aa6e43d2f39539da78c420"
+      },
+      {
+        "path": "tests/e2e/ephemeral/kitchen-tv-served.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "cf07ecfcf6fbf2fc1d2730c7e2f75715f54de3e9",
+        "newBlob": "f963d2fe21a01687274ebebafb5f95228a66a145",
+        "newSha256": "98fc4dee987cf98e26624d0d1a0942264e4f0546ca66c01e5f2c3c881d000950"
+      },
+      {
+        "path": "tests/e2e/ephemeral/pos-receipt-recovery-printer.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "b02407fdc3f1290a34cb03f634a94f8ca25f8471",
+        "newBlob": "75213f1662797c883d7eb3b0b7c44ec900eb8b86",
+        "newSha256": "dda2f0458b16747687570ee1fb39ebd4daf948db2c73cfe0c1b2fcc1e9f9adb5"
+      },
+      {
+        "path": "tests/e2e/waiter.mobile.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "74fed212b891668ba32ba1258dfbdd2c222c4551",
+        "newBlob": "aa80fc2e7a6f16bae61eb8fb4e779707ca1ad03b",
+        "newSha256": "ba8968c814dec13ef319522d576166173ef795061d04db315af1ff6eff1ff9b9"
+      }
+    ],
+    "admitted": false,
+    "productionGo": false
+  },
+  "approvedDelta": {
+    "head": "d1e3559681885e79ee427f123f3e891550ef2fe5",
+    "tree": "2056103e04f5bf6901d799456699715098540f5a",
+    "parent": "b082a112715cbfd6877769258e6109a2e4feae7c",
+    "base": "3fcbee42d309cd27329b8ae651754e795d42260b",
+    "pathCount": 18,
+    "changes": [
+      {
+        "path": "apps/api/src/modules/inventory/phase3-approved-catalog-operations.integration.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "8657d06786c9abd74ed80e795823ac5ef16426ad",
+        "newBlob": "ce9b2dec2a0a823023d38f10eff6f2dfc0eb12bf",
+        "newSha256": "7045d709fde871f2fd1f1a5ceebfb536e03db6130fc49cf538c9c334061fa666"
+      },
+      {
+        "path": "apps/api/src/modules/notifications/phase6-notification-pipeline.integration.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "99bd3138971596c78787e6770f4a1e65f0c99bd8",
+        "newBlob": "e4510d1f5d383acdcd43cbe5ad96fe2e2aeb607a",
+        "newSha256": "f9b5d6ad14b12ebb5841a847dfabc303742746e9bb98ed9efdfff86ce3e0a450"
+      },
+      {
+        "path": "apps/api/src/modules/orders/orders.served-tv.integration.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "e1323aa2eec365a477a60e494b4b2f2d6059d397",
+        "newBlob": "95ba410f6945d0e3fa3c2e78c32cf9038b225627",
+        "newSha256": "13834ece32f836f4b28a6afff4846baf3cffd199d15a797aae93cded360a7826"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/whatsapp/qr-gateway/baileys-offline-batches.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "df10f55ce1a4f6fa343316ea6fe4996758ada02d",
+        "newBlob": "3a83e0b97d3bed0a957e2e982b7e9ce2aa8b3882",
+        "newSha256": "fda79b45ec519f5444fda280455b4092c03672daebda42451ac759e646b58333"
+      },
+      {
+        "path": "apps/api/src/modules/sofia/whatsapp/qr-gateway/sofia-whatsapp-qr-gateway.service.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "0a9fc1725869d93f653a6ce9576c9f00166ec481",
+        "newBlob": "5d8d53230fbbcac026fada3b26de139559aa2dc7",
+        "newSha256": "9782fabab2085364fb7108a77620f22652f9f5fa363fb00616c0b88f26c195c5"
+      },
+      {
+        "path": "apps/web/public/manifest.webmanifest",
+        "status": "A",
+        "oldMode": "000000",
+        "newMode": "100644",
+        "oldBlob": "0000000000000000000000000000000000000000",
+        "newBlob": "d3bde4da596665342ae7e417b7e195fa7c03d88b",
+        "newSha256": "cf551e5d637b5beaf6660ee2093483f8fd3d8cae453994d4d84547e538fe01da"
+      },
+      {
+        "path": "apps/web/public/sw.js",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "6c2e9642268c873bf7e66e3560724712d02dd3e1",
+        "newBlob": "5edd360b06ea021e30bf224625f4d3eb8f4b3d65",
+        "newSha256": "9d56148f0e4422a1a17303e7326f3cb48ff9a4f80c3ec49ba5a3e67418ca4e17"
+      },
+      {
+        "path": "apps/web/src/app/(waiter)/waiter-layout.client.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "8676e5340b6b525441a475783d2be4bc0856dc65",
+        "newBlob": "b132ea6096400b678090638953ae72b3621b2c85",
+        "newSha256": "52d3765ee8d94c4f724def73e1ee82a42095048dc05b6a90a9e86b20c82a164d"
+      },
+      {
+        "path": "apps/web/src/app/manifest.ts",
+        "status": "D",
+        "oldMode": "100644",
+        "newMode": "000000",
+        "oldBlob": "57c6fe7629a56e25133853d2c6de4496885d5177",
+        "newBlob": "0000000000000000000000000000000000000000",
+        "newSha256": null
+      },
+      {
+        "path": "apps/web/src/features/kitchen/KitchenDevicePage.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "7dfc5afdf85de5b1f815484343a409f91ecb9f1b",
+        "newBlob": "34db889f5bf9b7350ee8990305d2f235d9a70124",
+        "newSha256": "4e59c8ea11560a4d22244ff7a7ee81a2c068fd88827395c230f5a21c8ab04a1e"
+      },
+      {
+        "path": "apps/web/src/features/kitchen/KitchenTvPage.tsx",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "82a7513bbd8dfd74588d36bec91d6f4bd0e81d09",
+        "newBlob": "1f39a6e9e65fe018e4dae0fd2572e4230c94a4da",
+        "newSha256": "569428232b0e0d27eef2502def4d541a1228c18c5fb606009a4cb2e6e12f3a26"
+      },
+      {
+        "path": "apps/web/tests/kitchen-ui.test.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "e20d9f9a222f306df5f266628193e42c1e2faf63",
+        "newBlob": "a14d85188a192c8d53f6d963b1894f3e3e6376c7",
+        "newSha256": "f8306c393cb5c18032faca0df54c47be726df21120d13e2d6168231d321ad105"
+      },
+      {
+        "path": "docs/catalogo/catalogo-3301-aprobado-20261128.json",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "453a17a3e9200869353ce685225e805abbc7dc22",
+        "newBlob": "a24bcbf2240a2e67c921a7042ba7a11374f891d5",
+        "newSha256": "2e81a73e858295e007412e0641c736671d2850d5391dd1a5eaf94797b4de2ff0"
+      },
+      {
+        "path": "infra/testing/phase3-approved-catalog-rehearsal.sh",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "acb3b71522d098d5e46254665e096dd3582315f1",
+        "newBlob": "260ba735793a2c9e4dc07c936ad8cbd2ef721ec5",
+        "newSha256": "8a04f50a0bb93d0fbceaa79a001cc8436750c3387e5f5d3f554f087d430d347e"
+      },
+      {
+        "path": "infra/testing/rbac-source-audit.mjs",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "ea118ae50b6a1535a8ea702b9eac3724f27dd95d",
+        "newBlob": "a419a0f289faf57ea4c39536614b9e699d88b97b",
+        "newSha256": "2c81c68ec2e2678dc601eee87547ce538673d1c20c36a75414f6f81de5a5da86"
+      },
+      {
+        "path": "tests/e2e/ephemeral/kitchen-tv-served.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "e8235a46f3e1009cebd17f28ba6f8c05dbab2f91",
+        "newBlob": "f963d2fe21a01687274ebebafb5f95228a66a145",
+        "newSha256": "98fc4dee987cf98e26624d0d1a0942264e4f0546ca66c01e5f2c3c881d000950"
+      },
+      {
+        "path": "tests/e2e/ephemeral/pos-receipt-recovery-printer.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "b02407fdc3f1290a34cb03f634a94f8ca25f8471",
+        "newBlob": "75213f1662797c883d7eb3b0b7c44ec900eb8b86",
+        "newSha256": "dda2f0458b16747687570ee1fb39ebd4daf948db2c73cfe0c1b2fcc1e9f9adb5"
+      },
+      {
+        "path": "tests/e2e/waiter.mobile.spec.ts",
+        "status": "M",
+        "oldMode": "100644",
+        "newMode": "100644",
+        "oldBlob": "74fed212b891668ba32ba1258dfbdd2c222c4551",
+        "newBlob": "aa80fc2e7a6f16bae61eb8fb4e779707ca1ad03b",
+        "newSha256": "ba8968c814dec13ef319522d576166173ef795061d04db315af1ff6eff1ff9b9"
+      }
+    ],
+    "admitted": false,
+    "productionGo": false
+  },
+  "rollbackProposal": "3fcbee42d309cd27329b8ae651754e795d42260b"
+}
