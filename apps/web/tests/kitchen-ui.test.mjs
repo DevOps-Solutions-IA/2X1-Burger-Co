@@ -396,18 +396,18 @@ test('canonical Cocina checks and recovers without falling back to the private q
   assert.equal(unavailable.queueCalls(), 0);
 });
 
-test('public board shows culinary details and minimal waiter and counter labels without a user or POS queue', () => {
+test('public board shows approved table and waiter labels without a session or POS queue', () => {
   const cleanItem = { id: 'opaque-item', quantity: 2, notes: 'sin cebolla',
     modifiersSnapshot: [{ label: 'extra queso' }], product: { name: 'Burger doble' } };
   const ticket = { id: 'opaque-order', type: 'DINE_IN', openedAt: '2026-11-04T12:00:00Z',
-    notes: 'sin salsa', table: { label: 'Mesa 1' }, waiterLabel: 'abc123de', items: [cleanItem] };
+    notes: 'sin salsa', table: { label: 'Terraza #2' }, waiterLabel: 'María de Prueba', items: [cleanItem] };
   const device = { state: 'current', version: 1, continuityKey: 1, cashState: 'OPEN', sessionKey: 'new',
     orders: [ticket, { ...ticket, id: 'next', type: 'COUNTER', table: null, waiterLabel: null,
-      counterLabel: 'Mostrador 1234abcd' }],
+      counterLabel: 'Mostrador' }],
     timing: { attention: 16, delayed: 21 } };
   const screen = view({ device, user: null, audioStatus: 'blocked' });
   const html = screen.render('KitchenDevicePage');
-  for (const text of ['Burger doble', 'Mesa 1', 'Mesero: abc123de', 'Mostrador 1234abcd', 'Activar sonido']) {
+  for (const text of ['Burger doble', 'Terraza #2', 'Mesero: María de Prueba', 'Mostrador', 'Activar sonido']) {
     assert.ok(html.toLowerCase().includes(text.toLowerCase()), text);
   }
   assert.doesNotMatch(html, /Cliente|SERVIDA|vincular|<form/);

@@ -61,16 +61,27 @@ type PreparationTicket = {
   kitchenPendingSince?: Date | null;
   preparationBlocked?: 'KITCHEN_BASELINE_INVALID' | 'KITCHEN_SERVED_QUANTITY_PROTECTED';
   table: { label: string } | null;
-  assignedWaiter: { id: string } | null;
+  assignedWaiter: { fullName: string } | null;
   notes: string | null;
   items: { id: string; quantity: Prisma.Decimal; notes: string | null; modifiersSnapshot: Prisma.JsonValue; product: { name: string } }[];
 };
 
+// Only the configured table label and assigned staff name are approved for
+// public display. Free text, contact details and internal identifiers are not.
+function publicDisplayLabel(value: string | undefined, kind: 'table' | 'staff'): string | null {
+  if (!value || /[\p{Cc}\p{Cf}]/u.test(value)) return null;
+  const label = value.normalize('NFC').trim().replace(/\s+/gu, ' ');
+  const allowed = kind === 'table'
+    ? /^[\p{L}\p{M}\p{N} .#'’()_-]+$/u
+    : /^[\p{L}\p{M} .'’-]+$/u;
+  if (!label || label.length > 80 || !allowed.test(label) || /(?:\d[ .()-]*){7}/u.test(label)) return null;
+  return label;
+}
+
 export function publicKitchenOrder(ticket: PreparationTicket, opaqueId: KitchenPublicId) {
   const id = opaqueId('order', ticket.id);
   const pendingSince = ticket.kitchenPendingSince ?? null;
-  const table = ticket.table?.label.trim();
-  const tableNumber = table?.match(/^(?:mesa\s*)?([0-9]{1,3}[a-z]?)$/i)?.[1];
+  const table = publicDisplayLabel(ticket.table?.label, 'table');
   return {
     id,
     type: ticket.type,
@@ -78,12 +89,10 @@ export function publicKitchenOrder(ticket: PreparationTicket, opaqueId: KitchenP
     kitchenPendingSince: pendingSince,
     kitchenRoundId: opaqueId('round', ticket.id, (pendingSince ?? ticket.openedAt).toISOString()),
     ...(ticket.preparationBlocked ? { preparationBlocked: ticket.preparationBlocked } : {}),
-    table: ticket.type === 'DINE_IN' && table
-      ? { label: tableNumber ? `Mesa ${tableNumber.toUpperCase()}` : `Mesa ${opaqueId('table', table).slice(0, 8)}` }
-      : null,
-    counterLabel: ticket.type === 'COUNTER' ? `Mostrador ${id.slice(0, 8)}` : null,
-    waiterLabel: (ticket.type === 'DINE_IN' || ticket.type === 'TAKEAWAY') && ticket.assignedWaiter
-      ? opaqueId('waiter', ticket.assignedWaiter.id).slice(0, 8)
+    table: ticket.type === 'DINE_IN' && ticket.table ? { label: table ?? 'Mesa' } : null,
+    counterLabel: ticket.type === 'COUNTER' ? 'Mostrador' : null,
+    waiterLabel: ticket.type === 'DINE_IN' || ticket.type === 'TAKEAWAY'
+      ? publicDisplayLabel(ticket.assignedWaiter?.fullName, 'staff')
       : null,
     notes: culinaryNote(ticket.notes),
     items: ticket.items.map(item => ({

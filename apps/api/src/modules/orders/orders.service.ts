@@ -961,7 +961,7 @@ export class OrdersService {
           ...(!publicRead ? { number: true, revision: true, status: true, servedAt: true, updatedAt: true, customerName: true } : {}),
           ...(preparationProducts ? { kitchenServedSnapshot: true, kitchenPendingSince: true } : {}),
           table: { select: { label: true } },
-          assignedWaiter: { select: { ...(!publicRead ? { fullName: true } : {}), ...(publicRead ? { id: true } : {}) } },
+          assignedWaiter: { select: { fullName: true } },
           items: { ...(preparationProducts ? { where: { product: preparationProducts } } : {}),
             select: { id: true, productId: true, quantity: true, notes: true,
             modifiersSnapshot: true, product: { select: {
