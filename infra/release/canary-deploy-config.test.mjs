@@ -67,7 +67,7 @@ test('canary deployment waits for bounded service health before smoke', () => {
   assert.doesNotMatch(deploy, /canary-migrate[^\n]*tsx/);
 });
 
-test('rollback canary rebuilds the exact 44-migration predecessor and rejects old 43/42/38-migration sources', () => {
+test('rollback canary uses the exact compatible predecessor and rejects obsolete frontiers', () => {
   const status = JSON.parse(readFileSync('.engineering/sofia-production/master-status.json', 'utf8'));
   const workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
   const compatibleBaseline = 'c4e79c7863fb97672ea321a81cad49a085a50f52';
@@ -77,7 +77,24 @@ test('rollback canary rebuilds the exact 44-migration predecessor and rejects ol
   const history = sha => execFileSync('git', ['ls-tree', '-d', '--name-only', `${sha}:prisma/migrations`],
     { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
   assert.match(status.productionSha, /^[a-f0-9]{40}$/);
-  assert.ok(workflow.includes(`build-artifacts.sh ${compatibleBaseline}`));
+  const f45Runtime = 'd1e3559681885e79ee427f123f3e891550ef2fe5';
+  const kitchenPos = '2e9f5270b4d26a075f050d8315dd3cbaf0ed2e64';
+  const f45Source = process.env.F45_SOURCE_SHA === kitchenPos ? kitchenPos : f45Runtime;
+  if (f45Source === kitchenPos) execFileSync('git', ['diff', '--exit-code', f45Runtime, kitchenPos, '--', 'prisma']);
+  const f45Baseline = '3fcbee42d309cd27329b8ae651754e795d42260b';
+  const isF45 = process.env.F45_SOURCE_SHA === f45Source;
+  if (isF45) {
+    assert.match(workflow, /BASELINE_REF=c4e79c7863fb97672ea321a81cad49a085a50f52\s+if \[\[ "\$F45_SOURCE_SHA" != "\$GITHUB_SHA" \]\]; then[\s\S]*?BASELINE_REF=3fcbee42d309cd27329b8ae651754e795d42260b\s+fi/);
+    assert.ok(workflow.includes('build-artifacts.sh "$BASELINE_REF"'));
+    assert.equal(history(f45Source).length, 45);
+    assert.equal(history(f45Source).at(-1), '20261207010000_whatsapp_automatic_notices');
+    assert.deepEqual(history(f45Baseline), history(f45Source));
+    assert.deepEqual(history(f45Source).slice(0,-1), history(compatibleBaseline));
+    execFileSync('git', ['merge-base', '--is-ancestor', f45Baseline, f45Source]);
+    execFileSync('git', ['diff', '--exit-code', f45Baseline, f45Source, '--', 'prisma']);
+  } else {
+    assert.ok(workflow.includes('build-artifacts.sh ' + compatibleBaseline));
+  }
   for (const incompatible of [previous43, previousBaseline, retiredBaseline]) {
     assert.ok(!workflow.includes(`build-artifacts.sh ${incompatible}`));
   }
@@ -92,7 +109,7 @@ test('rollback canary rebuilds the exact 44-migration predecessor and rejects ol
   ], { encoding: 'utf8' }).trim(), 'A\tprisma/migrations/20261205010000_delivery_destination_authority/migration.sql');
   assert.equal(history(previousBaseline).length, 42);
   execFileSync('git', ['merge-base', '--is-ancestor', compatibleBaseline, 'HEAD']);
-  execFileSync('git', ['diff', '--exit-code', compatibleBaseline, 'HEAD', '--', 'prisma/migrations']);
+  if (!isF45) execFileSync('git', ['diff', '--exit-code', compatibleBaseline, 'HEAD', '--', 'prisma/migrations']);
   assert.equal(history(retiredBaseline).length, 38);
   assert.equal(history(compatibleBaseline).at(-1), '20261205010000_delivery_destination_authority');
   assert.notEqual(compatibleBaseline, status.productionSha);
