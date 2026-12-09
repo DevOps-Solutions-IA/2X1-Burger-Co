@@ -13,6 +13,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/features/auth/auth-provider';
 import { resolveDefaultRoute } from '@/features/auth/access-control';
+import { kitchenStaffLoginDestination } from '@/features/kitchen/kitchen-queue';
 
 const formSchema = z.object({
   email: z.string().email('Escribe un correo válido.'),
@@ -39,7 +40,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace(resolveDefaultRoute(user));
+      router.replace(kitchenStaffLoginDestination(user, window.location.search) ?? resolveDefaultRoute(user));
     }
   }, [loading, router, user]);
 
@@ -76,8 +77,9 @@ export default function LoginPage() {
               onSubmit={handleSubmit(async (values) => {
                 try {
                   setError(null);
+                  const search = window.location.search;
                   const user = await login(values.email, values.password);
-                  router.push(resolveDefaultRoute(user));
+                  router.push(kitchenStaffLoginDestination(user, search) ?? resolveDefaultRoute(user));
                 } catch (caughtError) {
                   setError(caughtError instanceof Error ? caughtError.message : 'No pudimos iniciar la sesión. Intenta de nuevo.');
                 }

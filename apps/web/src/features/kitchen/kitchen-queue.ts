@@ -90,6 +90,17 @@ export function canViewKitchenTv(user: { roles: string[]; permissions: string[] 
     user.roles.some((role) => ['admin', 'cashier', 'supervisor'].includes(role)));
 }
 
+export const kitchenStaffLoginHref = '/login?cocina=1';
+
+export function kitchenStaffLoginDestination(
+  user: Parameters<typeof canViewKitchenTv>[0],
+  search: string,
+): '/cocina' | null {
+  const entry = new URLSearchParams(search).getAll('cocina');
+  // The query selects one fixed destination; it is never parsed as a URL.
+  return entry.length === 1 && entry[0] === '1' && canViewKitchenTv(user) ? '/cocina' : null;
+}
+
 export function kitchenModifierLabels(snapshot: unknown): string[] {
   if (!Array.isArray(snapshot)) return [];
   return snapshot.flatMap((entry: unknown) => {

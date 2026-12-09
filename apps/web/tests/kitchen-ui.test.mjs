@@ -74,7 +74,7 @@ function view({ user = actor, loading = false, query = {}, audioStatus = 'ready'
   }
   return {
     render(name, exported, props) { return renderToStaticMarkup(React.createElement(load(`${name}.tsx`)[exported ?? name], props)); },
-    queueCalls: () => queueCalls, queueOptions, serveProps,
+    queueCalls: () => queueCalls, queueOptions, serveProps, load,
   };
 }
 
@@ -412,6 +412,44 @@ test('public board shows culinary details and minimal waiter and counter labels 
   }
   assert.doesNotMatch(html, /Cliente|SERVIDA|vincular|<form/);
   assert.equal(screen.queueCalls(), 0);
+});
+
+test('one Cocina route shows real table and waiter only with the authorized staff session', () => {
+  const item = { id: 'item', quantity: 2, notes: null, modifiersSnapshot: [], product: { name: 'Hamburguesa' } };
+  const privateOrder = { ...order('staff', 'OPEN', 'DINE_IN'), table: { label: 'Terraza 12' },
+    assignedWaiter: { fullName: 'Ana Operadora' }, items: [item] };
+  const publicOrder = { ...order('anonymous', 'OPEN', 'DINE_IN'), table: { label: 'Mesa abcd9870' },
+    waiterLabel: '1234abcd', items: [item] };
+  const device = { state: 'current', version: 1, continuityKey: 1, cashState: 'OPEN', sessionKey: 'new',
+    orders: [publicOrder], timing: { attention: 20, delayed: 25 } };
+  const anon = view({ user: null, device, query: { data: [privateOrder] } });
+  const limited = anon.render('KitchenUnifiedPage');
+  assert.match(limited, /Mesa abcd9870/);
+  assert.match(limited, /Mesero: 1234abcd/);
+  assert.ok(limited.includes('href="/login?cocina=1"'));
+  assert.doesNotMatch(limited, /Terraza 12|Ana Operadora/);
+  assert.equal(anon.queueCalls(), 0);
+  const auth = view({ user: actor, device, query: { data: [privateOrder] } });
+  const full = auth.render('KitchenUnifiedPage');
+  assert.match(full, /Terraza 12/);
+  assert.match(full, /Mesero: Ana Operadora/);
+  assert.doesNotMatch(full, /Mesa abcd9870|Mesero: 1234abcd/);
+  assert.ok(!full.includes('/login?cocina=1'));
+  assert.equal(auth.queueCalls(), 1);
+  const waiter = view({ user: { ...actor, roles: ['waiter'] }, device, query: { data: [privateOrder] } });
+  assert.doesNotMatch(waiter.render('KitchenUnifiedPage'), /Terraza 12|Ana Operadora/);
+  assert.equal(waiter.queueCalls(), 0);
+});
+
+test('Cocina login returns only authorized staff to the fixed board path', () => {
+  const { kitchenStaffLoginDestination } = view().load('kitchen-queue.ts');
+  assert.equal(kitchenStaffLoginDestination(actor, '?cocina=1'), '/cocina');
+  for (const search of ['', '?cocina=0', '?cocina=1&cocina=1', '?cocina=https%3A%2F%2Fexample.invalid', '?next=%2Fcocina']) {
+    assert.equal(kitchenStaffLoginDestination(actor, search), null);
+  }
+  for (const user of [null, { ...actor, permissions: [] }, { ...actor, roles: ['waiter'] }]) {
+    assert.equal(kitchenStaffLoginDestination(user, '?cocina=1'), null);
+  }
 });
 
 test('closed, ambiguous and disconnected device layouts contain no stale orders or false empty queue', () => {
