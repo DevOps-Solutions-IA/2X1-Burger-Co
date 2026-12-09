@@ -16,9 +16,9 @@ const publicOrder = z.strictObject({
   kitchenPendingSince: kitchenTimestamp.nullable(),
   kitchenRoundId: opaqueId,
   preparationBlocked: kitchenPreparationBlocked.optional(),
-  table: z.strictObject({ label: z.string().regex(/^Mesa (?:[0-9]{1,3}[A-Z]?|[a-f0-9]{8})$/) }).nullable(),
-  counterLabel: z.string().regex(/^Mostrador [a-f0-9]{8}$/).nullable(),
-  waiterLabel: z.string().regex(/^[a-f0-9]{8}$/).nullable(),
+  table: z.strictObject({ label: z.string().min(1).max(80).regex(/^[\p{L}\p{M}\p{N} .#'’()_-]+$/u) }).nullable(),
+  counterLabel: z.string().regex(/^Mostrador(?: [a-f0-9]{8})?$/).nullable(),
+  waiterLabel: z.string().min(1).max(80).regex(/^(?:[\p{L}\p{M} .'’-]+|[a-f0-9]{8})$/u).nullable(),
   notes: z.string().nullable(),
   items: z.array(z.strictObject({
     id: opaqueId,

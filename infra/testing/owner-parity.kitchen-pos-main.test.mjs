@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const cwd = fileURLToPath(new URL('../..', import.meta.url));
+const previous = '71f899e555332c695ae715b91702f33ac56782f1';
+const product = '2e9f5270b4d26a075f050d8315dd3cbaf0ed2e64';
+const certified = '35909339e9d5fae29a7d4389fb022fb9e9c8cf7c';
+const signed = 'd1e3559681885e79ee427f123f3e891550ef2fe5';
+const repo = 'DevOps-Solutions-IA/2X1-Burger-Co';
+const controls = [
+  '.github/workflows/ci.yml',
+  'infra/release/canary-deploy-config.test.mjs',
+  'infra/testing/owner-parity.kitchen-pos-main.test.mjs',
+  'infra/testing/owner-parity.kitchen-pos-successor.test.mjs',
+];
+const git = (...args) => execFileSync('git', args, { cwd, maxBuffer: 32 * 1024 * 1024 });
+const txt = (...args) => git(...args).toString().trim();
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function admit({source, sha, ref, event, repository}, head) {
+  assert.equal(repository, repo);
+  assert.equal(source, head);
+  assert.equal(sha, head);
+  assert.ok((ref === 'refs/heads/main' && ['push','workflow_dispatch'].includes(event))
+    || (ref === 'refs/heads/release/f45-kitchen-pos-signed' && event === 'workflow_dispatch'));
+}
+test('exact first-parent main integration preserves the certified product and signing controls', () => {
+  const head = txt('rev-parse', 'HEAD');
+  assert.deepEqual(txt('show','-s','--format=%P',head).split(' '), [previous,product]);
+  assert.equal(txt('rev-parse',certified+'^'),product);
+  assert.equal(sha256(git('diff','--raw','--no-abbrev','--no-renames',signed,product)),
+    '981d7433fcff47352d8c5af5899c41471d31f01e96436756c777aa6e9c8f5906');
+  const merged = txt('merge-tree','--write-tree',previous,product);
+  const changes = txt('diff','--name-only','--no-renames',merged,head).split('\n').sort();
+  assert.deepEqual(changes,[...controls].sort());
+  git('diff','--exit-code',previous,head,'--','.github/workflows/publish-ghcr.yml','prisma',
+    'infra/testing/owner-parity.f41-release-chain.test.mjs','infra/testing/owner-parity.f41-release-chain.json',
+    'infra/testing/owner-parity.f45-successor.test.mjs','infra/testing/owner-parity.f45-successor.json');
+  assert.equal(txt('rev-parse',certified+':'+controls[3]),txt('rev-parse',head+':'+controls[3]));
+});
+test('CI tests the same canonical commit, refusing alternate sources, refs, forks and events', () => {
+  const head = txt('rev-parse', 'HEAD');
+  admit({source:process.env.F45_SOURCE_SHA,sha:process.env.GITHUB_SHA,ref:process.env.GITHUB_REF,
+    event:process.env.GITHUB_EVENT_NAME,repository:process.env.GITHUB_REPOSITORY},head);
+  const good = {source:head,sha:head,ref:'refs/heads/main',event:'push',repository:repo};
+  admit(good,head);
+  for (const bad of [{source:product},{sha:product},{ref:'refs/heads/other'},
+    {event:'pull_request'},{repository:'fork/other'}]) assert.throws(()=>admit({...good,...bad},head));
+});

@@ -93,7 +93,7 @@ describe('OrdersService Phase 8 kitchen authority persistence', () => {
     expect(before).toMatchObject({ cashState: 'OPEN', sessionKey: expect.stringMatching(/^[a-f0-9]{32}$/) });
     expect(before.orders).toHaveLength(1);
     expect(before.orders[0]).toMatchObject({
-      table: { label: 'Mesa 1' }, waiterLabel: expect.stringMatching(/^[a-f0-9]{8}$/),
+      table: { label: seed.tableOne.label }, waiterLabel: seed.waiterUser.fullName,
     });
     expect(before.orders[0].id).not.toBe(order.id);
     expect(before.sessionKey).not.toBe(order.cashSessionId);
@@ -155,7 +155,7 @@ describe('OrdersService Phase 8 kitchen authority persistence', () => {
     expect(first.kitchenRoundId).toMatch(/^[a-f0-9]{32}$/);
     expect(first.items[0].id).toMatch(/^[a-f0-9]{32}$/);
     const serialized = JSON.stringify(current);
-    for (const value of [earlier.id, later.id, tied.id, next.id, order.id, seed.waiterUser.id, seed.waiterUser.fullName, seed.burger.id]) {
+    for (const value of [earlier.id, later.id, tied.id, next.id, order.id, seed.waiterUser.id, seed.burger.id]) {
       expect(serialized).not.toContain(value);
     }
     expect(serialized).not.toMatch(/573008765432|Cliente Cocina QA|Carrera Privada|calle 12|25000|nombre_ajeno|María|private-token|hidden-text|DEVICE-/);

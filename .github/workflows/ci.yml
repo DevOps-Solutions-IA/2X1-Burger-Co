@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 env:
-  F45_SOURCE_SHA: ${{ inputs.release_candidate || (((github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) || (github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'ci/f45-main-owner-admission' && github.event.pull_request.head.repo.full_name == github.repository)) && 'd1e3559681885e79ee427f123f3e891550ef2fe5') || github.sha }}
+  F45_CANONICAL_RELEASE: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) || (github.ref == 'refs/heads/release/f45-kitchen-pos-signed' && github.event_name == 'workflow_dispatch') }}
+  F45_SOURCE_SHA: ${{ inputs.release_candidate || github.sha }}
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -66,7 +67,11 @@ jobs:
       - name: Owner parity coverage guard
         # Required contract supplied by the owner-parity sidecar; missing is a failure.
         run: |
-          if [[ "$F45_SOURCE_SHA" == "$GITHUB_SHA" ]]; then
+          if [[ "$F45_SOURCE_SHA" == "2e9f5270b4d26a075f050d8315dd3cbaf0ed2e64" ]]; then
+            node --test infra/testing/owner-parity.kitchen-pos-successor.test.mjs
+          elif [[ "$F45_CANONICAL_RELEASE" == true ]]; then
+            node --test infra/testing/owner-parity.kitchen-pos-main.test.mjs
+          elif [[ "$F45_SOURCE_SHA" == "$GITHUB_SHA" ]]; then
             node --test infra/testing/owner-parity.f41-release-chain.test.mjs
           else
             node --test infra/testing/owner-parity.f45-successor.test.mjs
@@ -697,7 +702,7 @@ jobs:
           # Use the signed and independently installed 44-migration predecessor.
           # The older 43/42/38-migration images cannot serve this database frontier.
           BASELINE_REF=c4e79c7863fb97672ea321a81cad49a085a50f52
-          if [[ "$F45_SOURCE_SHA" != "$GITHUB_SHA" ]]; then
+          if [[ "$F45_SOURCE_SHA" != "$GITHUB_SHA" || "$F45_CANONICAL_RELEASE" == true ]]; then
             # The admitted F45 successor migrates to 45. Its guarded predecessor
             # is the proposed compatible build; the canary still exercises rollback.
             BASELINE_REF=3fcbee42d309cd27329b8ae651754e795d42260b

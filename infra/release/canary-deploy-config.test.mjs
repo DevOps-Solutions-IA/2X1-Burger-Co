@@ -77,11 +77,16 @@ test('rollback canary uses the exact compatible predecessor and rejects obsolete
   const history = sha => execFileSync('git', ['ls-tree', '-d', '--name-only', `${sha}:prisma/migrations`],
     { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
   assert.match(status.productionSha, /^[a-f0-9]{40}$/);
-  const f45Source = 'd1e3559681885e79ee427f123f3e891550ef2fe5';
+  const f45Runtime = 'd1e3559681885e79ee427f123f3e891550ef2fe5';
+  const kitchenPos = '2e9f5270b4d26a075f050d8315dd3cbaf0ed2e64';
+  const exactCanonical = process.env.F45_CANONICAL_RELEASE === 'true';
+  const f45Source = exactCanonical ? process.env.GITHUB_SHA : process.env.F45_SOURCE_SHA === kitchenPos ? kitchenPos : f45Runtime;
+  if (exactCanonical) assert.match(f45Source, /^[a-f0-9]{40}$/);
+  if (f45Source === kitchenPos) execFileSync('git', ['diff', '--exit-code', f45Runtime, kitchenPos, '--', 'prisma']);
   const f45Baseline = '3fcbee42d309cd27329b8ae651754e795d42260b';
   const isF45 = process.env.F45_SOURCE_SHA === f45Source;
   if (isF45) {
-    assert.match(workflow, /BASELINE_REF=c4e79c7863fb97672ea321a81cad49a085a50f52\s+if \[\[ "\$F45_SOURCE_SHA" != "\$GITHUB_SHA" \]\]; then[\s\S]*?BASELINE_REF=3fcbee42d309cd27329b8ae651754e795d42260b\s+fi/);
+    assert.match(workflow, /BASELINE_REF=c4e79c7863fb97672ea321a81cad49a085a50f52\s+if \[\[ "\$F45_SOURCE_SHA" != "\$GITHUB_SHA" \|\| "\$F45_CANONICAL_RELEASE" == true \]\]; then[\s\S]*?BASELINE_REF=3fcbee42d309cd27329b8ae651754e795d42260b\s+fi/);
     assert.ok(workflow.includes('build-artifacts.sh "$BASELINE_REF"'));
     assert.equal(history(f45Source).length, 45);
     assert.equal(history(f45Source).at(-1), '20261207010000_whatsapp_automatic_notices');

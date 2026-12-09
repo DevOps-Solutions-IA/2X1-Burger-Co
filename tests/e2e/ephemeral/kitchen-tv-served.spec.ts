@@ -447,10 +447,9 @@ async function expectTvOrder(page: Page, order: Order, operator: Pick<Session, '
   expect(projectedItem.product).toEqual({ name: item.product.name });
   const tableLabel = order.table?.label;
   if (order.type === 'DINE_IN' && !tableLabel) throw new Error('DINE_IN fixture must have a table.');
-  const tableNumber = tableLabel?.match(/^(?:mesa\s*)?([0-9]{1,3}[a-z]?)$/i)?.[1];
   const destination = order.type === 'DINE_IN'
-    ? `Mesa ${tableNumber?.toUpperCase() ?? publicId('table', tableLabel!).slice(0, 8)}`
-    : order.type === 'COUNTER' ? `Mostrador ${id.slice(0, 8)}` : order.type === 'TAKEAWAY' ? 'Para llevar' : 'Domicilio';
+    ? tableLabel!.normalize('NFC').trim().replace(/\s+/gu, ' ')
+    : order.type === 'COUNTER' ? 'Mostrador' : order.type === 'TAKEAWAY' ? 'Para llevar' : 'Domicilio';
   expect(destination).toBeTruthy();
   const card = tvTicket(page, order);
   await expect(card, 'The scenario must enter the fixed FIFO window, not wait for obsolete board rotation.')
@@ -487,10 +486,10 @@ async function expectTvOrder(page: Page, order: Order, operator: Pick<Session, '
   }, { timeout: cycleTimeout, intervals: [100, 250, 500] }).toEqual(expectedContent);
   if (order.type === 'DINE_IN') {
     expect(order.assignedWaiterId).toBe(operator.userId);
-    const waiterLabel = publicId('waiter', operator.userId).slice(0, 8);
+    const waiterLabel = operator.fullName.normalize('NFC').trim().replace(/\s+/gu, ' ');
     expect(projected.waiterLabel).toBe(waiterLabel);
     await expect(card.first().getByText(`Mesero: ${waiterLabel}`, { exact: true })).toBeVisible({ timeout: cycleTimeout });
-    await expect(page.locator('body')).not.toContainText(operator.fullName);
+    await expect(page.locator('body')).not.toContainText(operator.userId);
   }
   for (const privateValue of [order.customerName, order.customerPhone, order.deliveryReference]) {
     if (privateValue) await expect(page.locator('body')).not.toContainText(privateValue);

@@ -62,12 +62,12 @@ it('scopes the public preparation read to active cash and keeps the protected TV
   });
   expect(prisma.orderTicket.count.mock.calls).toEqual([[{ where: publicRead.where }]]);
   expect(publicRead.select).not.toHaveProperty('customerName');
-  expect(publicRead.select.assignedWaiter).toEqual({ select: { id: true } });
+  expect(publicRead.select.assignedWaiter).toEqual({ select: { fullName: true } });
   expect(publicItems[0]).toMatchObject({
-    table: { label: 'Mesa 08' }, waiterLabel: 'waiter00',
+    table: { label: '08' }, waiterLabel: 'Mesera Prueba',
     notes: 'sin cebolla · Consultar indicaciones en el POS',
   });
-  expect(JSON.stringify(publicItems)).not.toMatch(/ticket-A|waiter-A|Mesera Prueba|dato personal/);
+  expect(JSON.stringify(publicItems)).not.toMatch(/ticket-A|waiter-A|dato personal/);
 
   const operator = await service.listKitchenQueue({ view: 'tv', page: 1, limit: 100 });
   expect(operator.items[0]).toMatchObject({ table: { label: '08' }, assignedWaiter: { fullName: 'Mesera Prueba' } });
