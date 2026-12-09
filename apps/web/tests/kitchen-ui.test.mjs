@@ -397,7 +397,7 @@ test('canonical Cocina checks and recovers without falling back to the private q
   assert.equal(unavailable.queueCalls(), 0);
 });
 
-test('public board shows culinary details and minimal waiter and counter labels without a user or POS queue', () => {
+test('public board keeps culinary details and safe table numbers without showing opaque labels', () => {
   const cleanItem = { id: 'opaque-item', quantity: 2, notes: 'sin cebolla',
     modifiersSnapshot: [{ label: 'extra queso' }], product: { name: 'Burger doble' } };
   const ticket = { id: 'opaque-order', type: 'DINE_IN', openedAt: '2026-11-04T12:00:00Z',
@@ -408,10 +408,10 @@ test('public board shows culinary details and minimal waiter and counter labels 
     timing: { attention: 16, delayed: 21 } };
   const screen = view({ device, user: null, audioStatus: 'blocked' });
   const html = screen.render('KitchenDevicePage');
-  for (const text of ['Burger doble', 'Mesa 1', 'Mesero: abc123de', 'Mostrador 1234abcd', 'Activar sonido']) {
+  for (const text of ['Burger doble', 'Mesa 1', 'Mostrador', 'Activar sonido', 'Vista pública · sin nombres']) {
     assert.ok(html.toLowerCase().includes(text.toLowerCase()), text);
   }
-  assert.doesNotMatch(html, /Cliente|SERVIDA|vincular|<form/);
+  assert.doesNotMatch(html, /abc123de|1234abcd|Cliente|SERVIDA|vincular|<form/);
   assert.equal(screen.queueCalls(), 0);
 });
 
@@ -425,8 +425,8 @@ test('one Cocina route shows real table and waiter only with the authorized staf
     orders: [publicOrder], timing: { attention: 20, delayed: 25 } };
   const anon = view({ user: null, device, query: { data: [privateOrder] } });
   const limited = anon.render('KitchenUnifiedPage');
-  assert.match(limited, /Mesa abcd9870/);
-  assert.match(limited, /Mesero: 1234abcd/);
+  assert.match(limited, /Mesa \(ver con sesión\)/);
+  assert.doesNotMatch(limited, /abcd9870|1234abcd/);
   assert.ok(limited.includes('href="/login?cocina=1"'));
   assert.doesNotMatch(limited, /Terraza 12|Ana Operadora/);
   assert.equal(anon.queueCalls(), 0);
@@ -434,7 +434,7 @@ test('one Cocina route shows real table and waiter only with the authorized staf
   const fallback = recovering.render('KitchenUnifiedPage');
   assert.match(fallback, /No pudimos verificar la sesión/);
   assert.match(fallback, /Volver a verificar/);
-  assert.match(fallback, /Mesa abcd9870/);
+  assert.match(fallback, /Mesa \(ver con sesión\)/);
   assert.doesNotMatch(fallback, /Terraza 12|Ana Operadora|cocina=1/);
   assert.equal(recovering.queueCalls(), 0);
   const auth = view({ user: actor, device, query: { data: [privateOrder] } });
@@ -485,4 +485,30 @@ test('settings show an admin the direct kitchen link without pairing controls or
   assert.doesNotMatch(html, /<button|<form|vincular|Generar|Revocar|\?code=|deviceHash|pairingHash/);
   const settingsPage = path.resolve(root, '../../app/(app)/settings/page.tsx');
   assert.match(readFileSync(settingsPage, 'utf8'), /<KitchenDeviceSettingsPanel \/>/);
+});
+
+
+test('public board does not present opaque table or waiter identifiers as real labels', () => {
+  const a = { ...order('public-a', 'OPEN', 'DINE_IN'),
+    table: { label: 'Mesa ab01de45' }, waiterLabel: '6a445fd7',
+    customerName: 'SECRET_CUSTOMER', assignedWaiter: { fullName: 'SECRET_WAITER' } };
+  const b = { ...order('public-b', 'OPEN', 'DINE_IN'), table: { label: 'Mesa 12B' } };
+  const screen = view({ user: null, device: { state: 'current', cashState: 'OPEN', orders: [a, b], version: 1, sessionKey: 'test' } });
+  const html = screen.render('KitchenUnifiedPage');
+  assert.match(html, /Vista pública · sin nombres/);
+  assert.match(html, /Mesa \(ver con sesión\)/);
+  assert.match(html, /Mesa 12B/);
+  assert.match(html, /\/login\?cocina=1/);
+  assert.doesNotMatch(html, /ab01de45|6a445fd7|SECRET_(CUSTOMER|WAITER)/);
+  assert.equal(screen.queueCalls(), 0);
+});
+
+test('authorized kitchen keeps the real table label and assigned waiter', () => {
+  const a = { ...order('staff-a', 'OPEN', 'DINE_IN'),
+    table: { label: 'Terraza 2' }, assignedWaiter: { fullName: 'Mesera de prueba' } };
+  const screen = view({ query: { data: [a] } });
+  const html = screen.render('KitchenUnifiedPage');
+  assert.match(html, /Terraza 2/);
+  assert.match(html, /Mesero: Mesera de prueba/);
+  assert.doesNotMatch(html, /Vista pública/);
 });

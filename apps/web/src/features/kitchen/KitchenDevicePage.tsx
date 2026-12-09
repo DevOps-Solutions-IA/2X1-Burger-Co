@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { useMemo } from 'react';
 import { KitchenActivateAudio, KitchenBoardFrame } from './KitchenTvPage';
 import { KitchenTvDisplay } from './KitchenTvDisplay';
 import { useKitchenAlerts } from './useKitchenAlerts';
 import { useKitchenDeviceQueue } from './useKitchenDeviceQueue';
-import { kitchenStaffLoginHref } from './kitchen-queue';
+import { kitchenPublicPresentation, kitchenStaffLoginHref } from './kitchen-queue';
 import styles from './kitchen-display.module.css';
 
 const noOrders: [] = [];
@@ -14,6 +15,7 @@ export function KitchenDevicePage({ showStaffLogin = false }: { showStaffLogin?:
   const queue = useKitchenDeviceQueue();
   const snapshot = queue.state === 'current' ? queue : undefined;
   const open = snapshot?.cashState === 'OPEN';
+  const orders = useMemo(() => snapshot?.orders.map(kitchenPublicPresentation) ?? noOrders, [snapshot?.orders]);
   const audio = useKitchenAlerts({
     orders: open ? snapshot.orders : noOrders,
     snapshotAt: snapshot?.version ?? 0,
@@ -33,6 +35,7 @@ export function KitchenDevicePage({ showStaffLogin = false }: { showStaffLogin?:
     <KitchenBoardFrame pending={open ? snapshot.orders.length : undefined}
       diagnostic={diagnostics[queue.state]} audioStatus={audio.status}
       actions={<>
+        <span data-testid="kitchen-public-mode">Vista pública · sin nombres</span>
         {snapshot ? <KitchenActivateAudio audio={audio} /> : null}
         {showStaffLogin ? <Link href={kitchenStaffLoginHref} prefetch={false}
           className="inline-flex min-h-11 items-center rounded border border-white/25 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -48,7 +51,7 @@ export function KitchenDevicePage({ showStaffLogin = false }: { showStaffLogin?:
       {open && snapshot.orders.length === 0 ? <section className={styles.empty}>
         <h2>Sin comandas pendientes</h2>
       </section> : null}
-      {open && snapshot.orders.length > 0 ? <KitchenTvDisplay key={snapshot.sessionKey} orders={snapshot.orders}
+      {open && snapshot.orders.length > 0 ? <KitchenTvDisplay key={snapshot.sessionKey} orders={orders}
         policy={snapshot.timing} /> : null}
     </KitchenBoardFrame>
   );

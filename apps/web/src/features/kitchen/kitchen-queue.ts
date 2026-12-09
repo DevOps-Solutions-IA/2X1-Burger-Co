@@ -52,6 +52,20 @@ export type KitchenBoardOrder = Pick<KitchenTvOrder,
   })[];
 };
 
+/** The public board must never present a technical identifier as a person's name or a table. */
+export function kitchenPublicPresentation(order: KitchenBoardOrder): KitchenBoardOrder {
+  const tableLabel = order.table?.label.trim();
+  const safeTable = tableLabel?.match(/^Mesa ([0-9]{1,3}[A-Z]?)$/);
+  return {
+    ...order,
+    table: order.type === 'DINE_IN' ? { label: safeTable ? safeTable[0] : 'Mesa (ver con sesión)' } : null,
+    waiterLabel: null,
+    counterLabel: null,
+    customerName: null,
+    assignedWaiter: null,
+  };
+}
+
 export function selectKitchenPreparationOrders(orders: KitchenTvOrder[]): KitchenTvOrder[] {
   return orders.flatMap(order => {
     if (order.preparationBlocked) return [order];
