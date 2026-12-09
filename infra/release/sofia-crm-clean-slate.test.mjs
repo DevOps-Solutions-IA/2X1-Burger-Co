@@ -93,9 +93,21 @@ test('Customer 360 route exists and aggregates all real customer data (identity,
   const detail = read('app', '(app)', 'sofia', 'crm', 'customers', '[customerId]', 'page.tsx');
   assert.match(detail, /useSofiaCrmCustomer/);
   assert.match(detail, /Customer360Tabs/);
-  for (const panel of ['IdentityPanel', 'TagsPanel', 'SegmentsPanel', 'ConsentsPanel', 'ActivityPanel', 'LeadPanel', 'TasksPanel', 'NotesPanel', 'CasesPanel']) {
+  for (const panel of ['IdentityPanel', 'TagsPanel', 'SegmentsPanel', 'ActivityPanel', 'LeadPanel', 'TasksPanel', 'NotesPanel', 'CasesPanel']) {
     assert.match(detail, new RegExp(panel), `Customer 360 debe montar ${panel}`);
   }
+});
+
+test('Customer 360 keeps stop requests reachable without requiring approval to send transactional notices', () => {
+  const detail = read('app', '(app)', 'sofia', 'crm', 'customers', '[customerId]', 'page.tsx');
+  assert.match(detail, /<IdentityPanel\b/);
+  const identity = read('features', 'sofia', 'crm', 'customer-360', 'IdentityPanel.tsx');
+  assert.match(identity, /<ContactPreferences\s+customer=\{customer\}/);
+  const preferences = read('features', 'sofia', 'crm', 'customer-360', 'ContactPreferences.tsx');
+  assert.match(preferences, /useSofiaCrmRevokeOptIn/);
+  assert.match(preferences, /CUSTOMER_STOP_REQUEST/);
+  assert.match(preferences, /if\(!requested\|\|!note\.trim\(\)/);
+  assert.doesNotMatch([detail, identity, preferences].join('\n'), /\bConsentsPanel\b|\buseSofiaCrmRecordOptIn\b/);
 });
 
 test('Customer 360 returns to the customer directory, not the CRM overview', () => {
