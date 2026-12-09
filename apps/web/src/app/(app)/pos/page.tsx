@@ -1014,13 +1014,13 @@ export default function PosPage() {
     setManualTotalEdited(false);
   };
 
-  const invalidateOperationalQueries = async () => {
+  const invalidateOperationalQueries = async (throwOnActiveOrdersError = false) => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['products'] }),
       queryClient.invalidateQueries({ queryKey: ['pos-prepared-availability'] }),
       queryClient.invalidateQueries({ queryKey: ['pos-cart-availability'] }),
       queryClient.invalidateQueries({ queryKey: ['tables'] }),
-      queryClient.invalidateQueries({ queryKey: ['orders-active'] }, { throwOnError: true }),
+      queryClient.invalidateQueries({ queryKey: ['orders-active'] }, { throwOnError: throwOnActiveOrdersError }),
       queryClient.invalidateQueries({ queryKey: ['cash-current'] }),
       queryClient.invalidateQueries({ queryKey: ['current-cash'] }),
       queryClient.invalidateQueries({ queryKey: ['daily-report'] }),
@@ -1036,7 +1036,7 @@ export default function PosPage() {
   };
 
   const refreshOperationalInBackground = () => {
-    void invalidateOperationalQueries().catch(() => {
+    void invalidateOperationalQueries(true).catch(() => {
       toast.warning('La operación se guardó, pero no se pudo actualizar toda la vista.');
     });
   };
