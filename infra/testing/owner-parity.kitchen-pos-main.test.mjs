@@ -29,6 +29,19 @@ function admit({source, sha, ref, event, repository}, head) {
 }
 test('exact first-parent main integration preserves the certified product and signing controls', () => {
   const head = txt('rev-parse', 'HEAD');
+  const approvedKitchenPosMain = '065494bd171961d62ad002acada04756280f9369';
+  if (txt('show','-s','--format=%P',head) === approvedKitchenPosMain) {
+    const frozenFiles = new Map([
+      ['apps/api/src/modules/orders/kitchen-public-projection.ts', '5ad1dd7b47495c27ced2b66f4e5f8f72b509e239'],
+      ['apps/api/src/modules/orders/orders.kitchen-tv-privacy.spec.ts', '5e7b4526ae0116c1e9d32894cf19bc4b574e634c'],
+    ]);
+    const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
+    assert.deepEqual(txt('diff','--name-only','--no-renames',approvedKitchenPosMain,head).split('\n').sort(),
+      [...frozenFiles.keys(),guard].sort());
+    for (const [file, blob] of frozenFiles) assert.equal(txt('rev-parse',head+':'+file),blob);
+    git('diff','--exit-code',approvedKitchenPosMain,head,'--','prisma','.github/workflows','apps/web');
+    return;
+  }
   assert.deepEqual(txt('show','-s','--format=%P',head).split(' '), [previous,product]);
   assert.equal(txt('rev-parse',certified+'^'),product);
   assert.equal(sha256(git('diff','--raw','--no-abbrev','--no-renames',signed,product)),

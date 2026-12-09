@@ -1,3 +1,5 @@
+import { OrderTicketType } from '@prisma/client';
+import { publicKitchenOrder } from './kitchen-public-projection';
 import { OrdersService } from './orders.service';
 
 it('TV preserves kitchen instructions but never returns customer contacts or internal checkout references from free text', async () => {
@@ -74,4 +76,17 @@ it('scopes the public preparation read to active cash and keeps the protected TV
   const operatorRead = prisma.orderTicket.findMany.mock.calls[1]?.[0];
   expect(operatorRead.where).not.toHaveProperty('cashSessionId');
   expect(operatorRead.where).not.toHaveProperty('cashSession');
+});
+
+it('publishes exactly the restaurant instruction without disclosing adjacent private data', () => {
+  const ticket = { id: 'private-id', type: OrderTicketType.TAKEAWAY,
+    openedAt: new Date('2026-12-09T22:17:00Z'), table: null, assignedWaiter: null, items: [] };
+  const display = (notes: string) => publicKitchenOrder({ ...ticket, notes }, () => 'a'.repeat(32));
+  expect(display('Para comer en 2X1')).toMatchObject({
+    type: OrderTicketType.TAKEAWAY, notes: 'Para comer en 2x1',
+  });
+  expect(display('Para comer en 2x1; Contacto de prueba 573001234567').notes)
+    .toBe('Para comer en 2x1 · Consultar indicaciones en el POS');
+  expect(display('Para comer en 2x1 573001234567').notes)
+    .toBe('Consultar indicaciones en el POS');
 });

@@ -22,14 +22,18 @@ const instruction = new RegExp(
   'u',
 );
 const review = 'Consultar indicaciones en el POS';
+const dineHereAtRestaurant = 'para comer en 2x1';
+const dineHereAtRestaurantDisplay = 'Para comer en 2x1';
 const normalize = (value: string) => value.normalize('NFC').toLocaleLowerCase('es').trim().replace(/\s+/g, ' ');
 
 function culinaryNote(value: string | null) {
   if (!value?.trim()) return null;
   if (value.length > 2000) return review;
   const clauses = value.split(/[\r\n,;.]+/).map(normalize).filter(Boolean);
-  const safe = [...new Set(clauses.filter(clause => instruction.test(clause)))];
-  if (clauses.some(clause => !instruction.test(clause))) safe.push(review);
+  const isPublicInstruction = (clause: string) => clause === dineHereAtRestaurant || instruction.test(clause);
+  const safe = [...new Set(clauses.filter(isPublicInstruction)
+    .map(clause => clause === dineHereAtRestaurant ? dineHereAtRestaurantDisplay : clause))];
+  if (clauses.some(clause => !isPublicInstruction(clause))) safe.push(review);
   return safe.join(' · ') || null;
 }
 
