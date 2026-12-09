@@ -111,6 +111,18 @@
     {
       "items": [
         {
+          "quantity": 1.0,
+          "wastePercent": 0.0,
+          "ingredientCode": "LMO"
+        }
+      ],
+      "active": true,
+      "productSku": "CER-MICHELADA-TRADICIONAL-065",
+      "yieldQuantity": 1.0
+    },
+    {
+      "items": [
+        {
           "quantity": 2.0,
           "wastePercent": 0.0,
           "ingredientCode": "INS-CARNE-HAMB-100G"

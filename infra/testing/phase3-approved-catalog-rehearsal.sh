@@ -20,8 +20,9 @@ cleanup() {
 }
 trap cleanup EXIT
 echo 'PHASE3_SOURCE_READ_ONLY_SNAPSHOT'
-source_state="$(docker exec "$source_container" sh -lc 'psql -U "$POSTGRES_USER" -d inventory_local_kds_clean_test -Atc "SELECT (SELECT count(*) FROM products), (SELECT count(*) FROM ingredients), (SELECT count(*) FROM products WHERE \"isActive\");"')"
-[[ "$source_state" == '103|7|68' ]] || {
+source_state="$(docker exec "$source_container" sh -lc 'psql -U "$POSTGRES_USER" -d inventory_local_kds_clean_test -Atc "SELECT (SELECT count(*) FROM products), (SELECT count(*) FROM ingredients), (SELECT count(*) FROM recipes), (SELECT count(*) FROM products WHERE \"isActive\");"')"
+approved_state="$(node -e 'const m=require("./docs/catalogo/catalogo-3301-aprobado-20261128.json"); const keys=[m.products.map(x=>x.sku),m.ingredients.map(x=>x.code),m.recipes.map(x=>x.productSku)]; if(keys.some(keys=>keys.length===0||keys.length!==new Set(keys).size)) process.exit(2); console.log([m.products.length,m.ingredients.length,m.recipes.length,m.products.filter(x=>x.active).length].join("|"));')"
+[[ "$source_state" == "$approved_state" ]] || {
   echo 'REFUSE_UNEXPECTED_APPROVED_CATALOG_BASELINE'; exit 2;
 }
 docker exec "$source_container" sh -lc \
@@ -33,10 +34,10 @@ docker run --rm -d --name "$container" \
   -e POSTGRES_DB="$target_database" -p 127.0.0.1::5432 postgres:16-alpine >/dev/null
 port="$(docker port "$container" 5432/tcp | head -1 | awk -F: '{print $NF}')"
 for i in $(seq 1 45); do
-  if docker exec "$container" pg_isready -U phase3_ci -d "$target_database" >/dev/null 2>&1; then break; fi
+  if docker exec "$container" pg_isready -h 127.0.0.1 -U phase3_ci -d "$target_database" >/dev/null 2>&1; then break; fi
   sleep 1
 done
-docker exec "$container" pg_isready -U phase3_ci -d "$target_database" >/dev/null
+docker exec "$container" pg_isready -h 127.0.0.1 -U phase3_ci -d "$target_database" >/dev/null
 docker exec -i "$container" pg_restore --no-owner --no-acl -U phase3_ci -d "$target_database" < "$source_snapshot"
 export DATABASE_URL="postgresql://phase3_ci:$password@127.0.0.1:$port/$target_database?schema=public"
 export TEST_DATABASE_URL="$DATABASE_URL"

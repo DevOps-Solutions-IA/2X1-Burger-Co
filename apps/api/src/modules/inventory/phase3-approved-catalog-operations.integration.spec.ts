@@ -105,7 +105,10 @@ describe('Fase 3: POS caja cocina e inventario con 96 SKU comerciales',()=>{
       include:{product:true,items:{include:{ingredient:true}}}
     });
 
-    expect(recipes).toHaveLength(33);
+    // Match the owner-approved manifest exactly: no missing, extra or duplicate recipe SKU.
+    const approvedRecipes = manifest.recipes.map(row => row.productSku).sort();
+    expect(new Set(approvedRecipes).size).toBe(approvedRecipes.length);
+    expect(recipes.map(row => row.product.code).sort()).toEqual(approvedRecipes);
 
     for(const expected of manifest.recipes){
       const recipe=recipes.find(x=>x.product.code===expected.productSku);
