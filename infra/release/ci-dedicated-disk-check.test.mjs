@@ -21,6 +21,14 @@ test('dedicated disk admission is read-only, exact-SHA and rootless', () => {
   assert.equal(rejected.status, 81);
   assert.match(rejected.stderr, /CI_DEDICATED_SCOPE_REFUSED/);
 });
+test('pool admission allows only explicitly named isolated runners', () => {
+  assert.match(text, /case "\$\{RUNNER_NAME:-\}" in/);
+  assert.ok(text.includes('2X1-Cocina-Build-WSL|2X1-Cocina-Build-WSL-E2E|2X1-Cocina-Build-WSL-Recovery) ;;'));
+  assert.ok(text.includes('*) echo CI_DEDICATED_SCOPE_REFUSED >&2; exit 81 ;;'));
+  assert.match(text, /docker_root.*DockerRootDir/);
+  assert.ok(text.includes('/home/cocina-ci/.local/share/docker'));
+});
+
 test('quality temporary storage is conditional and all release jobs retain their checks', () => {
   assert.equal((workflow.match(/--tmpfs \/var\/lib\/postgresql\/data/g) ?? []).length, 1);
   assert.match(workflow, /inputs\.release_candidate == github\.sha && '--tmpfs/);
