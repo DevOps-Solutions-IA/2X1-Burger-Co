@@ -1,0 +1,19 @@
+name: Cocina temporary runner probe
+on:
+  push:
+    branches: [ci/cocina-local-runner-probe-4de50c2]
+permissions: {}
+jobs:
+  host:
+    runs-on: [self-hosted, Linux, X64, 2x1-cocina-4de50c2]
+    timeout-minutes: 4
+    steps:
+      - name: Verify isolated Docker
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          test ! -S /var/run/docker.sock
+          docker info --format '{{json .SecurityOptions}}' | grep -q rootless
+          docker compose version
+          docker buildx version
