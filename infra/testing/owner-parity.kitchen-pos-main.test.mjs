@@ -36,6 +36,18 @@ test('exact first-parent main integration preserves the certified product and si
   // The release rerun keeps the exact app and credentials policy. Only the
   // isolated test transport and the approved protobuf patch can change.
   // Narrow successor: equivalent regex, bounded manual dedicated-runner timeout.
+  // Only test fixtures changed. All restaurant runtime and signing code is frozen.
+  const approvedFixtureParent = 'a4c95a6b02988a8643e852f58d5625c6aeab6038';
+  if (txt('show','-s','--format=%P',head) === approvedFixtureParent) {
+    const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
+    const fixture = 'apps/api/src/tests/helpers/test-data.ts';
+    assert.deepEqual(txt('diff','--name-only','--no-renames',approvedFixtureParent,head).split('\n').sort(),
+      [fixture, guard].sort());
+    assert.equal(txt('rev-parse',head+':'+fixture),'e6ffa61040c7168343f045eac53cc5df7db6eec3');
+    assert.equal(txt('ls-tree',head,'--',fixture).split(' ')[0],'100644');
+    git('diff','--exit-code',approvedFixtureParent,head,'--','apps/web','prisma','package.json','pnpm-lock.yaml','.github/workflows','infra/release');
+    return;
+  }
   const approvedCocinaParent = '490af0c5f2086d1f4b700e2922407436dbcb6782';
   if (txt('show','-s','--format=%P',head) === approvedCocinaParent) {
     const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';

@@ -1,5 +1,5 @@
 import { hash } from 'bcryptjs';
-import { ProductBrand, ProductKind } from '@prisma/client';
+import { ProductBrand, ProductKind, type Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 function normalizeAccessName(value: string) {
@@ -11,7 +11,15 @@ export const WAITER_ACCESS_CODE = 'M124578';
 export const DELIVERY_ACCESS_NAME = 'Domiciliario Principal';
 export const DELIVERY_ACCESS_CODE = 'D124578';
 
+function fixtureTrace(phase: string, elapsed?: number) {
+  if (process.env.CI === 'true') {
+    process.stderr.write('[test-fixture] ' + phase + (elapsed === undefined ? '' : ' ms=' + elapsed) + '\n');
+  }
+}
+
 export async function resetDatabase(prisma: PrismaService) {
+  const started = Date.now();
+  fixtureTrace('reset-start');
   const database = await prisma.$queryRaw<Array<{ current_database: string }>>`
     SELECT current_database()
   `;
@@ -124,9 +132,46 @@ export async function resetDatabase(prisma: PrismaService) {
       timeout: 60_000,
     },
   );
+  fixtureTrace('reset-complete', Date.now() - started);
 }
 
+type FixtureHashes = Record<'adminPassword' | 'cashierPassword' | 'waiterPassword' | 'waiterAccessCode' | 'deliveryPassword' | 'deliveryAccessCode' | 'inventoryPassword', string>;
+
 export async function seedTestData(prisma: PrismaService) {
+  const adminPassword = 'Admin12345*';
+  const cashierPassword = 'Cashier12345*';
+  const waiterPassword = 'Waiter12345*';
+  const deliveryPassword = 'Delivery12345*';
+  const inventoryPassword = 'Inventory12345*';
+  const waiterAccessCode = WAITER_ACCESS_CODE;
+  const deliveryAccessCode = DELIVERY_ACCESS_CODE;
+  // All credentials are synthetic fixtures. Compute fresh cost-12 hashes once
+  // per credential, before opening the transaction. Only one upsert branch runs.
+  const hashStarted = Date.now();
+  fixtureTrace('hash-start');
+  const hashes: FixtureHashes = {
+    adminPassword: await hash(adminPassword, 12),
+    cashierPassword: await hash(cashierPassword, 12),
+    waiterPassword: await hash(waiterPassword, 12),
+    waiterAccessCode: await hash(waiterAccessCode, 12),
+    deliveryPassword: await hash(deliveryPassword, 12),
+    deliveryAccessCode: await hash(deliveryAccessCode, 12),
+    inventoryPassword: await hash(inventoryPassword, 12),
+  };
+  fixtureTrace('hash-complete', Date.now() - hashStarted);
+  const writeStarted = Date.now();
+  fixtureTrace('seed-transaction-start');
+  // A single commit avoids repeated durable writes through rootless WSL I/O.
+  // Preserve PostgreSQL constraints, all fixture rows, and the original test deadline.
+  const result = await prisma.$transaction(
+    (tx) => seedTestRows(tx, hashes),
+    { maxWait: 60_000, timeout: 60_000 },
+  );
+  fixtureTrace('seed-transaction-complete', Date.now() - writeStarted);
+  return result;
+}
+
+async function seedTestRows(prisma: Prisma.TransactionClient, hashes: FixtureHashes) {
   const permissionCodes = [
     'auth.login',
     'auth.refresh',
@@ -370,7 +415,7 @@ export async function seedTestData(prisma: PrismaService) {
     where: { email: 'admin@2x1burgerco.local' },
     update: {
       fullName: 'Admin Test',
-      passwordHash: await hash(adminPassword, 12),
+      passwordHash: hashes.adminPassword,
       roles: {
         deleteMany: {},
         create: [{ roleId: adminRole.id }],
@@ -379,7 +424,7 @@ export async function seedTestData(prisma: PrismaService) {
     create: {
       email: 'admin@2x1burgerco.local',
       fullName: 'Admin Test',
-      passwordHash: await hash(adminPassword, 12),
+      passwordHash: hashes.adminPassword,
       roles: {
         create: [{ roleId: adminRole.id }],
       },
@@ -391,7 +436,7 @@ export async function seedTestData(prisma: PrismaService) {
     where: { email: 'cashier@2x1burgerco.local' },
     update: {
       fullName: 'Cashier Test',
-      passwordHash: await hash(cashierPassword, 12),
+      passwordHash: hashes.cashierPassword,
       roles: {
         deleteMany: {},
         create: [{ roleId: cashierRole.id }],
@@ -400,7 +445,7 @@ export async function seedTestData(prisma: PrismaService) {
     create: {
       email: 'cashier@2x1burgerco.local',
       fullName: 'Cashier Test',
-      passwordHash: await hash(cashierPassword, 12),
+      passwordHash: hashes.cashierPassword,
       roles: {
         create: [{ roleId: cashierRole.id }],
       },
@@ -415,8 +460,8 @@ export async function seedTestData(prisma: PrismaService) {
     update: {
       fullName: 'Waiter Test',
       accessName: normalizeAccessName(waiterAccessName),
-      accessCodeHash: await hash(waiterAccessCode, 12),
-      passwordHash: await hash(waiterPassword, 12),
+      accessCodeHash: hashes.waiterAccessCode,
+      passwordHash: hashes.waiterPassword,
       roles: {
         deleteMany: {},
         create: [{ roleId: waiterRole.id }],
@@ -426,8 +471,8 @@ export async function seedTestData(prisma: PrismaService) {
       email: 'waiter@2x1burgerco.local',
       fullName: 'Waiter Test',
       accessName: normalizeAccessName(waiterAccessName),
-      accessCodeHash: await hash(waiterAccessCode, 12),
-      passwordHash: await hash(waiterPassword, 12),
+      accessCodeHash: hashes.waiterAccessCode,
+      passwordHash: hashes.waiterPassword,
       roles: {
         create: [{ roleId: waiterRole.id }],
       },
@@ -493,8 +538,8 @@ export async function seedTestData(prisma: PrismaService) {
     update: {
       fullName: 'Delivery Test',
       accessName: normalizeAccessName(deliveryAccessName),
-      accessCodeHash: await hash(deliveryAccessCode, 12),
-      passwordHash: await hash(deliveryPassword, 12),
+      accessCodeHash: hashes.deliveryAccessCode,
+      passwordHash: hashes.deliveryPassword,
       roles: {
         deleteMany: {},
         create: [{ roleId: deliveryRole.id }],
@@ -504,8 +549,8 @@ export async function seedTestData(prisma: PrismaService) {
       email: 'delivery@2x1burgerco.local',
       fullName: 'Delivery Test',
       accessName: normalizeAccessName(deliveryAccessName),
-      accessCodeHash: await hash(deliveryAccessCode, 12),
-      passwordHash: await hash(deliveryPassword, 12),
+      accessCodeHash: hashes.deliveryAccessCode,
+      passwordHash: hashes.deliveryPassword,
       roles: {
         create: [{ roleId: deliveryRole.id }],
       },
@@ -517,7 +562,7 @@ export async function seedTestData(prisma: PrismaService) {
     where: { email: 'inventory@2x1burgerco.local' },
     update: {
       fullName: 'Inventory Test',
-      passwordHash: await hash(inventoryPassword, 12),
+      passwordHash: hashes.inventoryPassword,
       roles: {
         deleteMany: {},
         create: [{ roleId: inventoryRole.id }],
@@ -526,7 +571,7 @@ export async function seedTestData(prisma: PrismaService) {
     create: {
       email: 'inventory@2x1burgerco.local',
       fullName: 'Inventory Test',
-      passwordHash: await hash(inventoryPassword, 12),
+      passwordHash: hashes.inventoryPassword,
       roles: {
         create: [{ roleId: inventoryRole.id }],
       },
