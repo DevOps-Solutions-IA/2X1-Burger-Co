@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      use_temporary_cocina_runner:
+        description: Use the isolated Cocina runner for this exact manual main release
+        required: false
+        type: boolean
+        default: false
       release_candidate:
         description: Exact reviewed F45 source SHA; empty keeps the existing CI path
         required: false
@@ -24,7 +29,7 @@ concurrency:
 
 jobs:
   quality:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
     timeout-minutes: 75
     services:
       postgres:
@@ -489,7 +494,7 @@ jobs:
     needs: quality
     outputs:
       candidate_sha256: ${{ steps.candidate_identity.outputs.candidate_sha256 }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
     timeout-minutes: 60
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
@@ -529,7 +534,7 @@ jobs:
 
   ephemeral-e2e:
     needs: [quality, artifact]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
     timeout-minutes: 100
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
@@ -602,7 +607,7 @@ jobs:
 
   recovery-drill:
     needs: [quality, artifact]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
     timeout-minutes: 100
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
@@ -653,7 +658,7 @@ jobs:
 
   canary-rollback:
     needs: [quality, artifact]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
     timeout-minutes: 120
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}

@@ -32,6 +32,24 @@ test('exact first-parent main integration preserves the certified product and si
   const approvedKitchenPosMain = '065494bd171961d62ad002acada04756280f9369';
 
   // Approved combined Cocina scope: general instructions and Meseros Mostrador.
+  // Signing/CI runner routing only: app and immutable attestation controls are unchanged.
+  const approvedCombinedPackage = '4de50c2f065b0ec9895b7de4269db0f1a5fc3515';
+  if (txt('show','-s','--format=%P',head) === approvedCombinedPackage) {
+    assert.equal(txt('rev-parse',approvedCombinedPackage+'^'), '330421af1795cec151fac129e76b1a4d8a6bb60f');
+    const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
+    const frozen = new Map([
+      ['.github/workflows/ci.yml', '58c7f726a29c61a3665f226b8242df1b6ee58935'],
+      ['.github/workflows/publish-ghcr.yml', 'd5478c87be07396a17af3f6e9504a331b2ee1c08'],
+    ]);
+    assert.deepEqual(txt('diff','--name-only','--no-renames',approvedCombinedPackage,head).split('\n').sort(),
+      [...frozen.keys(), guard].sort());
+    for (const [file, blob] of frozen) {
+      assert.equal(txt('rev-parse',head+':'+file), blob);
+      assert.equal(txt('ls-tree',head,'--',file).split(' ')[0], '100644');
+    }
+    git('diff','--exit-code',approvedCombinedPackage,head,'--','apps','prisma','infra/release');
+    return;
+  }
   const approvedCombinedKitchen = '330421af1795cec151fac129e76b1a4d8a6bb60f';
   if (txt('show','-s','--format=%P',head) === approvedCombinedKitchen) {
     const reviewedInstructions = '4648330c897307f5937eb5565aec33d4277a32c5';
