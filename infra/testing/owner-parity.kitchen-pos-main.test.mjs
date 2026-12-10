@@ -31,6 +31,41 @@ test('exact first-parent main integration preserves the certified product and si
   const head = txt('rev-parse', 'HEAD');
   const approvedKitchenPosMain = '065494bd171961d62ad002acada04756280f9369';
 
+  // Approved combined Cocina scope: general instructions and Meseros Mostrador.
+  const approvedCombinedKitchen = '330421af1795cec151fac129e76b1a4d8a6bb60f';
+  if (txt('show','-s','--format=%P',head) === approvedCombinedKitchen) {
+    const reviewedInstructions = '4648330c897307f5937eb5565aec33d4277a32c5';
+    const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
+    assert.equal(txt('rev-parse',approvedCombinedKitchen+'~2'), reviewedInstructions);
+    assert.equal(txt('rev-parse',reviewedInstructions+':'+guard), '57aea75da11a7a81e0a9998af42a75d044c9365c');
+    const frozen = new Map([
+      ['apps/api/src/modules/orders/kitchen-device.controller.ts', 'a2f260522be56874fb8c06e2dcf38fe283f5b614'],
+      ['apps/api/src/modules/orders/kitchen-device.service.ts', 'a3bbeb3f0428e46cdc38312b00ebc5be613802d5'],
+      ['apps/api/src/modules/orders/kitchen-public-projection.spec.ts', '71bf230434bc6b60591e51330ec40cd7eccc0efd'],
+      ['apps/api/src/modules/orders/kitchen-public-projection.ts', '3849b6eaf203cf4341cbd813c232b0086bb84dee'],
+      ['apps/api/src/modules/orders/orders.phase8-kitchen-authority.integration.spec.ts', '3d34c2734f2892af4663c4355c3969f5f9cdc378'],
+      ['apps/api/src/modules/orders/orders.service.ts', '362f0db1cb644110075ed2d1195c8bfe0851fb56'],
+      ['apps/web/src/features/kitchen/KitchenTvDisplay.tsx', '288f820cc12c4bd1a0020456cca681c362b067da'],
+      ['apps/web/src/features/kitchen/kitchen-card-layout.ts', 'a9bcd4c79f59ae2ea6aa6a72184daebbc425a5fa'],
+      ['apps/web/src/features/kitchen/kitchen-display.ts', '7f5a574b30f0b3c28838532cbcb2f5307dba446e'],
+      ['apps/web/src/features/kitchen/kitchen-queue.ts', '03b79d7c9f4bd1bacaa555f412d37c09dab6b370'],
+      ['apps/web/src/features/kitchen/useKitchenDeviceQueue.ts', 'a7292767179c59229e2b31fa14bf5296f1cdce8d'],
+      ['apps/web/src/features/kitchen/useKitchenDisplay.ts', 'a68439f92d80aad885d61e2b921783366562191d'],
+      ['apps/web/tests/kitchen-board-hook.test.mjs', '4882859930e07eb0e2136a2cfa2464b44d49959b'],
+      ['apps/web/tests/kitchen-device.test.mjs', 'abd29583d738b94f034c1a0a63c5d0966ca5af15'],
+      ['apps/web/tests/kitchen-display.test.mjs', 'c2f740ee5d1733a78f2e398f44b49bb70d0bfc36'],
+      ['apps/web/tests/kitchen-ui.test.mjs', '00dc083cd3ff42c5bf901a853ec53bb977108fd4'],
+    ]);
+    assert.deepEqual(txt('diff','--name-only','--no-renames',reviewedInstructions,head).split('\n').sort(),
+      [...frozen.keys(), guard].sort());
+    assert.equal(txt('diff','--name-only','--no-renames',approvedCombinedKitchen,head), guard);
+    for (const [file, blob] of frozen) {
+      assert.equal(txt('rev-parse',head+':'+file), blob);
+      assert.equal(txt('ls-tree',head,'--',file).split(' ')[0], '100644');
+    }
+    git('diff','--exit-code',reviewedInstructions,head,'--','prisma','.github/workflows','infra/release');
+    return;
+  }
   const approvedNoteRelease = '86691d075d0f6ddbc5e025d947ced08a9c777472';
   if (txt('show','-s','--format=%P',head) === approvedNoteRelease) {
     assert.equal(txt('rev-parse',approvedNoteRelease+'^'), approvedKitchenPosMain);
