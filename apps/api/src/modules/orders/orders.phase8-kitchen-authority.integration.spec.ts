@@ -129,6 +129,50 @@ describe('OrdersService Phase 8 kitchen authority persistence', () => {
     }
   });
 
+  it('keeps simultaneous table, Meseros Mostrador and delivery preparation visible anonymously and updates them without leaking contacts', async () => {
+    const { seed, order, admin } = await fixture(OrderTicketStatus.OPEN);
+    const http = request(app.getHttpServer());
+    const token = await app.get(JwtService).signAsync({
+      sub: seed.waiterUser.id, sessionVersion: seed.waiterUser.sessionVersion, type: 'access',
+    });
+    const combined = 'Sin cebolla Sin salsas Bien asada Para llevar';
+    const expected = 'sin cebolla · sin salsas · bien asada · para llevar';
+    await prisma.orderTicket.update({ where: { id: order.id }, data: { notes: combined } });
+    await http.post('/orders/waiter-sync').set('Authorization', 'Bearer ' + token).send({
+      type: 'TAKEAWAY', expectedCashSessionId: order.cashSessionId, clientMutationId: randomUUID(),
+      customerName: 'Ana de Prueba', notes: combined, status: 'OPEN',
+      items: [{ productId: seed.burger.id, quantity: 2 }],
+    }).expect(201);
+    await prisma.orderTicket.create({ data: {
+      number: 'PRIVATE-DELIVERY-' + randomUUID(), type: OrderTicketType.DELIVERY,
+      status: OrderTicketStatus.OPEN, cashSessionId: order.cashSessionId,
+      createdById: seed.adminUser.id, subtotal: 25000, customerName: 'Cliente Privado',
+      customerPhone: '573009876543', deliveryReference: 'Calle Privada', notes: combined,
+      kitchenServedSnapshot: { version: 1, items: [] },
+      items: { create: { productId: seed.burger.id, quantity: 1, unitPrice: 25000, totalPrice: 25000,
+        notes: 'Salsa aparte', modifiersSnapshot: [{ label: 'Sin verduras' }] } },
+    } });
+    const read = async () => (await http.get('/kitchen-display/snapshot')
+      .set('X-Kitchen-Display-Contract', 'counter-name-v2').expect(200)).body;
+    const staff = await orders.listKitchenQueue({ view: 'tv', station: 'preparation', snapshot: 'complete', page: 1, limit: 100 }, order.cashSessionId);
+    expect(staff.items).toHaveLength(3);
+    expect(staff.items.find(item => item.type === OrderTicketType.TAKEAWAY)?.customerName).toBe('Ana de Prueba');
+    const initial = await read();
+    expect(initial.orders).toHaveLength(3);
+    expect(initial.orders.map((item: { type: string }) => item.type).sort()).toEqual(['DELIVERY', 'DINE_IN', 'TAKEAWAY']);
+    for (const card of initial.orders) expect(card.notes).toBe(expected);
+    expect(initial.orders.find((item: { type: string }) => item.type === 'TAKEAWAY')).toMatchObject({ counterCustomerLabel: 'Ana de Prueba' });
+    const delivery = initial.orders.find((item: { type: string }) => item.type === 'DELIVERY');
+    expect(delivery).not.toHaveProperty('counterCustomerLabel');
+    expect(delivery.items[0]).toMatchObject({ notes: 'salsa aparte', modifiersSnapshot: [{ label: 'sin verduras' }] });
+    expect(JSON.stringify(initial)).not.toMatch(/customerName|customerPhone|customerAddress|Cliente Privado|573009876543|Calle Privada|PRIVATE-DELIVERY|25000/);
+    await prisma.orderTicket.update({ where: { id: order.id }, data: { notes: 'Sin salsas; Pan tostado' } });
+    const updated = await read();
+    expect(updated.orders.find((item: { type: string }) => item.type === 'DINE_IN').notes).toBe('sin salsas · pan tostado');
+    expect(updated.orders.find((item: { type: string }) => item.type === 'TAKEAWAY').counterCustomerLabel).toBe('Ana de Prueba');
+    expect(admin.roles).toContain('admin');
+  });
+
   it('reads the active preparation queue anonymously across cash changes and keeps privacy, history and writes isolated', async () => {
     const { seed, order } = await fixture(OrderTicketStatus.PAID);
     const cash = app.get(CashRegisterService);

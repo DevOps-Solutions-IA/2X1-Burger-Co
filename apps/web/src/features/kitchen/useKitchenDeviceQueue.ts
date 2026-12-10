@@ -17,7 +17,7 @@ const publicOrder = z.strictObject({
   kitchenRoundId: opaqueId,
   preparationBlocked: kitchenPreparationBlocked.optional(),
   table: z.strictObject({ label: z.string().min(1).max(80).regex(/^[\p{L}\p{M}\p{N} .#'’()_-]+$/u) }).nullable(),
-  counterCustomerLabel: z.string().max(120).regex(/^[\p{L}][\p{L}\p{M} '’\-]*$/u).optional(),
+  counterCustomerLabel: z.string().max(120).regex(/^[\p{L}][\p{L}\p{M} '’-]*$/u).optional(),
   counterLabel: z.string().regex(/^Mostrador(?: [a-f0-9]{8})?$/).nullable(),
   waiterLabel: z.string().min(1).max(80).regex(/^(?:[\p{L}\p{M} .'’-]+|[a-f0-9]{8})$/u).nullable(),
   notes: z.string().nullable(),

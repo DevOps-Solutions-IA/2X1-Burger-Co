@@ -127,7 +127,7 @@ function publicCounterCustomerLabel(type: OrderTicketType, value: string | null 
   if (!value || /[\p{Cc}\p{Cf}]/u.test(value)) return null;
   const label = value.normalize('NFC').trim().replace(/\s+/gu, ' ');
   // Do not treat a phone number, email or URL as a name.
-  return label.length <= 120 && /^[\p{L}][\p{L}\p{M} '’\-]*$/u.test(label) ? label : null;
+  return label.length <= 120 && /^[\p{L}][\p{L}\p{M} '’-]*$/u.test(label) ? label : null;
 }
 
 export function publicKitchenOrder(ticket: PreparationTicket, opaqueId: KitchenPublicId, counterCustomerName?: string | null) {

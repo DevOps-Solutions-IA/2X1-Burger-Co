@@ -35,6 +35,25 @@ test('exact first-parent main integration preserves the certified product and si
   // Signing/CI runner routing only: app and immutable attestation controls are unchanged.
   // The release rerun keeps the exact app and credentials policy. Only the
   // isolated test transport and the approved protobuf patch can change.
+  // Narrow successor: equivalent regex, bounded manual dedicated-runner timeout.
+  const approvedCocinaParent = '490af0c5f2086d1f4b700e2922407436dbcb6782';
+  if (txt('show','-s','--format=%P',head) === approvedCocinaParent) {
+    const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
+    const frozen = new Map([
+      ['apps/web/src/features/kitchen/useKitchenDeviceQueue.ts', 'ba375bf2e4575f97fdef940d5418d683d61ca398'],
+      ['apps/api/src/modules/orders/orders.phase8-kitchen-authority.integration.spec.ts', '7261e758c627b7e96bc1232e01c94847c6166465'],
+      ['apps/api/src/modules/orders/kitchen-public-projection.ts', '0395102c32bdcbe5d16d51026c464ad335563050'],
+      ['.github/workflows/publish-ghcr.yml', 'baaaa58aefe5740d4b3da469a4ea01b4bb3ba75d'],
+    ]);
+    assert.deepEqual(txt('diff','--name-only','--no-renames',approvedCocinaParent,head).split('\n').sort(),
+      [...frozen.keys(), guard].sort());
+    for (const [file, blob] of frozen) {
+      assert.equal(txt('rev-parse',head+':'+file),blob);
+      assert.equal(txt('ls-tree',head,'--',file).split(' ')[0],'100644');
+    }
+    git('diff','--exit-code',approvedCocinaParent,head,'--','prisma','package.json','pnpm-lock.yaml','.github/workflows/ci.yml','infra/release');
+    return;
+  }
   const approvedRunnerRoute = '27630c6d40a80f84afa476e4b770a4a488fb5eca';
   if (txt('show','-s','--format=%P',head) === approvedRunnerRoute) {
     const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
