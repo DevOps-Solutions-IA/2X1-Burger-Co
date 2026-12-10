@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { JwtService } from '@nestjs/jwt';
 import type { INestApplication } from '@nestjs/common';
 import { OrderTicketStatus, OrderTicketType } from '@prisma/client';
 import request from 'supertest';
@@ -79,6 +81,53 @@ describe('OrdersService Phase 8 kitchen authority persistence', () => {
       waiter: actor(seed.waiterUser, ['waiter']),
     };
   }
+
+  it('sends Meseros Mostrador name, line and combined notes to the public display contract', async () => {
+    const seed = await seedTestData(prisma);
+    const cash = await prisma.cashSession.create({
+      data: { openedById: seed.adminUser.id, openingAmount: 0 },
+    });
+    const token = await app.get(JwtService).signAsync({
+      sub: seed.waiterUser.id, sessionVersion: seed.waiterUser.sessionVersion, type: 'access',
+    });
+    const http = request(app.getHttpServer());
+    await http.post('/orders/waiter-sync').set('Authorization', 'Bearer ' + token).send({
+      type: 'TAKEAWAY', expectedCashSessionId: cash.id, clientMutationId: randomUUID(),
+      customerName: 'Ana de Prueba', notes: 'Sin cebolla Sin salsas Bien asada Para llevar', status: 'OPEN',
+      items: [{ productId: seed.burger.id, quantity: 2 }],
+    }).expect(201);
+    const { body } = await http.get('/kitchen-display/snapshot')
+      .set('X-Kitchen-Display-Contract', 'counter-name-v2').expect(200);
+    expect(body.orders).toHaveLength(1);
+    expect(body.orders[0]).toMatchObject({
+      type: 'TAKEAWAY', counterCustomerLabel: 'Ana de Prueba',
+      notes: 'sin cebolla · sin salsas · bien asada · para llevar',
+      items: [{ product: { name: seed.burger.name } }],
+    });
+    expect(Number(body.orders[0].items[0].quantity)).toBe(2);
+  });
+
+  it('shows a Mostrador customer by name on the anonymous TV without showing delivery contacts', async () => {
+    const { order } = await fixture(OrderTicketStatus.OPEN);
+    const http = request(app.getHttpServer());
+    for (const type of [OrderTicketType.COUNTER, OrderTicketType.TAKEAWAY, OrderTicketType.DELIVERY]) {
+      await prisma.orderTicket.update({ where: { id: order.id }, data: {
+        type, tableId: null, customerName: 'Ana de Prueba', customerPhone: '573001234567',
+      } });
+      const legacy = await http.get('/kitchen-display/snapshot').expect(200);
+      expect(legacy.body.orders[0]).not.toHaveProperty('counterCustomerLabel');
+      const { body } = await http.get('/kitchen-display/snapshot')
+        .set('X-Kitchen-Display-Contract', 'counter-name-v2').expect(200);
+      expect(body.orders).toHaveLength(1);
+      const [card] = body.orders;
+      expect(card).toMatchObject({ type });
+      expect(card).not.toHaveProperty('customerName');
+      expect(card).not.toHaveProperty('customerPhone');
+      expect(JSON.stringify(card)).not.toContain('573001234567');
+      if (type === OrderTicketType.DELIVERY) expect(card).not.toHaveProperty('counterCustomerLabel');
+      else expect(card.counterCustomerLabel).toBe('Ana de Prueba');
+    }
+  });
 
   it('reads the active preparation queue anonymously across cash changes and keeps privacy, history and writes isolated', async () => {
     const { seed, order } = await fixture(OrderTicketStatus.PAID);

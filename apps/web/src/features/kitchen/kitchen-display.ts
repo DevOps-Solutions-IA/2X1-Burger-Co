@@ -18,10 +18,10 @@ export function kitchenDestination(order: KitchenBoardOrder) {
   return order.counterLabel || kitchenTypeLabels[order.type];
 }
 
-// Only the authenticated Cocina queue supplies customerName. The device schema rejects it.
+// The public queue supplies a restricted counterCustomerLabel, never raw customerName.
 export function kitchenCounterCustomerDetail(order: KitchenBoardOrder): string | null {
   if (order.type !== 'COUNTER' && order.type !== 'TAKEAWAY') return null;
-  const customer = order.customerName?.trim();
+  const customer = (order.counterCustomerLabel ?? order.customerName)?.trim();
   return customer ? 'Cliente: ' + customer : null;
 }
 

@@ -1,4 +1,4 @@
-import { Controller, Get, Injectable, UseGuards, type ExecutionContext } from '@nestjs/common';
+import { Controller, Get, Headers, Injectable, UseGuards, type ExecutionContext } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { KitchenDeviceService } from './kitchen-device.service';
@@ -24,7 +24,8 @@ export class KitchenDeviceController {
     limit: 120,
     getTracker: req => req.socket?.remoteAddress ?? 'unknown',
   } })
-  snapshot() {
-    return this.device.snapshot();
+  snapshot(@Headers('x-kitchen-display-contract') contract?: string) {
+    // Older TVs have a strict JSON schema. Leave it intact until the page reloads.
+    return this.device.snapshot(contract === 'counter-name-v2');
   }
 }

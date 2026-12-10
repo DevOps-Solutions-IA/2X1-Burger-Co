@@ -939,7 +939,7 @@ export class OrdersService {
     return { items, page: query.page, limit: query.limit, total };
   }
 
-  private async readKitchenTvQueue(query: ListOperationalOrdersDto, activeCashSessionId?: string, publicRead = false) {
+  private async readKitchenTvQueue(query: ListOperationalOrdersDto, activeCashSessionId?: string, publicRead = false, includeCounterNames = false) {
     // Catalog burgers may be DIRECT_STOCK; kind alone would silently hide them.
     // Keep this opt-in: cashier/waiter serving panels still need the complete ticket.
     const preparationProducts: Prisma.ProductWhereInput | undefined = query.station === 'preparation'
@@ -954,9 +954,8 @@ export class OrdersService {
       ...(query.type ? { type: query.type } : {}),
       ...(preparationProducts ? { items: { some: { product: preparationProducts } } } : {}),
     };
-    const [total, items] = await this.prisma.$transaction([
-      this.prisma.orderTicket.count({ where }),
-      this.prisma.orderTicket.findMany({ where,
+    const count = this.prisma.orderTicket.count({ where });
+    const read = this.prisma.orderTicket.findMany({ where,
         select: { id: true, type: true, openedAt: true, notes: true,
           ...(!publicRead ? { number: true, revision: true, status: true, servedAt: true, updatedAt: true, customerName: true } : {}),
           ...(preparationProducts ? { kitchenServedSnapshot: true, kitchenPendingSince: true } : {}),
@@ -970,8 +969,17 @@ export class OrdersService {
             orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
         orderBy: [{ openedAt: 'asc' }, { id: 'asc' }],
         skip: complete ? 0 : (query.page - 1) * query.limit, take: complete ? 10001 : query.limit,
-      }),
-    ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    });
+    const transaction = { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead };
+    // Only the explicitly permitted takeaway/counter names are queried for anonymous Cocina.
+    // Match their exact queue visibility and read within the same PostgreSQL snapshot.
+    const [total, items, names] = publicRead && includeCounterNames
+      ? await this.prisma.$transaction([count, read, this.prisma.orderTicket.findMany({
+        where: { AND: [where, { type: { in: [OrderTicketType.COUNTER, OrderTicketType.TAKEAWAY] } }] },
+        select: { id: true, customerName: true }, take: 10001,
+      })], transaction)
+      : [...await this.prisma.$transaction([count, read], transaction), [] as { id: string; customerName: string | null }[]] as const;
+    const counterNames = new Map(names.map(({ id, customerName }) => [id, customerName]));
     if (complete && (total > 10000 || items.length !== total)) {
       throw new ConflictException({ code: 'KITCHEN_COMPLETE_SNAPSHOT_UNAVAILABLE' });
     }
@@ -997,15 +1005,15 @@ export class OrdersService {
       const time = (a.kitchenPendingSince ?? a.openedAt).getTime() - (b.kitchenPendingSince ?? b.openedAt).getTime();
       return time || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     });
-    return { pending, complete, preparationProducts, total };
+    return { pending, complete, preparationProducts, total, counterNames };
   }
 
-  async listPublicKitchenQueue(activeCashSessionId: string, opaqueId: KitchenPublicId) {
-    const { pending } = await this.readKitchenTvQueue(
+  async listPublicKitchenQueue(activeCashSessionId: string, opaqueId: KitchenPublicId, includeCounterNames = false) {
+    const { pending, counterNames } = await this.readKitchenTvQueue(
       { view: 'tv', station: 'preparation', snapshot: 'complete', page: 1, limit: 100 },
-      activeCashSessionId, true,
+      activeCashSessionId, true, includeCounterNames,
     );
-    return pending.map(ticket => publicKitchenOrder(ticket, opaqueId));
+    return pending.map(ticket => publicKitchenOrder(ticket, opaqueId, counterNames.get(ticket.id)));
   }
 
   async listKitchenQueue(query: ListOperationalOrdersDto, activeCashSessionId?: string) {

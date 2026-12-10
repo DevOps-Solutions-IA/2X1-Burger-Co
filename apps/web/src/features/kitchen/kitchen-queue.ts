@@ -47,6 +47,7 @@ export type KitchenBoardOrder = Pick<KitchenTvOrder,
   number?: string;
   waiterLabel?: string | null;
   counterLabel?: string | null;
+  counterCustomerLabel?: string;
   items: (Pick<KitchenTvOrder['items'][number], 'id' | 'quantity' | 'notes' | 'modifiersSnapshot'> & {
     product: { name: string };
   })[];

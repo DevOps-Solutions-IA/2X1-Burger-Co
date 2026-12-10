@@ -29,10 +29,12 @@ export class KitchenDeviceService {
     return sessions[0]?.id ?? null;
   }
 
-  async snapshot() {
+  async snapshot(includeCounterNames = false) {
     const active = await this.active();
     const [orders, timingRow] = await Promise.all([
-      active ? this.orders.listPublicKitchenQueue(active, this.publicId) : [],
+      active ? (includeCounterNames
+        ? this.orders.listPublicKitchenQueue(active, this.publicId, true)
+        : this.orders.listPublicKitchenQueue(active, this.publicId)) : [],
       this.prisma.setting.findUnique({ where: { key: 'kitchen.timing' }, select: { value: true } }),
     ]);
     if (await this.active() !== active) throw new ConflictException({ code: 'KITCHEN_CASH_SESSION_CHANGED' });

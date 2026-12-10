@@ -66,3 +66,16 @@ describe('public instructions across Cocina order types', () => {
     expect(JSON.stringify(project)).not.toContain(raw);
   });
 });
+
+it.each([OrderTicketType.COUNTER, OrderTicketType.TAKEAWAY])('exposes only the approved name on public %s tickets', type => {
+  for (const raw of ['Ana +57 300 123 4567', 'ana@example.invalid', 'https://example.invalid', 'Calle 20 # 15', 'Nombre\u0000', '   ']) {
+    expect(publicKitchenOrder({ ...ticket, type }, opaque, raw)).not.toHaveProperty('counterCustomerLabel');
+  }
+  const result = publicKitchenOrder({ ...ticket, type }, opaque, '  Ana O’Connor-Pérez  ');
+  expect(result.counterCustomerLabel).toBe('Ana O’Connor-Pérez');
+  expect(JSON.stringify(result)).not.toMatch(/Private Contact|573001234567|Private address|customerName|customerPhone/);
+  for (const other of [OrderTicketType.DINE_IN, OrderTicketType.DELIVERY]) {
+    expect(publicKitchenOrder({ ...ticket, type: other }, opaque, 'Ana de Prueba'))
+      .not.toHaveProperty('counterCustomerLabel');
+  }
+});

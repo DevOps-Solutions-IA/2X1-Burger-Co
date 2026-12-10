@@ -96,7 +96,7 @@ test('same-origin requests preserve gateway access and poll across cash lifecycl
   assert.equal(options.credentials, 'same-origin');
   assert.equal(options.cache, 'no-store');
   assert.equal(options.redirect, 'error');
-  assert.equal(options.headers, undefined);
+  assert.equal(options.headers['X-Kitchen-Display-Contract'], 'counter-name-v2');
   await h.respond(200, snapshot('cash-A', [order('old')]));
   assert.equal(h.result().orders[0].id, key('old'));
   assert.equal(h.result().orders[0].items[0].quantity, 1);
@@ -180,4 +180,15 @@ test('incompatible snapshots fail closed and cannot replace the currently confir
     assert.equal(h.result().state, 'unavailable');
     assert.equal(h.result().orders, undefined);
   }
+});
+
+test('public Cocina accepts the Mostrador display name only on eligible order types', () => {
+  const { parseKitchenDeviceSnapshot } = load('useKitchenDeviceQueue', { react: {} });
+  const named = { ...order('named'), counterCustomerLabel: 'Ana de Prueba' };
+  assert.equal(parseKitchenDeviceSnapshot(snapshot('cash-A', [named])).orders[0].counterCustomerLabel, 'Ana de Prueba');
+  for (const payload of [
+    { ...named, type: 'DELIVERY' },
+    { ...named, customerName: 'otro dato' },
+    { ...named, counterCustomerLabel: 'ana@example.invalid' },
+  ]) assert.throws(() => parseKitchenDeviceSnapshot(snapshot('cash-A', [payload])));
 });

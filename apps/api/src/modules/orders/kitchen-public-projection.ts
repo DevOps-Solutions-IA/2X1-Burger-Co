@@ -122,10 +122,19 @@ function publicDisplayLabel(value: string | undefined, kind: 'table' | 'staff'):
   return label;
 }
 
-export function publicKitchenOrder(ticket: PreparationTicket, opaqueId: KitchenPublicId) {
+function publicCounterCustomerLabel(type: OrderTicketType, value: string | null | undefined): string | null {
+  if (type !== OrderTicketType.COUNTER && type !== OrderTicketType.TAKEAWAY) return null;
+  if (!value || /[\p{Cc}\p{Cf}]/u.test(value)) return null;
+  const label = value.normalize('NFC').trim().replace(/\s+/gu, ' ');
+  // Do not treat a phone number, email or URL as a name.
+  return label.length <= 120 && /^[\p{L}][\p{L}\p{M} '’\-]*$/u.test(label) ? label : null;
+}
+
+export function publicKitchenOrder(ticket: PreparationTicket, opaqueId: KitchenPublicId, counterCustomerName?: string | null) {
   const id = opaqueId('order', ticket.id);
   const pendingSince = ticket.kitchenPendingSince ?? null;
   const table = publicDisplayLabel(ticket.table?.label, 'table');
+  const counterCustomerLabel = publicCounterCustomerLabel(ticket.type, counterCustomerName);
   return {
     id,
     type: ticket.type,
@@ -135,6 +144,7 @@ export function publicKitchenOrder(ticket: PreparationTicket, opaqueId: KitchenP
     ...(ticket.preparationBlocked ? { preparationBlocked: ticket.preparationBlocked } : {}),
     table: ticket.type === 'DINE_IN' && ticket.table ? { label: table ?? 'Mesa' } : null,
     counterLabel: ticket.type === 'COUNTER' ? 'Mostrador' : null,
+    ...(counterCustomerLabel ? { counterCustomerLabel } : {}),
     waiterLabel: ticket.type === 'DINE_IN' || ticket.type === 'TAKEAWAY'
       ? publicDisplayLabel(ticket.assignedWaiter?.fullName, 'staff')
       : null,

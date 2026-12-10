@@ -17,6 +17,7 @@ const publicOrder = z.strictObject({
   kitchenRoundId: opaqueId,
   preparationBlocked: kitchenPreparationBlocked.optional(),
   table: z.strictObject({ label: z.string().min(1).max(80).regex(/^[\p{L}\p{M}\p{N} .#'’()_-]+$/u) }).nullable(),
+  counterCustomerLabel: z.string().max(120).regex(/^[\p{L}][\p{L}\p{M} '’\-]*$/u).optional(),
   counterLabel: z.string().regex(/^Mostrador(?: [a-f0-9]{8})?$/).nullable(),
   waiterLabel: z.string().min(1).max(80).regex(/^(?:[\p{L}\p{M} .'’-]+|[a-f0-9]{8})$/u).nullable(),
   notes: z.string().nullable(),
@@ -27,7 +28,8 @@ const publicOrder = z.strictObject({
     modifiersSnapshot: z.array(z.strictObject({ label: z.string() })).max(41),
     product: z.strictObject({ name: z.string() }),
   })),
-}).refine(order => order.preparationBlocked ? order.items.length === 0 : order.items.length > 0);
+}).refine(order => (order.preparationBlocked ? order.items.length === 0 : order.items.length > 0)
+  && (order.counterCustomerLabel === undefined || order.type === 'COUNTER' || order.type === 'TAKEAWAY'));
 
 const envelope = z.strictObject({
   cashState: z.enum(['OPEN', 'CLOSED']),
@@ -89,6 +91,7 @@ export function useKitchenDeviceQueue() {
       try {
         const response = await fetch('/api/kitchen-display/snapshot', {
           credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal,
+          headers: { 'X-Kitchen-Display-Contract': 'counter-name-v2' },
         });
         if (stopped || request !== controller) return;
         if (controller.signal.aborted) throw new Error('Consulta de cocina vencida.');
