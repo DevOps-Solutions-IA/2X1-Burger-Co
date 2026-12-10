@@ -97,6 +97,22 @@ test('release builds bind BuildKit layer timestamps to the source commit epoch',
   assert.match(loaderSource, /loaded image identity mismatch/);
 });
 
+test('release packaging normalizes installed dependencies in their creation layer and scopes generated output', () => {
+  for (const dockerfile of [apiDockerfile, webDockerfile]) {
+    const source = readFileSync(dockerfile, 'utf8');
+    const deps = source.slice(source.indexOf('FROM base AS deps'), source.indexOf('FROM deps AS'));
+    assert.match(deps, /if pnpm install --frozen-lockfile; then break; fi/);
+    assert.match(deps, /done;[\s\S]*?find \/app -exec touch -h -d/);
+    assert.doesNotMatch(deps, /^RUN find \/app /m);
+  }
+  const api = readFileSync(apiDockerfile, 'utf8');
+  const web = readFileSync(webDockerfile, 'utf8');
+  assert.match(api, /find \/app\/apps\/api\/dist -exec touch -h -d/);
+  assert.match(api, /find \/runtime -exec touch -h -d/);
+  assert.match(web, /find \/app\/apps\/web\/\.next -exec touch -h -d/);
+  assert.match(web, /chown -R node:node \/app &&[\s\S]*?find \/app -exec touch -h -d/);
+});
+
 test('release source extraction preserves tracked permissions under restrictive caller umask', () => {
   const source = readFileSync(artifactBuilder, 'utf8');
   const extraction = source.split('\n').find(line => line.startsWith('(umask 022; git -C '));

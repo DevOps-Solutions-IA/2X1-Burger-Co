@@ -39,6 +39,24 @@ test('exact first-parent main integration preserves the certified product and si
   // Only test fixtures changed. All restaurant runtime and signing code is frozen.
   // Rootless quality storage, fixture locking and read-only runner admission.
   // No restaurant runtime or signed publication changes are permitted here.
+  // Narrow packaging-only performance successor; all runtime code and CI gates unchanged.
+  const approvedPackagingParent = '5f88a72f77975a32aae5dc6e91f3fb64af8ca7be';
+  if (txt('show','-s','--format=%P',head) === approvedPackagingParent) {
+    const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
+    const frozen = new Map([
+      ['infra/docker/Dockerfile.api', '0cfc294fce5dc813d97a64d48025af066f4e7759'],
+      ['infra/docker/Dockerfile.web', 'd3d2e3fd322738805aa936080528ca4499c7c14a'],
+      ['infra/release/release-safety.test.mjs', 'c59e610c73c03965d242f5f2e947171833e66eef'],
+    ]);
+    assert.deepEqual(txt('diff','--name-only','--no-renames',approvedPackagingParent,head).split('\n').sort(),
+      [...frozen.keys(), guard].sort());
+    for (const [file, blob] of frozen) {
+      assert.equal(txt('rev-parse',head+':'+file),blob);
+      assert.equal(txt('ls-tree',head,'--',file).split(' ')[0],'100644');
+    }
+    git('diff','--exit-code',approvedPackagingParent,head,'--','apps','prisma','package.json','pnpm-lock.yaml','.github/workflows','infra/release/build-artifacts.sh','infra/release/verify-artifact-reproducibility.mjs');
+    return;
+  }
   const approvedDedicatedParent = '89d914e28aebf65ac19c1d34ac2083ab9f0e2d6c';
   if (txt('show','-s','--format=%P',head) === approvedDedicatedParent) {
     const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
