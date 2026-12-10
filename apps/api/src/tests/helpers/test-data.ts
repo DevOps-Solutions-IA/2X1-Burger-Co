@@ -164,7 +164,12 @@ export async function seedTestData(prisma: PrismaService) {
   // A single commit avoids repeated durable writes through rootless WSL I/O.
   // Preserve PostgreSQL constraints, all fixture rows, and the original test deadline.
   const result = await prisma.$transaction(
-    (tx) => seedTestRows(tx, hashes),
+    async (tx) => {
+      // Match resetDatabase's transaction lock so a delayed cleanup cannot
+      // acquire exclusive table locks while another fixture is being seeded.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(281020260620)`;
+      return seedTestRows(tx, hashes);
+    },
     { maxWait: 60_000, timeout: 60_000 },
   );
   fixtureTrace('seed-transaction-complete', Date.now() - writeStarted);

@@ -45,6 +45,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+          ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && '--tmpfs /var/lib/postgresql/data:rw,size=2147483648,mode=0700' || '' }}
     env:
       F45_QUALITY_PG_PORT: "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && '15432' || '5432' }}"
       DATABASE_URL: postgresql://postgres:postgres@localhost:${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && '15432' || '5432' }}/inventory_fastfood_system_test?schema=public
@@ -84,7 +85,7 @@ jobs:
             node --test infra/testing/owner-parity.f45-successor.test.mjs
           fi
       - name: Hosted CI disk preflight safety contract
-        run: node --test infra/release/ci-runner-disk-preflight.test.mjs
+        run: node --test infra/release/ci-runner-disk-preflight.test.mjs infra/release/ci-dedicated-disk-check.test.mjs
       - name: Version-matched immutable rollback compatibility guard
         run: node --test infra/release/verify-rollback-frontier.test.mjs
       - name: Generate Prisma client
@@ -99,6 +100,20 @@ jobs:
         run: bash infra/testing/phase8-legacy-migration.sh
       - name: Sofia AI suggestion correlation migration 38 to 39
         run: bash infra/testing/sofia-ai-suggestion-correlation-migration.sh
+      - name: Verify dedicated PostgreSQL test storage and durability settings
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha }}
+        env:
+          QUALITY_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker info --format '{{json .SecurityOptions}}' | grep -q 'name=rootless'
+          docker port "$QUALITY_POSTGRES_CONTAINER" 5432/tcp | grep -Fx '127.0.0.1:15432'
+          docker exec "$QUALITY_POSTGRES_CONTAINER" df -T /var/lib/postgresql/data | grep -q tmpfs
+          SETTINGS="$(docker exec "$QUALITY_POSTGRES_CONTAINER" psql -X -At -U postgres -d inventory_fastfood_system_test -c 'SHOW fsync; SHOW synchronous_commit; SHOW full_page_writes;')"
+          test "$SETTINGS" = "$(printf 'on\non\non')"
+          echo QUALITY_TEST_STORAGE_PASS
+      - name: Delivery Phase A
+        run: pnpm --dir apps/api exec jest src/tests/delivery-receipt-phase-a.spec.ts --runInBand --detectOpenHandles
       - name: API lint with visible debt and web zero-warning gate
         run: |
           pnpm --filter @inventory-fastfood/api lint
@@ -136,8 +151,6 @@ jobs:
             infra/schema/migration-expectation.test.mjs
       - name: WhatsApp timeout lifecycle
         run: pnpm --dir apps/api exec jest src/modules/whatsapp/whatsapp-timeout.spec.ts --runInBand --detectOpenHandles
-      - name: Delivery Phase A
-        run: pnpm --dir apps/api exec jest src/tests/delivery-receipt-phase-a.spec.ts --runInBand --detectOpenHandles
       - name: Phase 6 focused live-operations suites
         run: |
           pnpm --dir apps/api exec jest \
@@ -503,7 +516,7 @@ jobs:
     outputs:
       candidate_sha256: ${{ steps.candidate_identity.outputs.candidate_sha256 }}
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && 360 || 60 }}
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
@@ -511,10 +524,18 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ env.F45_SOURCE_SHA }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
       - name: Reject dirty release source
         run: test -z "$(git status --porcelain)"
       - name: Prepare disposable GitHub runner disk for reproducible Docker builds
-        run: bash infra/release/ci-runner-disk-preflight.sh prepare
+        run: |
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            bash infra/release/ci-dedicated-disk-check.sh prepare
+          else
+            bash infra/release/ci-runner-disk-preflight.sh prepare
+          fi
       - name: Build immutable local artifacts
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
@@ -525,7 +546,11 @@ jobs:
           FIRST_RECORD="${FIRST_OUTPUT##*$'\n'}"
           test -s "$FIRST_RECORD"
           # Reclaim unreferenced build layers without touching the pinned first image.
-          bash infra/release/ci-runner-disk-preflight.sh reclaim-cache
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            bash infra/release/ci-dedicated-disk-check.sh reclaim-cache
+          else
+            bash infra/release/ci-runner-disk-preflight.sh reclaim-cache
+          fi
           SECOND_OUTPUT="$(RELEASE_OUTPUT_DIR="${{ runner.temp }}/release-artifacts-repro" RELEASE_TAG_SUFFIX=-repro ./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
           SECOND_RECORD="${SECOND_OUTPUT##*$'\n'}"
           test -f "$FIRST_RECORD"
@@ -543,7 +568,7 @@ jobs:
   ephemeral-e2e:
     needs: [quality, artifact]
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 100
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && 240 || 100 }}
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
@@ -560,7 +585,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Prepare disposable GitHub runner disk for reproducible Docker builds
-        run: bash infra/release/ci-runner-disk-preflight.sh prepare
+        run: |
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            bash infra/release/ci-dedicated-disk-check.sh prepare
+          else
+            bash infra/release/ci-runner-disk-preflight.sh prepare
+          fi
       - name: Rebuild exact candidate and verify against upstream runtime attestation
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
@@ -624,7 +654,7 @@ jobs:
   recovery-drill:
     needs: [quality, artifact]
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 100
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && 240 || 100 }}
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
@@ -641,7 +671,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Prepare disposable GitHub runner disk for reproducible Docker builds
-        run: bash infra/release/ci-runner-disk-preflight.sh prepare
+        run: |
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            bash infra/release/ci-dedicated-disk-check.sh prepare
+          else
+            bash infra/release/ci-runner-disk-preflight.sh prepare
+          fi
       - name: Rebuild exact candidate and verify against upstream runtime attestation
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
@@ -675,7 +710,7 @@ jobs:
   canary-rollback:
     needs: [quality, artifact]
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && 240 || 120 }}
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
@@ -692,7 +727,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Prepare disposable GitHub runner disk for reproducible Docker builds
-        run: bash infra/release/ci-runner-disk-preflight.sh prepare
+        run: |
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            bash infra/release/ci-dedicated-disk-check.sh prepare
+          else
+            bash infra/release/ci-runner-disk-preflight.sh prepare
+          fi
       - name: Rebuild exact candidate and verify against upstream runtime attestation
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts

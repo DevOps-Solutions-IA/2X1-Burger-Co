@@ -37,6 +37,26 @@ test('exact first-parent main integration preserves the certified product and si
   // isolated test transport and the approved protobuf patch can change.
   // Narrow successor: equivalent regex, bounded manual dedicated-runner timeout.
   // Only test fixtures changed. All restaurant runtime and signing code is frozen.
+  // Rootless quality storage, fixture locking and read-only runner admission.
+  // No restaurant runtime or signed publication changes are permitted here.
+  const approvedDedicatedParent = '89d914e28aebf65ac19c1d34ac2083ab9f0e2d6c';
+  if (txt('show','-s','--format=%P',head) === approvedDedicatedParent) {
+    const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
+    const frozen = new Map([
+      ['apps/api/src/tests/helpers/test-data.ts', '2d399dfeccb5785b9aea4886b6b1a44b010c95aa'],
+      ['.github/workflows/ci.yml', '4ee0fb26e77740dc41f3b36dc2ec89dbe129c777'],
+      ['infra/release/ci-dedicated-disk-check.sh', 'd0872eb4947a4ff149f59e8268f14658bc147fd5'],
+      ['infra/release/ci-dedicated-disk-check.test.mjs', 'eb4804f0f60b7b1a31ffe7c4066eaa3a718f97d7'],
+    ]);
+    assert.deepEqual(txt('diff','--name-only','--no-renames',approvedDedicatedParent,head).split('\n').sort(),
+      [...frozen.keys(), guard].sort());
+    for (const [file, blob] of frozen) {
+      assert.equal(txt('rev-parse',head+':'+file),blob);
+      assert.equal(txt('ls-tree',head,'--',file).split(' ')[0],'100644');
+    }
+    git('diff','--exit-code',approvedDedicatedParent,head,'--','apps/web','prisma','package.json','pnpm-lock.yaml','.github/workflows/publish-ghcr.yml','infra/release/ci-runner-disk-preflight.sh','infra/release/ci-runner-disk-preflight.test.mjs');
+    return;
+  }
   const approvedFixtureParent = 'a4c95a6b02988a8643e852f58d5625c6aeab6038';
   if (txt('show','-s','--format=%P',head) === approvedFixtureParent) {
     const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
