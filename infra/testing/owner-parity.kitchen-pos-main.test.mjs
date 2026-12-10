@@ -33,6 +33,31 @@ test('exact first-parent main integration preserves the certified product and si
 
   // Approved combined Cocina scope: general instructions and Meseros Mostrador.
   // Signing/CI runner routing only: app and immutable attestation controls are unchanged.
+  // The release rerun keeps the exact app and credentials policy. Only the
+  // isolated test transport and the approved protobuf patch can change.
+  const approvedRunnerRoute = '27630c6d40a80f84afa476e4b770a4a488fb5eca';
+  if (txt('show','-s','--format=%P',head) === approvedRunnerRoute) {
+    const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
+    const frozen = new Map([
+      ['.github/workflows/ci.yml', '916a3a0d31b85dc110a0c674c370cac107256c5d'],
+      ['infra/testing/pos-adjustment-ci.mjs', '8bbc24c69574c5ad1586a37e2d8c315c40c2306b'],
+      ['infra/testing/pos-adjustment-ci.test.mjs', '7293aac602805eea53177e8b03b00e3d0d42a129'],
+      ['package.json', '2a96005c8ffbdd4b1145ce70d4cd263874ebb63a'],
+      ['pnpm-lock.yaml', '01a31c398206c720788502b906131f883c8f2ae7'],
+    ]);
+    assert.deepEqual(txt('diff','--name-only','--no-renames',approvedRunnerRoute,head).split('\n').sort(),
+      [...frozen.keys(), guard].sort());
+    for (const [file, blob] of frozen) {
+      assert.equal(txt('rev-parse',head+':'+file), blob);
+      assert.equal(txt('ls-tree',head,'--',file).split(' ')[0], '100644');
+    }
+    const old = JSON.parse(txt('show',approvedRunnerRoute+':package.json'));
+    assert.equal(old.pnpm.overrides.protobufjs, '7.6.5');
+    old.pnpm.overrides.protobufjs = '7.6.6';
+    assert.deepEqual(JSON.parse(txt('show',head+':package.json')),old);
+    git('diff','--exit-code',approvedRunnerRoute,head,'--','apps','prisma','infra/release','.github/workflows/publish-ghcr.yml');
+    return;
+  }
   const approvedCombinedPackage = '4de50c2f065b0ec9895b7de4269db0f1a5fc3515';
   if (txt('show','-s','--format=%P',head) === approvedCombinedPackage) {
     assert.equal(txt('rev-parse',approvedCombinedPackage+'^'), '330421af1795cec151fac129e76b1a4d8a6bb60f');

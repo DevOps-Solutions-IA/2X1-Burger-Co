@@ -52,3 +52,15 @@ test('owner port, foreign hosts/databases/users and missing CI evidence fail clo
     assert.throws(() => qualityDatabaseTarget({ ...allowed, ...change }), /POS_ADJUSTMENT_CI_TARGET/);
   }
 });
+
+test('the temporary runner may use only its approved loopback test port on a manual main run', async () => {
+  const { qualityDatabaseTarget } = await import('./pos-adjustment-ci.mjs');
+  const temporary = { ...allowed, RUNNER_ENVIRONMENT: 'self-hosted', GITHUB_EVENT_NAME: 'workflow_dispatch',
+    GITHUB_REF: 'refs/heads/main', F45_QUALITY_PG_PORT: '15432', DATABASE_URL: allowed.DATABASE_URL.replace(':5432', ':15432') };
+  assert.equal(qualityDatabaseTarget(temporary).pgEnvironment.PGPORT, '15432');
+  for (const override of [
+    { GITHUB_EVENT_NAME: 'pull_request' }, { GITHUB_REF: 'refs/heads/other' },
+    { RUNNER_ENVIRONMENT: 'github-hosted' }, { F45_QUALITY_PG_PORT: undefined },
+    { F45_QUALITY_PG_PORT: '25432' }, { DATABASE_URL: allowed.DATABASE_URL },
+  ]) assert.throws(() => qualityDatabaseTarget({ ...temporary, ...override }), /POS_ADJUSTMENT_CI_TARGET/);
+});

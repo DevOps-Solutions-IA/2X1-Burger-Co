@@ -9,10 +9,14 @@ export function qualityDatabaseTarget(env) {
   const fail = () => { throw new Error('POS_ADJUSTMENT_CI_TARGET: exact ephemeral quality database required.'); };
   if (env.CI !== 'true' || env.GITHUB_ACTIONS !== 'true' ||
       env.GITHUB_REPOSITORY?.toLowerCase() !== 'devops-solutions-ia/2x1-burger-co') fail();
+  const port = env.F45_QUALITY_PG_PORT === '15432' ? '15432' : '5432';
+  if (env.F45_QUALITY_PG_PORT !== undefined && env.F45_QUALITY_PG_PORT !== port) fail();
+  if (port === '15432' && (env.RUNNER_ENVIRONMENT !== 'self-hosted' ||
+      env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || env.GITHUB_REF !== 'refs/heads/main')) fail();
   let url;
   try { url = new URL(env.DATABASE_URL); } catch { fail(); }
   if (url.protocol !== 'postgresql:' || url.hostname !== 'localhost' ||
-      url.port !== '5432' || url.pathname !== '/inventory_fastfood_system_test' ||
+      url.port !== port || url.pathname !== '/inventory_fastfood_system_test' ||
       url.username !== 'postgres' || !url.password || url.hash || url.search !== '?schema=public') fail();
   const target = new URL(url);
   target.pathname = `/${database}`;
@@ -27,7 +31,7 @@ export function qualityDatabaseTarget(env) {
     database,
     url: target.href,
     pgEnvironment: {
-      PGHOST: 'localhost', PGPORT: '5432', PGDATABASE: 'inventory_fastfood_system_test',
+      PGHOST: 'localhost', PGPORT: port, PGDATABASE: 'inventory_fastfood_system_test',
       PGUSER: 'postgres', PGPASSWORD: decodeURIComponent(url.password),
     },
   };

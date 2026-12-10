@@ -38,14 +38,16 @@ jobs:
           POSTGRES_DB: inventory_fastfood_system_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-        ports: [5432:5432]
+        ports:
+          - "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && '127.0.0.1:15432:5432' || '5432:5432' }}"
         options: >-
           --health-cmd "pg_isready -U postgres -d inventory_fastfood_system_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/inventory_fastfood_system_test?schema=public
+      F45_QUALITY_PG_PORT: "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && '15432' || '5432' }}"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && '15432' || '5432' }}/inventory_fastfood_system_test?schema=public
       JWT_ACCESS_SECRET: ci-access-secret-only-for-tests-2026-2x1burger-strong-value
       JWT_REFRESH_SECRET: ci-refresh-secret-only-for-tests-2026-2x1burger-different-strong-value
       ADMIN_PASSWORD: ci-admin-password-not-for-runtime
@@ -288,7 +290,7 @@ jobs:
             if (target.protocol !== "postgresql:" ||
                 !["127.0.0.1", "localhost"].includes(target.hostname) ||
                 target.pathname !== "/inventory_fastfood_system_test" ||
-                (target.port && target.port !== "5432")) {
+                target.port !== (process.env.F45_QUALITY_PG_PORT || "5432")) {
               throw new Error("Expected the isolated CI PostgreSQL database");
             }
             target.searchParams.set("connection_limit", "12");
@@ -374,7 +376,7 @@ jobs:
           const { resolve } = require('node:path');
           const target = new URL(process.env.TEST_DATABASE_URL);
           if (target.protocol !== 'postgresql:' || target.hostname !== 'localhost' ||
-              target.port !== '5432' || target.pathname !== '/inventory_fastfood_system_test') {
+              target.port !== (process.env.F45_QUALITY_PG_PORT || '5432') || target.pathname !== '/inventory_fastfood_system_test') {
             throw new Error('Regression suites require the quality job PostgreSQL service.');
           }
           const discovered = JSON.parse(process.argv[2]).sort();
@@ -408,7 +410,13 @@ jobs:
       - name: Install Chromium for quality Web and KDS browser regressions
         # Real browser tests run in the quality job before ephemeral-e2e starts.
         # That later job has its own isolated runner and browser installation.
-        run: pnpm exec playwright install --with-deps chromium
+        run: |
+          if [[ "${RUNNER_ENVIRONMENT:-}" == self-hosted ]]; then
+            # The isolated runner has the official OS packages preinstalled by its administrator.
+            pnpm exec playwright install chromium
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
       - name: POS adjustment integrity (isolated job-local database)
         run: |
           node --test infra/testing/pos-adjustment-ci.test.mjs infra/testing/pos-adjustment-migration40.test.mjs
@@ -567,11 +575,19 @@ jobs:
           node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "$F45_SOURCE_SHA"
           bash infra/release/load-artifacts.sh "$RECORD"
       - name: Install Chromium for isolated UI tests
-        run: pnpm exec playwright install --with-deps chromium
+        run: |
+          if [[ "${RUNNER_ENVIRONMENT:-}" == self-hosted ]]; then
+            # The isolated runner has the official OS packages preinstalled by its administrator.
+            pnpm exec playwright install chromium
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
       - name: Install PDF verification runtime
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends ghostscript
+          if [[ "${RUNNER_ENVIRONMENT:-}" != self-hosted ]]; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends ghostscript
+          fi
           gs --version
       - name: Generate Prisma client for isolated core tests
         run: PRISMA_GENERATE_SKIP_AUTOINSTALL=1 pnpm exec prisma generate --schema prisma/schema.prisma
