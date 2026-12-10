@@ -84,7 +84,7 @@ async function fixture(t, headerHeight = 100) {
           style: { width: '1880px', height: '960px', fontSize: '20px' } }),
         React.createElement('div', { ref: layout.measurementRef },
           React.createElement('div', { 'data-measure': 'header', style: { height: `${headerHeight}px` } },
-            ...['title', 'detail', 'turn', 'destination', 'badge', 'created', 'elapsed'].map(name =>
+            ...['title', 'detail', 'counter-customer', 'turn', 'destination', 'badge', 'created', 'elapsed'].map(name =>
               React.createElement('span', { key: name, 'data-measure': name }))),
           React.createElement('p', { 'data-measure': 'block',
             style: { margin: 0, fontSize: '20px', lineHeight: '24px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } })));
@@ -203,7 +203,7 @@ async function realDisplay(t, width, height, orders, reducedMotion = 'no-prefere
   return page;
 }
 
-test('real customer titles wrap without clipping or leaking contacts and remain aligned with measured headers', async t => {
+test('real customer labels wrap without clipping or leaking contacts and remain aligned with measured headers', async t => {
   const customerName = 'Cliente de prueba con nombre compuesto y apellidos largos';
   const orders = ['COUNTER', 'TAKEAWAY', 'DELIVERY', 'DINE_IN'].map((type, index) => ({
     ...order(String(index)), type, customerName, customerPhone: 'PRIVATE_PHONE', deliveryAddress: 'PRIVATE_ADDRESS',
@@ -235,8 +235,8 @@ test('real customer titles wrap without clipping or leaking contacts and remain 
     }));
     assert.deepEqual(result.map(card => card.id), orders.slice(0, result.length).map(order => order.id));
     for (const card of result) {
-      assert.equal(card.title, card.id === '3' ? 'Mesa08' : card.id === '2' ? 'Domicilio' : customerName);
-      assert.equal(card.label, card.id === '2' ? `Cliente: ${customerName}` : null);
+      assert.equal(card.title, ['Mostrador', 'Para llevar', 'Domicilio', 'Mesa08'][Number(card.id)]);
+      assert.equal(card.label, card.id === '3' ? null : `Cliente: ${customerName}`);
       assert.ok(card.prominent && card.titleFits && card.labelFits && card.contentFits, `${width}: ${JSON.stringify(card)}`);
       assert.doesNotMatch(card.text, /Referencia|CMD-|PRIVATE_PHONE|PRIVATE_ADDRESS/);
     }
@@ -245,7 +245,7 @@ test('real customer titles wrap without clipping or leaking contacts and remain 
   }
 });
 
-test('real board fits standard tickets and retains complete FIFO cards with unusually long customer titles', async t => {
+test('real board fits standard tickets and retains complete FIFO cards with unusually long customer labels', async t => {
   const titleFromRun = id => 'Synthetic kitchen ' +
     id.replace(/\d/g, digit => String.fromCharCode(97 + Number(digit))) + ' COUNTER unpaid';
   const names = ['Cliente de prueba', titleFromRun('kds-51c06fe-051fb3'),
@@ -262,13 +262,14 @@ test('real board fits standard tickets and retains complete FIFO cards with unus
       const cards = await board.getByTestId('kitchen-ticket').evaluateAll(nodes => nodes.map(node => {
         const title = node.querySelector('h2');
         const body = node.querySelector('[data-testid="kitchen-ticket-content"]');
-        return { id: node.dataset.orderId, title: title.textContent, top: node.offsetTop,
+        const label = node.querySelector('[data-testid="kitchen-ticket-customer"]');
+        return { id: node.dataset.orderId, title: title.textContent, label: label?.textContent, top: node.offsetTop,
           header: node.querySelector('header').getBoundingClientRect().height,
           clipped: body.scrollHeight > body.clientHeight + 1 };
       }));
       assert.ok(cards.length > 0);
       assert.deepEqual(cards.map(card => card.id), orders.slice(0, cards.length).map(item => item.id));
-      assert.ok(cards.every(card => card.title === customerName && !card.clipped));
+      assert.ok(cards.every(card => card.title === 'Mostrador' && card.label === ('Cliente: ' + customerName) && !card.clipped));
       scenarios.push({ capacity: cards.length, rows: new Set(cards.map(card => card.top)).size, header: cards[0].header });
     }
     t.diagnostic(JSON.stringify({ width, height, motion, scenarios }));

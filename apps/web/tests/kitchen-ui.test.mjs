@@ -144,16 +144,15 @@ test('TV uses exact table title without redundant references and keeps the secon
   assert.doesNotMatch(html, /<button|Actualizar|SERVIDA/);
 });
 
-test('the operational header shows the delivery type and projected name without contact data', () => {
+test('the operational header shows the order type and projected name without contact data', () => {
   for (const type of ['COUNTER', 'TAKEAWAY', 'DELIVERY']) {
     const ticket = { ...order('named', 'OPEN', type), customerName: '  Cliente de prueba  ',
       customerPhone: 'PRIVATE_PHONE', deliveryAddress: 'PRIVATE_ADDRESS' };
     const before = JSON.stringify(ticket);
     const html = view({ query: { data: [ticket] } }).render('KitchenTvPage');
-    const title = type === 'DELIVERY' ? 'Domicilio' : 'Cliente de prueba';
+    const title = type === 'DELIVERY' ? 'Domicilio' : type === 'COUNTER' ? 'Mostrador' : 'Para llevar';
     assert.ok(html.includes(`>${title}</h2>`));
-    if (type === 'DELIVERY') assert.match(html, /Para empacar.*Cliente: Cliente de prueba.*Creada/);
-    else assert.doesNotMatch(html, /Cliente: Cliente de prueba/);
+    assert.match(html, /(?:Para empacar|Venta directa).*Cliente: Cliente de prueba.*Creada/);
     assert.doesNotMatch(html, /Referencia|CMD-named|PRIVATE_PHONE|PRIVATE_ADDRESS|SECRET_CUSTOMER|SECRET_PHONE/);
     assert.equal(JSON.stringify(ticket), before);
   }
@@ -379,7 +378,8 @@ test('paid panel does not offer mutations based on stale queue data', () => {
 
 test('takeaway kitchen ticket displays customer and assigned waiter with packing instruction', () => {
   const html = view({ query: { data: [{ ...order('takeaway', 'OPEN', 'TAKEAWAY'), customerName: 'Cliente Mostrador', assignedWaiter: { fullName: 'Ana Operadora' } }] } }).render('KitchenTvPage');
-  assert.match(html, />Cliente Mostrador<\/h2>/);
+  assert.match(html, />Para llevar<\/h2>/);
+  assert.match(html, /Para empacar.*Cliente: Cliente Mostrador.*Creada/);
   assert.match(html, /Mesero: Ana Operadora/);
   assert.match(html, /Para empacar/);
   assert.doesNotMatch(html, /hidden[^>]*>Mesero: Ana Operadora/);

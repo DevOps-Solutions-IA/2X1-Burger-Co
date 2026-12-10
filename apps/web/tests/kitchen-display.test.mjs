@@ -218,3 +218,18 @@ test('custom administration thresholds override display defaults only', () => {
   assert.equal(at(10).state,'attention');
   assert.equal(at(18).state,'delayed');
 });
+
+test('Cocina labels customers for authenticated Mostrador orders without losing the waiter label', () => {
+  const { kitchenCounterCustomerDetail, kitchenDestination, kitchenHeaderDetail } = load('kitchen-display');
+  for (const type of ['COUNTER', 'TAKEAWAY']) {
+    const ticket = order('counter', { type, customerName: ' Ana de Prueba ' });
+    assert.equal(kitchenDestination(ticket), type === 'TAKEAWAY' ? 'Para llevar' : 'Mostrador');
+    assert.equal(kitchenCounterCustomerDetail(ticket), 'Cliente: Ana de Prueba');
+    assert.equal(kitchenCounterCustomerDetail({ ...ticket, customerName: undefined }), null);
+    assert.equal(kitchenCounterCustomerDetail({ ...ticket, customerName: '  ' }), null);
+    if (type === 'TAKEAWAY') {
+      assert.deepEqual(kitchenHeaderDetail(ticket), { kind: 'waiter', text: 'Mesero: Ana Perez' });
+    }
+  }
+  assert.equal(kitchenCounterCustomerDetail(order('table', { customerName: 'No mostrar' })), null);
+});

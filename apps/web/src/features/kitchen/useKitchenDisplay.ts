@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { KitchenBoardOrder } from './kitchen-queue';
 import { fitKitchenCards, type KitchenBoardCard } from './kitchen-card-layout';
-import { kitchenDestination, kitchenHeaderDetail, kitchenService } from './kitchen-display';
+import { kitchenCounterCustomerDetail, kitchenDestination, kitchenHeaderDetail, kitchenService } from './kitchen-display';
 
 export function useKitchenDisplay(orders: KitchenBoardOrder[]) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -36,6 +36,7 @@ export function useKitchenDisplay(orders: KitchenBoardOrder[]) {
       const header = host.querySelector<HTMLElement>('[data-measure="header"]')!;
       const title = host.querySelector<HTMLElement>('[data-measure="title"]')!;
       const detailProbe = host.querySelector<HTMLElement>('[data-measure="detail"]')!;
+      const counterCustomerProbe = host.querySelector<HTMLElement>('[data-measure="counter-customer"]')!;
       const turn = host.querySelector<HTMLElement>('[data-measure="turn"]')!;
       const probe = host.querySelector<HTMLElement>('[data-measure="block"]')!;
       const destination = host.querySelector<HTMLElement>('[data-measure="destination"]')!;
@@ -61,6 +62,9 @@ export function useKitchenDisplay(orders: KitchenBoardOrder[]) {
           detailProbe.hidden = !detail;
           detailProbe.dataset.detail = detail?.kind ?? '';
           detailProbe.textContent = detail?.text ?? '';
+          const counterCustomer = kitchenCounterCustomerDetail(order);
+          counterCustomerProbe.hidden = !counterCustomer;
+          counterCustomerProbe.textContent = counterCustomer ?? '';
           const headerHeight = Math.ceil(header.getBoundingClientRect().height);
           const content = blocks.reduce((sum, block) => {
             const key = `${block.kind}:${block.text}`;

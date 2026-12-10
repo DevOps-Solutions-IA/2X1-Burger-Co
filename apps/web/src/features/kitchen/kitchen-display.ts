@@ -14,9 +14,15 @@ type Geometry = {
 
 export function kitchenDestination(order: KitchenBoardOrder) {
   if (order.type === 'DINE_IN') return order.table?.label ?? 'Sin mesa asignada';
-  const customer = order.customerName?.trim();
   if (order.type === 'DELIVERY') return kitchenTypeLabels.DELIVERY;
-  return order.counterLabel || customer || kitchenTypeLabels[order.type];
+  return order.counterLabel || kitchenTypeLabels[order.type];
+}
+
+// Only the authenticated Cocina queue supplies customerName. The device schema rejects it.
+export function kitchenCounterCustomerDetail(order: KitchenBoardOrder): string | null {
+  if (order.type !== 'COUNTER' && order.type !== 'TAKEAWAY') return null;
+  const customer = order.customerName?.trim();
+  return customer ? 'Cliente: ' + customer : null;
 }
 
 export function kitchenWaiterLabel(order: KitchenBoardOrder) {
@@ -114,7 +120,7 @@ export function paginateKitchenOrders(orders: KitchenBoardOrder[], geometry: Geo
     characters += blocks.reduce((sum, block) => sum + block.text.length, 0);
     blockCount += blocks.length;
     if (characters > 600000 || blockCount > 20000 || orders.length > 10000 ||
-      kitchenDestination(order).length > 512 || (kitchenHeaderDetail(order)?.text.length ?? 0) > 520 || (order.number?.length ?? 0) > 256 || (order.assignedWaiter?.fullName.length ?? 0) > 512) {
+      kitchenDestination(order).length > 512 || (kitchenHeaderDetail(order)?.text.length ?? 0) > 520 || (kitchenCounterCustomerDetail(order)?.length ?? 0) > 520 || (order.number?.length ?? 0) > 256 || (order.assignedWaiter?.fullName.length ?? 0) > 512) {
       throw new Error('El contenido supera el limite seguro de pantalla; no se ha recortado.');
     }
     const available = geometry.height - geometry.measureHeader(order, index + 1);
