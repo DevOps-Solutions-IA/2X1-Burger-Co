@@ -27,3 +27,42 @@ it('rejects mislabeled contacts and identifier-like names rather than replacing 
   expect(counter.counterLabel).toBe('Mostrador');
   expect(counter.waiterLabel).toBeNull();
 });
+
+
+describe('public instructions across Cocina order types', () => {
+  it.each(Object.values(OrderTicketType))('renders built-in choices and combined instructions for %s', type => {
+    const project = publicKitchenOrder({ ...ticket, type,
+      notes: 'Sin cebolla Sin salsas Bien asada Para llevar',
+      items: [{ id: 'private-item', quantity: 1 as never, product: { name: 'Hamburguesa' },
+        notes: 'Salsa tártara aparte y pan tostado, empacar por separado',
+        modifiersSnapshot: [{ label: 'Sin verduras' }] }],
+    }, opaque);
+    expect(project.notes).toBe('sin cebolla · sin salsas · bien asada · para llevar');
+    expect(project.items[0]).toMatchObject({
+      notes: 'salsa tártara aparte · pan tostado · empacar por separado',
+      modifiersSnapshot: [{ label: 'sin verduras' }],
+    });
+  });
+
+  it('supports approved dine-here spellings and common operator punctuation', () => {
+    expect(publicKitchenOrder({ ...ticket, notes: '¡Para comer en 2 × 1! Por favor sin cebolla ni tomate.' }, opaque).notes)
+      .toBe('Para comer en 2x1 · sin cebolla ni tomate');
+  });
+
+  it.each([
+    'para llevar a Calle 20',
+    'para comer en 2x1 573001234567',
+    'Sin cebolla a nombre de Ana',
+    'bien asada test@example.invalid',
+    'sin salsa y Cliente Privado',
+  ])('withholds an entire ambiguous clause (%s) while preserving separately entered instructions', raw => {
+    const project = publicKitchenOrder({ ...ticket, notes: raw + '; pan tostado',
+      items: [{ id: 'item', quantity: 1 as never, notes: raw, product: { name: 'Hamburguesa' },
+        modifiersSnapshot: [{ label: raw }] }],
+    }, opaque);
+    expect(project.notes).toBe('pan tostado · Consultar indicaciones en el POS');
+    expect(project.items[0]).toMatchObject({ notes: 'Consultar indicaciones en el POS',
+      modifiersSnapshot: [{ label: 'Consultar indicaciones en el POS' }] });
+    expect(JSON.stringify(project)).not.toContain(raw);
+  });
+});

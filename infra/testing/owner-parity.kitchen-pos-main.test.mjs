@@ -30,6 +30,27 @@ function admit({source, sha, ref, event, repository}, head) {
 test('exact first-parent main integration preserves the certified product and signing controls', () => {
   const head = txt('rev-parse', 'HEAD');
   const approvedKitchenPosMain = '065494bd171961d62ad002acada04756280f9369';
+
+  const approvedNoteRelease = '86691d075d0f6ddbc5e025d947ced08a9c777472';
+  if (txt('show','-s','--format=%P',head) === approvedNoteRelease) {
+    assert.equal(txt('rev-parse',approvedNoteRelease+'^'), approvedKitchenPosMain);
+    const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
+    assert.equal(txt('rev-parse',approvedNoteRelease+':'+guard),'b1e099249d99d2bea15276ab56fe638c3197a448');
+    const frozenFiles = new Map([
+      ['apps/api/src/modules/orders/kitchen-public-projection.ts', '9d506c94700b70f4dce6dca7a4a0898ea620264d'],
+      ['apps/api/src/modules/orders/kitchen-public-projection.spec.ts', '8c0b115318ee2a243ddda8b0fc67485e44b60584'],
+      ['apps/api/src/modules/orders/orders.phase8-kitchen-authority.integration.spec.ts', '6ae1935beff8ca64dbebce044c592d3cf36e0f61'],
+    ]);
+    assert.deepEqual(txt('diff','--name-only','--no-renames',approvedNoteRelease,head).split('\n').sort(),
+      [...frozenFiles.keys(),guard].sort());
+    for (const [file, blob] of frozenFiles) {
+      assert.equal(txt('rev-parse',head+':'+file),blob);
+      assert.equal(txt('ls-tree',head,'--',file).split(' ')[0],'100644');
+    }
+    git('diff','--exit-code',approvedNoteRelease,head,'--','prisma','.github/workflows','apps/web');
+    return;
+  }
+
   if (txt('show','-s','--format=%P',head) === approvedKitchenPosMain) {
     const frozenFiles = new Map([
       ['apps/api/src/modules/orders/kitchen-public-projection.ts', '5ad1dd7b47495c27ced2b66f4e5f8f72b509e239'],

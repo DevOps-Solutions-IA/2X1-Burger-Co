@@ -8,33 +8,73 @@ const ingredients = [
   'gluten', 'guacamole', 'huevo', 'jamón', 'kétchup', 'ketchup', 'lácteos', 'leche', 'lechuga', 'limón',
   'maíz', 'maní', 'mantequilla', 'mayonesa', 'miel', 'mostaza', 'pan', 'pan brioche', 'papas', 'papitas',
   'pepinillos', 'picante', 'pimienta', 'piña', 'pollo', 'queso', 'queso cheddar', 'repollo', 'sal',
-  'salsa', 'salsa bbq', 'salsa de ajo', 'salsa de tomate', 'salsa rosada', 'semillas', 'sésamo', 'soya',
-  'tocineta', 'tomate', 'trigo', 'zanahoria',
+  'salsa', 'salsas', 'salsa bbq', 'salsa de ajo', 'salsa de tomate', 'salsa rosada', 'salsa tártara',
+  'tártara', 'tartara', 'semillas', 'sésamo', 'soya',
+  'tocineta', 'tomate', 'trigo', 'vegetales', 'verduras', 'zanahoria',
 ].join('|');
 const ingredient = `(?:${ingredients})`;
 const culinaryIngredient = new RegExp(`^${ingredient}$`, 'u');
 const modifierQuantity = /^(?:[1-9][0-9]?)(?:\.[0-9]{1,3})?$|^0\.[0-9]{1,3}$/;
 const instruction = new RegExp(
-  `^(?:(?:sin|con|extra|quitar|alergia a) ${ingredient}(?: y ${ingredient})*|` +
+  `^(?:(?:sin|con|extra|quitar|alergia a) ${ingredient}(?:(?: y | ni | e )${ingredient})*|` +
   `(?:agregar|añadir) (?:[1-9][0-9]? x )?${ingredient}|${ingredient} (?:aparte|extra)|` +
   'bien cocido|bien cocida|bien asado|bien asada|término medio|término tres cuartos|poco hecho|poco hecha|' +
-  'pan tostado|pan sin tostar|cortar en mitades|cortar en dos|para empacar|empacar por separado)$',
+  'pan tostado|pan sin tostar|cortar en mitades|cortar en dos|cortad[oa] en (?:dos|mitades)|' +
+  'para llevar|para empacar|empacar (?:todo )?(?:junto|por separado)|todo (?:junto|por separado))$',
   'u',
 );
 const review = 'Consultar indicaciones en el POS';
-const dineHereAtRestaurant = 'para comer en 2x1';
+const dineHereAtRestaurant = /^(?:para )?comer (?:aquí|aqui|en (?:el local|2\s*[x×]\s*1))$/u;
 const dineHereAtRestaurantDisplay = 'Para comer en 2x1';
 const normalize = (value: string) => value.normalize('NFC').toLocaleLowerCase('es').trim().replace(/\s+/g, ' ');
+
+function publicInstruction(clause: string): string | null {
+  const text = clause.replace(/^(?:por favor )|(?: por favor)$/gu, '');
+  if (dineHereAtRestaurant.test(text)) {
+    return /2\s*[x×]\s*1$/u.test(text) ? dineHereAtRestaurantDisplay : 'Para comer aquí';
+  }
+  return instruction.test(text) ? text : null;
+}
+
+// Old POS and Waiter clients concatenate instruction chips with spaces. Match a
+// full sequence of allowed instructions; never extract a substring from raw text.
+function parseInstructionSequence(clause: string): string[] | null {
+  if (clause.length > 280) return null;
+  const words = clause.split(' ');
+  if (words.length > 36) return null;
+  const suffix: Array<string[] | undefined> = [];
+  suffix[words.length] = [];
+  for (let start = words.length - 1; start >= 0; start--) {
+    for (let end = words.length; end > start; end--) {
+      const rest = suffix[end];
+      if (!rest) continue;
+      const current = publicInstruction(words.slice(start, end).join(' '));
+      if (current) {
+        suffix[start] = [current, ...rest];
+        break;
+      }
+      if (start > 0 && ['y', 'e'].includes(words[start] ?? '') && end === start + 1 && rest.length) {
+        suffix[start] = rest;
+        break;
+      }
+    }
+  }
+  return suffix[0] ?? null;
+}
 
 function culinaryNote(value: string | null) {
   if (!value?.trim()) return null;
   if (value.length > 2000) return review;
-  const clauses = value.split(/[\r\n,;.]+/).map(normalize).filter(Boolean);
-  const isPublicInstruction = (clause: string) => clause === dineHereAtRestaurant || instruction.test(clause);
-  const safe = [...new Set(clauses.filter(isPublicInstruction)
-    .map(clause => clause === dineHereAtRestaurant ? dineHereAtRestaurantDisplay : clause))];
-  if (clauses.some(clause => !isPublicInstruction(clause))) safe.push(review);
-  return safe.join(' · ') || null;
+  const clauses = value.split(/[\r\n,;.·¡!¿?]+/u).map(normalize).filter(Boolean);
+  const safe = new Set<string>();
+  let needsReview = false;
+  for (const clause of clauses) {
+    const parsed = parseInstructionSequence(clause);
+    if (!parsed) needsReview = true;
+    else for (const label of parsed) safe.add(label);
+  }
+  if (needsReview) safe.add(review);
+  return [...safe].join(' · ') || null;
 }
 
 function culinaryModifiers(value: Prisma.JsonValue) {
@@ -51,7 +91,7 @@ function culinaryModifiers(value: Prisma.JsonValue) {
       return `agregar ${typeof quantity === 'number' ? `${quantity} x ` : ''}${plain}`;
     }
     const text = item.kind === 'REMOVE' && !plain.startsWith('sin ') ? `sin ${plain}` : plain;
-    return instruction.test(text) || culinaryIngredient.test(text) ? text : review;
+    return (parseInstructionSequence(text)?.join(' · ') ?? (culinaryIngredient.test(text) ? text : review));
   });
   if (value.length > 40) labels.push(review);
   // Quantities or repeated instructions may be meaningful. Deduplicate only the review notice.

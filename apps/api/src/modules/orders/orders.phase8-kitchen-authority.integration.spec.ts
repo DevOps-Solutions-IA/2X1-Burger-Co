@@ -111,7 +111,7 @@ describe('OrdersService Phase 8 kitchen authority persistence', () => {
       number, openedAt, type: OrderTicketType.TAKEAWAY, cashSessionId: next.id,
       createdById: seed.adminUser.id, assignedWaiterId: seed.waiterUser.id,
       customerName: 'Cliente Cocina QA', customerPhone: '573008765432', deliveryReference: 'Carrera Privada',
-      subtotal: 25000, kitchenServedSnapshot: { version: 1, items: [] }, notes: 'Sin cebolla; calle 12 # 9-10, Cliente Cocina QA; cobrar $25000',
+      subtotal: 25000, kitchenServedSnapshot: { version: 1, items: [] }, notes: 'Sin cebolla Sin salsas Bien asada Para llevar; calle 12 # 9-10, Cliente Cocina QA; cobrar $25000',
       items: { create: {
         productId: seed.burger.id, quantity, unitPrice: 25000, totalPrice: 25000,
         notes: 'Salsa aparte\nTelegram privado @nombre_ajeno\nAna María Pérez',
@@ -139,7 +139,8 @@ describe('OrdersService Phase 8 kitchen authority persistence', () => {
       .toEqual([...earlierQuantities, 1]);
     const first = current.orders[0];
     expect(first).toMatchObject({
-      waiterLabel: before.orders[0].waiterLabel, notes: 'sin cebolla · Consultar indicaciones en el POS',
+      waiterLabel: before.orders[0].waiterLabel,
+      notes: 'sin cebolla · sin salsas · bien asada · para llevar · Consultar indicaciones en el POS',
       counterLabel: null,
       items: [{
         notes: 'salsa aparte · Consultar indicaciones en el POS',
