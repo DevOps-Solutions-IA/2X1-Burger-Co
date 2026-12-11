@@ -40,6 +40,19 @@ test('exact first-parent main integration preserves the certified product and si
   // Rootless quality storage, fixture locking and read-only runner admission.
   // No restaurant runtime or signed publication changes are permitted here.
   // Narrow packaging-only performance successor; all runtime code and CI gates unchanged.
+  // Proposed owner-reviewed, one-time signing continuation. Source is the
+  // frozen parent, not the workflow successor. No historical branch is removed.
+  const signingRecoveryParent = '7c76f53f39a49e6771e9a6f3124b3d0deeda3358';
+  if (txt('show','-s','--format=%P',head) === signingRecoveryParent) {
+    const workflow = '.github/workflows/publish-ghcr.yml';
+    const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
+    assert.deepEqual(txt('diff','--name-only','--no-renames',signingRecoveryParent,head).split('\n').sort(), [workflow,guard].sort());
+    assert.equal(txt('rev-parse',head+':'+workflow),'bf53001fb5ff7507ac2f8d341ab5caad3ca36af5');
+    assert.equal(txt('ls-tree',head,'--',workflow).split(' ')[0],'100644');
+    assert.equal(txt('ls-tree',head,'--',guard).split(' ')[0],'100644');
+    git('diff','--exit-code',signingRecoveryParent,head,'--','apps','prisma','package.json','pnpm-lock.yaml','infra/release','.github/workflows/ci.yml');
+    return;
+  }
   const approvedPackagingParent = '5f88a72f77975a32aae5dc6e91f3fb64af8ca7be';
   if (txt('show','-s','--format=%P',head) === approvedPackagingParent) {
     const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';

@@ -8,6 +8,11 @@ on:
         required: false
         type: boolean
         default: false
+      recovery_run:
+        description: One-time recovery of the reviewed run; empty preserves normal publication
+        required: false
+        type: string
+        default: ''
       release_commit:
         description: Exact authorized source commit to publish
         required: true
@@ -22,6 +27,7 @@ concurrency:
 
 jobs:
   publish:
+    if: ${{ inputs.recovery_run == '' }}
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_commit == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-latest' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_commit == github.sha && 360 || 90 }}
     permissions:
@@ -240,5 +246,194 @@ jobs:
         with:
           name: ghcr-publication-${{ inputs.release_commit }}
           path: ${{ runner.temp }}/publication-evidence
+          if-no-files-found: error
+          retention-days: 30
+
+  recover-signing-48699291773:
+    if: ${{ inputs.recovery_run != '' }}
+    runs-on: ${{ inputs.use_temporary_cocina_runner && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+      id-token: write
+    env:
+      ORIGINAL_RUN: '48699291773'
+      ORIGINAL_JOB: '149694511389'
+      SOURCE_REPOSITORY: https://github.com/DevOps-Solutions-IA/2X1-Burger-Co
+      COSIGN_CERTIFICATE_IDENTITY: https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/.github/workflows/publish-ghcr.yml@refs/heads/main
+      COSIGN_OIDC_ISSUER: https://token.actions.githubusercontent.com
+      RELEASE_COMMIT: 7c76f53f39a49e6771e9a6f3124b3d0deeda3358
+      API_IMAGE: ghcr.io/devops-solutions-ia/2x1-burger-co-api@sha256:054e4f27c68ee1804557091413301fdc494d99976d3704d56982ba12399f2feb
+      WEB_IMAGE: ghcr.io/devops-solutions-ia/2x1-burger-co-web@sha256:86bea713935b87a749513c89b83b001ecf1f90e8134558ebc0e818a9aa804e5c
+      TRIVY_IMAGE: aquasec/trivy@sha256:a22415a38938a56c379387a8163fcb0ce38b10ace73e593475d3658d578b2436
+    steps:
+      - name: Validate one-time recovery authority
+        env:
+          REQUEST_RUN: ${{ inputs.recovery_run }}
+          REQUEST_COMMIT: ${{ inputs.release_commit }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REPOSITORY" = DevOps-Solutions-IA/2X1-Burger-Co
+          test "$REQUEST_RUN" = "$ORIGINAL_RUN"
+          test "$REQUEST_COMMIT" = "$RELEASE_COMMIT"
+          test "$GITHUB_SHA" != "$RELEASE_COMMIT"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 7c76f53f39a49e6771e9a6f3124b3d0deeda3358
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate frozen candidate and workflow-only successor
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(git rev-parse "$GITHUB_SHA^")" = "$RELEASE_COMMIT"
+          test "$(git diff --name-only "$RELEASE_COMMIT" "$GITHUB_SHA")" = "$(printf '%s\n' .github/workflows/publish-ghcr.yml infra/testing/owner-parity.kitchen-pos-main.test.mjs)"
+
+      - name: Recover official reproducibility and publication evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          out="$(mktemp -d "$RUNNER_TEMP/recovery-48699291773.XXXXXX")"
+          printf 'RECOVERY_EVIDENCE=%s\n' "$out" >> "$GITHUB_ENV"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINAL_RUN" > "$out/original-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$ORIGINAL_JOB" > "$out/original-job.json"
+          gh run view "$ORIGINAL_RUN" --repo "$GITHUB_REPOSITORY" --job "$ORIGINAL_JOB" --log > "$out/original-job.log"
+          jq -e --arg sha "$RELEASE_COMMIT" '
+            .id==48699291773 and .head_sha==$sha and .head_branch=="main"
+            and .path==".github/workflows/publish-ghcr.yml" and .event=="workflow_dispatch"
+            and .run_attempt==1 and .status=="completed" and .conclusion=="failure"
+          ' "$out/original-run.json" >/dev/null
+          jq -e '
+            .id==149694511389 and .run_id==48699291773 and .conclusion=="failure"
+            and ([.steps[] | select(.name=="Validate publication authority" or .name=="Validate candidate source and dependencies" or .name=="Build candidate twice and verify canonical reproducibility" or .name=="Publish or verify immutable candidate identities") | .conclusion]==["success","success","success","success"])
+            and ([.steps[] | select(.name=="Scan images for unresolved high or critical vulnerabilities") | .conclusion]==["failure"])
+            and ([.steps[] | select(.name=="Sign and attest published candidate digests") | .conclusion]==["skipped"])
+          ' "$out/original-job.json" >/dev/null
+          grep -F 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock' "$out/original-job.log" >/dev/null
+          grep -F "API_IMAGE: $API_IMAGE" "$out/original-job.log" >/dev/null
+          grep -F "WEB_IMAGE: $WEB_IMAGE" "$out/original-job.log" >/dev/null
+          python3 - "$out" <<'PY'
+          import json,pathlib,sys
+          p=pathlib.Path(sys.argv[1])
+          matches=[]
+          for line in (p/'original-job.log').read_text(errors='replace').splitlines():
+              if 'Build candidate twice and verify canonical reproducibility' not in line: continue
+              i=line.find('{"status":"PASS","buildId":')
+              if i>=0: matches.append(json.loads(line[i:]))
+          assert len(matches)==1
+          x=matches[0]
+          assert x['buildId']=='0.1.0-7c76f53f39a4-1796923383'
+          assert x['completeRuntimeRootfsEqual'] is True and x['installedRuntimeSbomsEqual'] is True
+          assert x['exactFirstBuildArchivesRetained'] is True
+          assert x['apiContentDigest']=='sha256:97d03dc7950ecb614e6a5c5416ea00960c99a26efebaaf5794aa7b3b2745d53b'
+          assert x['webContentDigest']=='sha256:28fed2e8757f1592930a7509b9573720930bbcb14b7287e7b8d80589fac6e0a1'
+          (p/'original-reproducibility.json').write_text(json.dumps(x,indent=2)+'\n')
+          PY
+          sha256sum "$out/original-job.log" > "$out/original-job-log.sha256"
+
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify exact published images and regenerated runtime SBOMs
+        run: |
+          set -euo pipefail
+          out="$RECOVERY_EVIDENCE"
+          created="$(git show -s --format=%cI "$RELEASE_COMMIT")"
+          for role in api web; do
+            if [[ "$role" == api ]]; then
+              image="$API_IMAGE"
+              title='2X1 Burger Co API'
+              expected_sbom=2e5f9c3546640f4e74cebe9f1d008238e18bb8644d75ac7c5300d425d5959c0a
+            else
+              image="$WEB_IMAGE"
+              title='2X1 Burger Co Web'
+              expected_sbom=c033e5948a80e8bb273f968e4bada867e12406641d788b30e71ba84d5e6e64bc
+            fi
+            docker pull "$image" >/dev/null
+            docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" | grep -Fx "$image"
+            test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$RELEASE_COMMIT"
+            test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "$image")" = "$SOURCE_REPOSITORY"
+            test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.created"}}' "$image")" = "$created"
+            test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.title"}}' "$image")" = "$title"
+            test "$(docker image inspect --format '{{.Config.User}}' "$image")" = node
+            expected="$(jq -er --arg key "${role}ContentDigest" '.[$key]' "$out/original-reproducibility.json")"
+            actual="$(docker run --rm --network none --entrypoint node -v "$PWD/infra/release/runtime-artifact-digest.mjs:/tmp/runtime-artifact-digest.mjs:ro" "$image" /tmp/runtime-artifact-digest.mjs filesystem /app)"
+            test "$actual" = "$expected"
+            printf '%s\n' "$actual" > "$out/$role-content.txt"
+            docker run --rm --network none --entrypoint node -v "$PWD/infra/release/generate-image-sbom.mjs:/tmp/generate-image-sbom.mjs:ro" "$image" /tmp/generate-image-sbom.mjs "$role" "$RELEASE_COMMIT" > "$out/$role-sbom.cdx.json"
+            printf '%s  %s\n' "$expected_sbom" "$out/$role-sbom.cdx.json" | sha256sum -c -
+            docker save "$image" -o "$out/$role-image.tar"
+            sha256sum "$out/$role-image.tar" > "$out/$role-archive.sha256"
+          done
+
+      - name: Scan both immutable archives with original security policy
+        env:
+          REQUIRED_SEVERITIES: HIGH,CRITICAL
+        run: |
+          set -euo pipefail
+          out="$RECOVERY_EVIDENCE"
+          mkdir -m 700 "$out/cache"
+          for role in api web; do
+            sha256sum -c "$out/$role-archive.sha256"
+            docker run --rm --mount "type=bind,src=$out,dst=/evidence" --mount "type=bind,src=$out/cache,dst=/root/.cache/trivy" "$TRIVY_IMAGE" image --input "/evidence/$role-image.tar" --format json --output "/evidence/$role-trivy.json" --exit-code 1 --ignore-unfixed=false --vuln-type os,library --severity "$REQUIRED_SEVERITIES"
+            test -s "$out/$role-trivy.json"
+            test "$(wc -c <"$out/$role-trivy.json")" -le 16777216
+            jq -e '(.Results | type=="array" and length>0) and ([.Results[] | (.Vulnerabilities // [])[]] | length==0) and ([.Results[] | (.Secrets // [])[]] | length==0)' "$out/$role-trivy.json" >/dev/null
+          done
+
+      - name: Sign and attest only the recovered immutable digests
+        run: |
+          set -euo pipefail
+          out="$RECOVERY_EVIDENCE"
+          jq -n --arg builder "$COSIGN_CERTIFICATE_IDENTITY" --arg source "$SOURCE_REPOSITORY" --arg commit "$RELEASE_COMMIT" --arg original "$ORIGINAL_RUN" --arg recovery "$GITHUB_RUN_ID" --arg workflow "$GITHUB_SHA" '{
+            builder:{id:$builder},
+            buildType:"https://github.com/DevOps-Solutions-IA/2X1-Burger-Co/ghcr-release-candidate/v1",
+            invocation:{configSource:{uri:$source,digest:{gitCommit:$commit},entryPoint:".github/workflows/publish-ghcr.yml"},parameters:{},environment:{}},
+            buildConfig:{},
+            metadata:{buildInvocationId:$original,completeness:{parameters:true,environment:false,materials:true},reproducible:true},
+            materials:[{uri:$source,digest:{gitCommit:$commit}}]
+          }' > "$out/provenance.json"
+          for binding in "api:$API_IMAGE" "web:$WEB_IMAGE"; do
+            role="${binding%%:*}"
+            image="${binding#*:}"
+            cosign sign --yes "$image"
+            cosign attest --yes --type cyclonedx --predicate "$out/$role-sbom.cdx.json" "$image"
+            cosign attest --yes --type slsaprovenance --predicate "$out/provenance.json" "$image"
+            cosign verify --certificate-identity "$COSIGN_CERTIFICATE_IDENTITY" --certificate-oidc-issuer "$COSIGN_OIDC_ISSUER" "$image" > "$out/$role-signature.json"
+            cosign verify-attestation --certificate-identity "$COSIGN_CERTIFICATE_IDENTITY" --certificate-oidc-issuer "$COSIGN_OIDC_ISSUER" --type cyclonedx "$image" > "$out/$role-sbom-attestation.json"
+            cosign verify-attestation --certificate-identity "$COSIGN_CERTIFICATE_IDENTITY" --certificate-oidc-issuer "$COSIGN_OIDC_ISSUER" --type slsaprovenance "$image" > "$out/$role-provenance-attestation.json"
+          done
+          jq -n --arg commit "$RELEASE_COMMIT" --arg workflow "$GITHUB_SHA" --arg original "$ORIGINAL_RUN" --arg continuation "$GITHUB_RUN_ID" --arg api "$API_IMAGE" --arg web "$WEB_IMAGE" '{releaseCommit:$commit,signingWorkflowCommit:$workflow,originalBuildRun:$original,signingContinuationRun:$continuation,apiImage:$api,webImage:$web,scan:"HIGH_CRITICAL_PASS",pullByDigest:true,signed:true,sbomAttested:true,provenanceAttested:true,reconstructed:false}' > "$out/result.json"
+          (cd "$out"; sha256sum result.json original-reproducibility.json original-job-log.sha256 provenance.json *-content.txt *-sbom.cdx.json *-trivy.json *-signature.json *-attestation.json *-archive.sha256 > SHA256SUMS; sha256sum -c SHA256SUMS)
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ghcr-publication-recovery-48699291773
+          path: |
+            ${{ env.RECOVERY_EVIDENCE }}/result.json
+            ${{ env.RECOVERY_EVIDENCE }}/original-reproducibility.json
+            ${{ env.RECOVERY_EVIDENCE }}/original-job-log.sha256
+            ${{ env.RECOVERY_EVIDENCE }}/provenance.json
+            ${{ env.RECOVERY_EVIDENCE }}/*-content.txt
+            ${{ env.RECOVERY_EVIDENCE }}/*-sbom.cdx.json
+            ${{ env.RECOVERY_EVIDENCE }}/*-trivy.json
+            ${{ env.RECOVERY_EVIDENCE }}/*-signature.json
+            ${{ env.RECOVERY_EVIDENCE }}/*-attestation.json
+            ${{ env.RECOVERY_EVIDENCE }}/*-archive.sha256
+            ${{ env.RECOVERY_EVIDENCE }}/SHA256SUMS
           if-no-files-found: error
           retention-days: 30
