@@ -48,6 +48,8 @@ const OUTAGES: Readonly<Record<string, string>> = {
 };
 
 const ADDRESSES: Readonly<Record<string, string>> = {
+  CATALOG_NEIGHBORHOOD_REQUIRED: 'Selecciona un barrio válido del tarifario.',
+  CATALOG_FEE_CONFIRMATION_REQUIRED: 'Confirma el importe manual y el motivo si corresponde.',
   DESTINATION_MISSING: 'Completa la dirección de entrega para calcular el domicilio.',
   DESTINATION_COORDINATES_MISSING: 'La dirección no tiene una ubicación confiable para calcular la ruta.',
   DESTINATION_COORDINATES_LOW_CONFIDENCE: 'La ubicación de entrega necesita confirmación.',
@@ -105,6 +107,11 @@ export function getDeliveryAvailability(input?: DeliveryAvailabilityInput | null
   if (status === 'NEEDS_ADDRESS_CORRECTION' && code(input?.reasonCode) === 'LOCAL_ZONE_AMBIGUOUS') {
     return blocked('ADDRESS_REQUIRED', 'LOCAL_ZONE_AMBIGUOUS', 'Revisar dirección',
       ADDRESSES.LOCAL_ZONE_AMBIGUOUS!, 'CORRECT_ADDRESS', 'Agrega ciudad, barrio y una referencia precisa.');
+  }
+
+  if (status === 'NEEDS_ADDRESS_CORRECTION' && ['CATALOG_NEIGHBORHOOD_REQUIRED', 'CATALOG_FEE_CONFIRMATION_REQUIRED'].includes(code(input?.reasonCode) ?? '')) {
+    const reason = code(input?.reasonCode)!;
+    return blocked('ADDRESS_REQUIRED', reason, 'Revisar tarifa', ADDRESSES[reason]!, 'CORRECT_ADDRESS', 'Confirma barrio y valor.');
   }
 
   // Setup evidence explains a generic outage; incidental warnings do not override an approved quote above.

@@ -1,3 +1,4 @@
+import { DELIVERY_NEIGHBORHOOD_CATALOG_VERSION, findDeliveryNeighborhood } from './delivery-neighborhood-catalog';
 import { matchLocalZone } from '../providers/local-zone-match';
 import type { DeliveryContextResult, LocalZoneMatchResult } from '../providers/provider-types';
 import { deliveryPricingConfig } from './delivery-pricing.config';
@@ -45,6 +46,42 @@ export class DeliveryPricingEngine {
         status: 'NEEDS_ADDRESS_CORRECTION',
         reasonCode: 'LOCAL_ZONE_AMBIGUOUS',
         humanMessage: 'La referencia a Condados / Alborada es ambigua. Corrige la dirección para calcular el domicilio.',
+      });
+    }
+
+    const exactCatalog = findDeliveryNeighborhood(request.neighborhood) ?? findDeliveryNeighborhood(request.addressText);
+    if (request.catalogNeighborhood != null || request.catalogManualFee != null || request.catalogManualReason != null || exactCatalog) {
+      const row = request.catalogNeighborhood != null ? findDeliveryNeighborhood(request.catalogNeighborhood) : exactCatalog;
+      const manual = request.catalogManualFee != null;
+      const manualFee = request.catalogManualFee ?? null;
+      const reason = request.catalogManualReason?.trim() ?? '';
+      const conflicting = [request.addressText, request.reference, request.neighborhood]
+        .map(findDeliveryNeighborhood).some(candidate => candidate && candidate.name !== row?.name);
+      const outside = (context?.route.distanceKm ?? 0) > config.maxAutoDistanceKm ||
+        (context?.route.durationMinutes ?? 0) > config.maxAutoDurationMinutes ||
+        (context?.route.haversineReferenceKm ?? 0) > config.maxAutoDistanceKm;
+      if (outside) return this.blockedResult({ request, warnings, context, localZoneMatch,
+        status: 'OUT_OF_COVERAGE', reasonCode: 'OUT_OF_COVERAGE', humanMessage: 'La dirección está fuera de cobertura.' });
+      if (!row || conflicting || !request.addressText?.trim() ||
+          (manual && (!request.catalogNeighborhood || !Number.isSafeInteger(manualFee) || manualFee! < 0 || manualFee! > 1000000 || !reason || reason.length > 200)) ||
+          (!manual && (row.fee === null || reason))) {
+        return this.blockedResult({ request, warnings, context, localZoneMatch,
+          status: 'NEEDS_ADDRESS_CORRECTION', reasonCode: !row || conflicting ? 'CATALOG_NEIGHBORHOOD_REQUIRED' : 'CATALOG_FEE_CONFIRMATION_REQUIRED',
+          humanMessage: 'Selecciona un barrio válido, confirma la dirección y, si corresponde, indica el importe manual y motivo.' });
+      }
+      const finalFee = manual ? manualFee! : row.fee!;
+      return baseResult({
+        pricingStatus: 'AUTO_PRICED', suggestedFee: row.fee, finalFee, requiresManualQuote: false,
+        confidence: 'HIGH', zoneType: 'NEAR', zoneLabel: row.name, localZoneMatch, context,
+        weatherMode: 'NONE', weatherSurcharge: 0, scheduleMode: 'NORMAL', scheduleSurcharge: 0,
+        logisticsSurcharge: 0, subtotalBenefit: 0, manualEdited: manual, manualEditReason: manual ? reason : null,
+        breakdown: [{ code: 'OWNER_NEIGHBORHOOD_TARIFF', label: 'Zona ' + row.zone + ' · ' + row.name,
+          amount: row.fee ?? 0, metadata: { catalogVersion: DELIVERY_NEIGHBORHOOD_CATALOG_VERSION,
+            neighborhood: row.name, zone: row.zone, baseFee: row.fee } },
+          ...(manual ? [{ code: 'OWNER_NEIGHBORHOOD_MANUAL_ADJUSTMENT', label: 'Ajuste manual de domicilio',
+            amount: finalFee - (row.fee ?? 0), metadata: { finalFee, reason } }] : [])],
+        warnings: [...warnings], reasonCode: 'OWNER_NEIGHBORHOOD_TARIFF',
+        humanMessage: manual ? 'Tarifa de domicilio ajustada manualmente.' : 'Tarifa oficial del barrio.',
       });
     }
 

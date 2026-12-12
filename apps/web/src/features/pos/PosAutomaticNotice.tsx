@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-provider';
 import { apiFetchSchema } from '@/lib/api';
-import { noticeReasonLabel, noticeRowSchema, noticeServices, noticeStatusLabels } from '@/features/settings/automatic-whatsapp-notices';
+import { isSilentMissingPhoneNotice, noticeReasonLabel, noticeRowSchema, noticeServices, noticeStatusLabels } from '@/features/settings/automatic-whatsapp-notices';
 
 export function PosAutomaticNotice({ orderId, disabled }: { orderId: string; disabled: boolean }) {
   const { user } = useAuth();
@@ -22,7 +22,7 @@ export function PosAutomaticNotice({ orderId, disabled }: { orderId: string; dis
     }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
   });
-  const records = query.isError || !allowed ? [] : query.data ?? [];
+  const records = query.isError || !allowed ? [] : (query.data ?? []).filter(row => !isSilentMissingPhoneNotice(row));
   const original = records.find(row => row.event === 'TAKEAWAY_SERVED' || row.event === 'DELIVERY_KITCHEN_EXIT');
   const hasReminder = records.some(row => row.event.endsWith('_REMINDER'));
   if (!allowed || !original) return null;
@@ -49,9 +49,10 @@ export function PosSaleNoticeStatus({ saleId }: { saleId: string }) {
     enabled: allowed, refetchInterval: 5000, gcTime: 0,
     queryFn: ({ signal }) => apiFetchSchema(`/sales/${encodeURIComponent(saleId)}/automatic-notice`, z.array(noticeRowSchema), { signal }),
   });
-  if (!allowed || !query.data?.length || query.isError) return null;
+  const records = (query.data ?? []).filter(row => !isSilentMissingPhoneNotice(row));
+  if (!allowed || !records.length || query.isError) return null;
   return <ul aria-label="Avisos de WhatsApp de la venta" className="mt-2 space-y-1 text-sm">
-    {query.data.map(row => <li key={row.key}>
+    {records.map(row => <li key={row.key}>
       {row.event === 'PURCHASE' ? noticeServices.PURCHASE : noticeServices.PAYMENT} · {noticeStatusLabels[row.status]}
       {row.reason ? ` · ${noticeReasonLabel(row.reason)}` : ''}
     </li>)}

@@ -5,6 +5,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { formatMoney as formatCurrency } from '@/lib/money-format';
 import type {
+  DeliveryNeighborhood,
   DeliveryLocationSuggestion,
   DeliveryPricingEstimate,
   DeliveryResolvedLocation,
@@ -34,6 +35,13 @@ type PosDeliveryPanelProps = {
   deliveryIsCalculating: boolean;
   deliveryReference: string;
   deliveryNeighborhood: string;
+  catalog: DeliveryNeighborhood[];
+  catalogSelection: string;
+  catalogManualFee: string;
+  catalogManualReason: string;
+  onCatalogSelect: (value: string) => void;
+  onCatalogManualFee: (value: string) => void;
+  onCatalogManualReason: (value: string) => void;
   deliverySearchQuery: string;
   selectedDeliveryLocation: DeliveryResolvedLocation | null;
   deliveryLocationSuggestions: DeliveryLocationSuggestion[];
@@ -69,6 +77,8 @@ export function PosDeliveryPanel({
   deliveryIsCalculating,
   deliveryReference,
   deliveryNeighborhood,
+  catalog, catalogSelection, catalogManualFee, catalogManualReason,
+  onCatalogSelect, onCatalogManualFee, onCatalogManualReason,
   deliverySearchQuery,
   selectedDeliveryLocation,
   deliveryLocationSuggestions,
@@ -267,15 +277,44 @@ export function PosDeliveryPanel({
           </div>
         </div>
         <div className="rounded-[1.25rem] border border-stone-200 bg-white p-4">
-          <Field label="Barrio o sector">
+          <Field label="Tarifario oficial por barrio">
+            <select className="w-full rounded-xl border border-stone-300 bg-white p-3 text-sm"
+              data-testid="pos-delivery-catalog" value={catalogSelection} onChange={event => onCatalogSelect(event.target.value)}>
+              <option value="">Selecciona un barrio del tarifario</option>
+              {Array.from({ length: 10 }, (_, index) => index + 1).map(zone => (
+                <optgroup key={zone} label={`Zona ${zone}`}>
+                  {catalog.filter(row => row.zone === zone).map(row => <option key={row.name} value={row.name}>
+                    {row.name} · {row.fee === null ? 'Tarifa manual' : formatCurrency(row.fee)}
+                  </option>)}
+                </optgroup>
+              ))}
+            </select>
+          </Field>
+          {catalogSelection ? <div className="mt-3 space-y-2" data-testid="pos-delivery-manual-panel">
+            <p className="text-xs text-stone-600">Tarifa base: {(() => {
+              const base = catalog.find(row => row.name === catalogSelection)?.fee;
+              return base == null ? 'Por confirmar' : formatCurrency(base);
+            })()}</p>
+            <Field label="Domicilio manual (COP, importe final)">
+              <Input type="number" min="0" max="1000000" step="1" value={catalogManualFee}
+                placeholder="Vacío = tarifa base" onChange={event => onCatalogManualFee(event.target.value)}
+                data-testid="pos-delivery-manual-fee" />
+            </Field>
+            {catalogManualFee !== '' ? <Field label="Motivo del ajuste">
+              <Input value={catalogManualReason} maxLength={200} placeholder="Ej. lluvia, descuento"
+                onChange={event => onCatalogManualReason(event.target.value)} data-testid="pos-delivery-manual-reason" />
+            </Field> : null}
+            <p className="text-xs text-stone-500">El valor final se confirma en el servidor. No modifica el precio de los productos.</p>
+          </div> : null}
+          {!catalogSelection ? <Field label="Barrio o sector (otra dirección)">
             <Input
               className="h-11 rounded-2xl border-stone-300 bg-stone-50 px-4"
               value={deliveryNeighborhood}
               onChange={(event) => onDeliveryNeighborhoodChange(event.target.value)}
-              placeholder="Ej: Alborada, Condados"
+              placeholder="Sector fuera del tarifario"
               data-testid="pos-delivery-neighborhood"
             />
-          </Field>
+          </Field> : null}
         </div>
         <div className="sr-only" data-testid="pos-delivery-address">{deliveryReference}</div>
         </div>
