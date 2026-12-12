@@ -83,9 +83,7 @@ jobs:
           if git merge-base --is-ancestor 758394e4ef1658c22e605229872e1fe15cfe124e HEAD; then
             node infra/testing/schema46-binding.mjs
             node --test infra/testing/schema46-binding.test.mjs
-            if [[ "$F45_CANONICAL_RELEASE" == true ]]; then
-              node --test infra/testing/phase3-f41-transition.test.mjs
-            fi
+            node --test infra/testing/phase3-f41-transition.test.mjs
           elif ! git merge-base --is-ancestor HEAD 5eb9e622423ea4ca20f23edb0d1ef6d7599c169f; then
             exit 1
           elif [[ "$F45_SOURCE_SHA" == "2e9f5270b4d26a075f050d8315dd3cbaf0ed2e64" ]]; then

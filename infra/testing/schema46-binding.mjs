@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const base = '5eb9e622423ea4ca20f23edb0d1ef6d7599c169f';
+export const transition = 'c67284b34bea276b6323e51d2761211677db005d';
 export const proposal = '73564df48eeaa2dc2eb972ecfd62df5929ced5cd';
 export const product = '758394e4ef1658c22e605229872e1fe15cfe124e';
 export const config = '4104710795d24af76931278e38071eadaa159412';
@@ -43,7 +44,16 @@ export function baseline(head, reviewed) {
     exact(reviewed);
     assert.equal(parents(proposal),config);
     assert.equal(scope(config,proposal),'73e707937cdf3549a01dc59b356a90f9b339a0423f183c2acbe751051b273148');
-    assert.equal(parents(reviewed),proposal,'review must cover the F41 transition');
+    assert.equal(parents(transition),proposal);
+    assert.equal(scope(proposal,transition),'fedd6b8ad08e13e822b3e49e86ce17317ffb7bc94b9875c4b30f78096dd71c65');
+    assert.equal(parents(reviewed),transition,'review must cover the live inventory verification');
+    assert.deepEqual(txt('diff','--name-status','--no-renames',transition,reviewed).split('\n'),[
+      'M\t.github/workflows/ci.yml',
+      'M\t.github/workflows/phase3-operational-ci.yml',
+      'M\tinfra/testing/phase3-f41-transition.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
     assert.deepEqual(txt('diff','--name-status','--no-renames',proposal,reviewed).split('\n'),[
       'M\t.github/workflows/ci.yml',
       'M\t.github/workflows/phase3-operational-ci.yml',

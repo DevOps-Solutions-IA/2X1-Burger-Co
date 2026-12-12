@@ -64,8 +64,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: PRISMA_GENERATE_SKIP_AUTOINSTALL=1 pnpm exec prisma generate --schema prisma/schema.prisma
       - run: pnpm exec prisma migrate deploy --schema prisma/schema.prisma
-      - name: Verify F41 historical evidence and current owner scope
-        run: node --test infra/testing/phase3-f41-transition.test.mjs
       - name: Require the same reviewed identity as canonical CI
         env:
           F45_SOURCE_SHA: ${{ github.sha }}
@@ -75,7 +73,10 @@ jobs:
           F46_PR_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           F46_PR_HEAD: ${{ github.event.pull_request.head.sha }}
           F46_PR_BASE: ${{ github.event.pull_request.base.sha }}
-        run: node infra/testing/schema46-binding.mjs
+        run: |
+          set -euo pipefail
+          node infra/testing/schema46-binding.mjs
+          node --test infra/testing/phase3-f41-transition.test.mjs
       - name: KDS, cash close atomicity and retry safety
         run: |
           pnpm --dir apps/api exec jest \
