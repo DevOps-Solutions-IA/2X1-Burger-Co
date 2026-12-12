@@ -1,24 +1,60 @@
 name: Phase 3 Operations
 
 on:
-  pull_request:
-    paths:
-      - 'apps/api/src/modules/orders/**'
-      - 'apps/api/src/modules/cash-register/**'
-      - 'apps/api/src/modules/inventory/**'
-      - 'apps/api/src/modules/sales/**'
-      - 'apps/api/src/modules/reports/**'
-      - 'apps/api/src/tests/app.critical.spec.ts'
-      - 'apps/api/src/tests/helpers/**'
-      - 'infra/testing/phase3-*'
-      - 'prisma/**'
-      - '.github/workflows/phase3-operational-ci.yml'
+  # All PRs enter through ci.yml, including governance-only changes.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  historical-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Validate reviewed identity before historical verification
+        env:
+          F45_SOURCE_SHA: ${{ github.sha }}
+          F45_CANONICAL_RELEASE: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+          F46_REVIEWED_SHA: ${{ vars.F46_REVIEWED_SHA }}
+          F46_CANONICAL_SHA: ${{ vars.F46_CANONICAL_SHA }}
+          F46_PR_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          F46_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          F46_PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node infra/testing/schema46-binding.mjs
+      - name: Recheck F41 and retain exact TAP and provenance
+        id: history
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/f41"
+          node --test --test-reporter=tap infra/testing/phase3-f41-history.test.mjs | tee "$RUNNER_TEMP/f41/history.tap"
+          grep -Fxq '# pass 1' "$RUNNER_TEMP/f41/history.tap"
+          grep -Fxq '# fail 0' "$RUNNER_TEMP/f41/history.tap"
+          grep -Fxq '# skipped 0' "$RUNNER_TEMP/f41/history.tap"
+          git show -s --format='%H %T %P' HEAD 3f26607026d3bc3df8b887ca2e051c1df3b7e853 18fe3506aefd61d8241361dee6eaec5a4f1afeab > "$RUNNER_TEMP/f41/commits.txt"
+          sha256sum infra/testing/owner-parity.test.mjs infra/testing/owner-parity.f41-release-chain.{json,test.mjs} infra/testing/phase3-f41-history.test.mjs > "$RUNNER_TEMP/f41/inputs.txt"
+          cd "$RUNNER_TEMP/f41"
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$RUNNER_NAME" "$(node -v)" > runner.txt
+          sha256sum commits.txt history.tap inputs.txt runner.txt | tee SHA256SUMS
+          sha256sum -c SHA256SUMS
+          sha256sum SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain historical evidence only
+        if: ${{ success() && steps.history.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f41-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/f41/
+          if-no-files-found: error
+          retention-days: 7
+
   operational-regression:
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -67,7 +103,7 @@ jobs:
       - name: Require the same reviewed identity as canonical CI
         env:
           F45_SOURCE_SHA: ${{ github.sha }}
-          F45_CANONICAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+          F45_CANONICAL_RELEASE: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
           F46_REVIEWED_SHA: ${{ vars.F46_REVIEWED_SHA }}
           F46_CANONICAL_SHA: ${{ vars.F46_CANONICAL_SHA }}
           F46_PR_REPO: ${{ github.event.pull_request.head.repo.full_name }}

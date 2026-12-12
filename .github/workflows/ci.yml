@@ -33,6 +33,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A single invocation per CI run. Both called jobs must finish successfully.
+  phase3:
+    uses: ./.github/workflows/phase3-operational-ci.yml
+
   quality:
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
     timeout-minutes: 75
@@ -523,7 +527,9 @@ jobs:
 
 
   artifact:
-    needs: quality
+    needs: [quality, phase3]
+    # Report a failed required check even if a prerequisite was skipped.
+    if: ${{ !cancelled() }}
     outputs:
       candidate_sha256: ${{ steps.candidate_identity.outputs.candidate_sha256 }}
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
@@ -531,6 +537,14 @@ jobs:
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
+      - name: Require quality, historical parity and operational regression
+        env:
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          PHASE3_RESULT: ${{ needs.phase3.result }}
+        run: |
+          set -euo pipefail
+          test "$QUALITY_RESULT" = success
+          test "$PHASE3_RESULT" = success
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0

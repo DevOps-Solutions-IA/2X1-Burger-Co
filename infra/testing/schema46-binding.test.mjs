@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { transition, proposal, base, product, config, preview, recovery, repo, baseline, bind } from './schema46-binding.mjs';
+import { live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind } from './schema46-binding.mjs';
 
 const git = (...args) => execFileSync('git',['-c','user.name=Local test fixture',
   '-c','user.email=fixture@example.invalid',...args],{encoding:'utf8'}).trim();
@@ -72,6 +72,7 @@ test('PR can certify only a merge over the frozen main with equal tree',()=>{
 });
 
 test('a stale review of the prior proposal cannot cover the new Phase 3 gate',()=>{
+  assert.throws(()=>baseline(live,live),/review must cover/);
   assert.throws(()=>baseline(transition,transition),/review must cover/);
   assert.throws(()=>baseline(proposal,proposal),/review must cover/);
   assert.throws(()=>bind({...main,F46_REVIEWED_SHA:proposal},head),/review must cover/);
@@ -80,6 +81,39 @@ test('a stale review of the prior proposal cannot cover the new Phase 3 gate',()
 });
 
 test('reject a new commit with the right parent but missing the exact Phase 3 changes',()=>{
-  const empty = git('commit-tree',transition+'^{tree}','-p',transition,'-m','empty contract fixture');
+  const empty = git('commit-tree',live+'^{tree}','-p',live,'-m','empty contract fixture');
   assert.throws(()=>baseline(empty,empty),assert.AssertionError);
+});
+
+test('the isolated history job is mandatory, unique and upstream of artifact builds',()=>{
+  const ci = git('show','HEAD:.github/workflows/ci.yml');
+  const operations = git('show','HEAD:.github/workflows/phase3-operational-ci.yml');
+  assert.match(ci,/^  phase3:\n    uses: \.\/\.github\/workflows\/phase3-operational-ci\.yml$/m);
+  assert.match(ci,/^  artifact:\n    needs: \[quality, phase3\]$/m);
+  assert.match(operations,/^  workflow_call:$/m);
+  assert.doesNotMatch(operations,/^  pull_request:|continue-on-error:/m);
+  const [history,liveChecks] = operations.split('\n  operational-regression:');
+  assert.match(history,/historical-parity:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 90/);
+  assert.match(history,/node infra\/testing\/schema46-binding.mjs[\s\S]+set -euo pipefail[\s\S]+node --test --test-reporter=tap infra\/testing\/phase3-f41-history.test.mjs/);
+  assert.equal((operations.match(/node --test --test-reporter=tap infra\/testing\/phase3-f41-history.test.mjs/g) || []).length,1);
+  assert.doesNotMatch(ci+liveChecks,/phase3-f41-history\.test\.mjs/);
+  for (const text of [ci,liveChecks])
+    assert.match(text,/node infra\/testing\/schema46-binding.mjs[\s\S]+node --test infra\/testing\/phase3-f41-transition.test.mjs/);
+  assert.match(liveChecks,/timeout-minutes: 18/);
+});
+
+test('required artifact check rejects every missing or non-success prerequisite before checkout',()=>{
+  const ci = git('show','HEAD:.github/workflows/ci.yml');
+  const job = ci.split('\n  artifact:\n')[1].split('\n  ephemeral-e2e:')[0];
+  assert.ok(job.includes('if: ${{ !cancelled() }}'));
+  const first = job.split('\n    steps:\n')[1].split('\n      - uses:')[0];
+  assert.ok(first.includes('QUALITY_RESULT: ${{ needs.quality.result }}'));
+  assert.ok(first.includes('PHASE3_RESULT: ${{ needs.phase3.result }}'));
+  const script = first.split('run: |\n')[1];
+  const results = ['success','failure','cancelled','skipped',''];
+  for (const quality of results) for (const phase3 of results) {
+    const run = () => execFileSync('bash',['-c',script],{env:{QUALITY_RESULT:quality,PHASE3_RESULT:phase3}});
+    if (quality === 'success' && phase3 === 'success') run();
+    else assert.throws(run);
+  }
 });

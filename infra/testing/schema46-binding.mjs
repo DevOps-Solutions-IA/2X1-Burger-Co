@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const base = '5eb9e622423ea4ca20f23edb0d1ef6d7599c169f';
+export const live = 'd04f8c998d34452523b5d8bd2059034af2bb13b2';
 export const transition = 'c67284b34bea276b6323e51d2761211677db005d';
 export const proposal = '73564df48eeaa2dc2eb972ecfd62df5929ced5cd';
 export const product = '758394e4ef1658c22e605229872e1fe15cfe124e';
@@ -46,10 +47,21 @@ export function baseline(head, reviewed) {
     assert.equal(scope(config,proposal),'73e707937cdf3549a01dc59b356a90f9b339a0423f183c2acbe751051b273148');
     assert.equal(parents(transition),proposal);
     assert.equal(scope(proposal,transition),'fedd6b8ad08e13e822b3e49e86ce17317ffb7bc94b9875c4b30f78096dd71c65');
-    assert.equal(parents(reviewed),transition,'review must cover the live inventory verification');
+    assert.equal(parents(live),transition);
+    assert.equal(scope(transition,live),'87a4b3a64661f6c2e174ce79cca60936e8b50d6f3d005d4d9fd5887431d3b669');
+    assert.equal(parents(reviewed),live,'review must cover the isolated historical job');
+    assert.deepEqual(txt('diff','--name-status','--no-renames',live,reviewed).split('\n'),[
+      'M\t.github/workflows/ci.yml',
+      'M\t.github/workflows/phase3-operational-ci.yml',
+      'A\tinfra/testing/phase3-f41-history.test.mjs',
+      'M\tinfra/testing/phase3-f41-transition.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
     assert.deepEqual(txt('diff','--name-status','--no-renames',transition,reviewed).split('\n'),[
       'M\t.github/workflows/ci.yml',
       'M\t.github/workflows/phase3-operational-ci.yml',
+      'A\tinfra/testing/phase3-f41-history.test.mjs',
       'M\tinfra/testing/phase3-f41-transition.test.mjs',
       'M\tinfra/testing/schema46-binding.mjs',
       'M\tinfra/testing/schema46-binding.test.mjs',
@@ -57,6 +69,7 @@ export function baseline(head, reviewed) {
     assert.deepEqual(txt('diff','--name-status','--no-renames',proposal,reviewed).split('\n'),[
       'M\t.github/workflows/ci.yml',
       'M\t.github/workflows/phase3-operational-ci.yml',
+      'A\tinfra/testing/phase3-f41-history.test.mjs',
       'A\tinfra/testing/phase3-f41-transition.test.mjs',
       'M\tinfra/testing/schema46-binding.mjs',
       'M\tinfra/testing/schema46-binding.test.mjs',
@@ -65,6 +78,7 @@ export function baseline(head, reviewed) {
       'M\t.github/workflows/ci.yml',
       'M\t.github/workflows/phase3-operational-ci.yml',
       'M\tinfra/release/canary-deploy-config.test.mjs',
+      'A\tinfra/testing/phase3-f41-history.test.mjs',
       'A\tinfra/testing/phase3-f41-transition.test.mjs',
       'A\tinfra/testing/schema46-binding.mjs',
       'A\tinfra/testing/schema46-binding.test.mjs',
