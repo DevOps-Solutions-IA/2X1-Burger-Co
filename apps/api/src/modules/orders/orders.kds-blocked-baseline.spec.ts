@@ -109,7 +109,7 @@ describe('KDS per-ticket unknown baseline isolation (no database)', () => {
     const current = { ...ticket('legacy', null), status: OrderTicketStatus.OPEN };
     const h = harness([current]);
     await expect(h.service['kitchenProgressAfterEdit'](
-      {} as Prisma.TransactionClient, current, [line], current.revision,
+      {} as Prisma.TransactionClient, current, [line], current.revision, 'fixture-actor',
     )).rejects.toMatchObject({ status: 409, response: { code: 'KITCHEN_SERVED_BASELINE_REQUIRED' } });
     expect(h.write).not.toHaveBeenCalled();
     expect(h.audit.log).not.toHaveBeenCalled();

@@ -39,7 +39,7 @@ import { resolveThermalPrinterSettings } from '../settings/thermal-printer-setti
 import { publicKitchenOrder, type KitchenPublicId } from './kitchen-public-projection';
 import { kitchenTvModifiers, kitchenTvNote } from './kitchen-tv-privacy';
 import { kitchenTvPaidScope } from './kitchen-tv-scope';
-import { captureKitchenServedSnapshot, extendKitchenServedSnapshot, kitchenPreparationKey, pendingKitchenPreparation, type KitchenServedSnapshot } from './kitchen-preparation-progress';
+import { captureKitchenServedSnapshot, extendKitchenServedSnapshot, kitchenPreparationKey, pendingKitchenPreparation, reconcileKitchenServedReduction, type KitchenServedSnapshot } from './kitchen-preparation-progress';
 import { resolveKitchenPreparationProducts } from './kitchen-preparation-products';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -1199,7 +1199,8 @@ export class OrdersService {
       openedAt: Date; kitchenServedSnapshot?: Prisma.JsonValue | null; kitchenPendingSince?: Date | null },
     items: Array<{ productId: string; quantity: Prisma.Decimal; notes?: string | null;
       modifiersSnapshot?: Prisma.InputJsonValue }>,
-    expectedRevision?: number,
+    expectedRevision: number | undefined,
+    actorId: string,
   ): Promise<{ kitchenPendingSince?: Date | null; servedAt?: null; status?: OrderTicketStatus;
     kitchenServedSnapshot?: KitchenServedSnapshot }> {
     if (expectedRevision === undefined) throw new ConflictException({ code: 'EXPECTED_ORDER_REVISION_REQUIRED' });
@@ -1226,10 +1227,24 @@ export class OrdersService {
       ? extendKitchenServedSnapshot(current.kitchenServedSnapshot, newlyEligibleServed) : undefined;
     const baseline = expandedBaseline ?? current.kitchenServedSnapshot;
     const before = pendingKitchenPreparation(previous, baseline);
-    const after = pendingKitchenPreparation(items.filter(item => ids.has(item.productId)), baseline);
+    const proposed = items.filter(item => ids.has(item.productId));
+    const correction = reconcileKitchenServedReduction(previous, proposed, baseline);
+    const effectiveBaseline = correction?.snapshot ?? baseline;
+    const after = pendingKitchenPreparation(proposed, effectiveBaseline);
+    if (correction) {
+      // Preserve physical preparation history; this commercial correction
+      // neither reverses stock nor fabricates a waste/return event.
+      await this.auditService.log({
+        userId: actorId, action: 'KITCHEN_SERVED_QUANTITY_CORRECTION',
+        module: 'orders', entity: 'order_ticket', entityId: current.id,
+        oldValues: { revision: expectedRevision, kitchenServedSnapshot: baseline },
+        newValues: { revision: expectedRevision + 1, kitchenServedSnapshot: correction.snapshot,
+          reductions: correction.reductions, inventoryDisposition: 'NOT_INFERRED' },
+      }, tx);
+    }
     const hasPending = after.length > 0;
     return {
-      ...(expandedBaseline ? { kitchenServedSnapshot: expandedBaseline } : {}),
+      ...(correction || expandedBaseline ? { kitchenServedSnapshot: correction?.snapshot ?? expandedBaseline } : {}),
       kitchenPendingSince: hasPending
         ? before.length > 0 ? current.kitchenPendingSince ?? current.openedAt
           : new Date(Math.max(Date.now(), (current.servedAt?.getTime() ?? 0) + 1))
@@ -2842,7 +2857,7 @@ export class OrdersService {
       }
 
       const kitchenProgress = !itemsUnchanged
-        ? await this.kitchenProgressAfterEdit(tx, locked, items, expectedRevision) : {};
+        ? await this.kitchenProgressAfterEdit(tx, locked, items, expectedRevision, actor.sub) : {};
 
       const result = await tx.orderTicket.updateMany({
         where: {
@@ -3244,7 +3259,7 @@ export class OrdersService {
           const nextStatus = (dto.status as OrderTicketStatus | undefined) ?? current.status;
           const kitchenProgress: { status?: OrderTicketStatus; servedAt?: null; kitchenPendingSince?: Date | null;
             kitchenServedSnapshot?: KitchenServedSnapshot } = !inputsUnchanged
-            ? await this.kitchenProgressAfterEdit(tx, current, items, observedRevision) : {};
+            ? await this.kitchenProgressAfterEdit(tx, current, items, observedRevision, actor.sub) : {};
           this.assertKitchenStatusIsNotChangedOutsideKitchenAuthority(
             current.status,
             current.status === OrderTicketStatus.SERVED && kitchenProgress.status === OrderTicketStatus.OPEN
