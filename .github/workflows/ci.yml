@@ -768,6 +768,11 @@ jobs:
             # is the proposed compatible build; the canary still exercises rollback.
             BASELINE_REF=3fcbee42d309cd27329b8ae651754e795d42260b
           fi
+          # Proposed immutable schema-46 baseline for the exact owner-reviewed source.
+          # The mandatory owner-parity and rollback-frontier gates remain in force.
+          if [[ "$F45_SOURCE_SHA" == "758394e4ef1658c22e605229872e1fe15cfe124e" ]]; then
+            BASELINE_REF=a43f9275718ea9df07f45c4b8438a1d3944687a2
+          fi
           BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh "$BASELINE_REF")"
           BASELINE_RECORD="${BASELINE_OUTPUT##*$'\n'}"
           test -f "$BASELINE_RECORD"
