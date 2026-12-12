@@ -82,7 +82,10 @@ test('rollback canary uses the exact compatible predecessor and rejects obsolete
   const exactCanonical = process.env.F45_CANONICAL_RELEASE === 'true';
   const f46Source = '758394e4ef1658c22e605229872e1fe15cfe124e';
   const f46Baseline = 'a43f9275718ea9df07f45c4b8438a1d3944687a2';
-  const isF46 = process.env.F45_SOURCE_SHA === f46Source;
+  const current = execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).trim();
+  const isF46 = process.env.F45_SOURCE_SHA === f46Source ||
+    ((!process.env.F45_SOURCE_SHA || process.env.F45_SOURCE_SHA === current) &&
+      spawnSync('git', ['merge-base','--is-ancestor',f46Source,current]).status === 0);
 
   const f45Source = isF46 ? f45Runtime : exactCanonical ? process.env.GITHUB_SHA : process.env.F45_SOURCE_SHA === kitchenPos ? kitchenPos : f45Runtime;
   if (exactCanonical) assert.match(f45Source, /^[a-f0-9]{40}$/);
@@ -112,9 +115,10 @@ test('rollback canary uses the exact compatible predecessor and rejects obsolete
     execFileSync('git', ['diff', '--exit-code', f46Baseline, f46Source, '--', 'prisma']);
     const selection = workflow.slice(workflow.indexOf('BASELINE_REF=c4e79c7863fb97672ea321a81cad49a085a50f52'),
       workflow.indexOf('BASELINE_OUTPUT='));
-    assert.ok(selection.includes('if [[ "$F45_SOURCE_SHA" == "' + f46Source + '" ]]; then'));
-    assert.ok(selection.includes('BASELINE_REF=' + f46Baseline));
-    assert.ok(selection.indexOf('BASELINE_REF=' + f46Baseline) > selection.indexOf('BASELINE_REF=' + f45Baseline));
+    assert.ok(selection.includes('git merge-base --is-ancestor ' + f46Source + ' HEAD'));
+    assert.ok(selection.includes('BASELINE_REF="$(node infra/testing/schema46-binding.mjs)" || exit 1'));
+    assert.ok(selection.includes('test "$BASELINE_REF" = ' + f46Baseline));
+    assert.ok(selection.indexOf(f46Baseline) > selection.indexOf('BASELINE_REF=' + f45Baseline));
   }
   for (const incompatible of [previous43, previousBaseline, retiredBaseline]) {
     assert.ok(!workflow.includes(`build-artifacts.sh ${incompatible}`));
