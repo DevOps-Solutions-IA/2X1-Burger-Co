@@ -4,6 +4,9 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const base = '5eb9e622423ea4ca20f23edb0d1ef6d7599c169f';
+export const brands = 'b889595ec0fa4d7266a4f774f31d1f4537e94773';
+export const receiptHarness = 'apps/web/tests/receipt-business-settings.test.mjs';
+export const receiptDigest = '132433c80b5b4e38af9fae7ee4d7671b73cc8d81935a974a03486d23bd622062';
 export const parallel = '2a94d813c316168a62a1ded912e45052b110a4b4';
 export const live = 'd04f8c998d34452523b5d8bd2059034af2bb13b2';
 export const transition = 'c67284b34bea276b6323e51d2761211677db005d';
@@ -52,18 +55,28 @@ export function baseline(head, reviewed) {
     assert.equal(scope(transition,live),'87a4b3a64661f6c2e174ce79cca60936e8b50d6f3d005d4d9fd5887431d3b669');
     assert.equal(parents(parallel),live);
     assert.equal(scope(live,parallel),'d0e6d176d9a7d7e5983e5238a05dbcd9c5393da1d670ac3552c255044885d169');
-    assert.equal(parents(reviewed),parallel,'review must cover the brand editor and workflow contract corrections');
+    assert.equal(parents(brands),parallel,'review must cover the brand editor and workflow contract corrections');
     const editor = 'apps/web/src/app/(app)/products/page.tsx';
-    assert.deepEqual(txt('diff','--name-status','--no-renames',parallel,reviewed).split('\n'),[
+    assert.deepEqual(txt('diff','--name-status','--no-renames',parallel,brands).split('\n'),[
       'M\t'+editor,
       'M\tinfra/release/release-safety.test.mjs',
       'M\tinfra/testing/schema46-binding.mjs',
       'M\tinfra/testing/schema46-binding.test.mjs',
     ]);
-    assert.equal(createHash('sha256').update(git('show',reviewed+':infra/release/release-safety.test.mjs')).digest('hex'),
+    assert.equal(createHash('sha256').update(git('show',brands+':infra/release/release-safety.test.mjs')).digest('hex'),
       'd54fe3995dc8e8f4efbd3e3aed8573feaac33bd8a2f16536ab87c189fee68931','exact release safety contract');
-    assert.equal(createHash('sha256').update(git('show',reviewed+':'+editor)).digest('hex'),
+    assert.equal(createHash('sha256').update(git('show',brands+':'+editor)).digest('hex'),
       '4fa288e97bdf403c234ec183a938358590e149ecc01d2d63b6cf901caf6b69b6','brand editor content');
+    assert.equal(scope(parallel,brands),'6533c1ec9c11ddc1a7d5b6b041eb7bf1a2ca712791b9a7f36129771d8923433d');
+    assert.equal(parents(reviewed),brands,'review must cover the receipt harness transition');
+    assert.deepEqual(txt('diff','--name-status','--no-renames',brands,reviewed).split('\n'),[
+      'M\t'+receiptHarness,
+      'M\tinfra/testing/phase3-f41-transition.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    assert.equal(createHash('sha256').update(git('show',reviewed+':'+receiptHarness)).digest('hex'),
+      receiptDigest,'exact receipt harness');
     assert.deepEqual(txt('diff','--name-status','--no-renames',live,parallel).split('\n'),[
       'M\t.github/workflows/ci.yml',
       'M\t.github/workflows/phase3-operational-ci.yml',

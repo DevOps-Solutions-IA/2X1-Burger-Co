@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind } from './schema46-binding.mjs';
+import { brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind } from './schema46-binding.mjs';
 
 const git = (...args) => execFileSync('git',['-c','user.name=Local test fixture',
   '-c','user.email=fixture@example.invalid',...args],{encoding:'utf8'}).trim();
@@ -72,6 +72,8 @@ test('PR can certify only a merge over the frozen main with equal tree',()=>{
 });
 
 test('a stale review of the prior proposal cannot cover the new Phase 3 gate',()=>{
+  assert.throws(()=>baseline(brands,brands),/review must cover/);
+  assert.throws(()=>bind({...main,F46_REVIEWED_SHA:brands},head),/review must cover/);
   assert.throws(()=>baseline(parallel,parallel),/review must cover/);
   assert.throws(()=>bind({...main,F46_REVIEWED_SHA:parallel},head),/review must cover/);
   assert.throws(()=>baseline(live,live),/review must cover/);
@@ -83,7 +85,7 @@ test('a stale review of the prior proposal cannot cover the new Phase 3 gate',()
 });
 
 test('reject a new commit with the right parent but missing the exact Phase 3 changes',()=>{
-  const empty = git('commit-tree',parallel+'^{tree}','-p',parallel,'-m','empty contract fixture');
+  const empty = git('commit-tree',brands+'^{tree}','-p',brands,'-m','empty contract fixture');
   assert.throws(()=>baseline(empty,empty),assert.AssertionError);
 });
 
