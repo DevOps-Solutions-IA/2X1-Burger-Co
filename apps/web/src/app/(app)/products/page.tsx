@@ -143,7 +143,7 @@ export default function ProductsPage() {
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const editProductId = searchParams?.get('edit') ?? null;
   const brands = useCatalogBrands();
-  const brandRows = brands.data ?? [];
+  const brandRows = useMemo(() => brands.data ?? [], [brands.data]);
   const { user } = useAuth();
   const canManageBrands = Boolean(user?.roles.some(role => ['admin','inventory'].includes(role)));
   const [showBrands, setShowBrands] = useState(false);

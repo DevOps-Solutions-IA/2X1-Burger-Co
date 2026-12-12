@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const base = '5eb9e622423ea4ca20f23edb0d1ef6d7599c169f';
+export const parallel = '2a94d813c316168a62a1ded912e45052b110a4b4';
 export const live = 'd04f8c998d34452523b5d8bd2059034af2bb13b2';
 export const transition = 'c67284b34bea276b6323e51d2761211677db005d';
 export const proposal = '73564df48eeaa2dc2eb972ecfd62df5929ced5cd';
@@ -49,8 +50,21 @@ export function baseline(head, reviewed) {
     assert.equal(scope(proposal,transition),'fedd6b8ad08e13e822b3e49e86ce17317ffb7bc94b9875c4b30f78096dd71c65');
     assert.equal(parents(live),transition);
     assert.equal(scope(transition,live),'87a4b3a64661f6c2e174ce79cca60936e8b50d6f3d005d4d9fd5887431d3b669');
-    assert.equal(parents(reviewed),live,'review must cover the isolated historical job');
-    assert.deepEqual(txt('diff','--name-status','--no-renames',live,reviewed).split('\n'),[
+    assert.equal(parents(parallel),live);
+    assert.equal(scope(live,parallel),'d0e6d176d9a7d7e5983e5238a05dbcd9c5393da1d670ac3552c255044885d169');
+    assert.equal(parents(reviewed),parallel,'review must cover the brand editor and workflow contract corrections');
+    const editor = 'apps/web/src/app/(app)/products/page.tsx';
+    assert.deepEqual(txt('diff','--name-status','--no-renames',parallel,reviewed).split('\n'),[
+      'M\t'+editor,
+      'M\tinfra/release/release-safety.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    assert.equal(createHash('sha256').update(git('show',reviewed+':infra/release/release-safety.test.mjs')).digest('hex'),
+      'd54fe3995dc8e8f4efbd3e3aed8573feaac33bd8a2f16536ab87c189fee68931','exact release safety contract');
+    assert.equal(createHash('sha256').update(git('show',reviewed+':'+editor)).digest('hex'),
+      '4fa288e97bdf403c234ec183a938358590e149ecc01d2d63b6cf901caf6b69b6','brand editor content');
+    assert.deepEqual(txt('diff','--name-status','--no-renames',live,parallel).split('\n'),[
       'M\t.github/workflows/ci.yml',
       'M\t.github/workflows/phase3-operational-ci.yml',
       'A\tinfra/testing/phase3-f41-history.test.mjs',
@@ -58,7 +72,7 @@ export function baseline(head, reviewed) {
       'M\tinfra/testing/schema46-binding.mjs',
       'M\tinfra/testing/schema46-binding.test.mjs',
     ]);
-    assert.deepEqual(txt('diff','--name-status','--no-renames',transition,reviewed).split('\n'),[
+    assert.deepEqual(txt('diff','--name-status','--no-renames',transition,parallel).split('\n'),[
       'M\t.github/workflows/ci.yml',
       'M\t.github/workflows/phase3-operational-ci.yml',
       'A\tinfra/testing/phase3-f41-history.test.mjs',
@@ -66,7 +80,7 @@ export function baseline(head, reviewed) {
       'M\tinfra/testing/schema46-binding.mjs',
       'M\tinfra/testing/schema46-binding.test.mjs',
     ]);
-    assert.deepEqual(txt('diff','--name-status','--no-renames',proposal,reviewed).split('\n'),[
+    assert.deepEqual(txt('diff','--name-status','--no-renames',proposal,parallel).split('\n'),[
       'M\t.github/workflows/ci.yml',
       'M\t.github/workflows/phase3-operational-ci.yml',
       'A\tinfra/testing/phase3-f41-history.test.mjs',
@@ -74,7 +88,7 @@ export function baseline(head, reviewed) {
       'M\tinfra/testing/schema46-binding.mjs',
       'M\tinfra/testing/schema46-binding.test.mjs',
     ]);
-    assert.deepEqual(txt('diff','--name-status','--no-renames',config,reviewed).split('\n'),[
+    assert.deepEqual(txt('diff','--name-status','--no-renames',config,parallel).split('\n'),[
       'M\t.github/workflows/ci.yml',
       'M\t.github/workflows/phase3-operational-ci.yml',
       'M\tinfra/release/canary-deploy-config.test.mjs',
@@ -95,7 +109,7 @@ export function baseline(head, reviewed) {
 
 export function bind(env, head) {
   const reviewed = env.F46_REVIEWED_SHA;
-  assert.match(reviewed ?? '',/^[a-f0-9]{40}$/,'F46_REVIEWED_SHA must identify the independently reviewed revision');
+  assert.match(reviewed ?? '',/^[a-f0-9]{40}$/,'F46_REVIEWED_SHA must identify the exact revision approved for certification');
   exact(head);
   assert.equal(env.GITHUB_REPOSITORY,repo);
   assert.equal(env.F45_SOURCE_SHA,head);
