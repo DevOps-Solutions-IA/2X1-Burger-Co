@@ -36,7 +36,7 @@ export function isApprovedCommercialSku(product: Pick<CatalogProduct, 'code'>): 
  * Formatting/sort priorities may depend on the commercial catalog, visibility may not.
  */
 export function filterVisibleCatalogProducts<T extends CatalogProduct & {
-  kind: string; brand: string; isActive: boolean; category: { name: string };
+  kind: string; brand: string; catalogBrandId?: string | null; isActive: boolean; category: { name: string };
 }>(
   products: readonly T[],
   filters: { search: string; kind: string; brand: string; status: 'ALL' | 'ACTIVE' | 'INACTIVE' },
@@ -45,7 +45,7 @@ export function filterVisibleCatalogProducts<T extends CatalogProduct & {
   return sortCatalogProducts(products.filter((product) =>
     matches([product.name, commercialProductName(product), product.code, product.category.name, product.kind], filters.search) &&
     (filters.kind === 'ALL' || product.kind === filters.kind) &&
-    (filters.brand === 'ALL' || product.brand === filters.brand) &&
+    (filters.brand === 'ALL' || (product.catalogBrandId ?? product.brand) === filters.brand) &&
     (filters.status === 'ALL' || (filters.status === 'ACTIVE' ? product.isActive : !product.isActive)),
   ));
 }

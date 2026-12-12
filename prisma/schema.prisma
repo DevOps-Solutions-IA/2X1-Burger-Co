@@ -652,6 +652,20 @@ model Supplier {
   @@map("suppliers")
 }
 
+model CatalogBrand {
+  id             String        @id @default(cuid())
+  name           String
+  normalizedName String        @unique
+  legacyBrand    ProductBrand? @unique
+  isActive       Boolean       @default(true)
+  revision       Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  products       Product[]
+
+  @@map("catalog_brands")
+}
+
 model Product {
   id            String              @id @default(cuid())
   code          String              @unique
@@ -662,6 +676,8 @@ model Product {
   unitId        String
   kind          ProductKind
   brand         ProductBrand        @default(HOUSE)
+  catalogBrandId String?
+  catalogBrand  CatalogBrand?       @relation(fields: [catalogBrandId], references: [id], onDelete: Restrict)
   salePrice     Decimal             @db.Decimal(10, 2)
   costPrice     Decimal?            @db.Decimal(10, 2)
   trackStock    Boolean             @default(true)
@@ -686,6 +702,7 @@ model Product {
   @@index([currentStock])
   @@index([categoryId])
   @@index([brand])
+  @@index([catalogBrandId])
   @@index([kind])
   @@index([isActive])
   @@map("products")
