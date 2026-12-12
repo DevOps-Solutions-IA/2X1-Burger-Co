@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { base, product, config, preview, recovery, repo, baseline, bind } from './schema46-binding.mjs';
+import { proposal, base, product, config, preview, recovery, repo, baseline, bind } from './schema46-binding.mjs';
 
 const git = (...args) => execFileSync('git',['-c','user.name=Local test fixture',
   '-c','user.email=fixture@example.invalid',...args],{encoding:'utf8'}).trim();
@@ -69,4 +69,16 @@ test('PR can certify only a merge over the frozen main with equal tree',()=>{
   const changed = git('commit-tree',config+'^{tree}','-p',base,'-p',reviewed,'-m','changed tree');
   assert.throws(()=>baseline(changed,reviewed));
   assert.throws(()=>baseline(base,reviewed));
+});
+
+test('a stale review of the prior proposal cannot cover the new Phase 3 gate',()=>{
+  assert.throws(()=>baseline(proposal,proposal),/review must cover/);
+  assert.throws(()=>bind({...main,F46_REVIEWED_SHA:proposal},head),/review must cover/);
+  assert.throws(()=>bind({...main,F46_REVIEWED_SHA:''},head),/F46_REVIEWED_SHA/);
+  assert.throws(()=>bind({...main,F46_CANONICAL_SHA:''},head),/F46_CANONICAL_SHA/);
+});
+
+test('reject a new commit with the right parent but missing the exact Phase 3 changes',()=>{
+  const empty = git('commit-tree',proposal+'^{tree}','-p',proposal,'-m','empty contract fixture');
+  assert.throws(()=>baseline(empty,empty),assert.AssertionError);
 });

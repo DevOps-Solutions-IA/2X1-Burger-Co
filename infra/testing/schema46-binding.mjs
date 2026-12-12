@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const base = '5eb9e622423ea4ca20f23edb0d1ef6d7599c169f';
+export const proposal = '73564df48eeaa2dc2eb972ecfd62df5929ced5cd';
 export const product = '758394e4ef1658c22e605229872e1fe15cfe124e';
 export const config = '4104710795d24af76931278e38071eadaa159412';
 export const preview = '140095d9a615e328929906d219c9126de9e52b55';
@@ -40,10 +41,21 @@ export function baseline(head, reviewed) {
     assert.equal(tree(head),tree(config));
   } else if (head !== product && head !== config) {
     exact(reviewed);
-    assert.equal(parents(reviewed),config);
+    assert.equal(parents(proposal),config);
+    assert.equal(scope(config,proposal),'73e707937cdf3549a01dc59b356a90f9b339a0423f183c2acbe751051b273148');
+    assert.equal(parents(reviewed),proposal,'review must cover the F41 transition');
+    assert.deepEqual(txt('diff','--name-status','--no-renames',proposal,reviewed).split('\n'),[
+      'M\t.github/workflows/ci.yml',
+      'M\t.github/workflows/phase3-operational-ci.yml',
+      'A\tinfra/testing/phase3-f41-transition.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
     assert.deepEqual(txt('diff','--name-status','--no-renames',config,reviewed).split('\n'),[
       'M\t.github/workflows/ci.yml',
+      'M\t.github/workflows/phase3-operational-ci.yml',
       'M\tinfra/release/canary-deploy-config.test.mjs',
+      'A\tinfra/testing/phase3-f41-transition.test.mjs',
       'A\tinfra/testing/schema46-binding.mjs',
       'A\tinfra/testing/schema46-binding.test.mjs',
     ]);
@@ -59,7 +71,7 @@ export function baseline(head, reviewed) {
 
 export function bind(env, head) {
   const reviewed = env.F46_REVIEWED_SHA;
-  exact(reviewed);
+  assert.match(reviewed ?? '',/^[a-f0-9]{40}$/,'F46_REVIEWED_SHA must identify the independently reviewed revision');
   exact(head);
   assert.equal(env.GITHUB_REPOSITORY,repo);
   assert.equal(env.F45_SOURCE_SHA,head);
@@ -76,7 +88,7 @@ export function bind(env, head) {
     assert.equal(env.GITHUB_REF,'refs/heads/main');
     assert.ok(['push','workflow_dispatch'].includes(env.GITHUB_EVENT_NAME));
     assert.equal(env.F45_CANONICAL_RELEASE,'true');
-    assert.equal(env.F46_CANONICAL_SHA,head);
+    assert.equal(env.F46_CANONICAL_SHA,head,'F46_CANONICAL_SHA must match the exact main checkout');
   }
   return baseline(head, reviewed);
 }
