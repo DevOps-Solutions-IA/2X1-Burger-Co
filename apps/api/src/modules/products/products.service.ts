@@ -219,7 +219,11 @@ export class ProductsService {
 
       const product = await tx.product.update({
         where: { id },
-        data: this.toUpdateInput(dto),
+        data: { ...this.toUpdateInput(dto),
+          // A legacy explicit reassignment must not leave a contradictory custom brand.
+          // Saving the same compatibility enum preserves the historical dynamic reference.
+          ...(dto.brand !== undefined && dto.brand !== existing.brand ? { catalogBrandId: null } : {}),
+        },
         include: { category: true, unit: true },
       });
       const delta = nextStock.sub(existing.currentStock);
