@@ -80,12 +80,16 @@ test('rollback canary uses the exact compatible predecessor and rejects obsolete
   const f45Runtime = 'd1e3559681885e79ee427f123f3e891550ef2fe5';
   const kitchenPos = '2e9f5270b4d26a075f050d8315dd3cbaf0ed2e64';
   const exactCanonical = process.env.F45_CANONICAL_RELEASE === 'true';
-  const f45Source = exactCanonical ? process.env.GITHUB_SHA : process.env.F45_SOURCE_SHA === kitchenPos ? kitchenPos : f45Runtime;
+  const f46Source = '758394e4ef1658c22e605229872e1fe15cfe124e';
+  const f46Baseline = 'a43f9275718ea9df07f45c4b8438a1d3944687a2';
+  const isF46 = process.env.F45_SOURCE_SHA === f46Source;
+
+  const f45Source = isF46 ? f45Runtime : exactCanonical ? process.env.GITHUB_SHA : process.env.F45_SOURCE_SHA === kitchenPos ? kitchenPos : f45Runtime;
   if (exactCanonical) assert.match(f45Source, /^[a-f0-9]{40}$/);
   if (f45Source === kitchenPos) execFileSync('git', ['diff', '--exit-code', f45Runtime, kitchenPos, '--', 'prisma']);
   const f45Baseline = '3fcbee42d309cd27329b8ae651754e795d42260b';
   const isF45 = process.env.F45_SOURCE_SHA === f45Source;
-  if (isF45) {
+  if (isF45 || isF46) {
     assert.match(workflow, /BASELINE_REF=c4e79c7863fb97672ea321a81cad49a085a50f52\s+if \[\[ "\$F45_SOURCE_SHA" != "\$GITHUB_SHA" \|\| "\$F45_CANONICAL_RELEASE" == true \]\]; then[\s\S]*?BASELINE_REF=3fcbee42d309cd27329b8ae651754e795d42260b\s+fi/);
     assert.ok(workflow.includes('build-artifacts.sh "$BASELINE_REF"'));
     assert.equal(history(f45Source).length, 45);
@@ -96,6 +100,21 @@ test('rollback canary uses the exact compatible predecessor and rejects obsolete
     execFileSync('git', ['diff', '--exit-code', f45Baseline, f45Source, '--', 'prisma']);
   } else {
     assert.ok(workflow.includes('build-artifacts.sh ' + compatibleBaseline));
+  }
+  if (isF46) {
+    assert.equal(execFileSync('git', ['rev-parse', f46Source + '^{tree}'], { encoding: 'utf8' }).trim(),
+      'd279014b99c4ecdbc519fc3b8d5c9944297ce81b');
+    assert.equal(history(f46Source).length, 46);
+    assert.equal(history(f46Source).at(-1), '20261212010000_dynamic_catalog_brands');
+    assert.deepEqual(history(f46Source).slice(0, -1), history(f45Runtime));
+    assert.deepEqual(history(f46Baseline), history(f46Source));
+    execFileSync('git', ['merge-base', '--is-ancestor', f46Baseline, f46Source]);
+    execFileSync('git', ['diff', '--exit-code', f46Baseline, f46Source, '--', 'prisma']);
+    const selection = workflow.slice(workflow.indexOf('BASELINE_REF=c4e79c7863fb97672ea321a81cad49a085a50f52'),
+      workflow.indexOf('BASELINE_OUTPUT='));
+    assert.ok(selection.includes('if [[ "$F45_SOURCE_SHA" == "' + f46Source + '" ]]; then'));
+    assert.ok(selection.includes('BASELINE_REF=' + f46Baseline));
+    assert.ok(selection.indexOf('BASELINE_REF=' + f46Baseline) > selection.indexOf('BASELINE_REF=' + f45Baseline));
   }
   for (const incompatible of [previous43, previousBaseline, retiredBaseline]) {
     assert.ok(!workflow.includes(`build-artifacts.sh ${incompatible}`));
@@ -111,7 +130,7 @@ test('rollback canary uses the exact compatible predecessor and rejects obsolete
   ], { encoding: 'utf8' }).trim(), 'A\tprisma/migrations/20261205010000_delivery_destination_authority/migration.sql');
   assert.equal(history(previousBaseline).length, 42);
   execFileSync('git', ['merge-base', '--is-ancestor', compatibleBaseline, 'HEAD']);
-  if (!isF45) execFileSync('git', ['diff', '--exit-code', compatibleBaseline, 'HEAD', '--', 'prisma/migrations']);
+  if (!isF45 && !isF46) execFileSync('git', ['diff', '--exit-code', compatibleBaseline, 'HEAD', '--', 'prisma/migrations']);
   assert.equal(history(retiredBaseline).length, 38);
   assert.equal(history(compatibleBaseline).at(-1), '20261205010000_delivery_destination_authority');
   assert.notEqual(compatibleBaseline, status.productionSha);
