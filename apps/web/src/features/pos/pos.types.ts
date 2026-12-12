@@ -225,7 +225,12 @@ export type ReplaceOrderItemsPayload = {
   adjustmentRequestId?: string;
 };
 
+export type DeliveryNeighborhood = { zone: number; fee: number | null; name: string };
+
 export type PosOrderMetadata = {
+  catalogNeighborhood?: string;
+  catalogManualFee?: number;
+  catalogManualReason?: string;
   expectedDeliveryFee?: number;
   type: OrderType;
   status?: OrderStatus;

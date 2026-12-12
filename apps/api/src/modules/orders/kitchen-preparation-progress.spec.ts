@@ -5,6 +5,7 @@ import {
   extendKitchenServedSnapshot,
   kitchenPreparationKey,
   pendingKitchenPreparation,
+  reconcileKitchenServedReduction,
   type KitchenPreparationItem,
   type KitchenServedSnapshot,
 } from './kitchen-preparation-progress';
@@ -29,6 +30,35 @@ describe('kitchen preparation progress', () => {
     expect(() => extendKitchenServedSnapshot(null, [fries])).toThrow(ConflictException);
     expect(() => extendKitchenServedSnapshot({ version: 1, items: [] , unexpected: true }, [fries]))
       .toThrow(ConflictException);
+  });
+
+  it('reconciles a served commercial reduction without mutating historical evidence', () => {
+    const original = captureKitchenServedSnapshot([burger(2)]);
+    const correction = reconcileKitchenServedReduction([burger(2)], [burger(1)], original)!;
+    expect(original).toEqual(captureKitchenServedSnapshot([burger(2)]));
+    expect(correction.snapshot).toEqual(captureKitchenServedSnapshot([burger(1)]));
+    expect(correction.reductions).toEqual([{ key: baselineKey, productId: 'burger', served: '2', retained: '1' }]);
+    expect(pendingKitchenPreparation([burger(1)], correction.snapshot)).toEqual([]);
+    expect(pendingKitchenPreparation([burger(2)], correction.snapshot)[0]?.quantity.toString()).toBe('1');
+  });
+
+  it('allows removing a served line, preserves other signatures and permits a new different product', () => {
+    const other = { productId: 'other', quantity: 1 };
+    const original = captureKitchenServedSnapshot([burger(2), other]);
+    const newFood = { productId: 'new-food', quantity: 1 };
+    const correction = reconcileKitchenServedReduction([burger(2), other], [other, newFood], original)!;
+    expect(correction.snapshot).toEqual(captureKitchenServedSnapshot([other]));
+    expect(correction.reductions[0]?.retained).toBe('0');
+    expect(pendingKitchenPreparation([other, newFood], correction.snapshot).map(item => item.productId)).toEqual(['new-food']);
+  });
+
+  it('does not reinterpret modified preparation signatures or invalid historical baselines', () => {
+    const original = captureKitchenServedSnapshot([burger(2)]);
+    expect(() => reconcileKitchenServedReduction([burger(2)], [burger(1, 'changed')], original))
+      .toThrow(ConflictException);
+    expect(() => reconcileKitchenServedReduction([burger(1)], [burger(1)], original)).toThrow(ConflictException);
+    expect(() => reconcileKitchenServedReduction([burger(2)], [burger(1)], null)).toThrow(ConflictException);
+    expect(reconcileKitchenServedReduction([burger(2)], [burger(3)], original)).toBeUndefined();
   });
 
   it('shows only one pending when two served become three', () => {

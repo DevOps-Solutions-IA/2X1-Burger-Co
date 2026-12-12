@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuditContext } from '../../common/types/audit-context.type';
 import { toDecimal } from '../../common/utils/decimal.util';
+import { resolveCatalogBrandSelection } from './catalog-brands.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 
@@ -72,7 +73,7 @@ export class ProductsService {
     return this.prisma.product.findMany({
       where: {
         isActive: true,
-        ...(normalizedBrand ? { brand: normalizedBrand } : {}),
+        ...(normalizedBrand ? { brand: normalizedBrand, catalogBrandId: null } : brand ? { catalogBrandId: brand } : {}),
       },
       select: {
         id: true,
@@ -83,6 +84,7 @@ export class ProductsService {
         isActive: true,
         kind: true,
         brand: true,
+        catalogBrandId: true,
         salePrice: true,
         currentStock: true,
         stockMin: true,
@@ -139,7 +141,7 @@ export class ProductsService {
 
     return this.prisma.$transaction(async (tx) => {
       const product = await tx.product.create({
-        data: this.toCreateInput(dto),
+        data: { ...this.toCreateInput(dto), ...(dto.catalogBrandId !== undefined ? await resolveCatalogBrandSelection(tx, dto.catalogBrandId) : {}) },
         include: { category: true, unit: true },
       });
       if (openingStock.greaterThan(0)) {
@@ -219,7 +221,10 @@ export class ProductsService {
 
       const product = await tx.product.update({
         where: { id },
-        data: this.toUpdateInput(dto),
+        data: { ...this.toUpdateInput(dto),
+          ...(dto.catalogBrandId !== undefined ? await resolveCatalogBrandSelection(tx, dto.catalogBrandId, existing) :
+            dto.brand !== undefined && dto.brand !== existing.brand ? { catalogBrandId: null } : {}),
+        },
         include: { category: true, unit: true },
       });
       const delta = nextStock.sub(existing.currentStock);

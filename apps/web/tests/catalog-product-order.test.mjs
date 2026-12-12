@@ -220,3 +220,10 @@ test('new user-created limonadas are visible even with a non-commercial SKU', ()
   assert.deepEqual(new Set(all.map(item => item.code)), new Set(['LIMONADA-COCO', 'LIM-CEREZA-01']));
   assert.equal(input.length, 3, 'the underlying catalog is not mutated or deleted');
 });
+
+test('brand filter distinguishes dynamic brands from the legacy Other group', () => {
+  const items = [product('Custom','custom',{brand:'OTHER',catalogBrandId:'custom-1'}), product('Other','other',{brand:'OTHER'})];
+  const filter = brand => helper.filterVisibleCatalogProducts(items,{search:'',kind:'ALL',brand,status:'ALL'},()=>true);
+  assert.deepEqual(filter('custom-1').map(p=>p.code),['custom']);
+  assert.deepEqual(filter('OTHER').map(p=>p.code),['other']);
+});

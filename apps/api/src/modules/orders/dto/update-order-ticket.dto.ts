@@ -58,6 +58,20 @@ export class UpdateOrderTicketDto {
 
   @IsOptional()
   @IsString()
+  catalogNeighborhood?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 0 })
+  @Min(0)
+  catalogManualFee?: number;
+
+  @IsOptional()
+  @IsString()
+  catalogManualReason?: string;
+
+  @IsOptional()
+  @IsString()
   deliveryFeeEditReason?: string;
 
   @IsOptional()

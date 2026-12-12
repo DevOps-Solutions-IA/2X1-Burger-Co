@@ -41,3 +41,8 @@ export function noticeReasonLabel(reason: string | null | undefined) {
     default: return reason ? 'Consulta el estado del aviso en Configuración de WhatsApp.' : null;
   }
 }
+
+/** Missing an optional customer phone is an expected non-send, not an operational warning. */
+export function isSilentMissingPhoneNotice(row: { status: string; reason?: string | null }) {
+  return row.status === 'SUPPRESSED' && row.reason === 'CUSTOMER_PHONE_REQUIRED';
+}

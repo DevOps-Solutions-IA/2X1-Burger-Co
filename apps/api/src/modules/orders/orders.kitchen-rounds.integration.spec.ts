@@ -294,19 +294,60 @@ describe('Kitchen incremental rounds on the original ticket (isolated PG41)', ()
     expect(await adjustmentOperationSnapshot(prisma)).toEqual(operations);
   });
 
-  it.each(['reduce', 'remove', 'change-notes'] as const)('rejects %s of an already served signature without mutation', async change => {
+  it.each(['reduce', 'remove'] as const)('permits audited %s of an already served line before payment', async change => {
     const f = await fixture();
     await serve(f, f.order.revision);
     const before = await stored(f);
     const operations = await adjustmentOperationSnapshot(prisma);
-    const items = change === 'remove' ? [f.drink] : [
-      { ...f.food, quantity: change === 'reduce' ? 1 : 2, ...(change === 'change-notes' ? { notes: 'Sin cebolla' } : {}) },
-      f.drink,
-    ];
-    await expect(orders.replaceItems(f.order.id, { items, expectedRevision: before.revision }, f.actor))
-      .rejects.toMatchObject({ status: 409, response: { code: 'KITCHEN_SERVED_QUANTITY_PROTECTED' } });
+    const items = change === 'remove' ? [f.drink] : [{ ...f.food, quantity: 1 }, f.drink];
+    const saved = await orders.replaceItems(f.order.id, { items, expectedRevision: before.revision }, f.actor);
+    const after = await stored(f);
+    expect(saved.id).toBe(f.order.id);
+    expect(after.status).toBe('SERVED');
+    expect(after.servedAt).toEqual(before.servedAt);
+    expect(Number(after.subtotal)).toBe(change === 'remove' ? 15_000 : 35_000);
+    expect(after.kitchenServedSnapshot).toEqual(change === 'remove' ? captureKitchenServedSnapshot([]) : baseline(f, 1));
+    expect((await tv()).items).toHaveLength(0);
+    expect(await adjustmentOperationSnapshot(prisma)).toEqual(operations);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: {
+      action: 'KITCHEN_SERVED_QUANTITY_CORRECTION', entityId: f.order.id, userId: f.actor.sub,
+    } });
+    expect(audit.oldValues).toMatchObject({ kitchenServedSnapshot: before.kitchenServedSnapshot });
+    expect(audit.newValues).toMatchObject({ kitchenServedSnapshot: after.kitchenServedSnapshot,
+      reductions: [{ productId: f.food.productId, served: '2', retained: change === 'remove' ? '0' : '1' }],
+      inventoryDisposition: 'NOT_INFERRED' });
+    await save(f, change === 'remove' ? 1 : 2, after.revision);
+    await pending(f, 1);
+    expect(await adjustmentOperationSnapshot(prisma)).toEqual(operations);
+  });
+
+  it('keeps a changed served preparation signature blocked without mutation', async () => {
+    const f = await fixture();
+    await serve(f, f.order.revision);
+    const before = await stored(f);
+    const operations = await adjustmentOperationSnapshot(prisma);
+    await expect(orders.replaceItems(f.order.id, { items: [
+      { ...f.food, quantity: 2, notes: 'Sin cebolla' }, f.drink,
+    ], expectedRevision: before.revision }, f.actor))
+      .rejects.toMatchObject({ status: 409, response: { code: 'KITCHEN_SERVED_SIGNATURE_CHANGE_REQUIRES_REVIEW' } });
     expect(await stored(f)).toEqual(before);
     expect(await adjustmentOperationSnapshot(prisma)).toEqual(operations);
+  });
+
+  it('charges the corrected total exactly once and still blocks edits of paid orders', async () => {
+    const f = await fixture();
+    await serve(f, f.order.revision);
+    const served = await stored(f);
+    const corrected = await save(f, 1, served.revision);
+    expect(Number(corrected.subtotal)).toBe(35_000);
+    const paid = await orders.checkout(f.order.id, {
+      expectedRevision: corrected.revision, payments: [{ paymentMethodId: f.payment.id, amount: 35_000 }],
+    }, f.actor.sub, f.actor.permissions);
+    expect(paid.order.status).toBe('PAID');
+    expect(await prisma.sale.count()).toBe(1);
+    const after = await adjustmentOperationSnapshot(prisma);
+    await expect(save(f, 2, paid.order.revision)).rejects.toThrow('Las comandas cerradas no se pueden modificar.');
+    expect(await adjustmentOperationSnapshot(prisma)).toEqual(after);
   });
 
   it('preserves stored notes/modifiers when normal save omits them, both in the delta and full POS ticket', async () => {

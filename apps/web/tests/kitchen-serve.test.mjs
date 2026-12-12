@@ -179,9 +179,7 @@ test('one SERVIDA gesture never describes a queued or blocked WhatsApp notice as
     alreadyServed: false, notification: { status: 'SUPPRESSED', reason: 'CUSTOMER_PHONE_REQUIRED' },
   }) });
   await missing.button().props.onClick();
-  assert.equal(missing.notices.length, 1);
-  assert.equal(missing.notices[0].tone, 'warning');
-  assert.match(missing.notices[0].message, /Falta un número de WhatsApp válido/);
+  assert.deepEqual(missing.notices, []);
 });
 
 test('serving remains one click without extra WhatsApp dialog or approval button', async () => {
@@ -226,4 +224,24 @@ test('ambiguous outcome fails closed for wrong identity, revision, pending kitch
     assert.match(view.alerts().join(' '), /Resultado incierto/);
     assert.equal(view.calls.filter(x=>x.init.method==='POST').length,1);
   }
+});
+
+test('optional customer phone absence produces no operational notification alert', async () => {
+  const view = buttonView({ request: async () => ({
+    id: 'order/1', revision: 5, status: 'SERVED', servedAt: '2026-11-04T12:00:00Z',
+    alreadyServed: false, notification: { status: 'SUPPRESSED', reason: 'CUSTOMER_PHONE_REQUIRED' },
+  }) });
+  await view.button().props.onClick();
+  assert.deepEqual(view.notices, []);
+  assert.deepEqual(view.alerts(), []);
+  assert.ok(view.invalidations.some(key => key[0] === 'orders-active'));
+});
+test('actual channel failures still remain visible', async () => {
+  const view = buttonView({ request: async () => ({
+    id: 'order/1', revision: 5, status: 'SERVED', servedAt: '2026-11-04T12:00:00Z',
+    alreadyServed: false, notification: { status: 'SUPPRESSED', reason: 'CHANNEL_UNAVAILABLE' },
+  }) });
+  await view.button().props.onClick();
+  assert.equal(view.notices.length, 1);
+  assert.equal(view.notices[0].tone, 'warning');
 });

@@ -135,6 +135,49 @@ export function extendKitchenServedSnapshot(
   };
 }
 
+/**
+ * Authorized commercial reductions are distinct from preparation history.
+ * The caller must persist the old baseline and correction in the same locked
+ * transaction. Keep the strict queue reader unchanged for inconsistent data.
+ */
+export function reconcileKitchenServedReduction(
+  previous: readonly KitchenPreparationItem[],
+  proposed: readonly KitchenPreparationItem[],
+  snapshot: unknown,
+): { snapshot: KitchenServedSnapshot; reductions: Array<{ key: string; productId: string; served: string; retained: string }> } | undefined {
+  pendingKitchenPreparation(previous, snapshot);
+  const served = servedQuantities(snapshot);
+  const prior = new Map(groupedItems(previous));
+  const next = new Map(groupedItems(proposed));
+  const reductions: Array<{ key: string; productId: string; served: string; retained: string }> = [];
+  for (const [key, quantity] of served) {
+    const retained = next.get(key)?.quantity ?? 0n;
+    if (retained >= quantity) continue;
+    const productId = prior.get(key)!.item.productId;
+    // A changed recipe/note/modifier is not evidence that the old food was
+    // unserved. Do not silently reinterpret a served signature as another one.
+    if ([...next].some(([nextKey, group]) =>
+      group.item.productId === productId && !prior.has(nextKey))) {
+      throw new ConflictException({
+        code: 'KITCHEN_SERVED_SIGNATURE_CHANGE_REQUIRES_REVIEW',
+        message: 'La preparación ya fue servida. Guarda la reducción por separado antes de añadir una preparación diferente.',
+      });
+    }
+    reductions.push({ key, productId, served: quantityString(quantity), retained: quantityString(retained) });
+    if (retained === 0n) served.delete(key);
+    else served.set(key, retained);
+  }
+  if (!reductions.length) return undefined;
+  return {
+    snapshot: {
+      version: 1,
+      items: [...served].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+        .map(([key, quantity]) => ({ key, quantity: quantityString(quantity) })),
+    },
+    reductions,
+  };
+}
+
 /** Unknown/legacy baselines require an explicit caller gate; they are never treated as empty. */
 export function pendingKitchenPreparation<T extends KitchenPreparationItem>(
   items: readonly T[],
