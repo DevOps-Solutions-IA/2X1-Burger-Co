@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind } from './schema46-binding.mjs';
+import { settings, brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind } from './schema46-binding.mjs';
 
 const git = (...args) => execFileSync('git',['-c','user.name=Local test fixture',
   '-c','user.email=fixture@example.invalid',...args],{encoding:'utf8'}).trim();
@@ -72,6 +72,7 @@ test('PR can certify only a merge over the frozen main with equal tree',()=>{
 });
 
 test('a stale review of the prior proposal cannot cover the new Phase 3 gate',()=>{
+  assert.throws(()=>baseline(settings,settings),/review must cover/);
   assert.throws(()=>baseline(brands,brands),/review must cover/);
   assert.throws(()=>bind({...main,F46_REVIEWED_SHA:brands},head),/review must cover/);
   assert.throws(()=>baseline(parallel,parallel),/review must cover/);
@@ -85,7 +86,7 @@ test('a stale review of the prior proposal cannot cover the new Phase 3 gate',()
 });
 
 test('reject a new commit with the right parent but missing the exact Phase 3 changes',()=>{
-  const empty = git('commit-tree',brands+'^{tree}','-p',brands,'-m','empty contract fixture');
+  const empty = git('commit-tree',settings+'^{tree}','-p',settings,'-m','empty contract fixture');
   assert.throws(()=>baseline(empty,empty),assert.AssertionError);
 });
 
@@ -97,7 +98,7 @@ test('the isolated history job is mandatory, unique and upstream of artifact bui
   assert.match(operations,/^  workflow_call:$/m);
   assert.doesNotMatch(operations,/^  pull_request:|continue-on-error:/m);
   const [history,liveChecks] = operations.split('\n  operational-regression:');
-  assert.match(history,/historical-parity:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 90/);
+  assert.match(history,/historical-parity:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 180\n/);
   assert.match(history,/node infra\/testing\/schema46-binding.mjs[\s\S]+set -euo pipefail[\s\S]+node --test --test-reporter=tap infra\/testing\/phase3-f41-history.test.mjs/);
   assert.equal((operations.match(/node --test --test-reporter=tap infra\/testing\/phase3-f41-history.test.mjs/g) || []).length,1);
   assert.doesNotMatch(ci+liveChecks,/phase3-f41-history\.test\.mjs/);

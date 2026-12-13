@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const base = '5eb9e622423ea4ca20f23edb0d1ef6d7599c169f';
+export const settings = '9a5f03951de0c6835efadabaeb8c68a876cef043';
 export const brands = 'b889595ec0fa4d7266a4f774f31d1f4537e94773';
 export const receiptHarness = 'apps/web/tests/receipt-business-settings.test.mjs';
 export const receiptDigest = '132433c80b5b4e38af9fae7ee4d7671b73cc8d81935a974a03486d23bd622062';
@@ -68,15 +69,24 @@ export function baseline(head, reviewed) {
     assert.equal(createHash('sha256').update(git('show',brands+':'+editor)).digest('hex'),
       '4fa288e97bdf403c234ec183a938358590e149ecc01d2d63b6cf901caf6b69b6','brand editor content');
     assert.equal(scope(parallel,brands),'6533c1ec9c11ddc1a7d5b6b041eb7bf1a2ca712791b9a7f36129771d8923433d');
-    assert.equal(parents(reviewed),brands,'review must cover the receipt harness transition');
-    assert.deepEqual(txt('diff','--name-status','--no-renames',brands,reviewed).split('\n'),[
+    assert.equal(parents(settings),brands,'review must cover the receipt harness transition');
+    assert.deepEqual(txt('diff','--name-status','--no-renames',brands,settings).split('\n'),[
       'M\t'+receiptHarness,
       'M\tinfra/testing/phase3-f41-transition.test.mjs',
       'M\tinfra/testing/schema46-binding.mjs',
       'M\tinfra/testing/schema46-binding.test.mjs',
     ]);
-    assert.equal(createHash('sha256').update(git('show',reviewed+':'+receiptHarness)).digest('hex'),
+    assert.equal(createHash('sha256').update(git('show',settings+':'+receiptHarness)).digest('hex'),
       receiptDigest,'exact receipt harness');
+    assert.equal(scope(brands,settings),'7197b0db82b8a810ddc60c78cb0127a1e38572522a177584fd94aa0c9475e29f');
+    assert.equal(parents(reviewed),settings,'review must cover the F41 runner transition');
+    assert.deepEqual(txt('diff','--name-status','--no-renames',settings,reviewed).split('\n'),[
+      'M\t.github/workflows/phase3-operational-ci.yml',
+      'M\tinfra/release/release-safety.test.mjs',
+      'M\tinfra/testing/phase3-f41-history.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
     assert.deepEqual(txt('diff','--name-status','--no-renames',live,parallel).split('\n'),[
       'M\t.github/workflows/ci.yml',
       'M\t.github/workflows/phase3-operational-ci.yml',

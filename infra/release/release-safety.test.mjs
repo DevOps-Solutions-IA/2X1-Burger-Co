@@ -210,7 +210,7 @@ test('complete runtime digest includes packaged tmp and run content', () => {
 });
 
 const localPhase3 = './.github/workflows/phase3-operational-ci.yml';
-const phase3Digest = 'bfe92e6de6fa6acab8954fd68d033e3edde471ac84e7df2a5882dc494426727a';
+const phase3Digest = '30187c86fa8df6fdc6e65c39533f030279b42207eacc503ead1703c85d1e0d10';
 function verifyActions(ci, cd, phase3) {
   const refs = text => text.split('\n').map(line => line.match(/uses:\s+([^\s#]+)/)?.[1]).filter(Boolean);
   assert.equal(createHash('sha256').update(phase3).digest('hex'),phase3Digest,'Phase 3 workflow changed');

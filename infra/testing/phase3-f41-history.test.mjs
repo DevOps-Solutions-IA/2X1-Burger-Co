@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,7 @@ const verifier = 'infra/testing/owner-parity.f41-release-chain.test.mjs';
 const receipt = 'infra/testing/owner-parity.f41-release-chain.json';
 const git = (...args) => execFileSync('git',['--no-replace-objects',...args]);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-test('F41 original authority and 54 recorded results remain bound to the historical verifier',()=>{
+test('F41 original authority and 54 recorded results remain bound to the historical verifier',async ()=>{
   git('diff','--exit-code',origin,'HEAD','--',legacy,record);
   git('diff','--exit-code',chain,'HEAD','--',verifier,receipt);
   git('merge-base','--is-ancestor',origin,chain);
@@ -26,20 +27,67 @@ test('F41 original authority and 54 recorded results remain bound to the histori
   assert.equal(delta(chain,base),'ad6b2e41c9e8db3a5986a648efecf44459ef1ce96cd885dcecd3183b6a1c27d7');
   // The immutable chain validates the original TAP, approved stages and negative cases.
   // It runs at its own historical commit. The live checkout is checked separately below.
-  replay(chain,verifier,6);
-  replay(origin,legacy,54);
+  await replay(chain,verifier,6);
+  await replay(origin,legacy,54);
 });
 
-function replay(commit,script,count) {
+async function replay(commit,script,count) {
   const dir = mkdtempSync(join(tmpdir(),'phase3-f41-'));
   try {
     git('worktree','add','--quiet','--detach',dir,commit);
     try {
-      const tap = execFileSync(process.execPath,['--test','--test-reporter=tap',script],
-        {cwd:dir,encoding:'utf8',env:{PATH:process.env.PATH,HOME:process.env.HOME}});
+      const tap = await collectTap(dir,script,count);
       console.log(tap);
-      for (const line of ['# tests '+count,'# pass '+count,'# fail 0','# cancelled 0','# skipped 0','# todo 0'])
-        assert.ok(tap.split('\n').includes(line),line);
     } finally { git('worktree','remove',dir); }
   } finally { rmSync(dir,{recursive:true,force:true}); }
+}
+
+async function collectTap(dir, script, count) {
+  const started = Date.now();
+  const child = spawn(process.execPath,['--test','--test-reporter=tap',script],{
+    cwd:dir, detached:true, stdio:['ignore','pipe','inherit'],
+    env:{PATH:process.env.PATH,HOME:process.env.HOME},
+  });
+  const lines = [];
+  let completed = 0;
+  let interrupted = false;
+  const report = message => console.error('[F41]',script,message,Math.floor((Date.now()-started)/1000)+'s');
+  const terminate = () => {
+    interrupted = true;
+    try { process.kill(-child.pid,'SIGKILL'); }
+    catch (error) { if (error.code !== 'ESRCH') throw error; }
+  };
+  process.on('SIGINT',terminate);
+  process.on('SIGTERM',terminate);
+  const heartbeat = setInterval(()=>report('completed '+completed+'/'+count),30000);
+  const reader = createInterface({input:child.stdout,crlfDelay:Infinity});
+  reader.on('line',line=>{
+    lines.push(line);
+    const result = /^(not ok|ok) (\d+) - /.exec(line);
+    if (result) report(result[1]+' '+(++completed)+'/'+count);
+    if (/^  duration_ms: [\d.]+$/.test(line)) report(line.trim());
+  });
+  try {
+    report('started');
+    const code = await new Promise((resolve,reject)=>{
+      child.once('error',reject);
+      child.once('close',(status,signal)=>signal ? reject(new Error('F41 signal '+signal)) : resolve(status));
+    });
+    assert.equal(interrupted,false,'F41 interrupted');
+    assert.equal(code,0,'historical verifier failed: '+lines.filter(line=>line.startsWith('not ok ')).join(', '));
+    assert.equal(completed,count,'incomplete TAP');
+    for (const expected of ['1..'+count,'# tests '+count,'# pass '+count,'# fail 0','# cancelled 0','# skipped 0','# todo 0'])
+      assert.equal(lines.filter(line=>line===expected).length,1,expected);
+    assert.deepEqual(lines.filter(line=>/^(?:not ok|ok) \d+ - /.test(line)).map(line=>line.split(' - ')[0]),
+      Array.from({length:count},(_,index)=>'ok '+(index+1)),'ordered historical results');
+    return lines.join('\n');
+  } catch (error) {
+    console.log(lines.join('\n'));
+    throw error;
+  } finally {
+    clearInterval(heartbeat);
+    reader.close();
+    process.off('SIGINT',terminate);
+    process.off('SIGTERM',terminate);
+  }
 }
