@@ -323,6 +323,32 @@ if (!valid) throw new Error('Artifact release manifest failed the staging contra
 NODE
 }
 
+# Pin every Compose invocation, including backup and rollback, to staging.
+export COMPOSE_PROJECT_NAME=burger-staging
+export COMPOSE_FILE=docker-compose.yml:infra/release/docker-compose.staging-images.yml:infra/release/docker-compose.staging-private.yml
+export COMPOSE_ENV_FILES="$STAGING_PROTECTED_CONFIG_PATH"
+export STAGING_PROTECTED_CONFIG_PATH API_IMAGE WEB_IMAGE API_DIGEST WEB_DIGEST
+export APP_BASE_URL=http://127.0.0.1:18301
+export WEB_BASE_URL="$APP_BASE_URL" API_BASE_URL="$APP_BASE_URL/api"
+unset WAITER_BASE_URL MANIFEST_URL WEB_VERSION_URL API_VERSION_URL
+if grep -Eq '^[[:space:]]*(COMPOSE_[A-Z0-9_]+|DOCKER_[A-Z0-9_]+|STAGING_PROTECTED_CONFIG_PATH|API_IMAGE|WEB_IMAGE|API_DIGEST|WEB_DIGEST|BACKUP_DATABASE_URL|POSTGRES_SERVICE)[[:space:]]*=' "$STAGING_PROTECTED_CONFIG_PATH"; then
+  fail "Runtime settings may not redirect staging infrastructure."
+fi
+# Backup and migration must address the same isolated role, database and service.
+node - "$STAGING_PROTECTED_CONFIG_PATH" <<'NODE'
+const fs = require('node:fs');
+const settings = fs.readFileSync(process.argv[2], 'utf8').split(/\r?\n/);
+function single(key) {
+  const rows = settings.filter(row => row.startsWith(key + '='));
+  if (rows.length !== 1) throw Error('Missing or duplicated staging setting ' + key);
+  return rows[0].slice(key.length + 1);
+}
+const password = single('STAGING_DB_PASSWORD');
+if (!/^[A-Za-z0-9_-]{32,128}$/.test(password) ||
+    single('DATABASE_URL') !== 'postgresql://burger_staging:' + password + '@postgres:5432/burger_staging?schema=public')
+  throw Error('Staging database identity mismatch');
+NODE
+
 read_release_state "$STATE_DIR/current.env" "$STATE_DIR/current.validated"
 
 # External signatures and attestations are verified before pulling or exposing backup/DB access.
@@ -390,7 +416,7 @@ write_release_state "$STATE_DIR/candidate.env" "$STATE_DIR/candidate.validated" 
 
 API_IMAGE="$API_IMAGE" WEB_IMAGE="$WEB_IMAGE" API_DIGEST="$API_DIGEST" WEB_DIGEST="$WEB_DIGEST" \
   docker compose --env-file "$STAGING_PROTECTED_CONFIG_PATH" \
-  -f docker-compose.yml -f infra/release/docker-compose.staging-images.yml run --rm --no-deps api \
+  -f docker-compose.yml -f infra/release/docker-compose.staging-images.yml -f infra/release/docker-compose.staging-private.yml run --rm --no-deps api \
   sh -lc './node_modules/.bin/prisma migrate deploy --schema prisma/schema.prisma'
 
 rollback_to_baseline() {
@@ -401,7 +427,7 @@ rollback_to_baseline() {
   API_IMAGE="$BASELINE_API_IMAGE" WEB_IMAGE="$BASELINE_WEB_IMAGE" \
     API_DIGEST="$baseline_api_digest" WEB_DIGEST="$baseline_web_digest" \
     docker compose --env-file "$STAGING_PROTECTED_CONFIG_PATH" \
-    -f docker-compose.yml -f infra/release/docker-compose.staging-images.yml up -d api web nginx
+    -f docker-compose.yml -f infra/release/docker-compose.staging-images.yml -f infra/release/docker-compose.staging-private.yml up -d api web nginx
   EXPECTED_RELEASE_COMMIT="$BASELINE_RELEASE_COMMIT" \
     EXPECTED_API_DIGEST="$baseline_api_digest" EXPECTED_WEB_DIGEST="$baseline_web_digest" \
     ./infra/scripts/smoke.sh
@@ -409,7 +435,7 @@ rollback_to_baseline() {
 
 if ! API_IMAGE="$API_IMAGE" WEB_IMAGE="$WEB_IMAGE" API_DIGEST="$API_DIGEST" WEB_DIGEST="$WEB_DIGEST" \
   docker compose --env-file "$STAGING_PROTECTED_CONFIG_PATH" \
-  -f docker-compose.yml -f infra/release/docker-compose.staging-images.yml up -d api web nginx; then
+  -f docker-compose.yml -f infra/release/docker-compose.staging-images.yml -f infra/release/docker-compose.staging-private.yml up -d api web nginx; then
   rollback_to_baseline
   fail "Candidate startup failed; the validated baseline was restored."
 fi

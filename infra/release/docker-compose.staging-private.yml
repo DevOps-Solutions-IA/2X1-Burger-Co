@@ -1,0 +1,45 @@
+name: burger-staging
+services:
+  postgres:
+    ports: !reset []
+    mem_limit: 160m
+    cpus: 0.40
+    environment:
+      POSTGRES_DB: burger_staging
+      POSTGRES_USER: burger_staging
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:?staging database password required}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U burger_staging -d burger_staging"]
+  api:
+    build: !reset null
+    ports: !reset []
+    mem_limit: 384m
+    cpus: 0.65
+    volumes: !override
+      - whatsapp_auth:/app/data/whatsapp-auth
+      - sofia_whatsapp_auth:/app/data/sofia-whatsapp-auth
+    env_file: !override
+      - ${STAGING_PROTECTED_CONFIG_PATH:?protected settings required}
+    environment:
+      DATABASE_URL: postgresql://burger_staging:${STAGING_DB_PASSWORD:?}@postgres:5432/burger_staging?schema=public
+      WHATSAPP_QR_ALLOW_REAL_SEND: "false"
+      SOFIA_AUTO_REPLY_ENABLED: "false"
+      SOFIA_AUTO_SAFE_ENABLED: "false"
+      SOFIA_PRODUCTION_ENABLED: "false"
+  web:
+    build: !reset null
+    ports: !reset []
+    mem_limit: 192m
+    cpus: 0.35
+  nginx:
+    networks: [default, ingress]
+    ports: !override
+      - "127.0.0.1:18301:80"
+    mem_limit: 48m
+    cpus: 0.20
+    volumes: !override
+      - ./infra/nginx/generated/default.conf:/etc/nginx/conf.d/default.conf:ro
+networks:
+  ingress: {}
+  default:
+    internal: true
