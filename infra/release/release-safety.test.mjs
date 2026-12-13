@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -208,13 +209,33 @@ test('complete runtime digest includes packaged tmp and run content', () => {
   assert.equal(digest(), changedRun);
 });
 
-test('CI third-party actions are pinned to immutable commits', () => {
-  const uses = [ciWorkflow, cdWorkflow].flatMap((workflow) => readFileSync(workflow, 'utf8')
-    .split('\n')
-    .map((line) => line.match(/uses:\s+([^\s#]+)/)?.[1])
-    .filter(Boolean));
+const localPhase3 = './.github/workflows/phase3-operational-ci.yml';
+const phase3Digest = '30187c86fa8df6fdc6e65c39533f030279b42207eacc503ead1703c85d1e0d10';
+function verifyActions(ci, cd, phase3) {
+  const refs = text => text.split('\n').map(line => line.match(/uses:\s+([^\s#]+)/)?.[1]).filter(Boolean);
+  assert.equal(createHash('sha256').update(phase3).digest('hex'),phase3Digest,'Phase 3 workflow changed');
+  assert.equal(refs(ci).filter(ref=>ref===localPhase3).length,1,'expected exactly one local Phase 3 call');
+  const uses = [...refs(ci).filter(ref=>ref!==localPhase3), ...refs(cd), ...refs(phase3)];
   assert.ok(uses.length > 0);
   for (const action of uses) {
-    assert.match(action, /^[^@]+@[a-f0-9]{40}$/, `${action} is not pinned to a commit`);
+    assert.match(action, /^[\w.-]+\/[\w.\/-]+@[a-f0-9]{40}$/, `${action} is not pinned to a commit`);
+    assert.ok(!action.startsWith('.'), 'unexpected local action');
+  }
+}
+
+test('CI third-party actions are pinned to immutable commits', () => {
+  verifyActions(readFileSync(ciWorkflow,'utf8'),readFileSync(cdWorkflow,'utf8'),readFileSync(path.join(root,localPhase3),'utf8'));
+});
+
+test('reject substituted local workflows and floating action references', () => {
+  const ci = readFileSync(ciWorkflow,'utf8');
+  const cd = readFileSync(cdWorkflow,'utf8');
+  const phase3 = readFileSync(path.join(root,localPhase3),'utf8');
+  assert.throws(()=>verifyActions(ci,cd,phase3+'\n'),/workflow changed/);
+  assert.throws(()=>verifyActions(ci.replace(localPhase3,'./other.yml'),cd,phase3),/exactly one/);
+  assert.throws(()=>verifyActions(ci+'\n  uses: '+localPhase3,cd,phase3),/exactly one/);
+  for (const ref of ['actions/checkout@main','./other.yml','actions/setup-node@v4']) {
+    assert.throws(()=>verifyActions(ci+'\n  uses: '+ref,cd,phase3),/not pinned/);
+    assert.throws(()=>verifyActions(ci,cd+'\n  uses: '+ref,phase3),/not pinned/);
   }
 });

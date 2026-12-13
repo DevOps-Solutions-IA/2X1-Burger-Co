@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+
+export const base = '5eb9e622423ea4ca20f23edb0d1ef6d7599c169f';
+export const settings = '9a5f03951de0c6835efadabaeb8c68a876cef043';
+export const brands = 'b889595ec0fa4d7266a4f774f31d1f4537e94773';
+export const receiptHarness = 'apps/web/tests/receipt-business-settings.test.mjs';
+export const receiptDigest = '132433c80b5b4e38af9fae7ee4d7671b73cc8d81935a974a03486d23bd622062';
+export const parallel = '2a94d813c316168a62a1ded912e45052b110a4b4';
+export const live = 'd04f8c998d34452523b5d8bd2059034af2bb13b2';
+export const transition = 'c67284b34bea276b6323e51d2761211677db005d';
+export const proposal = '73564df48eeaa2dc2eb972ecfd62df5929ced5cd';
+export const product = '758394e4ef1658c22e605229872e1fe15cfe124e';
+export const config = '4104710795d24af76931278e38071eadaa159412';
+export const preview = '140095d9a615e328929906d219c9126de9e52b55';
+export const recovery = 'a43f9275718ea9df07f45c4b8438a1d3944687a2';
+export const repo = 'DevOps-Solutions-IA/2X1-Burger-Co';
+const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args]);
+const txt = (...args) => git(...args).toString().trim();
+const tree = sha => txt('rev-parse', sha + '^{tree}');
+const parents = sha => txt('show', '-s', '--format=%P', sha);
+const exact = sha => assert.match(sha ?? '', /^[a-f0-9]{40}$/);
+const scope = (a,b) => createHash('sha256').update(
+  git('diff','--raw','--no-abbrev','--no-renames',a,b)).digest('hex');
+
+function checkHistory() {
+  assert.equal(tree(product),'d279014b99c4ecdbc519fc3b8d5c9944297ce81b');
+  git('merge-base','--is-ancestor',base,product);
+  git('merge-base','--is-ancestor',recovery,product);
+  assert.equal(scope(base,product),'2bf2bd20bad6aaf656dcd4d4216f69f045cdf93dbda76a741c1820a4ce0bd2ad');
+  assert.equal(txt('diff','--name-only',base,product).split('\n').length,41);
+  assert.equal(parents(config),product);
+  assert.equal(scope(product,config),'85972e9305474c204b50018a90be1222d143caa6e3cf5acaa8b422b40b990b72');
+  const migrations = txt('ls-tree','-d','--name-only',product+':prisma/migrations').split('\n');
+  assert.equal(migrations.length,46);
+  assert.equal(migrations.at(-1),'20261212010000_dynamic_catalog_brands');
+}
+
+// Compatibility only. Neither the original source nor PR 77 authorizes a release.
+export function baseline(head, reviewed) {
+  exact(head);
+  checkHistory();
+  git('diff','--exit-code','--quiet',recovery,head,'--','prisma');
+  if (head === preview) {
+    assert.equal(parents(head),product+' '+config);
+    assert.equal(tree(head),tree(config));
+  } else if (head !== product && head !== config) {
+    exact(reviewed);
+    assert.equal(parents(proposal),config);
+    assert.equal(scope(config,proposal),'73e707937cdf3549a01dc59b356a90f9b339a0423f183c2acbe751051b273148');
+    assert.equal(parents(transition),proposal);
+    assert.equal(scope(proposal,transition),'fedd6b8ad08e13e822b3e49e86ce17317ffb7bc94b9875c4b30f78096dd71c65');
+    assert.equal(parents(live),transition);
+    assert.equal(scope(transition,live),'87a4b3a64661f6c2e174ce79cca60936e8b50d6f3d005d4d9fd5887431d3b669');
+    assert.equal(parents(parallel),live);
+    assert.equal(scope(live,parallel),'d0e6d176d9a7d7e5983e5238a05dbcd9c5393da1d670ac3552c255044885d169');
+    assert.equal(parents(brands),parallel,'review must cover the brand editor and workflow contract corrections');
+    const editor = 'apps/web/src/app/(app)/products/page.tsx';
+    assert.deepEqual(txt('diff','--name-status','--no-renames',parallel,brands).split('\n'),[
+      'M\t'+editor,
+      'M\tinfra/release/release-safety.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    assert.equal(createHash('sha256').update(git('show',brands+':infra/release/release-safety.test.mjs')).digest('hex'),
+      'd54fe3995dc8e8f4efbd3e3aed8573feaac33bd8a2f16536ab87c189fee68931','exact release safety contract');
+    assert.equal(createHash('sha256').update(git('show',brands+':'+editor)).digest('hex'),
+      '4fa288e97bdf403c234ec183a938358590e149ecc01d2d63b6cf901caf6b69b6','brand editor content');
+    assert.equal(scope(parallel,brands),'6533c1ec9c11ddc1a7d5b6b041eb7bf1a2ca712791b9a7f36129771d8923433d');
+    assert.equal(parents(settings),brands,'review must cover the receipt harness transition');
+    assert.deepEqual(txt('diff','--name-status','--no-renames',brands,settings).split('\n'),[
+      'M\t'+receiptHarness,
+      'M\tinfra/testing/phase3-f41-transition.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    assert.equal(createHash('sha256').update(git('show',settings+':'+receiptHarness)).digest('hex'),
+      receiptDigest,'exact receipt harness');
+    assert.equal(scope(brands,settings),'7197b0db82b8a810ddc60c78cb0127a1e38572522a177584fd94aa0c9475e29f');
+    assert.equal(parents(reviewed),settings,'review must cover the F41 runner transition');
+    assert.deepEqual(txt('diff','--name-status','--no-renames',settings,reviewed).split('\n'),[
+      'M\t.github/workflows/phase3-operational-ci.yml',
+      'M\tinfra/release/release-safety.test.mjs',
+      'M\tinfra/testing/phase3-f41-history.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    assert.deepEqual(txt('diff','--name-status','--no-renames',live,parallel).split('\n'),[
+      'M\t.github/workflows/ci.yml',
+      'M\t.github/workflows/phase3-operational-ci.yml',
+      'A\tinfra/testing/phase3-f41-history.test.mjs',
+      'M\tinfra/testing/phase3-f41-transition.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    assert.deepEqual(txt('diff','--name-status','--no-renames',transition,parallel).split('\n'),[
+      'M\t.github/workflows/ci.yml',
+      'M\t.github/workflows/phase3-operational-ci.yml',
+      'A\tinfra/testing/phase3-f41-history.test.mjs',
+      'M\tinfra/testing/phase3-f41-transition.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    assert.deepEqual(txt('diff','--name-status','--no-renames',proposal,parallel).split('\n'),[
+      'M\t.github/workflows/ci.yml',
+      'M\t.github/workflows/phase3-operational-ci.yml',
+      'A\tinfra/testing/phase3-f41-history.test.mjs',
+      'A\tinfra/testing/phase3-f41-transition.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    assert.deepEqual(txt('diff','--name-status','--no-renames',config,parallel).split('\n'),[
+      'M\t.github/workflows/ci.yml',
+      'M\t.github/workflows/phase3-operational-ci.yml',
+      'M\tinfra/release/canary-deploy-config.test.mjs',
+      'A\tinfra/testing/phase3-f41-history.test.mjs',
+      'A\tinfra/testing/phase3-f41-transition.test.mjs',
+      'A\tinfra/testing/schema46-binding.mjs',
+      'A\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    for (const file of txt('diff','--name-only',config,reviewed).split('\n'))
+      assert.match(txt('ls-tree',reviewed,'--',file),/^100644 blob /);
+    if (head !== reviewed) {
+      assert.equal(parents(head),base+' '+reviewed);
+      assert.equal(tree(head),tree(reviewed));
+    }
+  }
+  return recovery;
+}
+
+export function bind(env, head) {
+  const reviewed = env.F46_REVIEWED_SHA;
+  assert.match(reviewed ?? '',/^[a-f0-9]{40}$/,'F46_REVIEWED_SHA must identify the exact revision approved for certification');
+  exact(head);
+  assert.equal(env.GITHUB_REPOSITORY,repo);
+  assert.equal(env.F45_SOURCE_SHA,head);
+  assert.equal(env.GITHUB_SHA,head);
+  assert.ok(![product,config,preview].includes(head));
+  if (env.GITHUB_EVENT_NAME === 'pull_request') {
+    assert.match(env.GITHUB_REF ?? '',/^refs\/pull\/[1-9][0-9]*\/merge$/);
+    assert.equal(env.F46_PR_REPO,repo);
+    assert.equal(env.F46_PR_HEAD,reviewed);
+    assert.equal(env.F46_PR_BASE,base);
+    assert.equal(env.GITHUB_BASE_REF,'main');
+    assert.notEqual(head,reviewed);
+  } else {
+    assert.equal(env.GITHUB_REF,'refs/heads/main');
+    assert.ok(['push','workflow_dispatch'].includes(env.GITHUB_EVENT_NAME));
+    assert.equal(env.F45_CANONICAL_RELEASE,'true');
+    assert.equal(env.F46_CANONICAL_SHA,head,'F46_CANONICAL_SHA must match the exact main checkout');
+  }
+  return baseline(head, reviewed);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  git('diff','--exit-code','--quiet','HEAD','--');
+  console.log(bind(process.env,txt('rev-parse','HEAD')));
+}

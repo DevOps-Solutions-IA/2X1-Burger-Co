@@ -49,7 +49,7 @@ type KitchenOrder = Pick<Order, 'id' | 'number' | 'type' | 'status' | 'revision'
 type Queue = { items: KitchenOrder[]; total: number; page: number; limit: number; snapshotComplete: boolean };
 type PublicKitchenOrder = {
   id: string; type: OrderType; openedAt: string; kitchenRoundId: string; notes: string | null;
-  table: { label: string } | null; waiterLabel: string | null; counterLabel: string | null;
+  table: { label: string } | null; waiterLabel: string | null; counterLabel: string | null; counterCustomerLabel?: string;
   items: Array<{ id: string; quantity: Money; notes: string | null; product: { name: string } }>;
 };
 type PublicKitchenSnapshot = { cashState: 'OPEN' | 'CLOSED'; sessionKey: string | null; orders: PublicKitchenOrder[] };
@@ -491,8 +491,26 @@ async function expectTvOrder(page: Page, order: Order, operator: Pick<Session, '
     await expect(card.first().getByText(`Mesero: ${waiterLabel}`, { exact: true })).toBeVisible({ timeout: cycleTimeout });
     await expect(page.locator('body')).not.toContainText(operator.userId);
   }
-  for (const privateValue of [order.customerName, order.customerPhone, order.deliveryReference]) {
-    if (privateValue) await expect(page.locator('body')).not.toContainText(privateValue);
+  // Approved exception is limited to the restricted counter/takeaway label, not raw contact fields.
+  const counterOrTakeaway = order.type === 'COUNTER' || order.type === 'TAKEAWAY';
+  if (counterOrTakeaway) {
+    const expectedName = order.customerName!.normalize('NFC').trim().replace(/\s+/gu, ' ');
+    expect(expectedName).toBeTruthy();
+    expect(projected.counterCustomerLabel).toBe(expectedName);
+    const customer = card.first().getByTestId('kitchen-ticket-customer');
+    await expect(customer).toHaveCount(1);
+    await expect(customer).toHaveText(`Cliente: ${expectedName}`);
+    await expect(customer).toBeVisible();
+  } else {
+    expect(projected).not.toHaveProperty('counterCustomerLabel');
+    await expect(card.first().getByTestId('kitchen-ticket-customer')).toHaveCount(0);
+    if (order.customerName) await expect(page.locator('body')).not.toContainText(order.customerName);
+  }
+  for (const privateValue of [order.customerPhone, order.deliveryReference]) {
+    if (privateValue) {
+      expect(JSON.stringify(projected)).not.toContain(privateValue);
+      await expect(page.locator('body')).not.toContainText(privateValue);
+    }
   }
   return card;
 }
@@ -1603,7 +1621,16 @@ test.describe('Kitchen TV and SERVIDA preserve the original operational ticket',
           const ticket = current.tickets[0]!;
           expect(ticket.id).toBe(publicId('order', long.id));
           expect(ticket.title).toBe('Para llevar');
-          await expect(card).not.toContainText(long.customerName!);
+          const customer = card.getByTestId('kitchen-ticket-customer');
+          await expect(customer).toHaveCount(1);
+          await expect(customer).toHaveText(`Cliente: ${long.customerName!}`);
+          await expect(customer).toBeVisible();
+          await expect(card).not.toContainText('dirección confidencial');
+          const customerBounds = await customer.boundingBox();
+          const serviceBounds = await card.getByText('Para empacar', { exact: true }).boundingBox();
+          expect(customerBounds).not.toBeNull();
+          expect(serviceBounds).not.toBeNull();
+          expect(customerBounds!.y).toBeGreaterThanOrEqual(serviceBounds!.y + serviceBounds!.height - 1);
           await expect(card.getByRole('article')).toHaveAccessibleName('Comanda Para llevar, turno 1');
           await expect(card.getByTestId('kitchen-ticket-header')).not.toContainText(/Referencia|CMD-/);
           expect(ticket.context).toEqual([]);

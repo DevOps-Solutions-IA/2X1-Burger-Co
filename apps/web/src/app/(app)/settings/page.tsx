@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { CatalogBrandsManager } from '@/features/products/CatalogBrandsManager';
 import { SectionTitle } from '@/components/ui/section-title';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -398,7 +399,7 @@ export default function SettingsPage() {
       />
 
       <nav aria-label="Secciones de configuración" className="flex flex-wrap gap-2 rounded-xl border border-stone-200 bg-white p-3">
-        {[['#negocio', 'Negocio y caja'], ['#whatsapp', 'WhatsApp'], ['#operacion', 'Cocina y domicilios'], ['#proteccion', 'Respaldos y actividad']].map(([href,label]) => <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-ink hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-brand-500">{label}</a>)}
+        {[['#negocio', 'Negocio y caja'], ['#whatsapp', 'WhatsApp'], ['#operacion', 'Cocina y domicilios'], ['#marcas', 'Marcas'], ['#proteccion', 'Respaldos y actividad']].map(([href,label]) => <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-ink hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-brand-500">{label}</a>)}
       </nav>
 
       <div className="grid gap-3 md:grid-cols-3">
@@ -436,6 +437,8 @@ export default function SettingsPage() {
           </Badge>
         )}
       </Card>
+
+      <CatalogBrandsManager />
 
       <form
         id="negocio" className="grid scroll-mt-4 gap-5 xl:grid-cols-3"

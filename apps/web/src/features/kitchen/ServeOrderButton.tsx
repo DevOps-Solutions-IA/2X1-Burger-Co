@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/features/auth/auth-provider';
 import { apiFetch } from '@/lib/api';
-import { noticeReasonLabel, noticeStatusLabels, noticeStatusSchema } from '@/features/settings/automatic-whatsapp-notices';
+import { isSilentMissingPhoneNotice, noticeReasonLabel, noticeStatusLabels, noticeStatusSchema } from '@/features/settings/automatic-whatsapp-notices';
 import { kitchenTvQueueKey } from './kitchen-query-keys';
 
 export interface ServeOrderButtonProps {
@@ -83,7 +83,7 @@ export function ServeOrderButton({
       if (result.id !== orderId) throw new Error('Respuesta de comanda incompatible.');
       confirmed = true;
       setOutcome({ key, error: null });
-      if (result.notification) {
+      if (result.notification && !isSilentMissingPhoneNotice(result.notification)) {
         const { status, reason } = result.notification;
         const message = `Comanda servida. Aviso de WhatsApp: ${noticeStatusLabels[status].toLowerCase()}.`;
         if (status === 'SUPPRESSED' || status === 'ERROR' || status === 'UNKNOWN') {

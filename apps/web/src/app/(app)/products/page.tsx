@@ -1,6 +1,9 @@
 'use client';
 
 import { catalogStockEditFields } from '@/lib/catalog-stock-edit';
+import { canSelectCatalogBrand, dynamicBrandLabel, catalogBrandPayload, productBrandIdentity, type CatalogProductBrand } from '@/lib/catalog-product-brands';
+import { CatalogBrandsManager, useCatalogBrands } from '@/features/products/CatalogBrandsManager';
+import { useAuth } from '@/features/auth/auth-provider';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,7 +31,8 @@ type Product = {
   code: string;
   name: string;
   kind: 'PREPARED' | 'DIRECT_STOCK';
-  brand: 'HOUSE' | 'COCA_COLA' | 'POSTOBON' | 'HIT' | 'OTHER';
+  brand: CatalogProductBrand;
+  catalogBrandId?: string | null;
   currentStock: number | string;
   stockMin: number | string;
   salePrice: number | string;
@@ -47,7 +51,7 @@ type ProductForm = {
   categoryId: string;
   unitId: string;
   kind: 'PREPARED' | 'DIRECT_STOCK';
-  brand: 'HOUSE' | 'COCA_COLA' | 'POSTOBON' | 'HIT' | 'OTHER';
+  brand: string;
   description: string;
   salePrice: string;
   costPrice: string;
@@ -57,7 +61,7 @@ type ProductForm = {
   requiresBundle: boolean;
 };
 
-type ProductBrand = 'ALL' | 'HOUSE' | 'COCA_COLA' | 'POSTOBON' | 'HIT' | 'OTHER';
+type ProductBrand = string;
 
 const initialForm: ProductForm = {
   code: '',
@@ -74,21 +78,6 @@ const initialForm: ProductForm = {
   isActive: true,
   requiresBundle: false,
 };
-
-function getProductBrandLabel(brand: Exclude<Product['brand'], never>) {
-  switch (brand) {
-    case 'HOUSE':
-      return 'Casa';
-    case 'COCA_COLA':
-      return 'Coca-Cola';
-    case 'POSTOBON':
-      return 'Postobón';
-    case 'HIT':
-      return 'Hit';
-    default:
-      return 'Otra';
-  }
-}
 
 function approvedCatalogStock(product: Product): string | null {
   // Prepared food has recipe-based availability, not directly tracked units.
@@ -130,7 +119,7 @@ function mapProductToForm(product: Product): ProductForm {
     categoryId: product.categoryId,
     unitId: product.unitId,
     kind: product.kind,
-    brand: product.brand,
+    brand: productBrandIdentity(product),
     description: product.description ?? '',
     salePrice: sanitizeCurrencyInput(String(Number(product.salePrice))),
     costPrice: sanitizeCurrencyInput(String(Number(product.costPrice ?? 0))),
@@ -153,6 +142,12 @@ export default function ProductsPage() {
   const [form, setForm] = useState<ProductForm>(initialForm);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const editProductId = searchParams?.get('edit') ?? null;
+  const brands = useCatalogBrands();
+  const brandRows = useMemo(() => brands.data ?? [], [brands.data]);
+  const { user } = useAuth();
+  const canManageBrands = Boolean(user?.roles.some(role => ['admin','inventory'].includes(role)));
+  const [showBrands, setShowBrands] = useState(false);
+  const previousBrand = selectedProduct ? productBrandIdentity(selectedProduct) : undefined;
 
   const formErrors = useMemo(() => {
     const errors: Record<string, string> = {};
@@ -161,14 +156,13 @@ export default function ProductsPage() {
     const stockMin = Number(form.stockMin);
     const currentStock = Number(form.currentStock);
     const validKinds: ProductForm['kind'][] = ['PREPARED', 'DIRECT_STOCK'];
-    const validBrands: ProductForm['brand'][] = ['HOUSE', 'COCA_COLA', 'OTHER'];
 
     if (!form.code?.trim()) errors.code = 'El código es obligatorio.';
     if (!form.name?.trim()) errors.name = 'El nombre es obligatorio.';
     if (!form.categoryId) errors.categoryId = 'La categoría es obligatoria.';
     if (!form.unitId) errors.unitId = 'La unidad es obligatoria.';
     if (!validKinds.includes(form.kind)) errors.kind = 'Selecciona un tipo de producto válido.';
-    if (!validBrands.includes(form.brand)) errors.brand = 'Selecciona una marca válida.';
+    if (!canSelectCatalogBrand(form.brand, brandRows, previousBrand)) errors.brand = 'Selecciona una marca válida.';
     if (!Number.isFinite(salePrice) || salePrice <= 0) errors.salePrice = 'El precio debe ser mayor a $0.';
     if (!Number.isFinite(costPrice) || costPrice < 0) errors.costPrice = 'El costo no puede ser negativo.';
     if (!Number.isFinite(stockMin) || stockMin < 0) errors.stockMin = 'El stock mínimo no puede ser negativo.';
@@ -176,7 +170,7 @@ export default function ProductsPage() {
       errors.currentStock = 'El stock actual no puede ser negativo.';
     }
     return errors;
-  }, [form]);
+  }, [form, brandRows, previousBrand]);
 
   const products = useQuery({
     queryKey: ['products'],
@@ -221,6 +215,7 @@ export default function ProductsPage() {
 
       const payload = {
         ...form,
+        ...catalogBrandPayload(form.brand, brandRows),
         salePrice: parseCurrencyInput(form.salePrice),
         costPrice: parseCurrencyInput(form.costPrice),
         currentStock: Number(form.currentStock),
@@ -326,6 +321,11 @@ export default function ProductsPage() {
         }
       />
 
+      {canManageBrands ? <div className="space-y-2">
+        <Button type="button" variant="secondary" onClick={() => setShowBrands(value => !value)}>{showBrands ? 'Cerrar gestión de marcas' : 'Administrar marcas'}</Button>
+        {showBrands ? <CatalogBrandsManager /> : null}
+      </div> : null}
+      {brands.isError ? <p role="alert" className="text-sm text-danger">No se pudieron cargar las marcas. <Button type="button" variant="secondary" onClick={() => void brands.refetch()}>Reintentar</Button></p> : null}
       <StatStrip
         className="md:hidden"
         label="Resumen de productos"
@@ -370,11 +370,7 @@ export default function ProductsPage() {
               <Field label="Marca">
                 <Select value={brandFilter} onChange={(event) => setBrandFilter(event.target.value as ProductBrand)}>
                   <option value="ALL">Todas las marcas</option>
-                  <option value="HOUSE">Casa</option>
-                  <option value="COCA_COLA">Coca-Cola</option>
-                  <option value="POSTOBON">Postobón</option>
-                  <option value="HIT">Hit</option>
-                  <option value="OTHER">Otras</option>
+                  {brandRows.map(row => <option key={row.id} value={row.id}>{row.name}{row.isActive ? '' : ' (inactiva)'}</option>)}
                 </Select>
               </Field>
               <Field label="Estado">
@@ -394,7 +390,7 @@ export default function ProductsPage() {
                 Number(product.stockMin) > 0 &&
                 Number(product.currentStock) <= Number(product.stockMin);
               const isSelected = selectedProduct?.id === product.id;
-              const productBrand = product.brand;
+              const productBrand = productBrandIdentity(product);
 
               return (
                 <div
@@ -410,7 +406,7 @@ export default function ProductsPage() {
                     <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                       <p className="min-w-0 flex-1 break-words text-[14px] font-extrabold text-ink">{commercialProductName(product)}</p>
                       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <span className="hidden text-[10px] font-semibold text-stone-400 sm:inline">{getProductBrandLabel(productBrand)}</span>
+                        <span className="hidden text-[10px] font-semibold text-stone-400 sm:inline">{dynamicBrandLabel(productBrand, brandRows)}</span>
                         <span className={`hidden text-[10px] font-bold uppercase tracking-[0.05em] sm:inline ${product.kind === 'DIRECT_STOCK' ? 'text-sky-600' : 'text-stone-500'}`}>
                           {product.kind === 'DIRECT_STOCK' ? 'Directo' : 'Preparado'}
                         </span>
@@ -526,11 +522,7 @@ export default function ProductsPage() {
             </Field>
             <Field label="Marca" error={submitAttempted ? formErrors.brand : null}>
               <Select value={form.brand} onChange={(event) => setForm((current) => ({ ...current, brand: event.target.value as ProductForm['brand'] }))}>
-                <option value="HOUSE">Casa</option>
-                <option value="COCA_COLA">Coca-Cola</option>
-                <option value="POSTOBON">Postobón</option>
-                <option value="HIT">Hit</option>
-                <option value="OTHER">Otra</option>
+                {brandRows.filter(row => row.isActive || row.id === previousBrand).map(row => <option key={row.id} value={row.id}>{row.name}{row.isActive ? '' : ' (inactiva)'}</option>)}
               </Select>
             </Field>
             <div className="md:col-span-2 pt-1">

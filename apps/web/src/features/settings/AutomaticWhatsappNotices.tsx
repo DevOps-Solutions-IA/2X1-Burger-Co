@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { apiFetchSchema } from '@/lib/api';
 import { approvalScopeLabel, approvalStatusLabel } from './transactional-whatsapp-approvals.contracts';
 import { WhatsAppClosingGroupSelector } from './WhatsAppClosingGroupSelector';
-import { noticePolicySchema, noticeReasonLabel, noticeServices, noticeSettingsSchema, noticeStatusLabels, type NoticePolicy } from './automatic-whatsapp-notices';
+import { isSilentMissingPhoneNotice, noticePolicySchema, noticeReasonLabel, noticeServices, noticeSettingsSchema, noticeStatusLabels, type NoticePolicy } from './automatic-whatsapp-notices';
 
 const endpoint = '/settings/whatsapp/automatic-notices';
 const historicalSchema = z.array(z.object({
@@ -70,7 +70,7 @@ export function AutomaticWhatsappNotices({ scope, canWrite }: { scope: string; c
   const [historyPage, setHistoryPage] = useState(0);
   const current = draft ?? query.data?.policy ?? { ...defaultPolicy, accountId: query.data?.accounts[0]?.id ?? '' };
   const disabled = !canWrite || query.isError;
-  const history = query.data?.history ?? [];
+  const history = (query.data?.history ?? []).filter(row => !isSilentMissingPhoneNotice(row));
   const activeHistoryPage = Math.min(historyPage, Math.max(0, Math.ceil(history.length / HISTORY_PAGE_SIZE) - 1));
   const recent = history.slice(activeHistoryPage * HISTORY_PAGE_SIZE, (activeHistoryPage + 1) * HISTORY_PAGE_SIZE);
   const change = (value: Partial<NoticePolicy>) => {

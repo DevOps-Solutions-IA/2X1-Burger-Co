@@ -30,6 +30,10 @@ export class UpdateProductDto {
 
   @IsOptional()
   @IsString()
+  catalogBrandId?: string;
+
+  @IsOptional()
+  @IsString()
   description?: string;
 
   @IsOptional()

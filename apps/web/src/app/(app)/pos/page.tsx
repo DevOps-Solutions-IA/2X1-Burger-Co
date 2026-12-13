@@ -167,6 +167,23 @@ export default function PosPage() {
   const deliveryPricingEstimateRef = useRef<DeliveryPricingEstimate | null>(null);
   const [deliveryZoneLabel, setDeliveryZoneLabel] = useState('');
   const [deliveryNeighborhood, setDeliveryNeighborhood] = useState('');
+  const [catalogSelection, setCatalogSelection] = useState('');
+  const [catalogManualFee, setCatalogManualFee] = useState('');
+  const [catalogManualReason, setCatalogManualReason] = useState('');
+  const [catalogDirty, setCatalogDirty] = useState(false);
+  const deliveryCatalog = useQuery({
+    queryKey: ['delivery-pricing-catalog'],
+    queryFn: () => apiFetch<Array<{ zone: number; fee: number | null; name: string }>>('/delivery-pricing/catalog'),
+    enabled: orderType === 'DELIVERY', staleTime: 60_000,
+  });
+  const invalidateCatalogQuote = () => {
+    latestDeliveryEstimateKey.current = '';
+    lastSubmittedDeliveryEstimateKey.current = '';
+    setDeliveryPricingEstimate(null);
+    setDeliveryFee(0);
+    setDeliveryCalculationStatus('PENDING');
+    setCatalogDirty(true);
+  };
   const [deliveryDistanceKm, setDeliveryDistanceKm] = useState<number | null>(null);
   const [deliveryCalculationStatus, setDeliveryCalculationStatus] = useState<'PENDING' | 'CALCULATING' | 'READY' | 'ERROR'>('PENDING');
   const [deliverySearchQuery, setDeliverySearchQuery] = useState('');
@@ -455,7 +472,7 @@ export default function PosPage() {
   const deliveryZoneValue = orderType === 'DELIVERY' ? deliveryZoneLabel || 'Pendiente de cálculo' : '';
   const deliveryStatus = deliveryPricingEstimate?.pricingStatus ?? 'PENDING';
   const deliveryAvailability = getDeliveryAvailability(deliveryPricingEstimate);
-  const deliveryCanCheckout = orderType !== 'DELIVERY' || deliveryAvailability.quoteAvailable;
+  const deliveryCanCheckout = orderType !== 'DELIVERY' || (deliveryAvailability.quoteAvailable && deliveryCalculationStatus !== 'CALCULATING');
   const deliveryIsCalculating = deliveryCalculationStatus === 'CALCULATING';
   const deliveryWarnings = deliveryPricingEstimate?.warnings ?? [];
   const CODE_PATTERN =
@@ -807,7 +824,12 @@ export default function PosPage() {
     setCustomerPhone(order.customerPhone ?? '');
     setDeliveryReference(order.deliveryReference ?? '');
     setSelectedDeliveryLocation(null);
+    const isCatalogQuote = order.deliveryPricingBreakdown?.some(row => row.code === 'OWNER_NEIGHBORHOOD_TARIFF');
     setDeliveryNeighborhood(order.deliveryZoneLabel ?? '');
+    setCatalogSelection(isCatalogQuote ? order.deliveryZoneLabel ?? '' : '');
+    setCatalogManualFee(isCatalogQuote && order.deliveryFeeEdited ? String(order.deliveryFee ?? 0) : '');
+    setCatalogManualReason(isCatalogQuote && order.deliveryFeeEdited ? order.deliveryFeeEditReason ?? '' : '');
+    setCatalogDirty(false);
     setDeliveryFee(Number(order.deliveryFee ?? 0));
     setDeliveryPricingEstimate(savedDeliveryQuote(order));
     setDeliveryCalculationStatus(order.deliveryPricingStatus ? 'READY' : 'PENDING');
@@ -868,6 +890,10 @@ export default function PosPage() {
         setDeliveryReference('');
         setSelectedDeliveryLocation(null);
         setDeliveryNeighborhood('');
+        setCatalogSelection('');
+        setCatalogManualFee('');
+        setCatalogManualReason('');
+        setCatalogDirty(false);
         setDeliveryFee(0);
         setDeliveryPricingEstimate(null);
         setDeliveryCalculationStatus('PENDING');
@@ -998,6 +1024,10 @@ export default function PosPage() {
     setPayments([createPaymentRow(cashPaymentMethodId, buildPriceInput(0))]);
     setDeliveryReference('');
     setDeliveryNeighborhood('');
+    setCatalogSelection('');
+    setCatalogManualFee('');
+    setCatalogManualReason('');
+    setCatalogDirty(false);
     setCustomerName('');
     setCustomerPhone('');
     setSelectedTableId('');
@@ -1088,6 +1118,9 @@ export default function PosPage() {
       orderSubtotal: number;
       addressText: string;
       neighborhood?: string;
+      catalogNeighborhood?: string;
+      catalogManualFee?: number;
+      catalogManualReason?: string;
       reference: string;
       location?: DeliveryResolvedLocation | null;
     }) =>
@@ -1097,6 +1130,9 @@ export default function PosPage() {
           orderSubtotal: payload.orderSubtotal,
           addressText: payload.addressText || undefined,
           neighborhood: payload.neighborhood || undefined,
+          catalogNeighborhood: payload.catalogNeighborhood,
+          catalogManualFee: payload.catalogManualFee,
+          catalogManualReason: payload.catalogManualReason,
           reference: payload.reference || undefined,
           city: 'Jamundí',
           state: 'Valle del Cauca',
@@ -1123,6 +1159,9 @@ export default function PosPage() {
       }
 
       setDeliveryPricingEstimate(result);
+      if (result.reasonCode === 'OWNER_NEIGHBORHOOD_TARIFF' && result.zoneLabel && !catalogSelection) {
+        setCatalogSelection(result.zoneLabel);
+      }
       setDeliveryZoneLabel(result.zoneLabel ?? '');
       setDeliveryDistanceKm(result.distanceKm);
       setDeliveryCalculationStatus('READY');
@@ -1158,12 +1197,18 @@ export default function PosPage() {
 
   const buildDeliveryEstimatePayload = useCallback(() => {
     const addressText = deliveryReference.trim();
-    const neighborhood = deliveryNeighborhood.trim();
+    const neighborhood = catalogSelection || deliveryNeighborhood.trim();
+    const catalogFields = catalogSelection ? {
+      catalogNeighborhood: catalogSelection,
+      catalogManualFee: catalogManualFee === '' ? undefined : Number(catalogManualFee),
+      catalogManualReason: catalogManualFee === '' ? undefined : catalogManualReason.trim(),
+    } : {};
     const quoteSubtotal = deliveryQuoteSubtotal(productSaleSubtotal, orderSaveState.current.order);
     const requestKey = JSON.stringify({
       orderSubtotal: quoteSubtotal,
       addressText,
       neighborhood,
+      ...catalogFields,
       reference: addressText,
       locationProvider: selectedDeliveryLocation?.provider ?? null,
       placeId: selectedDeliveryLocation?.placeId ?? null,
@@ -1176,10 +1221,11 @@ export default function PosPage() {
       orderSubtotal: quoteSubtotal,
       addressText,
       neighborhood,
+      ...catalogFields,
       reference: addressText,
       location: selectedDeliveryLocation,
     };
-  }, [deliveryNeighborhood, deliveryReference, productSaleSubtotal, selectedDeliveryLocation]);
+  }, [deliveryNeighborhood, deliveryReference, productSaleSubtotal, selectedDeliveryLocation, catalogSelection, catalogManualFee, catalogManualReason]);
 
   useEffect(() => {
     deliveryPricingEstimateRef.current = deliveryPricingEstimate;
@@ -1191,7 +1237,7 @@ export default function PosPage() {
     }
 
     const savedOrder = orderSaveState.current.order;
-    if (savedOrder?.type === 'DELIVERY' && savedOrder.deliveryReference === deliveryReference && !selectedDeliveryLocation &&
+    if (savedOrder?.type === 'DELIVERY' && savedOrder.deliveryReference === deliveryReference && !selectedDeliveryLocation && !catalogDirty &&
       ['LOCAL_FREE', 'AUTO_PRICED'].includes(savedOrder.deliveryPricingStatus ?? '')) {
       latestDeliveryEstimateKey.current = '';
       lastSubmittedDeliveryEstimateKey.current = '';
@@ -1213,10 +1259,14 @@ export default function PosPage() {
 
     lastSubmittedDeliveryEstimateKey.current = payload.requestKey;
     estimateDeliveryPricingMutate(payload);
-  }, [buildDeliveryEstimatePayload, deliveryReference, estimateDeliveryPricingMutate, orderType, selectedDeliveryLocation]);
+  }, [buildDeliveryEstimatePayload, deliveryReference, estimateDeliveryPricingMutate, orderType, selectedDeliveryLocation, catalogDirty]);
 
   useEffect(() => {
     if (orderType !== 'DELIVERY') {
+      setCatalogSelection('');
+      setCatalogManualFee('');
+      setCatalogManualReason('');
+      setCatalogDirty(false);
       latestDeliveryResolveId.current += 1;
       latestDeliveryEstimateKey.current = '';
       lastSubmittedDeliveryEstimateKey.current = '';
@@ -1242,7 +1292,7 @@ export default function PosPage() {
     }
 
     const savedOrder = orderSaveState.current.order;
-    if (savedOrder?.type === 'DELIVERY' && savedOrder.deliveryReference === deliveryReference && !selectedDeliveryLocation) {
+    if (savedOrder?.type === 'DELIVERY' && savedOrder.deliveryReference === deliveryReference && !selectedDeliveryLocation && !catalogDirty) {
       if (['LOCAL_FREE', 'AUTO_PRICED'].includes(savedOrder.deliveryPricingStatus ?? '')) requestDeliveryEstimate(false);
       return;
     }
@@ -1250,7 +1300,7 @@ export default function PosPage() {
     setDeliveryCalculationStatus('CALCULATING');
     const timeout = window.setTimeout(() => requestDeliveryEstimate(false), 950);
     return () => window.clearTimeout(timeout);
-  }, [deliveryReference, orderType, requestDeliveryEstimate, selectedDeliveryLocation]);
+  }, [deliveryReference, orderType, requestDeliveryEstimate, selectedDeliveryLocation, catalogDirty]);
 
   const persistOrder = async () => {
     if (manualTotalIssue) throw new Error(manualTotalIssue);
@@ -1258,7 +1308,7 @@ export default function PosPage() {
     if (orderType === 'DELIVERY' && !deliveryCanCheckout) {
       throw new Error('Calcula un domicilio válido antes de guardar.');
     }
-    return persistPosOrderDraft({
+    const saved = await persistPosOrderDraft({
       state: orderSaveState.current,
       cart,
       desiredTotal: desiredTotal !== null || manualTotalEdited ? desiredTotal : undefined,
@@ -1277,6 +1327,12 @@ export default function PosPage() {
         deliveryLocationFormattedAddress: orderType === 'DELIVERY' ? selectedDeliveryLocation?.formattedAddress ?? undefined : undefined,
         deliveryLocationConfidence: orderType === 'DELIVERY' ? selectedDeliveryLocation?.confidence ?? undefined : undefined,
         expectedDeliveryFee: orderType === 'DELIVERY' ? deliveryFee : undefined,
+        ...(orderType === 'DELIVERY' && catalogSelection && (!orderSaveState.current.order || catalogDirty ||
+          orderSaveState.current.order.deliveryReference !== deliveryReference || selectedDeliveryLocation) ? {
+          catalogNeighborhood: catalogSelection,
+          catalogManualFee: catalogManualFee === '' ? undefined : Number(catalogManualFee),
+          catalogManualReason: catalogManualFee === '' ? undefined : catalogManualReason.trim(),
+        } : {}),
         notes: orderNotes || '',
       },
       request: apiFetch,
@@ -1285,6 +1341,8 @@ export default function PosPage() {
         setCart((current) => rebasePosCartSnapshots(current, order));
       },
     });
+    setCatalogDirty(false);
+    return saved;
   };
 
   const saveOrder = useMutation({
@@ -1606,6 +1664,27 @@ export default function PosPage() {
                 deliveryIsCalculating={deliveryIsCalculating}
                 deliveryReference={deliveryReference}
                 deliveryNeighborhood={deliveryNeighborhood}
+                catalog={deliveryCatalog.data ?? []}
+                catalogSelection={catalogSelection}
+                catalogManualFee={catalogManualFee}
+                catalogManualReason={catalogManualReason}
+                onCatalogSelect={(value) => {
+                  if (!value && orderSaveState.current.order?.deliveryPricingBreakdown?.some(row => row.code === 'OWNER_NEIGHBORHOOD_TARIFF')) return;
+                  setCatalogSelection(value);
+                  setDeliveryNeighborhood(value);
+                  setCatalogManualFee('');
+                  setCatalogManualReason('');
+                  invalidateCatalogQuote();
+                }}
+                onCatalogManualFee={(value) => {
+                  setCatalogManualFee(value);
+                  if (!value) setCatalogManualReason('');
+                  invalidateCatalogQuote();
+                }}
+                onCatalogManualReason={(value) => {
+                  setCatalogManualReason(value);
+                  invalidateCatalogQuote();
+                }}
                 deliverySearchQuery={deliverySearchQuery}
                 selectedDeliveryLocation={selectedDeliveryLocation}
                 deliveryLocationSuggestions={deliveryLocationSearch.data?.suggestions ?? []}
@@ -1630,6 +1709,9 @@ export default function PosPage() {
                   latestDeliveryEstimateKey.current = '';
                   lastSubmittedDeliveryEstimateKey.current = '';
                   setDeliveryReference(value);
+                  setCatalogManualFee('');
+                  setCatalogManualReason('');
+                  setCatalogDirty(true);
                   setSelectedDeliveryLocation(null);
                   setDeliveryPricingEstimate(null);
                   setDeliveryCalculationStatus('PENDING');
@@ -1642,6 +1724,10 @@ export default function PosPage() {
                   latestDeliveryEstimateKey.current = '';
                   lastSubmittedDeliveryEstimateKey.current = '';
                   setDeliveryNeighborhood(value);
+                  const match = (deliveryCatalog.data ?? []).find(row =>
+                    row.name.localeCompare(value.trim(), 'es-CO', { sensitivity: 'base' }) === 0);
+                  if (match) setCatalogSelection(match.name);
+                  setCatalogDirty(true);
                   setSelectedDeliveryLocation(null);
                   setDeliveryPricingEstimate(null);
                   setDeliveryCalculationStatus('PENDING');

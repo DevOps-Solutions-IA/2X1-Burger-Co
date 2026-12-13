@@ -52,7 +52,7 @@ test('the actual automatic/manual quote callback restores the frozen quote witho
   const names = ['orderType', 'deliveryReference', 'orderSaveState', 'selectedDeliveryLocation', 'savedDeliveryQuote',
     'setDeliveryPricingEstimate', 'setDeliveryFee', 'setDeliveryZoneLabel', 'setDeliveryDistanceKm', 'setDeliveryCalculationStatus',
     'toast', 'buildDeliveryEstimatePayload', 'estimateDeliveryPricingMutate', 'latestDeliveryEstimateKey',
-    'lastSubmittedDeliveryEstimateKey', 'deliveryPricingEstimateRef'];
+    'lastSubmittedDeliveryEstimateKey', 'deliveryPricingEstimateRef', 'catalogDirty'];
   for (const force of [false, true]) {
     const order = { type: 'DELIVERY', deliveryReference: 'Destino original', deliveryPricingStatus: 'AUTO_PRICED',
       deliveryFee: '8000', deliveryZoneLabel: 'Zona media', deliveryDistanceKm: '3.35', items: [{ totalPrice: '35000' }] };
@@ -62,7 +62,7 @@ test('the actual automatic/manual quote callback restores the frozen quote witho
     const latest = { current: 'stale-other-destination' }, submitted = { current: 'stale-other-destination' };
     const args = ['DELIVERY', 'Destino original', { current: { order } }, null, savedDeliveryQuote,
       setter('quote'), setter('fee'), setter('zone'), setter('distance'), setter('status'), { info: setter('notice') },
-      noNetwork, noNetwork, latest, submitted, {}];
+      noNetwork, noNetwork, latest, submitted, {}, false];
     const js = ts.transpileModule(`const handler = ${expression};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
     const handler = Function(...names, `${js}\nreturn handler;`)(...args);
     handler(force);
@@ -74,7 +74,7 @@ test('the actual automatic/manual quote callback restores the frozen quote witho
     assert.equal(submitted.current, '');
     assert.deepEqual(order, before);
   }
-  assert.match(pageSource, /savedOrder\.deliveryReference === deliveryReference && !selectedDeliveryLocation\) \{\s*if \(\['LOCAL_FREE', 'AUTO_PRICED'\].*requestDeliveryEstimate\(false\);\s*return;/);
+  assert.match(pageSource, /savedOrder\.deliveryReference === deliveryReference && !selectedDeliveryLocation && !catalogDirty\) \{\s*if \(\['LOCAL_FREE', 'AUTO_PRICED'\].*requestDeliveryEstimate\(false\);\s*return;/);
 });
 
 test('a failed stale estimate cannot invalidate a restored frozen destination', () => {

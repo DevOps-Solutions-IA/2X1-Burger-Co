@@ -21,6 +21,11 @@ permissions:
 
 env:
   F45_CANONICAL_RELEASE: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) || (github.ref == 'refs/heads/release/f45-kitchen-pos-signed' && github.event_name == 'workflow_dispatch') }}
+  F46_REVIEWED_SHA: ${{ vars.F46_REVIEWED_SHA }}
+  F46_CANONICAL_SHA: ${{ vars.F46_CANONICAL_SHA }}
+  F46_PR_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+  F46_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+  F46_PR_BASE: ${{ github.event.pull_request.base.sha }}
   F45_SOURCE_SHA: ${{ inputs.release_candidate || github.sha }}
 
 concurrency:
@@ -28,6 +33,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A single invocation per CI run. Both called jobs must finish successfully.
+  phase3:
+    uses: ./.github/workflows/phase3-operational-ci.yml
+
   quality:
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
     timeout-minutes: 75
@@ -75,7 +84,13 @@ jobs:
       - name: Owner parity coverage guard
         # Required contract supplied by the owner-parity sidecar; missing is a failure.
         run: |
-          if [[ "$F45_SOURCE_SHA" == "2e9f5270b4d26a075f050d8315dd3cbaf0ed2e64" ]]; then
+          if git merge-base --is-ancestor 758394e4ef1658c22e605229872e1fe15cfe124e HEAD; then
+            node infra/testing/schema46-binding.mjs
+            node --test infra/testing/schema46-binding.test.mjs
+            node --test infra/testing/phase3-f41-transition.test.mjs
+          elif ! git merge-base --is-ancestor HEAD 5eb9e622423ea4ca20f23edb0d1ef6d7599c169f; then
+            exit 1
+          elif [[ "$F45_SOURCE_SHA" == "2e9f5270b4d26a075f050d8315dd3cbaf0ed2e64" ]]; then
             node --test infra/testing/owner-parity.kitchen-pos-successor.test.mjs
           elif [[ "$F45_CANONICAL_RELEASE" == true ]]; then
             node --test infra/testing/owner-parity.kitchen-pos-main.test.mjs
@@ -512,7 +527,9 @@ jobs:
 
 
   artifact:
-    needs: quality
+    needs: [quality, phase3]
+    # Report a failed required check even if a prerequisite was skipped.
+    if: ${{ !cancelled() }}
     outputs:
       candidate_sha256: ${{ steps.candidate_identity.outputs.candidate_sha256 }}
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
@@ -520,6 +537,14 @@ jobs:
     env:
       CI_REPRODUCIBILITY_SEED: ${{ secrets.PREPROD_CI_REPRODUCIBILITY_SEED }}
     steps:
+      - name: Require quality, historical parity and operational regression
+        env:
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          PHASE3_RESULT: ${{ needs.phase3.result }}
+        run: |
+          set -euo pipefail
+          test "$QUALITY_RESULT" = success
+          test "$PHASE3_RESULT" = success
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
@@ -767,6 +792,13 @@ jobs:
             # The admitted F45 successor migrates to 45. Its guarded predecessor
             # is the proposed compatible build; the canary still exercises rollback.
             BASELINE_REF=3fcbee42d309cd27329b8ae651754e795d42260b
+          fi
+          # Resolve again in the actual candidate checkout. Never fall back on a failed binding.
+          if git merge-base --is-ancestor 758394e4ef1658c22e605229872e1fe15cfe124e HEAD; then
+            BASELINE_REF="$(node infra/testing/schema46-binding.mjs)" || exit 1
+            test "$BASELINE_REF" = a43f9275718ea9df07f45c4b8438a1d3944687a2 || exit 1
+          elif ! git merge-base --is-ancestor HEAD 5eb9e622423ea4ca20f23edb0d1ef6d7599c169f; then
+            exit 1
           fi
           BASELINE_OUTPUT="$(RELEASE_TAG_SUFFIX=-baseline ./infra/release/build-artifacts.sh "$BASELINE_REF")"
           BASELINE_RECORD="${BASELINE_OUTPUT##*$'\n'}"

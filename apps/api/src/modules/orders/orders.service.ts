@@ -39,7 +39,7 @@ import { resolveThermalPrinterSettings } from '../settings/thermal-printer-setti
 import { publicKitchenOrder, type KitchenPublicId } from './kitchen-public-projection';
 import { kitchenTvModifiers, kitchenTvNote } from './kitchen-tv-privacy';
 import { kitchenTvPaidScope } from './kitchen-tv-scope';
-import { captureKitchenServedSnapshot, extendKitchenServedSnapshot, kitchenPreparationKey, pendingKitchenPreparation, type KitchenServedSnapshot } from './kitchen-preparation-progress';
+import { captureKitchenServedSnapshot, extendKitchenServedSnapshot, kitchenPreparationKey, pendingKitchenPreparation, reconcileKitchenServedReduction, type KitchenServedSnapshot } from './kitchen-preparation-progress';
 import { resolveKitchenPreparationProducts } from './kitchen-preparation-products';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -1199,7 +1199,8 @@ export class OrdersService {
       openedAt: Date; kitchenServedSnapshot?: Prisma.JsonValue | null; kitchenPendingSince?: Date | null },
     items: Array<{ productId: string; quantity: Prisma.Decimal; notes?: string | null;
       modifiersSnapshot?: Prisma.InputJsonValue }>,
-    expectedRevision?: number,
+    expectedRevision: number | undefined,
+    actorId: string,
   ): Promise<{ kitchenPendingSince?: Date | null; servedAt?: null; status?: OrderTicketStatus;
     kitchenServedSnapshot?: KitchenServedSnapshot }> {
     if (expectedRevision === undefined) throw new ConflictException({ code: 'EXPECTED_ORDER_REVISION_REQUIRED' });
@@ -1226,10 +1227,24 @@ export class OrdersService {
       ? extendKitchenServedSnapshot(current.kitchenServedSnapshot, newlyEligibleServed) : undefined;
     const baseline = expandedBaseline ?? current.kitchenServedSnapshot;
     const before = pendingKitchenPreparation(previous, baseline);
-    const after = pendingKitchenPreparation(items.filter(item => ids.has(item.productId)), baseline);
+    const proposed = items.filter(item => ids.has(item.productId));
+    const correction = reconcileKitchenServedReduction(previous, proposed, baseline);
+    const effectiveBaseline = correction?.snapshot ?? baseline;
+    const after = pendingKitchenPreparation(proposed, effectiveBaseline);
+    if (correction) {
+      // Preserve physical preparation history; this commercial correction
+      // neither reverses stock nor fabricates a waste/return event.
+      await this.auditService.log({
+        userId: actorId, action: 'KITCHEN_SERVED_QUANTITY_CORRECTION',
+        module: 'orders', entity: 'order_ticket', entityId: current.id,
+        oldValues: { revision: expectedRevision, kitchenServedSnapshot: baseline },
+        newValues: { revision: expectedRevision + 1, kitchenServedSnapshot: correction.snapshot,
+          reductions: correction.reductions, inventoryDisposition: 'NOT_INFERRED' },
+      }, tx);
+    }
     const hasPending = after.length > 0;
     return {
-      ...(expandedBaseline ? { kitchenServedSnapshot: expandedBaseline } : {}),
+      ...(correction || expandedBaseline ? { kitchenServedSnapshot: correction?.snapshot ?? expandedBaseline } : {}),
       kitchenPendingSince: hasPending
         ? before.length > 0 ? current.kitchenPendingSince ?? current.openedAt
           : new Date(Math.max(Date.now(), (current.servedAt?.getTime() ?? 0) + 1))
@@ -2067,11 +2082,19 @@ export class OrdersService {
             trustProvidedUnitPrice: this.isPrivilegedOrderOperator(actor),
           });
           const itemsSubtotal = items.reduce((acc, item) => acc.add(item.totalPrice), new Prisma.Decimal(0));
+          const catalogRequested = dto.catalogNeighborhood !== undefined || dto.catalogManualFee !== undefined || dto.catalogManualReason !== undefined;
+          if (catalogRequested && (!dto.catalogNeighborhood?.trim() || type !== OrderTicketType.DELIVERY || !this.isPrivilegedOrderOperator(actor))) {
+            throw new ForbiddenException('No tienes permiso para ajustar el domicilio.');
+          }
           const deliverySnapshot =
             type === OrderTicketType.DELIVERY
               ? await this.resolveDeliverySnapshot(tx, {
                   orderSubtotal: toNumber(itemsSubtotal),
                   expectedDeliveryFee: dto.expectedDeliveryFee,
+                  catalogNeighborhood: dto.catalogNeighborhood,
+                  catalogManualFee: dto.catalogManualFee,
+                  catalogManualReason: dto.catalogManualReason,
+                  operatorId: catalogRequested ? actor.sub : undefined,
                   customerName: dto.customerName,
                   customerPhone: dto.customerPhone,
                   deliveryReference: dto.deliveryReference,
@@ -2352,6 +2375,8 @@ export class OrdersService {
   }
 
   async update(id: string, dto: UpdateOrderTicketDto, actor: AuthUser) {
+    const catalogRequested = dto.catalogNeighborhood !== undefined || dto.catalogManualFee !== undefined || dto.catalogManualReason !== undefined;
+    if (catalogRequested && !this.isPrivilegedOrderOperator(actor)) throw new ForbiddenException('No tienes permiso para ajustar el domicilio.');
     const current = await this.prisma.orderTicket.findUnique({
       where: { id },
       include: {
@@ -2452,8 +2477,10 @@ export class OrdersService {
         newCoordinateEvidence)) {
         throw new ConflictException({ code: 'CANONICAL_CHECKOUT_COMMERCIAL_CHANGE_BLOCKED' });
       }
+      if (catalogRequested && (!dto.catalogNeighborhood?.trim() || nextType !== OrderTicketType.DELIVERY)) throw new BadRequestException('Selecciona domicilio.');
+      if (catalogRequested && canonicalCheckout) throw new ConflictException({ code: 'CANONICAL_CHECKOUT_COMMERCIAL_CHANGE_BLOCKED' });
       const preserveDeliveryQuote = current.type === OrderTicketType.DELIVERY && nextType === current.type &&
-        sameDestination && !newCoordinateEvidence;
+        sameDestination && !newCoordinateEvidence && !catalogRequested;
       let frozenCustomerId = current.deliveryCustomerId;
       const phone = this.normalizeDeliveryPhone(dto.customerPhone === undefined ? current.customerPhone : dto.customerPhone);
       if (preserveDeliveryQuote && !phone && this.normalizeDeliveryPhone(current.customerPhone)) {
@@ -2485,6 +2512,10 @@ export class OrdersService {
             } : await this.resolveDeliverySnapshot(tx, {
               orderSubtotal: toNumber(itemsSubtotal),
               expectedDeliveryFee: dto.expectedDeliveryFee,
+              catalogNeighborhood: dto.catalogNeighborhood,
+              catalogManualFee: dto.catalogManualFee,
+              catalogManualReason: dto.catalogManualReason,
+              operatorId: catalogRequested ? actor.sub : undefined,
               customerName: dto.customerName === undefined ? current.customerName : dto.customerName,
               customerPhone: dto.customerPhone === undefined ? current.customerPhone : dto.customerPhone,
               deliveryReference:
@@ -2509,7 +2540,9 @@ export class OrdersService {
       // Metadata edits must not silently repair rounding in a historical bill.
       const subtotal = nextFee.equals(oldFee) ? current.subtotal : calculateOrderTotal(itemsSubtotal, nextFee, current);
 
-      const destinationChanged = nextType === OrderTicketType.DELIVERY && !preserveDeliveryQuote;
+      const destinationChanged = nextType === OrderTicketType.DELIVERY &&
+        (!(current.type === OrderTicketType.DELIVERY && sameDestination && !newCoordinateEvidence) ||
+          (catalogRequested && current.deliveryZoneLabel !== deliverySnapshot?.deliveryZoneLabel));
       const deliveryContactChanged = nextType === OrderTicketType.DELIVERY &&
         this.normalizeDeliveryPhone(dto.customerPhone === undefined ? current.customerPhone : dto.customerPhone) !==
           this.normalizeDeliveryPhone(current.customerPhone);
@@ -2576,11 +2609,21 @@ export class OrdersService {
           'La comanda cambió mientras la estabas editando. Recárgala antes de guardar de nuevo.',
         );
       }
+      if (catalogRequested && deliverySnapshot) {
+        await this.auditService.log({
+          userId: actor.sub, module: 'orders', entity: 'order_ticket', entityId: id,
+          action: 'DELIVERY_NEIGHBORHOOD_TARIFF_UPDATED',
+          oldValues: { fee: Number(oldFee), suggestedFee: current.deliveryFeeSuggested == null ? null : Number(current.deliveryFeeSuggested) },
+          newValues: { neighborhood: dto.catalogNeighborhood, fee: Number(nextFee),
+            suggestedFee: deliverySnapshot.deliveryFeeSuggested == null ? null : Number(deliverySnapshot.deliveryFeeSuggested),
+            manualEdited: deliverySnapshot.deliveryFeeEdited, reason: deliverySnapshot.deliveryFeeEditReason },
+        }, tx);
+      }
 
       if (deliverySnapshot?.deliveryPricingAuditId) {
         await tx.deliveryPricingAudit.updateMany({
           where: { id: deliverySnapshot.deliveryPricingAuditId, orderTicketId: null },
-          data: { orderTicketId: id, destinationRevision: current.deliveryDestinationRevision + 1 },
+          data: { orderTicketId: id, destinationRevision: current.deliveryDestinationRevision + (destinationChanged ? 1 : 0) },
         });
       }
 
@@ -2842,7 +2885,7 @@ export class OrdersService {
       }
 
       const kitchenProgress = !itemsUnchanged
-        ? await this.kitchenProgressAfterEdit(tx, locked, items, expectedRevision) : {};
+        ? await this.kitchenProgressAfterEdit(tx, locked, items, expectedRevision, actor.sub) : {};
 
       const result = await tx.orderTicket.updateMany({
         where: {
@@ -3244,7 +3287,7 @@ export class OrdersService {
           const nextStatus = (dto.status as OrderTicketStatus | undefined) ?? current.status;
           const kitchenProgress: { status?: OrderTicketStatus; servedAt?: null; kitchenPendingSince?: Date | null;
             kitchenServedSnapshot?: KitchenServedSnapshot } = !inputsUnchanged
-            ? await this.kitchenProgressAfterEdit(tx, current, items, observedRevision) : {};
+            ? await this.kitchenProgressAfterEdit(tx, current, items, observedRevision, actor.sub) : {};
           this.assertKitchenStatusIsNotChangedOutsideKitchenAuthority(
             current.status,
             current.status === OrderTicketStatus.SERVED && kitchenProgress.status === OrderTicketStatus.OPEN
@@ -5497,6 +5540,10 @@ export class OrdersService {
     input: {
       orderSubtotal: number;
       expectedDeliveryFee?: number;
+      catalogNeighborhood?: string;
+      catalogManualFee?: number;
+      catalogManualReason?: string;
+      operatorId?: string;
       customerName?: string | null;
       customerPhone?: string | null;
       deliveryReference?: string | null;
@@ -5610,6 +5657,10 @@ export class OrdersService {
       orderSubtotal: input.orderSubtotal,
       addressText: rawReference,
       reference: rawReference,
+      catalogNeighborhood: input.catalogNeighborhood,
+      catalogManualFee: input.catalogManualFee,
+      catalogManualReason: input.catalogManualReason,
+      operatorId: input.operatorId,
       latitude: submittedLatitude,
       longitude: submittedLongitude,
       location:
@@ -5728,10 +5779,15 @@ export class OrdersService {
       input.existing?.deliveryLatitude == null && input.existing?.deliveryLongitude == null &&
       input.existing?.deliveryDistanceKm == null && Array.isArray(previousBreakdown) &&
       previousBreakdown.some(item => item != null && typeof item === 'object' &&
-        (item as { code?: unknown }).code === 'LOCAL_FIXED_ZONE');
+        ['LOCAL_FIXED_ZONE', 'OWNER_NEIGHBORHOOD_TARIFF'].includes(String((item as { code?: unknown }).code)));
+    const sameSavedCatalog = !referenceChanged && input.catalogNeighborhood != null &&
+      input.catalogNeighborhood === input.existing?.deliveryZoneLabel &&
+      input.existing?.deliveryPricingStatus === 'AUTO_PRICED' &&
+      Array.isArray(previousBreakdown) && previousBreakdown.some(item => item != null && typeof item === 'object' &&
+        (item as { code?: unknown }).code === 'OWNER_NEIGHBORHOOD_TARIFF');
     const priorNonFreeEvidence = Boolean(
       input.existing?.deliveryPricingStatus === 'OUT_OF_COVERAGE' ||
-        (input.existing?.deliveryPricingStatus === 'AUTO_PRICED' && !previousTextualFixedZone) ||
+        (input.existing?.deliveryPricingStatus === 'AUTO_PRICED' && !previousTextualFixedZone && !sameSavedCatalog) ||
         (!input.existing?.deliveryPricingStatus &&
           (input.existing?.deliveryLatitude != null ||
             input.existing?.deliveryLongitude != null ||
@@ -5742,9 +5798,12 @@ export class OrdersService {
       coordinateResolution.source !== 'EXPLICIT_PAIR' && priorNonFreeEvidence;
     const localFreeWithoutReverification =
       spatialReverificationMissing &&
-      (pricing.pricingStatus === 'LOCAL_FREE' || pricing.reasonCode === 'LOCAL_FIXED_ZONE') &&
+      (pricing.pricingStatus === 'LOCAL_FREE' || pricing.reasonCode === 'LOCAL_FIXED_ZONE' || pricing.reasonCode === 'OWNER_NEIGHBORHOOD_TARIFF') &&
       !pricing.providerUsage.geocodingProvider;
 
+    if ((input.catalogNeighborhood !== undefined || pricing.reasonCode?.startsWith('CATALOG_') || pricing.reasonCode === 'OWNER_NEIGHBORHOOD_TARIFF') && (!pricing.canCheckout || localFreeWithoutReverification || pricing.finalFee == null)) {
+      throw new BadRequestException('Confirma el barrio, la dirección y una tarifa de domicilio válida.');
+    }
     const effectivePricingStatus = localFreeWithoutReverification ? 'NEEDS_ADDRESS_CORRECTION' : pricing.pricingStatus;
     const effectiveRequiresManualQuote = localFreeWithoutReverification ? true : pricing.requiresManualQuote;
     const effectiveConfidence = localFreeWithoutReverification ? 'LOW' : pricing.confidence;
@@ -5808,7 +5867,7 @@ export class OrdersService {
           : explicitPair ? pricing.verifiedSelection ?? 'CHECKOUT_COORDINATES'
           : coordinateResolution.source === 'EXISTING_PAIR' ? input.existing?.deliveryDestinationProvenance ?? null
           : effectivePricingStatus === 'LOCAL_FREE' ? 'FREE_ZONE_TEXT'
-          : pricing.reasonCode === 'LOCAL_FIXED_ZONE' ? 'CHECKOUT_ADDRESS' : null
+          : ['LOCAL_FIXED_ZONE', 'OWNER_NEIGHBORHOOD_TARIFF'].includes(pricing.reasonCode) ? 'CHECKOUT_ADDRESS' : null
         : null,
       deliveryAddressNormalized: normalizedAddress ?? rawReference,
       deliveryLatitude: latitude != null ? new Prisma.Decimal(latitude) : null,

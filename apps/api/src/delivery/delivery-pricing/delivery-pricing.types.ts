@@ -33,6 +33,9 @@ export type DeliveryPricingRequest = {
   orderSubtotal?: number;
   addressText?: string | null;
   neighborhood?: string | null;
+  catalogNeighborhood?: string | null;
+  catalogManualFee?: number | null;
+  catalogManualReason?: string | null;
   reference?: string | null;
   city?: string | null;
   state?: string | null;

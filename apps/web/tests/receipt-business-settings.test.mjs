@@ -9,10 +9,15 @@ import ts from 'typescript';
 const require = createRequire(import.meta.url);
 const React = require('react');
 const filename = path.resolve(import.meta.dirname, '../src/app/(app)/settings/page.tsx');
-const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
-  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-  fileName: filename,
-});
+const brandsFile = path.resolve(import.meta.dirname, '../src/features/products/CatalogBrandsManager.tsx');
+function compile(fileName) {
+  return ts.transpileModule(readFileSync(fileName, 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+    fileName,
+  }).outputText;
+}
+const outputText = compile(filename);
+const brandsCode = compile(brandsFile);
 const profile = {
   name: 'Synthetic business', logoUrl: '', address: 'Synthetic address', phone: 'test-phone', currency: 'COP',
   receiptTheme: 'sofia-black', extra: { footer: ['synthetic'], enabled: false }, productionEnabled: false,
@@ -107,18 +112,26 @@ function settingsPage(business = profile, { thermal = defaultThermal, deliveryOr
     sonner: { toast: { success(message) { notices.push(message); }, error(message) { errors.push(message); } } },
     'lucide-react': new Proxy({}, { get: (_target, name) => name }),
   };
-  const module = { exports: {} };
-  vm.runInThisContext(`(function(require, module, exports) {${outputText}\n})`, { filename })(
-    (name) => overrides[name] ?? (name.startsWith('@/components/ui/')
-      ? new Proxy({}, { get: (_target, key) => key }) : require(name)), module, module.exports,
-  );
+  function load(code, file) {
+    const loaded = { exports: {} };
+    vm.runInThisContext(`(function(require, module, exports) {${code}\n})`, { filename: file })(
+      (name) => overrides[name] ?? (name.startsWith('@/components/ui/')
+        ? new Proxy({}, { get: (_target, key) => key }) : require(name)), loaded, loaded.exports,
+    );
+    return loaded.exports;
+  }
+  overrides['@/features/auth/auth-provider'] = { useAuth: () => ({ user: null }) };
+  const brands = load(brandsCode, brandsFile);
+  assert.equal(typeof brands.CatalogBrandsManager, 'function');
+  overrides['@/features/products/CatalogBrandsManager'] = brands;
+  const page = load(outputText, filename);
   let tree;
   function render() {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       stateIndex = 0;
       refIndex = 0;
       effectIndex = 0;
-      tree = module.exports.default();
+      tree = page.default();
       const pendingEffects = effects.filter((effect) => effect.shouldRun);
       if (!pendingEffects.length) return tree;
       pendingEffects.forEach((effect) => {
@@ -138,6 +151,7 @@ function settingsPage(business = profile, { thermal = defaultThermal, deliveryOr
     React.Children.toArray(node?.props?.children).map(textOf).join(' ');
   const button = (label) => elements(tree, (node) => node.type === 'Button' && textOf(node) === label)[0];
   return {
+    brandPanels: () => elements(tree, (node) => node.type === brands.CatalogBrandsManager).length,
     input, requests, invalidations, refetches, printCalls, errors, notices, button,
     readThermal: () => queryFns.get('settings-thermal-printer')(),
     readDeliveryOrigin: () => queryFns.get('settings-delivery-origin')(),
@@ -444,4 +458,8 @@ test('save uses unknown keys from the current refetched profile, not just its fi
   const saved = (await view.save())[0].value;
   assert.equal(saved.nit, '000-updated-test');
   assert.deepEqual(saved.addedByOwner, { keep: true });
+});
+
+test('settings includes the actual catalog brands panel exactly once', () => {
+  assert.equal(settingsPage().brandPanels(), 1);
 });
