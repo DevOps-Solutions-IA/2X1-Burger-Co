@@ -101,6 +101,11 @@ test('the isolated history job is mandatory, unique and upstream of artifact bui
   assert.doesNotMatch(operations,/^  pull_request:|continue-on-error:/m);
   const [history,liveChecks] = operations.split('\n  operational-regression:');
   assert.match(history,/historical-parity:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 180\n/);
+  assert.match(history,/actions: read/);
+  assert.match(history,/gh api "\$r\/actions\/artifacts\/16812858561\/zip"/);
+  assert.match(history,/python3 infra\/testing\/f41-evidence-reuse.py/);
+  assert.match(history,/if: steps.reuse.outputs.mode == 'EXECUTE'/);
+  assert.match(history,/if: steps.reuse.outputs.mode == 'REUSED'/);
   assert.match(history,/node infra\/testing\/schema46-binding.mjs[\s\S]+set -euo pipefail[\s\S]+node --test --test-reporter=tap infra\/testing\/phase3-f41-history.test.mjs/);
   assert.equal((operations.match(/node --test --test-reporter=tap infra\/testing\/phase3-f41-history.test.mjs/g) || []).length,1);
   assert.doesNotMatch(ci+liveChecks,/phase3-f41-history\.test\.mjs/);

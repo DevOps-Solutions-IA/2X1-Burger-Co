@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   F45_CANONICAL_RELEASE: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) || (github.ref == 'refs/heads/release/f45-kitchen-pos-signed' && github.event_name == 'workflow_dispatch') }}
