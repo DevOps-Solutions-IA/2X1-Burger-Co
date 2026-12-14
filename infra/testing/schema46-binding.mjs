@@ -19,6 +19,11 @@ export const config = '4104710795d24af76931278e38071eadaa159412';
 export const preview = '140095d9a615e328929906d219c9126de9e52b55';
 export const recovery = 'a43f9275718ea9df07f45c4b8438a1d3944687a2';
 export const repo = 'DevOps-Solutions-IA/2X1-Burger-Co';
+export const publicationBase = 'bd7f62810f93c11ffe9b16028313c064bc31e24f';
+const publicationReview = 'c79ff6383b1176e31392ceb2560b0ebd9da64d3d';
+export const patchedRecovery = '634258dabab82cc71495255b63fbe3b77521673a';
+const patchedWorkflowDigest = '5ad2e359f8816632d9d442f30293aa4c5129ae7adb49cf3bfc5efc62168811a3';
+export const reviewBase = reviewed => parents(reviewed) === publicationBase ? publicationBase : integrated;
 const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args]);
 const txt = (...args) => git(...args).toString().trim();
 const tree = sha => txt('rev-parse', sha + '^{tree}');
@@ -45,6 +50,25 @@ export function baseline(head, reviewed) {
   exact(head);
   checkHistory();
   git('diff','--exit-code','--quiet',recovery,head,'--','prisma');
+  if (reviewed && reviewed !== publicationReview && parents(reviewed) === publicationBase) {
+    baseline(publicationBase, publicationReview);
+    const workflow = '.github/workflows/publish-ghcr.yml';
+    assert.deepEqual(txt('diff','--name-status','--no-renames',publicationBase,reviewed).split('\n'),[
+      'M\t'+workflow,
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    assert.equal(createHash('sha256').update(git('show',reviewed+':'+workflow)).digest('hex'),patchedWorkflowDigest);
+    assert.equal(parents(patchedRecovery),recovery);
+    assert.equal(tree(patchedRecovery),'93923f39342178420e1ce8b54a0b9ddd3da46399');
+    assert.deepEqual(txt('diff','--name-only',recovery,patchedRecovery).split('\n'),['package.json','pnpm-lock.yaml']);
+    git('diff','--exit-code','--quiet',patchedRecovery,publicationBase,'--','package.json','pnpm-lock.yaml');
+    if (head !== reviewed) {
+      assert.equal(parents(head),publicationBase+' '+reviewed);
+      assert.equal(tree(head),tree(reviewed));
+    }
+    return recovery;
+  }
   if (head === preview) {
     assert.equal(parents(head),product+' '+config);
     assert.equal(tree(head),tree(config));
@@ -155,7 +179,7 @@ export function bind(env, head) {
     assert.match(env.GITHUB_REF ?? '',/^refs\/pull\/[1-9][0-9]*\/merge$/);
     assert.equal(env.F46_PR_REPO,repo);
     assert.equal(env.F46_PR_HEAD,reviewed);
-    assert.equal(env.F46_PR_BASE,integrated);
+    assert.equal(env.F46_PR_BASE,reviewBase(reviewed));
     assert.equal(env.GITHUB_BASE_REF,'main');
     assert.notEqual(head,reviewed);
   } else {
