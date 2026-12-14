@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export const base = '5eb9e622423ea4ca20f23edb0d1ef6d7599c169f';
+export const integrated = 'ecdcfc68753b68f50b1fd6bb62c9e1bc2acbce04';
+const f41 = '88b4daca7a40753738190d0a66a9ebd17de60cfb';
 export const settings = '9a5f03951de0c6835efadabaeb8c68a876cef043';
 export const brands = 'b889595ec0fa4d7266a4f774f31d1f4537e94773';
 export const receiptHarness = 'apps/web/tests/receipt-business-settings.test.mjs';
@@ -79,14 +81,25 @@ export function baseline(head, reviewed) {
     assert.equal(createHash('sha256').update(git('show',settings+':'+receiptHarness)).digest('hex'),
       receiptDigest,'exact receipt harness');
     assert.equal(scope(brands,settings),'7197b0db82b8a810ddc60c78cb0127a1e38572522a177584fd94aa0c9475e29f');
-    assert.equal(parents(reviewed),settings,'review must cover the F41 runner transition');
-    assert.deepEqual(txt('diff','--name-status','--no-renames',settings,reviewed).split('\n'),[
+    assert.equal(parents(f41),settings,'review must cover the F41 runner transition');
+    assert.deepEqual(txt('diff','--name-status','--no-renames',settings,f41).split('\n'),[
       'M\t.github/workflows/phase3-operational-ci.yml',
       'M\tinfra/release/release-safety.test.mjs',
       'M\tinfra/testing/phase3-f41-history.test.mjs',
       'M\tinfra/testing/schema46-binding.mjs',
       'M\tinfra/testing/schema46-binding.test.mjs',
     ]);
+    assert.equal(parents(integrated),base+' '+f41);
+    assert.equal(tree(integrated),tree(f41));
+    assert.equal(parents(reviewed),integrated,'review must cover schema 46 recovery publication');
+    const workflow = '.github/workflows/publish-ghcr.yml';
+    assert.deepEqual(txt('diff','--name-status','--no-renames',integrated,reviewed).split('\n'),[
+      'M\t'+workflow,
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    assert.equal(createHash('sha256').update(git('show',reviewed+':'+workflow)).digest('hex'),
+      '2664fc20cddbf5f3a8166b56b1a88ebd380451ac30f9a8d9484b8b6a38754f51','reviewed publication workflow');
     assert.deepEqual(txt('diff','--name-status','--no-renames',live,parallel).split('\n'),[
       'M\t.github/workflows/ci.yml',
       'M\t.github/workflows/phase3-operational-ci.yml',
@@ -123,7 +136,7 @@ export function baseline(head, reviewed) {
     for (const file of txt('diff','--name-only',config,reviewed).split('\n'))
       assert.match(txt('ls-tree',reviewed,'--',file),/^100644 blob /);
     if (head !== reviewed) {
-      assert.equal(parents(head),base+' '+reviewed);
+      assert.equal(parents(head),integrated+' '+reviewed);
       assert.equal(tree(head),tree(reviewed));
     }
   }
@@ -142,7 +155,7 @@ export function bind(env, head) {
     assert.match(env.GITHUB_REF ?? '',/^refs\/pull\/[1-9][0-9]*\/merge$/);
     assert.equal(env.F46_PR_REPO,repo);
     assert.equal(env.F46_PR_HEAD,reviewed);
-    assert.equal(env.F46_PR_BASE,base);
+    assert.equal(env.F46_PR_BASE,integrated);
     assert.equal(env.GITHUB_BASE_REF,'main');
     assert.notEqual(head,reviewed);
   } else {

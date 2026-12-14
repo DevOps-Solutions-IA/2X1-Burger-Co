@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { settings, brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind } from './schema46-binding.mjs';
+import { integrated, settings, brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind } from './schema46-binding.mjs';
 
 const git = (...args) => execFileSync('git',['-c','user.name=Local test fixture',
   '-c','user.email=fixture@example.invalid',...args],{encoding:'utf8'}).trim();
@@ -17,7 +17,8 @@ const main = {GITHUB_REPOSITORY:repo,GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/h
 
 test('historical guard is unchanged and still validates the frozen first parent', () => {
   const guard = 'infra/testing/owner-parity.kitchen-pos-main.test.mjs';
-  git('diff','--exit-code',base,head,'--',guard,'.github/workflows/publish-ghcr.yml',
+  git('diff','--exit-code',base,integrated,'--','.github/workflows/publish-ghcr.yml');
+  git('diff','--exit-code',base,head,'--',guard,
     '.github/workflows/cd.yml','infra/release/verify-rollback-frontier.mjs');
   const dir = mkdtempSync(join(tmpdir(),'schema46-history-'));
   try {
@@ -56,17 +57,17 @@ test('both external pins are mandatory',()=>{
 });
 test('PR can certify only a merge over the frozen main with equal tree',()=>{
   const merge = (...parents) => git('commit-tree',head+'^{tree}',...parents.flatMap(p=>['-p',p]),'-m','local test fixture');
-  const sha = merge(base,reviewed);
+  const sha = merge(integrated,reviewed);
   const pr = {...main,GITHUB_EVENT_NAME:'pull_request',GITHUB_REF:'refs/pull/1/merge',
-    GITHUB_SHA:sha,F45_SOURCE_SHA:sha,F46_PR_REPO:repo,F46_PR_BASE:base,
+    GITHUB_SHA:sha,F45_SOURCE_SHA:sha,F46_PR_REPO:repo,F46_PR_BASE:integrated,
     F46_PR_HEAD:reviewed,GITHUB_BASE_REF:'main',F46_CANONICAL_SHA:'',F45_CANONICAL_RELEASE:'false'};
   assert.equal(bind(pr,sha),recovery);
   assert.throws(()=>bind({...main,GITHUB_SHA:sha,F45_SOURCE_SHA:sha,F46_CANONICAL_SHA:''},sha));
   for (const bad of [{F46_PR_REPO:'fork/repo'},{F46_PR_HEAD:config},{F46_PR_BASE:product},
     {GITHUB_BASE_REF:'other'},{GITHUB_REF:'refs/heads/main'}]) assert.throws(()=>bind({...pr,...bad},sha));
-  assert.throws(()=>baseline(merge(reviewed,base),reviewed));
+  assert.throws(()=>baseline(merge(reviewed,integrated),reviewed));
   assert.throws(()=>baseline(merge(reviewed),reviewed));
-  const changed = git('commit-tree',config+'^{tree}','-p',base,'-p',reviewed,'-m','changed tree');
+  const changed = git('commit-tree',config+'^{tree}','-p',integrated,'-p',reviewed,'-m','changed tree');
   assert.throws(()=>baseline(changed,reviewed));
   assert.throws(()=>baseline(base,reviewed));
 });
@@ -86,7 +87,7 @@ test('a stale review of the prior proposal cannot cover the new Phase 3 gate',()
 });
 
 test('reject a new commit with the right parent but missing the exact Phase 3 changes',()=>{
-  const empty = git('commit-tree',settings+'^{tree}','-p',settings,'-m','empty contract fixture');
+  const empty = git('commit-tree',integrated+'^{tree}','-p',integrated,'-m','empty contract fixture');
   assert.throws(()=>baseline(empty,empty),assert.AssertionError);
 });
 
