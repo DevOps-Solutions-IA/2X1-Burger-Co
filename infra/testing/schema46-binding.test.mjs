@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { integrated, settings, brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind, publicationBase, patchedRecovery, reviewBase } from './schema46-binding.mjs';
+import { integrated, settings, brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind, publicationBase, patchedRecovery, reviewBase, lineageCommit, lineageMain } from './schema46-binding.mjs';
 
 const git = (...args) => execFileSync('git',['-c','user.name=Local test fixture',
   '-c','user.email=fixture@example.invalid',...args],{encoding:'utf8'}).trim();
@@ -44,8 +44,8 @@ for (const sha of [product,config,...(process.env.TEST_PR77_PREVIEW === '1' ? [p
   });
 }
 test('exact reviewed tree and identity select 46',()=>{
-  assert.equal(bind(main,head),recovery);
-  assert.equal(bind({...main,GITHUB_EVENT_NAME:'workflow_dispatch'},head),recovery);
+  assert.equal(bind(main,head),patchedRecovery);
+  assert.equal(bind({...main,GITHUB_EVENT_NAME:'workflow_dispatch'},head),patchedRecovery);
 });
 for (const [key,value] of Object.entries({GITHUB_REPOSITORY:'fork/repo',GITHUB_EVENT_NAME:'schedule',
   GITHUB_REF:'refs/heads/master',F45_CANONICAL_RELEASE:'false',GITHUB_SHA:config,
@@ -62,7 +62,7 @@ test('PR can certify only a merge over the frozen main with equal tree',()=>{
   const pr = {...main,GITHUB_EVENT_NAME:'pull_request',GITHUB_REF:'refs/pull/1/merge',
     GITHUB_SHA:sha,F45_SOURCE_SHA:sha,F46_PR_REPO:repo,F46_PR_BASE:selectedBase,
     F46_PR_HEAD:reviewed,GITHUB_BASE_REF:'main',F46_CANONICAL_SHA:'',F45_CANONICAL_RELEASE:'false'};
-  assert.equal(bind(pr,sha),recovery);
+  assert.equal(bind(pr,sha),patchedRecovery);
   assert.throws(()=>bind({...main,GITHUB_SHA:sha,F45_SOURCE_SHA:sha,F46_CANONICAL_SHA:''},sha));
   for (const bad of [{F46_PR_REPO:'fork/repo'},{F46_PR_HEAD:config},{F46_PR_BASE:product},
     {GITHUB_BASE_REF:'other'},{GITHUB_REF:'refs/heads/main'}]) assert.throws(()=>bind({...pr,...bad},sha));
@@ -141,3 +141,13 @@ test('recovery successor reproduces the already certified dependency patch',()=>
   git('diff','--exit-code',patchedRecovery,publicationBase,'--','package.json','pnpm-lock.yaml');
   git('diff','--exit-code',patchedRecovery,recovery,'--','prisma');
 });
+
+test('reconciled ancestry is exact and the former published primary remains rejected as a new recovery frontier',()=>{
+  assert.equal(git('show','-s','--format=%P',lineageCommit),lineageMain+' '+patchedRecovery);
+  assert.equal(git('rev-parse',lineageCommit+'^{tree}'),git('rev-parse',lineageMain+'^{tree}'));
+  git('merge-base','--is-ancestor',patchedRecovery,head);
+  assert.throws(()=>git('merge-base','--is-ancestor',patchedRecovery,lineageMain));
+  assert.throws(()=>baseline(lineageCommit,lineageCommit));
+  assert.throws(()=>baseline(head,lineagePriorReviewFixture()));
+});
+function lineagePriorReviewFixture(){ return '8937a19c011f90da82128108f1343cb195e0f251'; }

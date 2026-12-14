@@ -23,7 +23,11 @@ export const publicationBase = 'bd7f62810f93c11ffe9b16028313c064bc31e24f';
 const publicationReview = 'c79ff6383b1176e31392ceb2560b0ebd9da64d3d';
 export const patchedRecovery = '634258dabab82cc71495255b63fbe3b77521673a';
 const patchedWorkflowDigest = '5ad2e359f8816632d9d442f30293aa4c5129ae7adb49cf3bfc5efc62168811a3';
-export const reviewBase = reviewed => parents(reviewed) === publicationBase ? publicationBase : integrated;
+export const lineageMain = 'f3e1383d93594c9efef18317fe166065b3125d3d';
+export const lineageCommit = '673c26f17a5f8b6cc5346af969e8e2f01ede93d3';
+const lineagePriorReview = '8937a19c011f90da82128108f1343cb195e0f251';
+const lineageHashes = {'.github/workflows/ci.yml': '8a3935ac9ee48cce380204d9f5c08785679cfafaec0500872a9999d440e2c0ef', '.github/workflows/publish-ghcr.yml': '799da1d65526cfa09398bdd9104be6bd237ed7aef03e030b978426fa45546d19', 'infra/release/canary-deploy-config.test.mjs': 'a807be0a4d3ffe13fb768d8f76ec246a44fdc0a11e7d406baf513aa7f9944b00', 'infra/testing/phase3-f41-transition.test.mjs': '4e3ca2dd770da0a508844e15996695a3392f8e9cdeeac574e2250ccfacac063d'};
+export const reviewBase = reviewed => parents(reviewed) === lineageCommit ? lineageMain : parents(reviewed) === publicationBase ? publicationBase : integrated;
 const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args]);
 const txt = (...args) => git(...args).toString().trim();
 const tree = sha => txt('rev-parse', sha + '^{tree}');
@@ -50,6 +54,28 @@ export function baseline(head, reviewed) {
   exact(head);
   checkHistory();
   git('diff','--exit-code','--quiet',recovery,head,'--','prisma');
+  if (reviewed && parents(reviewed) === lineageCommit) {
+    assert.equal(baseline(lineageMain,lineagePriorReview),recovery);
+    assert.equal(parents(lineageCommit),lineageMain+' '+patchedRecovery);
+    assert.equal(tree(lineageCommit),tree(lineageMain));
+    assert.deepEqual(txt('diff','--name-status','--no-renames',lineageCommit,reviewed).split('\n'),[
+      'M\t.github/workflows/ci.yml',
+      'M\t.github/workflows/publish-ghcr.yml',
+      'M\tinfra/release/canary-deploy-config.test.mjs',
+      'M\tinfra/testing/phase3-f41-transition.test.mjs',
+      'M\tinfra/testing/schema46-binding.mjs',
+      'M\tinfra/testing/schema46-binding.test.mjs',
+    ]);
+    for (const [file,digest] of Object.entries(lineageHashes))
+      assert.equal(createHash('sha256').update(git('show',reviewed+':'+file)).digest('hex'),digest,file);
+    if (head !== reviewed) {
+      assert.equal(parents(head),lineageMain+' '+reviewed);
+      assert.equal(tree(head),tree(reviewed));
+    }
+    git('merge-base','--is-ancestor',patchedRecovery,head);
+    git('diff','--exit-code','--quiet',patchedRecovery,head,'--','prisma','package.json','pnpm-lock.yaml');
+    return patchedRecovery;
+  }
   if (reviewed && reviewed !== publicationReview && parents(reviewed) === publicationBase) {
     baseline(publicationBase, publicationReview);
     const workflow = '.github/workflows/publish-ghcr.yml';

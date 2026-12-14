@@ -83,8 +83,13 @@ jobs:
           test "$(git show -s --format=%P HEAD)" = "$ORIGINAL"
           test "$(git diff --name-only "$ORIGINAL" HEAD)" = "$(printf '%s\n' package.json pnpm-lock.yaml)"
           git diff --exit-code HEAD "$BASE" -- package.json pnpm-lock.yaml
-          test "$(git show -s --format=%P "$REVIEW")" = "$BASE"
-          test "$(git show -s --format=%P "$GITHUB_SHA")" = "$BASE $REVIEW"
+          LINEAGE=673c26f17a5f8b6cc5346af969e8e2f01ede93d3
+          MAIN=f3e1383d93594c9efef18317fe166065b3125d3d
+          test "$(git show -s --format=%P "$LINEAGE")" = "$MAIN 634258dabab82cc71495255b63fbe3b77521673a"
+          test "$(git rev-parse "$LINEAGE^{tree}")" = "$(git rev-parse "$MAIN^{tree}")"
+          test "$(git show -s --format=%P "$REVIEW")" = "$LINEAGE"
+          test "$(git show -s --format=%P "$GITHUB_SHA")" = "$MAIN $REVIEW"
+          git merge-base --is-ancestor HEAD "$GITHUB_SHA"
           test "$(git rev-parse "$GITHUB_SHA^{tree}")" = "$(git rev-parse "$REVIEW^{tree}")"
           git merge-base --is-ancestor "$ORIGINAL" "$GITHUB_SHA"
           git diff --exit-code HEAD "$GITHUB_SHA" -- prisma package.json pnpm-lock.yaml

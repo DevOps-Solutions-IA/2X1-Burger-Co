@@ -94,7 +94,7 @@ test('live snapshot, supplements and seven governance files match their exact so
   assert.equal(changed.length,17);
   const previous = listing(brands);
   assert.deepEqual(paths.filter(p=>approved.get(p)!==previous.get(p)),[governance[0]]);
-  assert.deepEqual(paths.filter(p=>previous.get(p)!==current.get(p)),[receiptHarness]);
+  assert.deepEqual(paths.filter(p=>previous.get(p)!==current.get(p)).sort(),[governance[0],receiptHarness].sort());
   assert.equal(digest(bytes(reviewed,receiptHarness)),receiptDigest);
   assert.match(review.get(receiptHarness),/^100644 blob /);
   for (const p of new Set([...paths,...governance])) {
