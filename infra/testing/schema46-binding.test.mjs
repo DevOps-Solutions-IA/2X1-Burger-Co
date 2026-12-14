@@ -4,12 +4,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { integrated, settings, brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind } from './schema46-binding.mjs';
+import { integrated, settings, brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind, publicationBase, patchedRecovery, reviewBase } from './schema46-binding.mjs';
 
 const git = (...args) => execFileSync('git',['-c','user.name=Local test fixture',
   '-c','user.email=fixture@example.invalid',...args],{encoding:'utf8'}).trim();
 const head = git('rev-parse','HEAD');
 const reviewed = process.env.F46_REVIEWED_SHA || head;
+const selectedBase = reviewBase(reviewed);
 // Local contract fixtures only. Real CI calls the binding CLI separately before tests.
 const main = {GITHUB_REPOSITORY:repo,GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/main',
   F45_CANONICAL_RELEASE:'true',GITHUB_SHA:head,F45_SOURCE_SHA:head,
@@ -57,17 +58,17 @@ test('both external pins are mandatory',()=>{
 });
 test('PR can certify only a merge over the frozen main with equal tree',()=>{
   const merge = (...parents) => git('commit-tree',head+'^{tree}',...parents.flatMap(p=>['-p',p]),'-m','local test fixture');
-  const sha = merge(integrated,reviewed);
+  const sha = merge(selectedBase,reviewed);
   const pr = {...main,GITHUB_EVENT_NAME:'pull_request',GITHUB_REF:'refs/pull/1/merge',
-    GITHUB_SHA:sha,F45_SOURCE_SHA:sha,F46_PR_REPO:repo,F46_PR_BASE:integrated,
+    GITHUB_SHA:sha,F45_SOURCE_SHA:sha,F46_PR_REPO:repo,F46_PR_BASE:selectedBase,
     F46_PR_HEAD:reviewed,GITHUB_BASE_REF:'main',F46_CANONICAL_SHA:'',F45_CANONICAL_RELEASE:'false'};
   assert.equal(bind(pr,sha),recovery);
   assert.throws(()=>bind({...main,GITHUB_SHA:sha,F45_SOURCE_SHA:sha,F46_CANONICAL_SHA:''},sha));
   for (const bad of [{F46_PR_REPO:'fork/repo'},{F46_PR_HEAD:config},{F46_PR_BASE:product},
     {GITHUB_BASE_REF:'other'},{GITHUB_REF:'refs/heads/main'}]) assert.throws(()=>bind({...pr,...bad},sha));
-  assert.throws(()=>baseline(merge(reviewed,integrated),reviewed));
+  assert.throws(()=>baseline(merge(reviewed,selectedBase),reviewed));
   assert.throws(()=>baseline(merge(reviewed),reviewed));
-  const changed = git('commit-tree',config+'^{tree}','-p',integrated,'-p',reviewed,'-m','changed tree');
+  const changed = git('commit-tree',config+'^{tree}','-p',selectedBase,'-p',reviewed,'-m','changed tree');
   assert.throws(()=>baseline(changed,reviewed));
   assert.throws(()=>baseline(base,reviewed));
 });
@@ -131,4 +132,12 @@ test('brand editor delta is exactly the memoized fallback and nothing else',()=>
   const after = 'const brandRows = useMemo(() => brands.data ?? [], [brands.data]);';
   assert.equal(previous.split(before).length,2);
   assert.equal(git('show',head+':'+path),previous.replace(before,after));
+});
+
+// The historical candidate remains immutable; publication can only select the exact dependency-only successor.
+test('recovery successor reproduces the already certified dependency patch',()=>{
+  assert.equal(git('show','-s','--format=%P',patchedRecovery),recovery);
+  assert.equal(git('diff','--name-only',recovery,patchedRecovery),'package.json\npnpm-lock.yaml');
+  git('diff','--exit-code',patchedRecovery,publicationBase,'--','package.json','pnpm-lock.yaml');
+  git('diff','--exit-code',patchedRecovery,recovery,'--','prisma');
 });
