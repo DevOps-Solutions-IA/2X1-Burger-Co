@@ -208,7 +208,7 @@ test('TV keeps an exceptionally long order whole and enables automatic reading w
   assert.match(html, new RegExp('Nota de comanda: ' + 'NOTA COMPLETA '.repeat(300)));
   assert.doesNotMatch(html, /data-parts|data-part=|CMD-next/);
   assert.match(html, /data-source-id="item-long:item" data-offset="0"/);
-  assert.match(html, /data-source-id="item-long:note:quick" data-offset="0"/);
+  assert.match(html, /data-source-id="item-long:note" data-offset="0"/);
   assert.doesNotMatch(html, /<button|SERVIDA/);
 });
 
@@ -444,7 +444,7 @@ test('settings show an admin the direct kitchen link without pairing controls or
 });
 
 
-test('canonical Cocina ignores authentication and keeps approved quick chips in one block', () => {
+test('canonical Cocina ignores authentication and keeps all approved instructions in one note', () => {
   const ticket = { ...order('quick', 'OPEN', 'DELIVERY'), customerName: undefined, counterCustomerLabel: 'Ana',
     notes: 'sin cebolla · sin papitas · primero bebidas · cortar por la mitad' };
   const device = { state: 'current', cashState: 'OPEN', sessionKey: 'test', orders:[ticket], timing:{attention:20,delayed:25}, version:1, continuityKey:1 };
@@ -453,7 +453,7 @@ test('canonical Cocina ignores authentication and keeps approved quick chips in 
   assert.equal(html,logged.render('KitchenUnifiedPage'));
   assert.equal(anon.queueCalls(),0);assert.equal(logged.queueCalls(),0);
   assert.match(html, /Domicilio — Ana<\/h2>/);
-  assert.match(html, /data-kind="quick"[^>]*><span>Sin cebolla<\/span><span>Sin papitas<\/span><span>Primero bebidas<\/span>/);
-  assert.match(html, /Nota de comanda: cortar por la mitad/);
+  assert.doesNotMatch(html, /data-kind="quick"/);
+  assert.match(html, /Nota de comanda: sin cebolla · sin papitas · primero bebidas · cortar por la mitad/);
   assert.doesNotMatch(html, /Cliente: Ana|SECRET_PHONE|SECRET_CUSTOMER/);
 });

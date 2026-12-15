@@ -81,14 +81,8 @@ export function kitchenOrderBlocks(order: KitchenBoardOrder): KitchenBlock[] {
   const blocks: KitchenBlock[] = [];
   const add = (sourceId: string, kind: KitchenBlock['kind'], text: string, itemContext?: string) =>
     blocks.push({ sourceId, kind, text, offset: 0, itemContext });
-  const quick = new Set(['sin cebolla','sin papitas','sin salsa','sin salsas','extra queso','primero bebidas','para llevar','bien asada','entrega rápida']);
   const displayNote = (sourceId: string, note: string, prefix: string, context?: string) => {
-    const parts = note.split(' · ').map(value => value.trim()).filter(Boolean);
-    const chips = parts.filter(value => quick.has(value.toLocaleLowerCase('es')));
-    const rest = parts.filter(value => !quick.has(value.toLocaleLowerCase('es')));
-    if (chips.length) add(sourceId + ':quick', 'quick', [...new Set(chips.map(value => value.charAt(0).toLocaleUpperCase('es') + value.slice(1)))].join(' · '), context);
-    if (!chips.length) add(sourceId, 'note', prefix + note, context);
-    else if (rest.length) add(sourceId, 'note', prefix + rest.join(' · '), context);
+    add(sourceId, 'note', prefix + note, context);
   };
   for (const item of order.items) {
     // Bound only the repeated context, never the actual product source text.

@@ -377,7 +377,7 @@ test('live preparation timer changes status at 20 and 25 minutes without reorder
   }
 });
 
-test('approved four-card Cocina design fits at 1080p and 4K, with quick chips in one row', async t => {
+test('approved four-card Cocina design fits at 1080p and 4K, with combined instructions in one note', async t => {
   const modes=['TAKEAWAY','DINE_IN','DELIVERY','COUNTER'];
   const notes=['sin cebolla · sin papitas · para llevar · cortar por la mitad','sin salsa · extra queso','sin papitas · primero bebidas · pan tostado','sin papitas · sin cebolla · cortar por la mitad'];
   const orders=modes.map((type,i)=>({...order(String(i)),type,
@@ -399,8 +399,9 @@ test('approved four-card Cocina design fits at 1080p and 4K, with quick chips in
     }));
     assert.deepEqual(actual.map(x=>x.title),['Para llevar — Andrés','Mesa #3','Domicilio — Andrés','Mostrador — Andrés']);
     assert.deepEqual(actual.map(x=>x.service),['Para llevar','En mesa','Domicilio','Venta directa']);
-    assert.deepEqual(actual.map(x=>x.chips),[['Sin cebolla','Sin papitas','Para llevar'],['Sin salsa','Extra queso'],['Sin papitas','Primero bebidas'],['Sin papitas','Sin cebolla']]);
-    assert.ok(actual.every(x=>x.oneRow&&x.noClip&&!x.text.includes('Cliente:')));
+    assert.deepEqual(actual.map(x=>x.chips),[[],[],[],[]]);
+    assert.deepEqual(actual.map(x=>x.note),notes.map(note=>'Nota de comanda: '+note));
+    assert.ok(actual.every(x=>x.noClip&&!x.text.includes('Cliente:')));
     assert.match(actual[0].note,/cortar por la mitad/);
     assert.equal(await page.getByTestId('kitchen-page').getAttribute('data-columns'),'2');
     assert.equal(await page.getByTestId('kitchen-page').getAttribute('data-rows'),'2');
