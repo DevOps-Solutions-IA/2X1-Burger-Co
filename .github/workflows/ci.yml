@@ -518,7 +518,7 @@ jobs:
         # src/features is outside the existing tests/*.test.mjs glob.
         run: pnpm --dir apps/web exec node --test src/features/cash/cash-format.test.mjs
       - name: Quota-independent candidate identity and private per-run secret contracts
-        run: node --test infra/release/cross-job-candidate.test.mjs infra/release/derive-preprod-ci-secret.test.mjs
+        run: node --test infra/release/cross-job-candidate.test.mjs infra/release/derive-preprod-ci-secret.test.mjs infra/release/ci-retained-candidate.test.mjs
       - name: Generate CycloneDX SBOM
         run: SOURCE_DATE_EPOCH=$(git show -s --format=%ct "$F45_SOURCE_SHA") node infra/release/generate-sbom.mjs --output .release/sbom.cdx.json
       - name: Check quality SBOM and retain digest in signed workflow logs
@@ -535,6 +535,7 @@ jobs:
     if: ${{ !cancelled() }}
     outputs:
       candidate_sha256: ${{ steps.candidate_identity.outputs.candidate_sha256 }}
+      candidate_record_sha256: ${{ steps.candidate_identity.outputs.candidate_record_sha256 }}
     runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && fromJSON('["self-hosted","Linux","X64","2x1-cocina-4de50c2"]') || 'ubuntu-24.04' }}
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.use_temporary_cocina_runner && inputs.release_candidate == github.sha && 360 || 60 }}
     env:
@@ -590,7 +591,13 @@ jobs:
           RECORD="$(find "${{ runner.temp }}/release-artifacts" -name artifact-record.json -type f -print -quit)"
           test -s "$RECORD"
           bash infra/release/load-artifacts.sh "$RECORD"
-          node infra/release/cross-job-candidate.mjs emit "$RECORD" "$F45_SOURCE_SHA" | tee -a "$GITHUB_OUTPUT"
+          IDENTITY="$(node infra/release/cross-job-candidate.mjs emit "$RECORD" "$F45_SOURCE_SHA")"
+          printf '%s\n' "$IDENTITY" | tee -a "$GITHUB_OUTPUT"
+          RECORD_HASH="$(sha256sum "$RECORD" | cut -d' ' -f1)"
+          printf 'candidate_record_sha256=%s\n' "$RECORD_HASH" >> "$GITHUB_OUTPUT"
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            node infra/release/ci-retained-candidate.mjs retain "$(dirname "$RECORD")" "$F45_SOURCE_SHA" "${IDENTITY#candidate_sha256=}" "$RECORD_HASH"
+          fi
 
 
   ephemeral-e2e:
@@ -623,12 +630,19 @@ jobs:
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
           EXPECTED_CANDIDATE_SHA256: ${{ needs.artifact.outputs.candidate_sha256 }}
+          EXPECTED_RECORD_SHA256: ${{ needs.artifact.outputs.candidate_record_sha256 }}
         run: |
           test -n "$EXPECTED_CANDIDATE_SHA256"
-          RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
-          export RELEASE_REPRODUCIBILITY_SECRET
-          OUTPUT="$(./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
-          RECORD="${OUTPUT##*$'\n'}"
+          RECORD=""
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            RECORD="$(node infra/release/ci-retained-candidate.mjs restore "$RELEASE_OUTPUT_DIR" "$F45_SOURCE_SHA" "$EXPECTED_CANDIDATE_SHA256" "$EXPECTED_RECORD_SHA256")"
+          fi
+          if [[ -z "$RECORD" ]]; then
+            RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
+            export RELEASE_REPRODUCIBILITY_SECRET
+            OUTPUT="$(./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
+            RECORD="${OUTPUT##*$'\n'}"
+          fi
           test -s "$RECORD"
           node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "$F45_SOURCE_SHA"
           bash infra/release/load-artifacts.sh "$RECORD"
@@ -709,12 +723,19 @@ jobs:
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
           EXPECTED_CANDIDATE_SHA256: ${{ needs.artifact.outputs.candidate_sha256 }}
+          EXPECTED_RECORD_SHA256: ${{ needs.artifact.outputs.candidate_record_sha256 }}
         run: |
           test -n "$EXPECTED_CANDIDATE_SHA256"
-          RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
-          export RELEASE_REPRODUCIBILITY_SECRET
-          OUTPUT="$(./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
-          RECORD="${OUTPUT##*$'\n'}"
+          RECORD=""
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            RECORD="$(node infra/release/ci-retained-candidate.mjs restore "$RELEASE_OUTPUT_DIR" "$F45_SOURCE_SHA" "$EXPECTED_CANDIDATE_SHA256" "$EXPECTED_RECORD_SHA256")"
+          fi
+          if [[ -z "$RECORD" ]]; then
+            RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
+            export RELEASE_REPRODUCIBILITY_SECRET
+            OUTPUT="$(./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
+            RECORD="${OUTPUT##*$'\n'}"
+          fi
           test -s "$RECORD"
           node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "$F45_SOURCE_SHA"
           bash infra/release/load-artifacts.sh "$RECORD"
@@ -765,12 +786,19 @@ jobs:
         env:
           RELEASE_OUTPUT_DIR: ${{ runner.temp }}/release-artifacts
           EXPECTED_CANDIDATE_SHA256: ${{ needs.artifact.outputs.candidate_sha256 }}
+          EXPECTED_RECORD_SHA256: ${{ needs.artifact.outputs.candidate_record_sha256 }}
         run: |
           test -n "$EXPECTED_CANDIDATE_SHA256"
-          RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
-          export RELEASE_REPRODUCIBILITY_SECRET
-          OUTPUT="$(./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
-          RECORD="${OUTPUT##*$'\n'}"
+          RECORD=""
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            RECORD="$(node infra/release/ci-retained-candidate.mjs restore "$RELEASE_OUTPUT_DIR" "$F45_SOURCE_SHA" "$EXPECTED_CANDIDATE_SHA256" "$EXPECTED_RECORD_SHA256")"
+          fi
+          if [[ -z "$RECORD" ]]; then
+            RELEASE_REPRODUCIBILITY_SECRET="$(node infra/release/derive-preprod-ci-secret.mjs)"
+            export RELEASE_REPRODUCIBILITY_SECRET
+            OUTPUT="$(./infra/release/build-artifacts.sh "$F45_SOURCE_SHA")"
+            RECORD="${OUTPUT##*$'\n'}"
+          fi
           test -s "$RECORD"
           node infra/release/cross-job-candidate.mjs verify "$RECORD" "$EXPECTED_CANDIDATE_SHA256" "$F45_SOURCE_SHA"
           bash infra/release/load-artifacts.sh "$RECORD"
