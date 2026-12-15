@@ -117,8 +117,14 @@ test('rollback canary uses the exact compatible predecessor and rejects obsolete
       workflow.indexOf('BASELINE_OUTPUT='));
     assert.ok(selection.includes('git merge-base --is-ancestor ' + f46Source + ' HEAD'));
     assert.ok(selection.includes('BASELINE_REF="$(node infra/testing/schema46-binding.mjs)" || exit 1'));
-    assert.ok(selection.includes('test "$BASELINE_REF" = ' + f46Baseline));
-    assert.ok(selection.indexOf(f46Baseline) > selection.indexOf('BASELINE_REF=' + f45Baseline));
+    const patchedBaseline = '634258dabab82cc71495255b63fbe3b77521673a';
+    assert.equal(history(patchedBaseline).length, 46);
+    execFileSync('git', ['merge-base','--is-ancestor',f46Baseline,patchedBaseline]);
+    execFileSync('git', ['merge-base','--is-ancestor',patchedBaseline,current]);
+    execFileSync('git', ['diff','--exit-code',patchedBaseline,current,'--','prisma','package.json','pnpm-lock.yaml']);
+    assert.ok(selection.includes('test "$BASELINE_REF" = ' + patchedBaseline));
+    assert.ok(selection.includes('git merge-base --is-ancestor "$BASELINE_REF" HEAD'));
+    assert.ok(selection.indexOf(patchedBaseline) > selection.indexOf('BASELINE_REF=' + f45Baseline));
   }
   for (const incompatible of [previous43, previousBaseline, retiredBaseline]) {
     assert.ok(!workflow.includes(`build-artifacts.sh ${incompatible}`));

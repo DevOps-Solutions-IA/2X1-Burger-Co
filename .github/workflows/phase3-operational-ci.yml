@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   historical-parity:
@@ -30,8 +31,38 @@ jobs:
           F46_PR_HEAD: ${{ github.event.pull_request.head.sha }}
           F46_PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: node infra/testing/schema46-binding.mjs
+      - name: Verify existing F41 evidence against exact reviewed checkout
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/f41-reuse"
+          d="$RUNNER_TEMP/f41-reuse"
+          r="repos/$GITHUB_REPOSITORY"
+          if gh api "$r/actions/runs/49387272664" > "$d/run.json" &&
+             gh api "$r/actions/runs/49387272664/jobs?per_page=100" > "$d/jobs.json" &&
+             gh api "$r/actions/artifacts/16812858561" > "$d/artifact.json" &&
+             gh api "$r/actions/artifacts/16812858561/zip" > "$d/history.zip" &&
+             python3 infra/testing/f41-evidence-reuse.py "$d" "$PWD" "$GITHUB_SHA" > "$d/reuse-result.json"; then
+            jq -e '.verdict=="REUSE_ELIGIBLE_HISTORICAL_ONLY" and .mode=="REUSED" and .new_execution==false' "$d/reuse-result.json"
+            echo "mode=REUSED" >> "$GITHUB_OUTPUT"
+            printf 'F41 REUSED: authenticated source run 49387272664; 60 historical cases, not rerun.\n' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "mode=EXECUTE" >> "$GITHUB_OUTPUT"
+            printf 'F41 reuse unavailable or incompatible: full historical verification required.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Retain authenticated reused evidence
+        if: steps.reuse.outputs.mode == 'REUSED'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: f41-reused-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/f41-reuse/
+          if-no-files-found: error
+          retention-days: 30
       - name: Recheck F41 and retain exact TAP and provenance
         id: history
+        if: steps.reuse.outputs.mode == 'EXECUTE'
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/f41"
@@ -47,7 +78,7 @@ jobs:
           sha256sum -c SHA256SUMS
           sha256sum SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - name: Retain historical evidence only
-        if: ${{ success() && steps.history.outcome == 'success' }}
+        if: ${{ success() && steps.reuse.outputs.mode == 'EXECUTE' && steps.history.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: f41-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}

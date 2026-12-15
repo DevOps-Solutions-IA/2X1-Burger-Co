@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   F45_CANONICAL_RELEASE: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) || (github.ref == 'refs/heads/release/f45-kitchen-pos-signed' && github.event_name == 'workflow_dispatch') }}
@@ -796,7 +797,8 @@ jobs:
           # Resolve again in the actual candidate checkout. Never fall back on a failed binding.
           if git merge-base --is-ancestor 758394e4ef1658c22e605229872e1fe15cfe124e HEAD; then
             BASELINE_REF="$(node infra/testing/schema46-binding.mjs)" || exit 1
-            test "$BASELINE_REF" = a43f9275718ea9df07f45c4b8438a1d3944687a2 || exit 1
+            test "$BASELINE_REF" = 634258dabab82cc71495255b63fbe3b77521673a || exit 1
+            git merge-base --is-ancestor "$BASELINE_REF" HEAD
           elif ! git merge-base --is-ancestor HEAD 5eb9e622423ea4ca20f23edb0d1ef6d7599c169f; then
             exit 1
           fi
