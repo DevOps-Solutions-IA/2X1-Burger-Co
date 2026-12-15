@@ -534,9 +534,10 @@ export default function WaiterClientPage() {
   else if (products.data && beverageRankSnapshot.current?.scope !== rankScope) {
     beverageRankSnapshot.current = { scope: rankScope, ranks: new Map(products.data.map(p => [p.id, p.waiterPopularityRank ?? null])) };
   }
+  const frozenRanks = beverageRankSnapshot.current?.ranks;
   const activeProducts = useMemo(() => (products.data ?? []).filter((product) => product.isActive).map(product =>
-    beverageRankSnapshot.current ? { ...product, waiterPopularityRank: beverageRankSnapshot.current.ranks.get(product.id) ?? null } : product
-  ), [products.data, rankScope]);
+    frozenRanks ? { ...product, waiterPopularityRank: frozenRanks.get(product.id) ?? null } : product
+  ), [products.data, frozenRanks]);
 
   const composeCategories = useMemo(() => waiterCatalogCategories(activeProducts), [activeProducts]);
   const effectiveComposeCategory = composeCategories.includes(composeCategory) ? composeCategory : 'Todos';

@@ -35,7 +35,7 @@ function evaluate(expression, context) {
 }
 function declaration(name, context = {}) {
   assert.ok(declarations.has(name), `missing page declaration ${name}`);
-  return evaluate(declarations.get(name), { ...helpers, composeSearch: '', rankScope: '', beverageRankSnapshot: { current: null }, useMemo: fn => fn(), ...context });
+  return evaluate(declarations.get(name), { ...helpers, composeSearch: '', frozenRanks: undefined, useMemo: fn => fn(), ...context });
 }
 const product = (id, category = 'Jugos naturales', extra = {}) => ({
   id, name: id, code: id, category: { id: category, name: category }, isActive: true,

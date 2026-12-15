@@ -138,36 +138,21 @@ for (const [width, height] of [[320, 568], [375, 812], [390, 844], [430, 932], [
 const kitchenOpenedAt = '2026-12-08T19:00:00.000Z';
 const deliveryCustomer = 'María Fernanda de la Peña Rodríguez';
 const namedDelivery = {
-  id: 'order-qa', number: 'CMD-QA', revision: 1, status: 'OPEN', type: 'DELIVERY',
-  servedAt: null, openedAt: kitchenOpenedAt, updatedAt: kitchenOpenedAt,
-  customerName: deliveryCustomer, table: null, notes: null,
-  items: [{ id: 'line-qa', productId: 'p-qa', product: { name: 'Producto QA', code: 'QA' },
-    quantity: 1, notes: null, modifiersSnapshot: [] }],
+  id: 'b'.repeat(32), type:'DELIVERY', openedAt:kitchenOpenedAt, kitchenPendingSince:null,
+  kitchenRoundId:'d'.repeat(32), table:null, counterLabel:null, counterCustomerLabel:'María',
+  waiterLabel:null, notes:null, items:[{id:'c'.repeat(32),product:{name:'Producto QA'},quantity:1,notes:null,modifiersSnapshot:[]}],
 };
-test('the single kitchen route with session puts the delivery customer between packing and creation', { skip: !port }, async t => {
-  const p = await createPage(t, 390, 844, 'admin', {
-    '/orders/kitchen/queue': { items: [namedDelivery], total: 1, page: 1, limit: 10000, snapshotComplete: true },
+test('the single kitchen route with session uses the public delivery name in the heading', { skip: !port }, async t => {
+  const p = await createPage(t,390,844,'admin', {
+    '/kitchen-display/snapshot': {cashState:'OPEN',sessionKey:'a'.repeat(32),timing:{attention:20,delayed:25},orders:[namedDelivery]},
   });
-  await p.goto(origin + '/cocina');
-  const title = p.getByTestId('kitchen-ticket-title');
-  await expect(title).toHaveText('Domicilio', { timeout: 30000 });
-  const label = p.getByTestId('kitchen-ticket-customer');
-  await expect(label).toHaveText('Cliente: ' + deliveryCustomer);
-  const [packBox, labelBox, createdBox] = await Promise.all([
-    p.getByText('Para empacar', { exact: true }).boundingBox(), label.boundingBox(),
-    p.getByTestId('kitchen-ticket-header').locator('time').boundingBox(),
-  ]);
-  assert.ok(packBox.y < labelBox.y && createdBox.y > labelBox.y, 'customer belongs between packing and creation');
-  const geom = await label.evaluate(node => {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const b = node.getBoundingClientRect();
-    return [...range.getClientRects()].every(r => r.left >= b.left - 1 && r.right <= b.right + 1 && r.bottom <= b.bottom + 1);
-  });
-  assert.ok(geom, 'delivery name wraps without clipping');
+  await p.goto(origin+'/cocina');
+  const title=p.getByTestId('kitchen-ticket-title');
+  await expect(title).toHaveText('Domicilio — María',{timeout:30000});
+  await expect(p.getByTestId('kitchen-ticket-customer')).toHaveCount(0);
   await expect(p.getByTestId('kitchen-ticket-content')).toContainText('Producto QA');
+  assert.ok(await title.evaluate(node=>{const range=document.createRange();range.selectNodeContents(node);const b=node.getBoundingClientRect();return [...range.getClientRects()].every(r=>r.left>=b.left-1&&r.right<=b.right+1&&r.bottom<=b.bottom+1);}));
 });
-
 test('anonymous kitchen shows delivery type and never fetches named orders', { skip: !port }, async t => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   t.after(() => ctx.close());

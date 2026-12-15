@@ -93,7 +93,7 @@ describe('OrdersService Phase 8 kitchen authority persistence', () => {
     const http = request(app.getHttpServer());
     await http.post('/orders/waiter-sync').set('Authorization', 'Bearer ' + token).send({
       type: 'TAKEAWAY', expectedCashSessionId: cash.id, clientMutationId: randomUUID(),
-      customerName: 'Ana de Prueba', notes: 'Sin cebolla Sin salsas Bien asada Para llevar', status: 'OPEN',
+      customerName: 'Ana de Prueba', customerPhone: '573001234567', notes: 'Sin cebolla Sin salsas Bien asada Para llevar', status: 'OPEN',
       items: [{ productId: seed.burger.id, quantity: 2 }],
     }).expect(201);
     const { body } = await http.get('/kitchen-display/snapshot')
@@ -140,7 +140,7 @@ describe('OrdersService Phase 8 kitchen authority persistence', () => {
     await prisma.orderTicket.update({ where: { id: order.id }, data: { notes: combined } });
     await http.post('/orders/waiter-sync').set('Authorization', 'Bearer ' + token).send({
       type: 'TAKEAWAY', expectedCashSessionId: order.cashSessionId, clientMutationId: randomUUID(),
-      customerName: 'Ana de Prueba', notes: combined, status: 'OPEN',
+      customerName: 'Ana de Prueba', customerPhone: '573001234567', notes: combined, status: 'OPEN',
       items: [{ productId: seed.burger.id, quantity: 2 }],
     }).expect(201);
     await prisma.orderTicket.create({ data: {
@@ -164,6 +164,10 @@ describe('OrdersService Phase 8 kitchen authority persistence', () => {
     expect(initial.orders.find((item: { type: string }) => item.type === 'TAKEAWAY')).toMatchObject({ counterCustomerLabel: 'Ana de Prueba' });
     const delivery = initial.orders.find((item: { type: string }) => item.type === 'DELIVERY');
     expect(delivery).not.toHaveProperty('counterCustomerLabel');
+    const v3 = (await http.get('/kitchen-display/snapshot').set('X-Kitchen-Display-Contract', 'unified-kitchen-v3').expect(200)).body;
+    expect(v3.orders.find((item: { type: string }) => item.type === 'DELIVERY')).toMatchObject({counterCustomerLabel:'Cliente'});
+    expect(JSON.stringify(v3)).not.toMatch(/Cliente Privado|573009876543|Calle Privada|customerPhone|customerName|25000/);
+    expect(v3.orders.map((item: { id: string }) => item.id)).toEqual(initial.orders.map((item: { id: string }) => item.id));
     expect(delivery.items[0]).toMatchObject({ notes: 'salsa aparte', modifiersSnapshot: [{ label: 'sin verduras' }] });
     expect(JSON.stringify(initial)).not.toMatch(/customerName|customerPhone|customerAddress|Cliente Privado|573009876543|Calle Privada|PRIVATE-DELIVERY|25000/);
     await prisma.orderTicket.update({ where: { id: order.id }, data: { notes: 'Sin salsas; Pan tostado' } });
