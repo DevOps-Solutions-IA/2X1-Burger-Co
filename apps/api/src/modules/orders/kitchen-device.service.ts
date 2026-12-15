@@ -29,11 +29,11 @@ export class KitchenDeviceService {
     return sessions[0]?.id ?? null;
   }
 
-  async snapshot(includeCounterNames = false) {
+  async snapshot(includeCounterNames = false, includeDelivery = false) {
     const active = await this.active();
     const [orders, timingRow] = await Promise.all([
       active ? (includeCounterNames
-        ? this.orders.listPublicKitchenQueue(active, this.publicId, true)
+        ? (includeDelivery ? this.orders.listPublicKitchenQueue(active, this.publicId, true, true) : this.orders.listPublicKitchenQueue(active, this.publicId, true))
         : this.orders.listPublicKitchenQueue(active, this.publicId)) : [],
       this.prisma.setting.findUnique({ where: { key: 'kitchen.timing' }, select: { value: true } }),
     ]);

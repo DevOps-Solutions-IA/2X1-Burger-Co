@@ -26,6 +26,6 @@ export class KitchenDeviceController {
   } })
   snapshot(@Headers('x-kitchen-display-contract') contract?: string) {
     // Older TVs have a strict JSON schema. Leave it intact until the page reloads.
-    return this.device.snapshot(contract === 'counter-name-v2');
+    return contract === 'unified-kitchen-v3' ? this.device.snapshot(true, true) : this.device.snapshot(contract === 'counter-name-v2');
   }
 }

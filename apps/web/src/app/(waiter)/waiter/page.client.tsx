@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { StatusBanner } from '@/components/ui/status-banner';
+import type { ReactNode } from 'react';
 import { ApiError, apiFetch, subscribeOperationalStream } from '@/lib/api';
 import { formatCurrency, formatNumber as _formatNumber, matchesSearch as _matchesSearch } from '@/lib/format';
 import { getOperationalOrderDisplayCode as _g } from '@/lib/order-display';
@@ -21,6 +21,25 @@ import { filterWaiterCatalog, waiterCatalogCategories, groupWaiterCatalog } from
 import { waiterWorkspaceKey, readCompatibleWaiterDraft, quarantineWaiterDraft, waiterDraftMatchesOperation, shouldCloseWaiterWorkspace,
   assertWaiterOperationContext, assertWaiterTableAccess, canAccessWaiterTable, isWaiterTableAssignable,
   type WaiterDraftEnvelope } from '@/features/waiter/waiter-workspace-state';
+
+function WaiterCompactBanner({ tone = 'info', title, description, action }: {
+  tone?: 'info'|'warning'|'success'|'danger'; title: string; description: string; action?: ReactNode;
+}) {
+  const closed = title === 'Caja cerrada' || title === 'La caja esta cerrada';
+  const colors = tone === 'danger' ? ['#fef2f2','#b91c1c'] : tone === 'warning' ? (closed ? ['#fffbeb','#854d0e'] : ['#fff7ed','#9a3412']) : tone === 'success' ? ['#f0fdf4','#15803d'] : ['#eff6ff','#1e40af'];
+  return <div role={tone === 'danger' ? 'alert' : 'status'} data-testid={closed ? 'waiter-table-cash-notice' : 'waiter-table-compact-notice'}
+    style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:8,borderRadius:8,padding:'7px 10px',backgroundColor:colors[0],color:colors[1],fontSize:12,lineHeight:'17px',minWidth:0}}>
+    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}>
+      {closed ? <><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></> : <><circle cx="12" cy="12" r="10"/><path d={tone === 'info' ? 'M12 11v5m0-8h.01' : 'M12 8v4m0 4h.01'}/></>}
+    </svg>
+    <div style={{minWidth:0,flex:'1 1 140px',overflowWrap:'anywhere'}}>{closed ? null : <strong style={{fontWeight:600,display:'block'}}>{title}</strong>}<span>{closed ? 'Abre caja para guardar comandas.' : description}</span></div>
+    {action ? <div style={{flexShrink:0}}>{action}</div> : null}
+  </div>;
+}
+
+function WaiterCashState({ open }: {open: boolean}) {
+  return <span data-testid="waiter-table-cash-state" style={{display:'inline-flex',alignItems:'center',gap:5,flexShrink:0,borderRadius:999,padding:'4px 8px',fontSize:11,fontWeight:600,backgroundColor:open?'#173b28':'#392e1c',color:open?'#86efac':'#fcd34d'}}><span aria-hidden="true" style={{width:6,height:6,borderRadius:'50%',backgroundColor:open?'#4ade80':'#fbbf24'}}/>{open?'Caja abierta':'Caja cerrada'}</span>;
+}
 
 type TableStatus = 'FREE' | 'OCCUPIED' | 'RESERVED' | 'PAYMENT_PENDING' | 'OUT_OF_SERVICE';
 type OrderStatus = 'OPEN' | 'IN_PREPARATION' | 'SERVED' | 'PAYMENT_PENDING';
@@ -54,6 +73,7 @@ type DiningTable = {
 };
 
 type Product = {
+  waiterPopularityRank?: number | null;
   id: string;
   code: string;
   name: string;
@@ -474,7 +494,7 @@ export default function WaiterClientPage() {
     queryKey: ['products', 'sellable', 'waiter', user?.sub],
     networkMode: 'always',
     enabled: Boolean(user?.sub),
-    queryFn: () => apiFetch<Product[]>('/products/sellable', { cache: 'no-store' }),
+    queryFn: () => apiFetch<Product[]>('/products/sellable?waiterRank=1', { cache: 'no-store' }),
     refetchInterval: 30000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -508,7 +528,16 @@ export default function WaiterClientPage() {
   const tableAccessRef = useRef({ tables: tables.data, orders: activeOrders.data, actorId: user?.sub, ready: false });
   tableAccessRef.current = { tables: tables.data, orders: activeOrders.data, actorId: user?.sub, ready: tableAccessReady };
 
-  const activeProducts = useMemo(() => (products.data ?? []).filter((product) => product.isActive), [products.data]);
+  const beverageRankSnapshot = useRef<{ scope: string; ranks: Map<string, number | null> } | null>(null);
+  const rankScope = takeawayOpen ? 'takeaway' : viewMode === 'compose' ? 'table:' + selectedTableId : '';
+  if (!rankScope) beverageRankSnapshot.current = null;
+  else if (products.data && beverageRankSnapshot.current?.scope !== rankScope) {
+    beverageRankSnapshot.current = { scope: rankScope, ranks: new Map(products.data.map(p => [p.id, p.waiterPopularityRank ?? null])) };
+  }
+  const frozenRanks = beverageRankSnapshot.current?.ranks;
+  const activeProducts = useMemo(() => (products.data ?? []).filter((product) => product.isActive).map(product =>
+    frozenRanks ? { ...product, waiterPopularityRank: frozenRanks.get(product.id) ?? null } : product
+  ), [products.data, frozenRanks]);
 
   const composeCategories = useMemo(() => waiterCatalogCategories(activeProducts), [activeProducts]);
   const effectiveComposeCategory = composeCategories.includes(composeCategory) ? composeCategory : 'Todos';
@@ -1648,7 +1677,7 @@ export default function WaiterClientPage() {
       className="space-y-4 p-3.5 sm:space-y-5 sm:p-5 lg:p-6"
       style={{ paddingBottom: viewMode === 'compose' ? 'max(5.75rem, calc(env(safe-area-inset-bottom) + 5rem))' : 'max(1rem, env(safe-area-inset-bottom))' }}
     >
-      {pendingReviewCount > 0 ? <StatusBanner tone="warning" title={`${pendingReviewCount} pendientes de revision`}
+      {pendingReviewCount > 0 ? <WaiterCompactBanner tone="warning" title={`${pendingReviewCount} pendientes de revision`}
         description="Se conservaron pendientes de otra caja o sin contexto verificable. No se reenviaron automaticamente." /> : null}
       {viewMode === 'home' ? (
         <>
@@ -1663,9 +1692,7 @@ export default function WaiterClientPage() {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {!isOnline ? <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-[9px] font-bold text-red-400">Sin red</span> : null}
-                <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${currentCash.data ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`}>
-                  {currentCash.data ? 'Abierta' : 'Cerrada'}
-                </span>
+                <WaiterCashState open={Boolean(currentCash.data)} />
                 <button type="button" onClick={async () => { await logout(); window.location.href = '/waiter/login'; }}
                   className="ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-stone-500 hover:bg-white/10 hover:text-stone-300 transition"
                   title="Cerrar sesion">
@@ -1676,7 +1703,7 @@ export default function WaiterClientPage() {
           </div>
 
           {!currentCash.data ? (
-            <StatusBanner tone="warning" title="La caja esta cerrada" description="Abre caja para registrar pedidos." />
+            <WaiterCompactBanner tone="warning" title="La caja esta cerrada" description="Abre caja para registrar pedidos." />
           ) : null}
 
           <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-stone-500">
@@ -1735,10 +1762,10 @@ export default function WaiterClientPage() {
           ) : null}
         </>
       ) : !selectedTable ? (
-        <StatusBanner tone="warning" title="Mesa no disponible" description="Las mesas reservadas no permiten abrir nuevas comandas. El registro existente se conserva."
+        <WaiterCompactBanner tone="warning" title="Mesa no disponible" description="Las mesas reservadas no permiten abrir nuevas comandas. El registro existente se conserva."
           action={<Button type="button" onClick={leaveComposer}>Volver a mesas</Button>} />
       ) : !composerWorkspaceReady ? (
-        <StatusBanner tone={tables.isError || activeOrders.isError || currentCash.isError ? 'danger' : 'info'}
+        <WaiterCompactBanner tone={tables.isError || activeOrders.isError || currentCash.isError ? 'danger' : 'info'}
           title={tables.isError || activeOrders.isError || currentCash.isError ? 'No se pudo sincronizar la mesa' : 'Cargando mesa...'}
           description="El pedido se habilita cuando se confirma la mesa y su comanda actual."
           action={<Button type="button" onClick={() => {
@@ -1761,17 +1788,13 @@ export default function WaiterClientPage() {
                   </p>
                 </div>
               </div>
-              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${currentCash.data ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`}>
-                {currentCash.data ? 'Caja abierta' : 'Cerrada'}
-              </span>
+              <WaiterCashState open={Boolean(currentCash.data)} />
             </div>
           </div>
 
           {/* Status banner si caja cerrada */}
-          {!selectedOrder && cart.length > 0 ? <StatusBanner tone="warning" title="Borrador local, sin guardar"
-            description="Aun no se ha enviado a caja ni a cocina." /> : null}
           {!currentCash.data ? (
-            <StatusBanner tone="warning" title="Caja cerrada" description="Abre caja para guardar pedidos." />
+            <WaiterCompactBanner tone="warning" title="Caja cerrada" description="Abre caja para guardar pedidos." />
           ) : null}
 
           <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.62fr)] lg:items-start lg:gap-5">
@@ -1781,7 +1804,7 @@ export default function WaiterClientPage() {
               {products.isLoading ? 'Cargando productos...' : products.isError ? 'Catalogo no disponible' : `${composeFilteredProducts.length} de ${activeProducts.length} productos activos`}
             </p>
           </div>
-          {products.isError ? <StatusBanner tone="danger" title="No pudimos actualizar el catalogo" description="La conexion se reintentara automaticamente. Tu comanda y borrador se conservan." /> : null}
+          {products.isError ? <WaiterCompactBanner tone="danger" title="No pudimos actualizar el catalogo" description="La conexion se reintentara automaticamente. Tu comanda y borrador se conservan." /> : null}
 
           <div className="space-y-2">
             <label htmlFor="waiter-product-search" className="text-[12px] font-bold text-ink">Buscar producto</label>

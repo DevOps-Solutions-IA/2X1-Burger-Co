@@ -137,3 +137,8 @@
   .logo { width: calc(70 * var(--kds-unit)); height: calc(50 * var(--kds-unit)); }
   .health { flex: 1 0 100%; }
 }
+
+
+/* Approved kitchen board: horizontally grouped quick instructions. */
+.block[data-kind='quick'] { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--kds-unit)); padding-block: calc(6 * var(--kds-unit)); }
+.block[data-kind='quick'] > span { display: inline-block; max-width: 100%; box-sizing: border-box; border: 1px solid #b9b9b9; border-radius: 999px; background: white; padding: calc(2 * var(--kds-unit)) calc(12 * var(--kds-unit)); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }

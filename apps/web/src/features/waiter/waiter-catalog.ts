@@ -1,4 +1,4 @@
-type CategorizedProduct = { name: string; code: string; isActive: boolean; category: { name: string; slug?: string } };
+type CategorizedProduct = { waiterPopularityRank?: number | null; name: string; code: string; isActive: boolean; category: { name: string; slug?: string } };
 
 function categoryLabel(product: CategorizedProduct) {
   const name = product.category.name.trim() || 'Sin categoria';
@@ -22,6 +22,7 @@ function categoryLabel(product: CategorizedProduct) {
     'com-otras-gaseosas-y-refrescos': 'Bebidas', 'com-postobon-1-5-l': 'Bebidas',
     'com-postobon-400-ml': 'Bebidas', 'com-quatro': 'Bebidas', 'com-sodas-saborizadas': 'Bebidas',
     'com-sprite': 'Bebidas',
+    'com-aguas-y-sodas': 'Bebidas', 'com-gaseosas-y-refrescos': 'Bebidas', 'com-cervezas-y-refajos': 'Bebidas',
     'com-acompanamientos': 'Acompañamientos',
   };
   return aliases[key] ?? name;
@@ -50,6 +51,29 @@ export function filterWaiterCatalog<T extends CategorizedProduct>(products: read
     (!term || normalize(product.name).includes(term) || normalize(product.code).includes(term)));
 }
 
+const comboOrder = ['hamburguesa 2x1', 'doble todo', 'maxy family', 'hamburguesa sencilla', 'combo 1', 'triple todo', 'doble todo coca 400 ml'];
+function waiterComboRank(name: string): number {
+  const key = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b2 x 1\b/g, '2x1').replace(/\bmaxi family\b/g, 'maxy family');
+  const rank = comboOrder.indexOf(key);
+  return rank < 0 ? comboOrder.length : rank;
+}
+
+const initialBeverages = ['coca cola original 1 5 l','coca cola original 400 ml','coca cola original 1 l','coca cola original 3 l','coca cola zero 400 ml','sprite original 1 5 l','quatro 1 5 l','sprite original 400 ml','quatro 400 ml','premio 1 5 l','manzana postobon 1 5 l','colombiana 1 5 l','uva postobon 1 5 l','kola postobon 1 5 l'];
+function beverageInitialRank(product: CategorizedProduct): number {
+  const name = product.name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const exact = initialBeverages.indexOf(name);
+  if (exact >= 0) return exact;
+  const slug = product.category.slug ?? '';
+  if (slug === 'com-coca-cola' || slug === 'com-sprite' || slug === 'com-quatro' || /^premio /.test(name)) return 9.5;
+  if (slug.startsWith('com-postobon-') || /postobon|colombiana|pepsi|jugo hit|mr tea|bretana/.test(name)) return 20;
+  return 30;
+}
+function compareWaiterBeverages(a: CategorizedProduct,b: CategorizedProduct): number {
+  const rank = (p: CategorizedProduct) => typeof p.waiterPopularityRank === 'number' && Number.isFinite(p.waiterPopularityRank) && p.waiterPopularityRank > 0 ? p.waiterPopularityRank : Number.MAX_SAFE_INTEGER;
+  return rank(a)-rank(b) || beverageInitialRank(a)-beverageInitialRank(b) || a.name.localeCompare(b.name,'es-CO') || a.code.localeCompare(b.code,'es-CO');
+}
+
 /** Presentation order only: preserve all original search results and category aliases. */
 export function groupWaiterCatalog<T extends CategorizedProduct>(products: readonly T[]) {
   const groups = new Map<string, T[]>();
@@ -61,6 +85,6 @@ export function groupWaiterCatalog<T extends CategorizedProduct>(products: reado
   }
   return orderedCatalogGroups(products).flatMap(category => {
     const entries = groups.get(category);
-    return entries?.length ? [{ category, products: entries }] : [];
+    return entries?.length ? [{ category, products: category === 'Combos' ? [...entries].sort((a,b) => waiterComboRank(a.name) - waiterComboRank(b.name)) : category === 'Bebidas' ? [...entries].sort(compareWaiterBeverages) : entries }] : [];
   });
 }

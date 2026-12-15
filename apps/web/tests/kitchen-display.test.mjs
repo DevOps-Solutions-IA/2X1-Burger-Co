@@ -89,9 +89,9 @@ test('destination and elapsed use operational labels and readable units, includi
   assert.equal(kitchenDestination(order('1', { type: 'COUNTER' })), 'Mostrador');
   assert.equal(kitchenDestination(order('1', { type: 'TAKEAWAY' })), 'Para llevar');
   assert.equal(kitchenDestination(order('1', { type: 'DELIVERY' })), 'Domicilio');
-  assert.equal(kitchenDestination(order('1', { type: 'DELIVERY', customerName: ' Ana Pérez ' })), 'Domicilio');
+  assert.equal(kitchenDestination(order('1', { type: 'DELIVERY', customerName: ' Ana Pérez ' })), 'Domicilio — Ana Pérez');
   assert.deepEqual(kitchenHeaderDetail(order('1', { type: 'DELIVERY', customerName: ' Ana Pérez ' })),
-    { kind: 'customer', text: 'Cliente: Ana Pérez' });
+    null);
   assert.equal(kitchenHeaderDetail(order('1', { type: 'DELIVERY', customerName: '   ' })), null);
   assert.equal(kitchenDestination(order('1', { type: 'DELIVERY', customerName: '   ', counterLabel: 'Mostrador incorrecto' })), 'Domicilio');
 
@@ -223,10 +223,10 @@ test('Cocina labels customers for authenticated Mostrador orders without losing 
   const { kitchenCounterCustomerDetail, kitchenDestination, kitchenHeaderDetail } = load('kitchen-display');
   for (const type of ['COUNTER', 'TAKEAWAY']) {
     const ticket = order('counter', { type, customerName: ' Ana de Prueba ' });
-    assert.equal(kitchenDestination(ticket), type === 'TAKEAWAY' ? 'Para llevar' : 'Mostrador');
-    assert.equal(kitchenCounterCustomerDetail(ticket), 'Cliente: Ana de Prueba');
+    assert.equal(kitchenDestination(ticket), type === 'TAKEAWAY' ? 'Para llevar — Ana de Prueba' : 'Mostrador — Ana de Prueba');
+    assert.equal(kitchenCounterCustomerDetail(ticket), null);
     assert.equal(kitchenCounterCustomerDetail({ ...ticket, customerName: undefined }), null);
-    assert.equal(kitchenCounterCustomerDetail({ ...ticket, customerName: undefined, counterCustomerLabel: 'Ana de Prueba' }), 'Cliente: Ana de Prueba');
+    assert.equal(kitchenCounterCustomerDetail({ ...ticket, customerName: undefined, counterCustomerLabel: 'Ana de Prueba' }), null);
     assert.equal(kitchenCounterCustomerDetail({ ...ticket, customerName: '  ' }), null);
     if (type === 'TAKEAWAY') {
       assert.deepEqual(kitchenHeaderDetail(ticket), { kind: 'waiter', text: 'Mesero: Ana Perez' });

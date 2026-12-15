@@ -35,7 +35,7 @@ function evaluate(expression, context) {
 }
 function declaration(name, context = {}) {
   assert.ok(declarations.has(name), `missing page declaration ${name}`);
-  return evaluate(declarations.get(name), { ...helpers, composeSearch: '', useMemo: fn => fn(), ...context });
+  return evaluate(declarations.get(name), { ...helpers, composeSearch: '', frozenRanks: undefined, useMemo: fn => fn(), ...context });
 }
 const product = (id, category = 'Jugos naturales', extra = {}) => ({
   id, name: id, code: id, category: { id: category, name: category }, isActive: true,
@@ -114,7 +114,7 @@ test('catalog revalidates for the current waiter without brand/kind/pagination n
   assert.equal(options.refetchOnReconnect, true);
   assert.ok(options.refetchInterval > 0);
   await options.queryFn();
-  assert.equal(calls[0][0], '/products/sellable');
+  assert.equal(calls[0][0], '/products/sellable?waiterRank=1');
   const disabled = declaration('products', { useQuery: value => value, user: null, apiFetch() {} });
   assert.equal(disabled.enabled, false);
 });
@@ -183,4 +183,23 @@ test('commercial drink subcategories are reachable through Bebidas without renam
   assert.deepEqual(helpers.filterWaiterCatalog(products,'Combos'),[]);
   assert.deepEqual(helpers.waiterCatalogCategories([]),['Combos','Bebidas','Adiciones','Todos']);
   assert.match(text,/useState\('Combos'\)/);
+});
+
+
+test('beverages use commercial priority then paid-sales ordinal without mutating input', () => {
+  const beverage = (id,name,slug,waiterPopularityRank=null) => product(id,slug,{ name, category:{name:slug,slug}, waiterPopularityRank });
+  const items = [
+    beverage('water','Agua Con Gas','com-aguas-y-sodas'),
+    beverage('hit','Jugo Hit 1L','com-gaseosas-y-refrescos'),
+    beverage('sol','CERVEZA SOL','com-cervezas-y-refajos'),
+    beverage('cola400','Coca-Cola Original – 400 ml','com-coca-cola'),
+    beverage('cola15','Coca-Cola Original – 1,5 L','com-coca-cola'),
+    beverage('post','Manzana Postobón – 1,5 L','com-postobon-1-5-l'),
+  ];
+  const before = structuredClone(items);
+  const order = rows => helpers.groupWaiterCatalog(helpers.filterWaiterCatalog(rows,'Bebidas'))[0].products.map(p=>p.id);
+  assert.deepEqual(order(items),['cola15','cola400','post','hit','water','sol']);
+  assert.deepEqual(items,before);
+  const ranked=items.map(p=>({...p,waiterPopularityRank:({water:1,cola400:2,cola15:2})[p.id]??null}));
+  assert.deepEqual(order(ranked),['water','cola15','cola400','post','hit','sol']);
 });

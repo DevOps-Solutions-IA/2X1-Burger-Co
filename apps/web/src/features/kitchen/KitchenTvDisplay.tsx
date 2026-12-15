@@ -75,7 +75,7 @@ function Ticket({ order, position, blocks, autoScroll, policy }: KitchenBoardCar
       <TicketHeader order={order} position={position} policy={policy} />
       <div className={styles.blocks} ref={contentRef} data-testid="kitchen-ticket-content">
         {blocks.map((block) => <p className={styles.block} data-kind={block.kind}
-          data-source-id={block.sourceId} data-offset={block.offset} key={`${block.sourceId}:${block.offset}`}>{block.text}</p>)}
+          data-source-id={block.sourceId} data-offset={block.offset} key={`${block.sourceId}:${block.offset}`}>{block.kind === 'quick' ? block.text.split(' · ').map((label, i) => <span key={i}>{label}</span>) : block.text}</p>)}
       </div>
     </article>
   </li>;

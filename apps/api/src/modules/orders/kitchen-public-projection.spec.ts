@@ -79,3 +79,15 @@ it.each([OrderTicketType.COUNTER, OrderTicketType.TAKEAWAY])('exposes only the a
       .not.toHaveProperty('counterCustomerLabel');
   }
 });
+
+
+it('v3 supports all quick instructions and a separate safe note without exposing delivery contact information', () => {
+  const display = publicKitchenOrder({ ...ticket, type: OrderTicketType.DELIVERY,
+    notes: 'Sin cebolla Sin papitas Sin salsa Extra queso Primero bebidas Para llevar; cortar por la mitad',
+  }, opaque, 'Ana Apellido', true);
+  expect(display.counterCustomerLabel).toBe('Ana');
+  expect(display.notes).toBe('sin cebolla · sin papitas · sin salsa · extra queso · primero bebidas · para llevar · cortar por la mitad');
+  expect(JSON.stringify(display)).not.toMatch(/Apellido|573001234567|Private address|customerPhone/);
+  expect(publicKitchenOrder({ ...ticket, type: OrderTicketType.DELIVERY }, opaque, 'Ana Apellido')).not.toHaveProperty('counterCustomerLabel');
+  expect(publicKitchenOrder({ ...ticket, type: OrderTicketType.DELIVERY }, opaque, 'Ana 123456789', true)).not.toHaveProperty('counterCustomerLabel');
+});

@@ -4,14 +4,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { integrated, settings, brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind, publicationBase, patchedRecovery, reviewBase, lineageCommit, lineageMain, migrationOwnerMain, migrationOwnerLineage, migrationOwnerRecovery } from './schema46-binding.mjs';
+import { integrated, settings, brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind, publicationBase, patchedRecovery, reviewBase, lineageCommit, lineageMain, migrationOwnerMain, migrationOwnerLineage, migrationOwnerRecovery, kitchenOperationalBase, kitchenOperationalProduct } from './schema46-binding.mjs';
 
 const git = (...args) => execFileSync('git',['-c','user.name=Local test fixture',
   '-c','user.email=fixture@example.invalid',...args],{encoding:'utf8'}).trim();
 const head = git('rev-parse','HEAD');
 const reviewed = process.env.F46_REVIEWED_SHA || head;
 const selectedBase = reviewBase(reviewed);
-const expectedRecovery = selectedBase === migrationOwnerMain ? migrationOwnerRecovery : patchedRecovery;
+const expectedRecovery = [migrationOwnerMain,kitchenOperationalBase].includes(selectedBase) ? migrationOwnerRecovery : patchedRecovery;
 // Local contract fixtures only. Real CI calls the binding CLI separately before tests.
 const main = {GITHUB_REPOSITORY:repo,GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/main',
   F45_CANONICAL_RELEASE:'true',GITHUB_SHA:head,F45_SOURCE_SHA:head,
@@ -164,4 +164,15 @@ test('migration retry successor binds its own recovery and rejects stale authori
   assert.throws(()=>baseline(head,'6d12c86ae2ffe2da8de96869a7f9202e5e1fc824'));
   assert.throws(()=>baseline(migrationOwnerLineage,migrationOwnerLineage));
   git('diff','--exit-code',migrationOwnerRecovery,head,'--','apps/api/src/modules/health','prisma','package.json','pnpm-lock.yaml');
+});
+
+
+test('operational successor admits only the exact reviewed product and admission tree',()=>{
+  if(selectedBase !== kitchenOperationalBase) return;
+  assert.equal(baseline(head,reviewed),migrationOwnerRecovery);
+  assert.throws(()=>baseline(kitchenOperationalProduct,kitchenOperationalProduct));
+  assert.throws(()=>baseline(head,'a1d5f0d0f14915f3f97e7c39de99a44491436c17'));
+  const fake=git('commit-tree',kitchenOperationalProduct+'^{tree}','-p',kitchenOperationalProduct,'-m','missing admission fixture');
+  assert.throws(()=>baseline(fake,fake));
+  git('diff','--exit-code',kitchenOperationalBase,head,'--','.github/workflows','infra/release','prisma','package.json','pnpm-lock.yaml');
 });

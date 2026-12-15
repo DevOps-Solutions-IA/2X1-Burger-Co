@@ -34,8 +34,8 @@ export class ProductsController {
 
   @Get('sellable')
   @Roles('admin', 'cashier', 'supervisor', 'waiter')
-  findSellable(@Query('brand') brand?: string) {
-    return this.productsService.findSellable(brand);
+  findSellable(@Query('brand') brand?: string, @Query('waiterRank') waiterRank?: string) {
+    return this.productsService.findSellable(brand, waiterRank === '1');
   }
 
   @Get(':id')

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { X, Search } from 'lucide-react';
-import { StatusBanner } from '@/components/ui/status-banner';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +12,35 @@ import { filterWaiterCatalog, groupWaiterCatalog, waiterCatalogCategories } from
 type Product = { id: string; code: string; name: string; isActive: boolean; kind: 'PREPARED' | 'DIRECT_STOCK';
   salePrice: string | number; currentStock: string | number; trackStock?: boolean; category: { name: string; slug?: string } };
 type Line = { productId: string; name: string; quantity: number; unitPrice: number };
-type Pending = { type: 'TAKEAWAY'; expectedCashSessionId: string; clientMutationId: string; customerName: string; notes: string; items: Line[] };
+type Pending = { type: 'TAKEAWAY'; expectedCashSessionId: string; clientMutationId: string; customerName: string; customerPhone?: string; notes: string; items: Line[] };
+// Same admissible phone forms as the automatic WhatsApp recipient contract.
+export function normalizeTakeawayPhone(raw: string): string | null {
+  if (!/^[+0-9() .-]+$/.test(raw)) return null;
+  let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (/^3\d{9}$/.test(digits)) return '57' + digits;
+  return /^573\d{9}$/.test(digits) ? digits : null;
+}
+// Presentation only: exact names after accent, punctuation and emoji normalization.
+const comboOrder = ['hamburguesa 2x1', 'doble todo', 'maxy family', 'hamburguesa sencilla', 'combo 1', 'triple todo', 'doble todo coca 400 ml'];
+export function takeawayComboRank(name: string): number {
+  const key = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b2 x 1\b/g, '2x1').replace(/\bmaxi family\b/g, 'maxy family');
+  const rank = comboOrder.indexOf(key);
+  return rank < 0 ? comboOrder.length : rank;
+}
+
+function CompactNotice({ kind, title, detail }: {kind:'closed'|'pending'|'error'; title?:string; detail:string}) {
+  const colors = kind === 'error' ? ['#fef2f2','#b91c1c'] : kind === 'pending' ? ['#fff7ed','#9a3412'] : ['#fffbeb','#854d0e'];
+  return <div role={kind === 'error' ? 'alert' : 'status'} data-testid={'waiter-takeaway-notice-'+kind}
+    style={{display:'flex',alignItems:'center',gap:8,borderRadius:8,padding:'7px 10px',backgroundColor:colors[0],color:colors[1],fontSize:12,lineHeight:'17px',minWidth:0}}>
+    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}>
+      {kind === 'closed' ? <><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></> : kind === 'pending' ? <><path d="M1 1l22 22M3 9a15 15 0 0 1 5-3m4-1a15 15 0 0 1 10 4M5 13a10 10 0 0 1 5-2m5 1 4 2M9 17a4 4 0 0 1 6 0"/><circle cx="12" cy="20" r="1"/></> : <><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></>}
+    </svg>
+    <div style={{minWidth:0,overflowWrap:'anywhere'}}>{title ? <strong style={{fontWeight:600,display:'block'}}>{title}</strong> : null}<span>{detail}</span></div>
+  </div>;
+}
+
 const money = (n: number) => formatCurrency(n).replace('\u00a0', ' ');
 
 export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catalogReady, onClose, onSaved }: {
@@ -26,6 +53,7 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
   const [search, setSearch] = useState('');
   const [items, setItems] = useState<Line[]>([]);
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +65,7 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
       if (raw) {
         const entry = JSON.parse(raw) as Pending;
         if (entry.type !== 'TAKEAWAY' || !entry.clientMutationId || !entry.expectedCashSessionId || !Array.isArray(entry.items) || !entry.items.length) throw new Error('Borrador inválido');
-        setPending(entry); setItems(entry.items); setName(entry.customerName); setNotes(entry.notes);
+        setPending(entry); setItems(entry.items); setName(entry.customerName); setPhone(entry.customerPhone ?? ''); setNotes(entry.notes);
       }
       setReady(true);
     } catch { setError('No se puede recuperar el pedido pendiente. Solicita revisión de caja.'); }
@@ -45,8 +73,9 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
   const locked = !!pending || busy || !ready;
   const wrongCash = !!pending && pending.expectedCashSessionId !== cashSessionId;
   const validName = name.trim().length > 0 && name.trim().length <= 120;
+  const normalizedPhone = normalizeTakeawayPhone(phone);
   const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-  const groups = groupWaiterCatalog(filterWaiterCatalog(products, category, search));
+  const groups = groupWaiterCatalog(filterWaiterCatalog(products, category, search)).map(group => group.category === 'Combos' ? { ...group, products: [...group.products].sort((a,b) => takeawayComboRank(a.name) - takeawayComboRank(b.name)) } : group);
   const add = (product: Product) => {
     if (locked || !catalogReady) return;
     setItems(old => {
@@ -57,21 +86,21 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
     });
   };
   const submit = async () => {
-    if (inFlight.current || !ready || !cashSessionId || wrongCash || !items.length || (!pending && (!catalogReady || !validName))) return;
+    if (inFlight.current || !ready || !cashSessionId || wrongCash || !items.length || (!pending && (!catalogReady || !validName || !normalizedPhone))) return;
     inFlight.current = true; setBusy(true); setError('');
     try {
       const operation: Pending = pending ?? { type: 'TAKEAWAY', expectedCashSessionId: cashSessionId,
-        clientMutationId: crypto.randomUUID(), customerName: name.trim(), notes: notes.trim(), items };
+        clientMutationId: crypto.randomUUID(), customerName: name.trim(), customerPhone: normalizedPhone!, notes: notes.trim(), items };
       // Persist exact intent before transmission; retry always reuses the same mutation ID.
       localStorage.setItem(storageKey, JSON.stringify(operation)); setPending(operation);
       await apiFetch('/orders/waiter-sync', { method: 'POST', body: JSON.stringify({
         type: operation.type, expectedCashSessionId: operation.expectedCashSessionId, clientMutationId: operation.clientMutationId,
-        customerName: operation.customerName, notes: operation.notes, status: 'OPEN',
+        customerName: operation.customerName, customerPhone: operation.customerPhone, notes: operation.notes, status: 'OPEN',
         items: operation.items.map(({ productId, quantity }) => ({ productId, quantity })),
       }) });
       localStorage.removeItem(storageKey);
-      setPending(null); setItems([]); setName(''); setNotes('');
-      toast.success('Pedido de mostrador guardado');
+      setPending(null); setItems([]); setName(''); setPhone(''); setNotes('');
+      toast.success('Comanda guardada correctamente.', { duration: 3000 });
       onClose(); void onSaved().catch(() => undefined);
     } catch (e) {
       if (e instanceof ApiError && e.status === 400) { localStorage.removeItem(storageKey); setPending(null); }
@@ -87,13 +116,13 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
           }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-stone-300 hover:bg-white/20"><X className="h-4 w-4" /></button>
           <div className="min-w-0"><h1 className="break-words text-[1.2rem] font-extrabold !text-white [overflow-wrap:anywhere]" style={{color:'#fff'}}>Mostrador</h1><p className="text-[11px] !text-stone-300" style={{color:'#d6d3d1'}}>Para llevar · Sin mesa</p></div>
         </div>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${cashSessionId ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`}>{cashSessionId ? 'Caja abierta' : 'Cerrada'}</span>
+        <span data-testid="waiter-takeaway-cash-state" style={{display:'inline-flex',alignItems:'center',gap:5,flexShrink:0,borderRadius:999,padding:'4px 8px',fontSize:11,fontWeight:600,backgroundColor:cashSessionId?'#173b28':'#392e1c',color:cashSessionId?'#86efac':'#fcd34d'}}><span aria-hidden="true" style={{width:6,height:6,borderRadius:'50%',backgroundColor:cashSessionId?'#4ade80':'#fbbf24'}}/>{cashSessionId ? 'Caja abierta' : 'Caja cerrada'}</span>
       </div>
     </header>
-    {error || wrongCash ? <StatusBanner tone="warning" title={wrongCash ? 'Pedido pendiente de otra caja' : 'No se pudo confirmar el pedido'} description={wrongCash ? 'Se conserva para revisión y no se reenviará.' : error} /> : null}
-    {pending && !wrongCash ? <StatusBanner tone="warning" title="Envío pendiente de confirmación" description="Reintentar conserva el mismo pedido." /> : null}
-    {!pending && items.length > 0 ? <StatusBanner tone="warning" title="Borrador local, sin guardar" description="Aún no se ha enviado a caja ni a cocina." /> : null}
-    {!cashSessionId ? <StatusBanner tone="warning" title="Caja cerrada" description="Abre caja para guardar pedidos." /> : null}
+    {wrongCash || error || pending || !cashSessionId ? <div style={{display:'grid',gap:6}}>
+      {wrongCash ? <CompactNotice kind="error" title="Pedido pendiente de otra caja" detail="Se conserva para revisión y no se reenviará."/> : error ? <CompactNotice kind="error" title="No se pudo guardar la comanda" detail={error}/> : pending ? <CompactNotice kind="pending" title="Envío pendiente de confirmación" detail="Reintentar conserva el mismo pedido."/> : null}
+      {!cashSessionId && !wrongCash ? <CompactNotice kind="closed" detail="Abre caja para guardar comandas."/> : null}
+    </div> : null}
     <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.62fr)] lg:items-start lg:gap-5">
     <div className="min-w-0 space-y-3">
       <p role="status" className="text-[12px] font-semibold text-stone-600">{groups.reduce((n,g)=>n+g.products.length,0)} de {products.filter(p=>p.isActive).length} productos activos</p>
@@ -125,11 +154,12 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-brand-100 pt-3"><span className="text-[12px] font-extrabold uppercase tracking-[0.1em] text-stone-500">Total</span><span className="text-right text-[1.2rem] font-black text-ink tabular-nums">{money(total)}</span></div>
       </div>:<div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50/50 p-6 text-center"><p className="text-[13px] font-bold text-stone-400">Carrito vacío</p><p className="mt-1 text-[11px] text-stone-400">Agrega productos desde el menú</p></div>}
       <div className="space-y-2"><label htmlFor="takeaway-customer" className="text-[12px] font-bold text-ink">Nombre del cliente <span className="text-red-600">*</span></label><Input id="takeaway-customer" data-testid="waiter-takeaway-customer" required aria-required="true" maxLength={120} disabled={locked} value={name} onChange={e=>setName(e.target.value)} placeholder="Escribe el nombre del cliente" className="h-11" />{!validName&&!pending?<p className="text-[11px] text-stone-500">Obligatorio para identificar el pedido en caja y cocina.</p>:null}</div>
+      <div className="space-y-2"><label htmlFor="takeaway-phone" className="text-[12px] font-bold text-ink">Teléfono del cliente <span className="text-red-600">*</span></label><Input id="takeaway-phone" data-testid="waiter-takeaway-phone" type="tel" inputMode="tel" autoComplete="tel" required aria-required="true" aria-invalid={Boolean(phone && !normalizedPhone)} maxLength={24} disabled={locked} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="300 123 4567" className="h-11" />{!normalizedPhone&&!pending?<p className="text-[11px] text-stone-500">Celular colombiano válido (10 dígitos, con o sin +57). Recibirá el aviso cuando el pedido esté listo.</p>:null}</div>
       <div className="mt-4">
         <div className="mb-2 flex flex-wrap items-center gap-1.5">{['Sin cebolla','Sin salsas','Bien asada','Para llevar'].map(n=><button key={n} type="button" disabled={locked} onClick={()=>setNotes(prev=>prev.includes(n)?prev.replace(n,'').trim():`${prev} ${n}`.trim())} aria-pressed={notes.includes(n)} className="flex min-h-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand-400"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${notes.includes(n)?'border border-brand-500 bg-brand-500 text-ink':'border border-stone-200 bg-white text-stone-500 hover:bg-stone-50'}`}>{n}</span></button>)}</div>
         <div className="relative"><input type="text" disabled={locked} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Instrucciones especiales..." className="min-h-11 w-full rounded-xl border border-stone-200 bg-white py-2.5 pl-3.5 pr-12 text-[12px] font-medium text-ink placeholder:text-stone-400 focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-200" />{notes?<button type="button" disabled={locked} aria-label="Limpiar indicaciones" onClick={()=>setNotes('')} className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-stone-400 hover:text-stone-600"><X className="h-3.5 w-3.5" /></button>:null}</div>
       </div>
-      <Button type="button" data-testid="waiter-takeaway-save" disabled={!ready||busy||wrongCash||!cashSessionId||!items.length||(!pending&&(!catalogReady||!validName))} onClick={()=>void submit()} className="h-auto min-h-12 w-full whitespace-normal rounded-2xl px-3 py-3 text-[14px] font-extrabold shadow-md">{busy?'Guardando...':pending?'Reintentar envío':'Guardar comanda'}</Button>
+      <Button type="button" data-testid="waiter-takeaway-save" disabled={!ready||busy||wrongCash||!cashSessionId||!items.length||(!pending&&(!catalogReady||!validName||!normalizedPhone))} onClick={()=>void submit()} className="h-auto min-h-12 w-full whitespace-normal rounded-2xl px-3 py-3 text-[14px] font-extrabold shadow-md">{busy?'Guardando...':pending?'Reintentar envío':'Guardar comanda'}</Button>
     </div></div>
   </section>;
 }

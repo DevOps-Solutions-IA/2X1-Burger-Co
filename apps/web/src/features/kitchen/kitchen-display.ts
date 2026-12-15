@@ -1,6 +1,6 @@
 import { kitchenModifierLabels, kitchenQueueOpenedAt, kitchenTypeLabels, type KitchenBoardOrder } from './kitchen-queue';
 
-export type KitchenBlock = { sourceId: string; offset: number; kind: 'item' | 'modifier' | 'note' | 'context'; text: string; itemContext?: string };
+export type KitchenBlock = { sourceId: string; offset: number; kind: 'item' | 'modifier' | 'note' | 'context' | 'quick'; text: string; itemContext?: string };
 export type KitchenFragment = {
   key: string; order: KitchenBoardOrder; position: number; part: number; parts: number; blocks: KitchenBlock[]; context: KitchenBlock | null;
 };
@@ -14,15 +14,14 @@ type Geometry = {
 
 export function kitchenDestination(order: KitchenBoardOrder) {
   if (order.type === 'DINE_IN') return order.table?.label ?? 'Sin mesa asignada';
-  if (order.type === 'DELIVERY') return kitchenTypeLabels.DELIVERY;
-  return order.counterLabel || kitchenTypeLabels[order.type];
+  const label = order.type === 'COUNTER' ? order.counterLabel || kitchenTypeLabels[order.type] : kitchenTypeLabels[order.type];
+  const name = (order.counterCustomerLabel ?? order.customerName)?.trim();
+  return name ? label + ' — ' + name : label;
 }
 
-// The public queue supplies a restricted counterCustomerLabel, never raw customerName.
-export function kitchenCounterCustomerDetail(order: KitchenBoardOrder): string | null {
-  if (order.type !== 'COUNTER' && order.type !== 'TAKEAWAY') return null;
-  const customer = (order.counterCustomerLabel ?? order.customerName)?.trim();
-  return customer ? 'Cliente: ' + customer : null;
+// Retain this measurement hook for compatibility with the existing layout.
+export function kitchenCounterCustomerDetail(_order: KitchenBoardOrder): string | null {
+  return null;
 }
 
 export function kitchenWaiterLabel(order: KitchenBoardOrder) {
@@ -31,17 +30,12 @@ export function kitchenWaiterLabel(order: KitchenBoardOrder) {
 }
 
 export function kitchenHeaderDetail(order: KitchenBoardOrder): { kind: 'customer' | 'waiter'; text: string } | null {
-  if (order.type === 'DELIVERY') {
-    // The anonymous device snapshot never includes a customer's name.
-    const customer = order.customerName?.trim();
-    return customer ? { kind: 'customer', text: `Cliente: ${customer}` } : null;
-  }
   const waiter = kitchenWaiterLabel(order);
   return waiter ? { kind: 'waiter', text: `Mesero: ${waiter}` } : null;
 }
 
 export function kitchenService(order: Pick<KitchenBoardOrder, 'type'>): { kind: 'pack' | 'table' | 'counter'; label: string } {
-  if (order.type === 'TAKEAWAY' || order.type === 'DELIVERY') return { kind: 'pack', label: 'Para empacar' };
+  if (order.type === 'TAKEAWAY' || order.type === 'DELIVERY') return { kind: 'pack', label: order.type === 'DELIVERY' ? 'Domicilio' : 'Para llevar' };
   return order.type === 'DINE_IN' ? { kind: 'table', label: 'En mesa' } : { kind: 'counter', label: 'Venta directa' };
 }
 
@@ -87,15 +81,24 @@ export function kitchenOrderBlocks(order: KitchenBoardOrder): KitchenBlock[] {
   const blocks: KitchenBlock[] = [];
   const add = (sourceId: string, kind: KitchenBlock['kind'], text: string, itemContext?: string) =>
     blocks.push({ sourceId, kind, text, offset: 0, itemContext });
+  const quick = new Set(['sin cebolla','sin papitas','sin salsa','sin salsas','extra queso','primero bebidas','para llevar','bien asada','entrega rápida']);
+  const displayNote = (sourceId: string, note: string, prefix: string, context?: string) => {
+    const parts = note.split(' · ').map(value => value.trim()).filter(Boolean);
+    const chips = parts.filter(value => quick.has(value.toLocaleLowerCase('es')));
+    const rest = parts.filter(value => !quick.has(value.toLocaleLowerCase('es')));
+    if (chips.length) add(sourceId + ':quick', 'quick', [...new Set(chips.map(value => value.charAt(0).toLocaleUpperCase('es') + value.slice(1)))].join(' · '), context);
+    if (!chips.length) add(sourceId, 'note', prefix + note, context);
+    else if (rest.length) add(sourceId, 'note', prefix + rest.join(' · '), context);
+  };
   for (const item of order.items) {
     // Bound only the repeated context, never the actual product source text.
-    const name = item.product.name.length > 80 ? `${item.product.name.slice(0, 80).replace(/[\uD800-\uDBFF]$/, '')}...` : item.product.name;
+    const name = item.product.name.length > 80 ? item.product.name.slice(0, 80).replace(/[\uD800-\uDBFF]$/, '') + '...' : item.product.name;
     const context = `${item.quantity} x ${name}`;
     add(`${item.id}:item`, 'item', `${item.quantity} x ${item.product.name}`, context);
     kitchenModifierLabels(item.modifiersSnapshot).forEach((label, index) => add(`${item.id}:modifier:${index}`, 'modifier', label, context));
-    if (item.notes) add(`${item.id}:note`, 'note', `Nota de producto: ${item.notes}`, context);
+    if (item.notes) displayNote(`${item.id}:note`, item.notes, 'Nota de producto: ', context);
   }
-  if (order.notes) add(`${order.id}:note`, 'note', `Nota de comanda: ${order.notes}`);
+  if (order.notes) displayNote(`${order.id}:note`, order.notes, 'Nota de comanda: ');
   return blocks;
 }
 

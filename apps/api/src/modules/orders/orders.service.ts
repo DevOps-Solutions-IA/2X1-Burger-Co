@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { AutomaticNoticeService } from '../whatsapp-channel/automatic-notices/automatic-notice.service';
+import { normalizeTransactionalPhone } from '../whatsapp-channel/transactional-documents/whatsapp-transactional-document.service';
 import {
   CashMovementType,
   CashSessionStatus,
@@ -939,7 +940,7 @@ export class OrdersService {
     return { items, page: query.page, limit: query.limit, total };
   }
 
-  private async readKitchenTvQueue(query: ListOperationalOrdersDto, activeCashSessionId?: string, publicRead = false, includeCounterNames = false) {
+  private async readKitchenTvQueue(query: ListOperationalOrdersDto, activeCashSessionId?: string, publicRead = false, includeCounterNames = false, includeDelivery = false) {
     // Catalog burgers may be DIRECT_STOCK; kind alone would silently hide them.
     // Keep this opt-in: cashier/waiter serving panels still need the complete ticket.
     const preparationProducts: Prisma.ProductWhereInput | undefined = query.station === 'preparation'
@@ -975,7 +976,7 @@ export class OrdersService {
     // Match their exact queue visibility and read within the same PostgreSQL snapshot.
     const [total, items, names] = publicRead && includeCounterNames
       ? await this.prisma.$transaction([count, read, this.prisma.orderTicket.findMany({
-        where: { AND: [where, { type: { in: [OrderTicketType.COUNTER, OrderTicketType.TAKEAWAY] } }] },
+        where: { AND: [where, { type: { in: [OrderTicketType.COUNTER, OrderTicketType.TAKEAWAY, ...(includeDelivery ? [OrderTicketType.DELIVERY] : [])] } }] },
         select: { id: true, customerName: true }, take: 10001,
       })], transaction)
       : [...await this.prisma.$transaction([count, read], transaction), [] as { id: string; customerName: string | null }[]] as const;
@@ -1008,12 +1009,12 @@ export class OrdersService {
     return { pending, complete, preparationProducts, total, counterNames };
   }
 
-  async listPublicKitchenQueue(activeCashSessionId: string, opaqueId: KitchenPublicId, includeCounterNames = false) {
+  async listPublicKitchenQueue(activeCashSessionId: string, opaqueId: KitchenPublicId, includeCounterNames = false, includeDelivery = false) {
     const { pending, counterNames } = await this.readKitchenTvQueue(
       { view: 'tv', station: 'preparation', snapshot: 'complete', page: 1, limit: 100 },
-      activeCashSessionId, true, includeCounterNames,
+      activeCashSessionId, true, includeCounterNames, includeDelivery,
     );
-    return pending.map(ticket => publicKitchenOrder(ticket, opaqueId, counterNames.get(ticket.id)));
+    return pending.map(ticket => publicKitchenOrder(ticket, opaqueId, counterNames.get(ticket.id), includeDelivery));
   }
 
   async listKitchenQueue(query: ListOperationalOrdersDto, activeCashSessionId?: string) {
@@ -3126,6 +3127,10 @@ export class OrdersService {
 
     if (takeaway && (!dto.customerName?.trim() || dto.customerName.trim().length > 120)) {
       throw new BadRequestException('El nombre del cliente es obligatorio (máximo 120 caracteres).');
+    }
+    // Preserve already-committed legacy replays above; require a valid recipient on new takeaway orders.
+    if (takeaway && (!dto.customerPhone || !/^[+0-9() .-]+$/.test(dto.customerPhone) || !normalizeTransactionalPhone(dto.customerPhone))) {
+      throw new BadRequestException('El teléfono celular colombiano del cliente es obligatorio y debe ser válido.');
     }
 
     const session = await this.getCurrentCashSession();
