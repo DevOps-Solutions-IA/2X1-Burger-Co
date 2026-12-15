@@ -32,7 +32,17 @@ export const migrationOwnerMain = 'b29cbe8849986040f8b3172531f441827fc5b243';
 export const migrationOwnerFunctional = 'de134d8d34958490945d7fc0ce919b4ecca20a62';
 export const migrationOwnerLineage = 'eb75b23da6bfda99721bf644b53b20132d43d322';
 export const migrationOwnerRecovery = '7aa39c0d46f2b32c334ce4239440469cae8ece06';
-export const reviewBase = reviewed => parents(reviewed) === migrationOwnerLineage ? migrationOwnerMain : [lineageCommit,incrementalPrior].includes(parents(reviewed)) ? lineageMain : parents(reviewed) === publicationBase ? publicationBase : integrated;
+// Exact successor of the certified schema-46 main. Application delta is sealed separately
+// from the admission-only commit; neither changes the historic fixtures or recovery image.
+export const kitchenOperationalBase = '665abc9cc0a8f14deca8265230ec8144370e6775';
+export const kitchenOperationalProduct = 'febc3cf8bb08c9a7c93bcfa7fb4baa0940888642';
+export const kitchenOperationalScope = 'a07663e51c626080b070eecf679567afc6a0f00c6df248f9227371e90b14f233';
+export const kitchenAdmissionPaths = [
+  'infra/testing/phase3-f41-transition.test.mjs',
+  'infra/testing/schema46-binding.mjs',
+  'infra/testing/schema46-binding.test.mjs',
+];
+export const reviewBase = reviewed => parents(reviewed) === kitchenOperationalProduct ? kitchenOperationalBase : parents(reviewed) === migrationOwnerLineage ? migrationOwnerMain : [lineageCommit,incrementalPrior].includes(parents(reviewed)) ? lineageMain : parents(reviewed) === publicationBase ? publicationBase : integrated;
 const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args]);
 const txt = (...args) => git(...args).toString().trim();
 const tree = sha => txt('rev-parse', sha + '^{tree}');
@@ -59,6 +69,22 @@ export function baseline(head, reviewed) {
   exact(head);
   checkHistory();
   git('diff','--exit-code','--quiet',recovery,head,'--','prisma');
+  if (reviewed && parents(reviewed) === kitchenOperationalProduct) {
+    assert.equal(baseline(kitchenOperationalBase,'a1d5f0d0f14915f3f97e7c39de99a44491436c17'),migrationOwnerRecovery);
+    git('merge-base','--is-ancestor',kitchenOperationalBase,kitchenOperationalProduct);
+    assert.equal(scope(kitchenOperationalBase,kitchenOperationalProduct),kitchenOperationalScope);
+    assert.equal(txt('diff','--name-only',kitchenOperationalBase,kitchenOperationalProduct).split('\n').length,25);
+    assert.deepEqual(txt('diff','--name-only','--no-renames',kitchenOperationalProduct,reviewed).split('\n'),kitchenAdmissionPaths);
+    for (const path of kitchenAdmissionPaths) assert.match(txt('ls-tree',reviewed,'--',path),/^100644 blob /);
+    if (head !== reviewed) {
+      assert.equal(parents(head),kitchenOperationalBase+' '+reviewed);
+      assert.equal(tree(head),tree(reviewed));
+    }
+    git('merge-base','--is-ancestor',migrationOwnerRecovery,head);
+    git('diff','--exit-code','--quiet',migrationOwnerRecovery,head,'--','apps/api/src/modules/health','prisma','package.json','pnpm-lock.yaml');
+    git('diff','--exit-code','--quiet',kitchenOperationalBase,head,'--','.github/workflows','infra/release','infra/testing/owner-parity.fixture.json','infra/testing/phase3-f41-history.test.mjs','infra/testing/f41-evidence-reuse.py');
+    return migrationOwnerRecovery;
+  }
   if (reviewed && parents(reviewed) === migrationOwnerLineage) {
     assert.equal(baseline(migrationOwnerMain,'6d12c86ae2ffe2da8de96869a7f9202e5e1fc824'),patchedRecovery);
     assert.equal(parents(migrationOwnerFunctional),migrationOwnerMain);
