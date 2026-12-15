@@ -58,7 +58,7 @@ jobs:
           if [[ "$ROLLBACK" == true ]]; then
             test "$GITHUB_REPOSITORY" = DevOps-Solutions-IA/2X1-Burger-Co
             test "$GITHUB_EVENT_NAME" = workflow_dispatch
-            test "$RELEASE_COMMIT" = 634258dabab82cc71495255b63fbe3b77521673a
+            test "$RELEASE_COMMIT" = 7aa39c0d46f2b32c334ce4239440469cae8ece06
             test "$WORKFLOW_COMMIT" = "$CANONICAL"
           else
             test "$RELEASE_COMMIT" = "$WORKFLOW_COMMIT"
@@ -76,30 +76,22 @@ jobs:
           REVIEW: ${{ vars.F46_REVIEWED_SHA }}
         run: |
           set -euo pipefail
-          ORIGINAL=a43f9275718ea9df07f45c4b8438a1d3944687a2
-          BASE=bd7f62810f93c11ffe9b16028313c064bc31e24f
-          test "$(git rev-parse "$ORIGINAL^{tree}")" = 10c548fbb86e7316f06c151e3e17fdf62dd2c9ba
-          test "$(git rev-parse HEAD^{tree})" = 93923f39342178420e1ce8b54a0b9ddd3da46399
+          ORIGINAL=634258dabab82cc71495255b63fbe3b77521673a
+          MAIN=b29cbe8849986040f8b3172531f441827fc5b243
+          FUNCTIONAL=de134d8d34958490945d7fc0ce919b4ecca20a62
+          LINEAGE=eb75b23da6bfda99721bf644b53b20132d43d322
+          test "$(git rev-parse HEAD)" = 7aa39c0d46f2b32c334ce4239440469cae8ece06
+          test "$(git rev-parse HEAD^{tree})" = e53ed38ae07fe0fee354beca586e0cfa7a29a3a1
           test "$(git show -s --format=%P HEAD)" = "$ORIGINAL"
-          test "$(git diff --name-only "$ORIGINAL" HEAD)" = "$(printf '%s\n' package.json pnpm-lock.yaml)"
-          git diff --exit-code HEAD "$BASE" -- package.json pnpm-lock.yaml
-          LINEAGE=673c26f17a5f8b6cc5346af969e8e2f01ede93d3
-          MAIN=f3e1383d93594c9efef18317fe166065b3125d3d
-          test "$(git show -s --format=%P "$LINEAGE")" = "$MAIN 634258dabab82cc71495255b63fbe3b77521673a"
-          test "$(git rev-parse "$LINEAGE^{tree}")" = "$(git rev-parse "$MAIN^{tree}")"
-          PRIOR=e06d29f096500c070dfe4eb9bd40d4c87f6ee1bc
-          REVIEW_PARENT="$(git show -s --format=%P "$REVIEW")"
-          if [[ "$REVIEW_PARENT" == "$PRIOR" ]]; then
-            test "$(git show -s --format=%P "$PRIOR")" = "$LINEAGE"
-            git diff --exit-code "$PRIOR" "$REVIEW" -- apps prisma package.json pnpm-lock.yaml
-          else
-            test "$REVIEW_PARENT" = "$LINEAGE"
-          fi
+          test "$(git rev-parse "$ORIGINAL^{tree}")" = 93923f39342178420e1ce8b54a0b9ddd3da46399
+          test "$(git show -s --format=%P "$FUNCTIONAL")" = "$MAIN"
+          test "$(git show -s --format=%P "$LINEAGE")" = "$FUNCTIONAL $(git rev-parse HEAD)"
+          test "$(git rev-parse "$LINEAGE^{tree}")" = "$(git rev-parse "$FUNCTIONAL^{tree}")"
+          test "$(git show -s --format=%P "$REVIEW")" = "$LINEAGE"
           test "$(git show -s --format=%P "$GITHUB_SHA")" = "$MAIN $REVIEW"
-          git merge-base --is-ancestor HEAD "$GITHUB_SHA"
           test "$(git rev-parse "$GITHUB_SHA^{tree}")" = "$(git rev-parse "$REVIEW^{tree}")"
-          git merge-base --is-ancestor "$ORIGINAL" "$GITHUB_SHA"
-          git diff --exit-code HEAD "$GITHUB_SHA" -- prisma package.json pnpm-lock.yaml
+          git merge-base --is-ancestor HEAD "$GITHUB_SHA"
+          git diff --exit-code HEAD "$GITHUB_SHA" -- apps/api/src/modules/health prisma package.json pnpm-lock.yaml
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:

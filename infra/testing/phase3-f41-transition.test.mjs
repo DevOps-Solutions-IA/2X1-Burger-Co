@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { base, product, bind, brands, receiptHarness, receiptDigest } from './schema46-binding.mjs';
+import { base, product, bind, brands, receiptHarness, receiptDigest, migrationOwnerMain, migrationOwnerLineage } from './schema46-binding.mjs';
 
 const origin = '3f26607026d3bc3df8b887ca2e051c1df3b7e853';
 const chain = '18fe3506aefd61d8241361dee6eaec5a4f1afeab';
@@ -94,11 +94,21 @@ test('live snapshot, supplements and seven governance files match their exact so
   assert.equal(changed.length,17);
   const previous = listing(brands);
   assert.deepEqual(paths.filter(p=>approved.get(p)!==previous.get(p)),[governance[0]]);
-  assert.deepEqual(paths.filter(p=>previous.get(p)!==current.get(p)).sort(),[governance[0],receiptHarness].sort());
+  let ownerDelta = [];
+  // Only the exact, separately reviewed migration-history successor may change these three fixture paths.
+  const isOwnerSuccessor = head === migrationOwnerLineage ||
+    execFileSync('git',['merge-base',migrationOwnerLineage,head],{encoding:'utf8'}).trim() === migrationOwnerLineage;
+  if (isOwnerSuccessor) {
+    ownerDelta = ['apps/api/src/modules/health/health.service.spec.ts',
+      'apps/api/src/modules/health/migration-identity.spec.ts','infra/docker/Dockerfile.api'];
+    const prior = listing(migrationOwnerMain);
+    assert.deepEqual(paths.filter(p=>prior.get(p)!==current.get(p)).sort(),[governance[0],...ownerDelta].sort());
+  }
+  assert.deepEqual(paths.filter(p=>previous.get(p)!==current.get(p)).sort(),[governance[0],receiptHarness,...ownerDelta].sort());
   assert.equal(digest(bytes(reviewed,receiptHarness)),receiptDigest);
   assert.match(review.get(receiptHarness),/^100644 blob /);
   for (const p of new Set([...paths,...governance])) {
-    const expected = (governance.includes(p) || p===receiptHarness ? review : changed.includes(p) ? approved : main).get(p);
+    const expected = (governance.includes(p) || p===receiptHarness || ownerDelta.includes(p) ? review : changed.includes(p) ? approved : main).get(p);
     assert.equal(current.get(p),expected,p);
     physical(p,expected);
   }

@@ -122,9 +122,14 @@ test('rollback canary uses the exact compatible predecessor and rejects obsolete
     execFileSync('git', ['merge-base','--is-ancestor',f46Baseline,patchedBaseline]);
     execFileSync('git', ['merge-base','--is-ancestor',patchedBaseline,current]);
     execFileSync('git', ['diff','--exit-code',patchedBaseline,current,'--','prisma','package.json','pnpm-lock.yaml']);
-    assert.ok(selection.includes('test "$BASELINE_REF" = ' + patchedBaseline));
+    const successor = '7aa39c0d46f2b32c334ce4239440469cae8ece06';
+    const recoveryRef = spawnSync('git',['merge-base','--is-ancestor',successor,current]).status === 0 ? successor : patchedBaseline;
+    assert.equal(history(recoveryRef).length,46);
+    execFileSync('git',['merge-base','--is-ancestor',patchedBaseline,recoveryRef]);
+    execFileSync('git',['diff','--exit-code',recoveryRef,current,'--','prisma','package.json','pnpm-lock.yaml']);
+    assert.ok(selection.includes('test "$BASELINE_REF" = ' + recoveryRef));
     assert.ok(selection.includes('git merge-base --is-ancestor "$BASELINE_REF" HEAD'));
-    assert.ok(selection.indexOf(patchedBaseline) > selection.indexOf('BASELINE_REF=' + f45Baseline));
+    assert.ok(selection.indexOf(recoveryRef) > selection.indexOf('BASELINE_REF=' + f45Baseline));
   }
   for (const incompatible of [previous43, previousBaseline, retiredBaseline]) {
     assert.ok(!workflow.includes(`build-artifacts.sh ${incompatible}`));
