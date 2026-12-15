@@ -29,7 +29,7 @@ const publicOrder = z.strictObject({
     product: z.strictObject({ name: z.string() }),
   })),
 }).refine(order => (order.preparationBlocked ? order.items.length === 0 : order.items.length > 0)
-  && (order.counterCustomerLabel === undefined || order.type === 'COUNTER' || order.type === 'TAKEAWAY'));
+  && (order.counterCustomerLabel === undefined || order.type === 'COUNTER' || order.type === 'TAKEAWAY' || order.type === 'DELIVERY'));
 
 const envelope = z.strictObject({
   cashState: z.enum(['OPEN', 'CLOSED']),
@@ -90,8 +90,8 @@ export function useKitchenDeviceQueue() {
       controller.signal.addEventListener('abort', () => window.clearTimeout(timeout), { once: true });
       try {
         const response = await fetch('/api/kitchen-display/snapshot', {
-          credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal,
-          headers: { 'X-Kitchen-Display-Contract': 'counter-name-v2' },
+          credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal,
+          headers: { 'X-Kitchen-Display-Contract': 'unified-kitchen-v3' },
         });
         if (stopped || request !== controller) return;
         if (controller.signal.aborted) throw new Error('Consulta de cocina vencida.');

@@ -93,10 +93,10 @@ test('same-origin requests preserve gateway access and poll across cash lifecycl
   const h = harness(t);
   const [{ url, options }] = h.requests;
   assert.equal(url, '/api/kitchen-display/snapshot');
-  assert.equal(options.credentials, 'same-origin');
+  assert.equal(options.credentials, 'omit');
   assert.equal(options.cache, 'no-store');
   assert.equal(options.redirect, 'error');
-  assert.equal(options.headers['X-Kitchen-Display-Contract'], 'counter-name-v2');
+  assert.equal(options.headers['X-Kitchen-Display-Contract'], 'unified-kitchen-v3');
   await h.respond(200, snapshot('cash-A', [order('old')]));
   assert.equal(h.result().orders[0].id, key('old'));
   assert.equal(h.result().orders[0].items[0].quantity, 1);
@@ -186,8 +186,9 @@ test('public Cocina accepts the Mostrador display name only on eligible order ty
   const { parseKitchenDeviceSnapshot } = load('useKitchenDeviceQueue', { react: {} });
   const named = { ...order('named'), counterCustomerLabel: 'Ana de Prueba' };
   assert.equal(parseKitchenDeviceSnapshot(snapshot('cash-A', [named])).orders[0].counterCustomerLabel, 'Ana de Prueba');
+  assert.equal(parseKitchenDeviceSnapshot(snapshot('cash-A', [{ ...named, type: 'DELIVERY', counterLabel: null, counterCustomerLabel: 'Ana' }])).orders[0].counterCustomerLabel, 'Ana');
   for (const payload of [
-    { ...named, type: 'DELIVERY' },
+    { ...named, type: 'DINE_IN' },
     { ...named, customerName: 'otro dato' },
     { ...named, counterCustomerLabel: 'ana@example.invalid' },
   ]) assert.throws(() => parseKitchenDeviceSnapshot(snapshot('cash-A', [payload])));

@@ -57,7 +57,7 @@ function browserModules() {
 }
 
 const bundle = browserModules();
-before(async () => { browser = await chromium.launch({ headless: true }); });
+before(async () => { browser = await chromium.launch({ headless: true, ...(process.env.KITCHEN_CHROMIUM_EXECUTABLE ? { executablePath: process.env.KITCHEN_CHROMIUM_EXECUTABLE, args:['--no-sandbox'] } : {}) }); });
 after(async () => { await browser?.close(); });
 
 async function fixture(t, headerHeight = 100) {
@@ -235,8 +235,8 @@ test('real customer labels wrap without clipping or leaking contacts and remain 
     }));
     assert.deepEqual(result.map(card => card.id), orders.slice(0, result.length).map(order => order.id));
     for (const card of result) {
-      assert.equal(card.title, ['Mostrador', 'Para llevar', 'Domicilio', 'Mesa08'][Number(card.id)]);
-      assert.equal(card.label, card.id === '3' ? null : `Cliente: ${customerName}`);
+      assert.equal(card.title, card.id === '3' ? 'Mesa08' : ['Mostrador', 'Para llevar', 'Domicilio'][Number(card.id)] + ' — ' + customerName);
+      assert.equal(card.label, null);
       assert.ok(card.prominent && card.titleFits && card.labelFits && card.contentFits, `${width}: ${JSON.stringify(card)}`);
       assert.doesNotMatch(card.text, /Referencia|CMD-|PRIVATE_PHONE|PRIVATE_ADDRESS/);
     }
@@ -269,7 +269,7 @@ test('real board fits standard tickets and retains complete FIFO cards with unus
       }));
       assert.ok(cards.length > 0);
       assert.deepEqual(cards.map(card => card.id), orders.slice(0, cards.length).map(item => item.id));
-      assert.ok(cards.every(card => card.title === 'Mostrador' && card.label === ('Cliente: ' + customerName) && !card.clipped));
+      assert.ok(cards.every(card => card.title === ('Mostrador — ' + customerName) && card.label === undefined && !card.clipped));
       scenarios.push({ capacity: cards.length, rows: new Set(cards.map(card => card.top)).size, header: cards[0].header });
     }
     t.diagnostic(JSON.stringify({ width, height, motion, scenarios }));
@@ -374,5 +374,36 @@ test('live preparation timer changes status at 20 and 25 minutes without reorder
     }
     await page.evaluate(() => window.kitchenRealRender([]));
     assert.equal(await page.getByTestId('kitchen-ticket').count(),0);
+  }
+});
+
+test('approved four-card Cocina design fits at 1080p and 4K, with quick chips in one row', async t => {
+  const modes=['TAKEAWAY','DINE_IN','DELIVERY','COUNTER'];
+  const notes=['sin cebolla · sin papitas · para llevar · cortar por la mitad','sin salsa · extra queso','sin papitas · primero bebidas · pan tostado','sin papitas · sin cebolla · cortar por la mitad'];
+  const orders=modes.map((type,i)=>({...order(String(i)),type,
+    table:type==='DINE_IN'?{label:'Mesa #3'}:null,
+    counterCustomerLabel:type==='DINE_IN'?undefined:'Andrés',
+    assignedWaiter:type==='DINE_IN'?{fullName:'Andrés'}:null,
+    notes:notes[i], items:[{...order(String(i)).items[0],quantity:i===3?2:1,product:{name:'Hamburguesa 2x1 🍔'}},...(i===1?[{...order('extra').items[0],product:{name:'DOBLE TODO 🍔'}}]:[])]
+  }));
+  for (const [width,height] of [[1920,1080],[3840,2160]]) {
+    const page=await realDisplay(t,width,height,orders);
+    const cards=page.getByTestId('kitchen-ticket');
+    assert.equal(await cards.count(),4);
+    const actual=await cards.evaluateAll(nodes=>nodes.map(node=>{
+      const chips=[...node.querySelectorAll('[data-kind="quick"] > span')];
+      const box=node.querySelector('[data-testid="kitchen-ticket-content"]');
+      return {title:node.querySelector('h2').textContent,service:node.querySelector('.destination').textContent,
+        chips:chips.map(c=>c.textContent),oneRow:new Set(chips.map(c=>Math.round(c.getBoundingClientRect().top))).size===1,
+        noClip:box.scrollHeight<=box.clientHeight+1, note:node.querySelector('[data-kind="note"]')?.textContent, text:node.textContent};
+    }));
+    assert.deepEqual(actual.map(x=>x.title),['Para llevar — Andrés','Mesa #3','Domicilio — Andrés','Mostrador — Andrés']);
+    assert.deepEqual(actual.map(x=>x.service),['Para llevar','En mesa','Domicilio','Venta directa']);
+    assert.deepEqual(actual.map(x=>x.chips),[['Sin cebolla','Sin papitas','Para llevar'],['Sin salsa','Extra queso'],['Sin papitas','Primero bebidas'],['Sin papitas','Sin cebolla']]);
+    assert.ok(actual.every(x=>x.oneRow&&x.noClip&&!x.text.includes('Cliente:')));
+    assert.match(actual[0].note,/cortar por la mitad/);
+    assert.equal(await page.getByTestId('kitchen-page').getAttribute('data-columns'),'2');
+    assert.equal(await page.getByTestId('kitchen-page').getAttribute('data-rows'),'2');
+    if(process.env.KITCHEN_EVIDENCE_DIR)await page.screenshot({path:process.env.KITCHEN_EVIDENCE_DIR+'/approved-board-'+width+'.png'});
   }
 });

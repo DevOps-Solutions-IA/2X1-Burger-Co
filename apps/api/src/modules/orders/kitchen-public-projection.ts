@@ -19,7 +19,7 @@ const instruction = new RegExp(
   `^(?:(?:sin|con|extra|quitar|alergia a) ${ingredient}(?:(?: y | ni | e )${ingredient})*|` +
   `(?:agregar|añadir) (?:[1-9][0-9]? x )?${ingredient}|${ingredient} (?:aparte|extra)|` +
   'bien cocido|bien cocida|bien asado|bien asada|término medio|término tres cuartos|poco hecho|poco hecha|' +
-  'pan tostado|pan sin tostar|cortar en mitades|cortar en dos|cortad[oa] en (?:dos|mitades)|' +
+  'primero bebidas|entrega rápida|bien asada|pan tostado|pan sin tostar|cortar en mitades|cortar en dos|cortar por la mitad|cortad[oa] en (?:dos|mitades)|' +
   'para llevar|para empacar|empacar (?:todo )?(?:junto|por separado)|todo (?:junto|por separado))$',
   'u',
 );
@@ -122,19 +122,19 @@ function publicDisplayLabel(value: string | undefined, kind: 'table' | 'staff'):
   return label;
 }
 
-function publicCounterCustomerLabel(type: OrderTicketType, value: string | null | undefined): string | null {
-  if (type !== OrderTicketType.COUNTER && type !== OrderTicketType.TAKEAWAY) return null;
+function publicCounterCustomerLabel(type: OrderTicketType, value: string | null | undefined, includeDelivery = false): string | null {
+  if (type !== OrderTicketType.COUNTER && type !== OrderTicketType.TAKEAWAY && !(includeDelivery && type === OrderTicketType.DELIVERY)) return null;
   if (!value || /[\p{Cc}\p{Cf}]/u.test(value)) return null;
   const label = value.normalize('NFC').trim().replace(/\s+/gu, ' ');
   // Do not treat a phone number, email or URL as a name.
-  return label.length <= 120 && /^[\p{L}][\p{L}\p{M} '’-]*$/u.test(label) ? label : null;
+  return label.length <= 120 && /^[\p{L}][\p{L}\p{M} '’-]*$/u.test(label) ? (type === OrderTicketType.DELIVERY ? (label.split(' ')[0] ?? null) : label) : null;
 }
 
-export function publicKitchenOrder(ticket: PreparationTicket, opaqueId: KitchenPublicId, counterCustomerName?: string | null) {
+export function publicKitchenOrder(ticket: PreparationTicket, opaqueId: KitchenPublicId, counterCustomerName?: string | null, includeDelivery = false) {
   const id = opaqueId('order', ticket.id);
   const pendingSince = ticket.kitchenPendingSince ?? null;
   const table = publicDisplayLabel(ticket.table?.label, 'table');
-  const counterCustomerLabel = publicCounterCustomerLabel(ticket.type, counterCustomerName);
+  const counterCustomerLabel = publicCounterCustomerLabel(ticket.type, counterCustomerName, includeDelivery);
   return {
     id,
     type: ticket.type,

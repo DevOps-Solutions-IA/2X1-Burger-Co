@@ -151,8 +151,9 @@ test('the operational header shows the order type and projected name without con
     const before = JSON.stringify(ticket);
     const html = view({ query: { data: [ticket] } }).render('KitchenTvPage');
     const title = type === 'DELIVERY' ? 'Domicilio' : type === 'COUNTER' ? 'Mostrador' : 'Para llevar';
-    assert.ok(html.includes(`>${title}</h2>`));
-    assert.match(html, /(?:Para empacar|Venta directa).*Cliente: Cliente de prueba.*Creada/);
+    assert.ok(html.includes(`>${title} — Cliente de prueba</h2>`));
+    assert.match(html, /(?:Para llevar|Domicilio|Venta directa).*Creada/);
+    assert.doesNotMatch(html, /Cliente: Cliente de prueba/);
     assert.doesNotMatch(html, /Referencia|CMD-named|PRIVATE_PHONE|PRIVATE_ADDRESS|SECRET_CUSTOMER|SECRET_PHONE/);
     assert.equal(JSON.stringify(ticket), before);
   }
@@ -207,7 +208,7 @@ test('TV keeps an exceptionally long order whole and enables automatic reading w
   assert.match(html, new RegExp('Nota de comanda: ' + 'NOTA COMPLETA '.repeat(300)));
   assert.doesNotMatch(html, /data-parts|data-part=|CMD-next/);
   assert.match(html, /data-source-id="item-long:item" data-offset="0"/);
-  assert.match(html, /data-source-id="item-long:note" data-offset="0"/);
+  assert.match(html, /data-source-id="item-long:note:quick" data-offset="0"/);
   assert.doesNotMatch(html, /<button|SERVIDA/);
 });
 
@@ -378,10 +379,11 @@ test('paid panel does not offer mutations based on stale queue data', () => {
 
 test('takeaway kitchen ticket displays customer and assigned waiter with packing instruction', () => {
   const html = view({ query: { data: [{ ...order('takeaway', 'OPEN', 'TAKEAWAY'), customerName: 'Cliente Mostrador', assignedWaiter: { fullName: 'Ana Operadora' } }] } }).render('KitchenTvPage');
-  assert.match(html, />Para llevar<\/h2>/);
-  assert.match(html, /Para empacar.*Cliente: Cliente Mostrador.*Creada/);
+  assert.match(html, />Para llevar — Cliente Mostrador<\/h2>/);
+  assert.match(html, /Para llevar.*Creada/);
+  assert.doesNotMatch(html, /Cliente: Cliente Mostrador/);
   assert.match(html, /Mesero: Ana Operadora/);
-  assert.match(html, /Para empacar/);
+  assert.match(html, /Para llevar/);
   assert.doesNotMatch(html, /hidden[^>]*>Mesero: Ana Operadora/);
 });
 
@@ -439,4 +441,19 @@ test('settings show an admin the direct kitchen link without pairing controls or
   assert.doesNotMatch(html, /<button|<form|vincular|Generar|Revocar|\?code=|deviceHash|pairingHash/);
   const settingsPage = path.resolve(root, '../../app/(app)/settings/page.tsx');
   assert.match(readFileSync(settingsPage, 'utf8'), /<KitchenDeviceSettingsPanel \/>/);
+});
+
+
+test('canonical Cocina ignores authentication and keeps approved quick chips in one block', () => {
+  const ticket = { ...order('quick', 'OPEN', 'DELIVERY'), customerName: undefined, counterCustomerLabel: 'Ana',
+    notes: 'sin cebolla · sin papitas · primero bebidas · cortar por la mitad' };
+  const device = { state: 'current', cashState: 'OPEN', sessionKey: 'test', orders:[ticket], timing:{attention:20,delayed:25}, version:1, continuityKey:1 };
+  const anon = view({user:null,device}); const logged = view({user:actor,device,loading:true,loggingOut:true});
+  const html = anon.render('KitchenUnifiedPage');
+  assert.equal(html,logged.render('KitchenUnifiedPage'));
+  assert.equal(anon.queueCalls(),0);assert.equal(logged.queueCalls(),0);
+  assert.match(html, /Domicilio — Ana<\/h2>/);
+  assert.match(html, /data-kind="quick"[^>]*><span>Sin cebolla<\/span><span>Sin papitas<\/span><span>Primero bebidas<\/span>/);
+  assert.match(html, /Nota de comanda: cortar por la mitad/);
+  assert.doesNotMatch(html, /Cliente: Ana|SECRET_PHONE|SECRET_CUSTOMER/);
 });

@@ -56,3 +56,12 @@ describe('KitchenDeviceService (database-free)', () => {
     await expect(service.snapshot()).rejects.toMatchObject({ response: { code: 'KITCHEN_CASH_SESSION_CHANGED' } });
   });
 });
+
+it('v3 shares the public queue independently of a browser session and opts in only to the delivery display label', async () => {
+  const { service, prisma, orders } = fixture();
+  prisma.cashSession.findMany.mockResolvedValue([{ id: 'cash-A' }]);
+  await service.snapshot(true, true);
+  expect(orders.listPublicKitchenQueue).toHaveBeenLastCalledWith('cash-A', expect.any(Function), true, true);
+  await service.snapshot(true);
+  expect(orders.listPublicKitchenQueue).toHaveBeenLastCalledWith('cash-A', expect.any(Function), true);
+});

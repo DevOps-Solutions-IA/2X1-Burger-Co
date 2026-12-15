@@ -1,12 +1,8 @@
 'use client';
 
-import { useAuth } from '@/features/auth/auth-provider';
+// One read-only board for every browser, independent of user authentication.
 import { KitchenDevicePage } from './KitchenDevicePage';
-import { KitchenStandby, KitchenTvPage } from './KitchenTvPage';
-import { canViewKitchenTv } from './kitchen-queue';
 
 export function KitchenUnifiedPage() {
-  const { user, loading, loggingOut } = useAuth();
-  if (loading) return <KitchenStandby />;
-  return !loggingOut && canViewKitchenTv(user) ? <KitchenTvPage /> : <KitchenDevicePage />;
+  return <KitchenDevicePage />;
 }

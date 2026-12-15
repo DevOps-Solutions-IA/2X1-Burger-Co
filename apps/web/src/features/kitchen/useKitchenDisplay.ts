@@ -72,7 +72,14 @@ export function useKitchenDisplay(orders: KitchenBoardOrder[]) {
             if (measured === undefined) {
               if (++measuredBlocks > 60000) throw new Error('El contenido supera el limite seguro de medicion.');
               probe.dataset.kind = block.kind;
-              probe.textContent = block.text;
+              probe.textContent = '';
+              if (block.kind === 'quick') {
+                for (const label of block.text.split(' · ')) {
+                  const chip = document.createElement('span');
+                  chip.textContent = label;
+                  probe.appendChild(chip);
+                }
+              } else probe.textContent = block.text;
               measured = Math.ceil(probe.getBoundingClientRect().height);
               if (!Number.isFinite(measured) || measured <= 0) throw new Error('Medicion de contenido incompatible.');
               heightCache.set(key, measured);
