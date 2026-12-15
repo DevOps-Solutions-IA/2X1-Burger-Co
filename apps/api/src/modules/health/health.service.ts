@@ -54,7 +54,10 @@ export class HealthService {
           migration_name AS "migrationName",
           checksum,
           finished_at IS NOT NULL AS finished,
-          rolled_back_at IS NOT NULL AS "rolledBack"
+          rolled_back_at IS NOT NULL AS "rolledBack",
+          applied_steps_count AS "appliedStepsCount",
+          started_at AS "startedAt",
+          rolled_back_at AS "rolledBackAt"
         FROM "_prisma_migrations"
         ORDER BY migration_name ASC
       `;

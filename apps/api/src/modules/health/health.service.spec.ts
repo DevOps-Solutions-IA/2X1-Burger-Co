@@ -66,6 +66,16 @@ describe('HealthService', () => {
     });
   });
 
+  it('reports readiness after an exact zero-step retry without deleting migration history', async () => {
+    const rows = appliedRows(inventory);
+    const retry = { ...rows[29]!, startedAt: new Date('2026-12-15T06:28:10Z') };
+    const previous = { ...retry, finished: false, rolledBack: true, appliedStepsCount: 0, rolledBackAt: new Date('2026-12-15T06:28:00Z') };
+    const prisma = { $queryRaw: jest.fn().mockResolvedValue([...rows.slice(0, 29), retry, previous]) } as unknown as PrismaService;
+    const release = { ...releaseMetadata, getEnvironment: jest.fn().mockReturnValue('production') } as unknown as ReleaseMetadataService;
+    await expect(new HealthService(prisma, observability, release, config).readiness())
+      .resolves.toMatchObject({ status: 'READY', checks: { appliedMigrations: 30, migrationIdentityVerified: true } });
+  });
+
   it('fails readiness when schema compatibility is wrong', async () => {
     const prisma = {
       $queryRaw: jest.fn().mockResolvedValue(appliedRows(inventory.slice(0, 29))),
