@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { X, Search } from 'lucide-react';
-import { StatusBanner } from '@/components/ui/status-banner';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +21,26 @@ export function normalizeTakeawayPhone(raw: string): string | null {
   if (/^3\d{9}$/.test(digits)) return '57' + digits;
   return /^573\d{9}$/.test(digits) ? digits : null;
 }
+// Presentation only: exact names after accent, punctuation and emoji normalization.
+const comboOrder = ['hamburguesa 2x1', 'doble todo', 'maxy family', 'hamburguesa sencilla', 'combo 1', 'triple todo', 'doble todo coca 400 ml'];
+export function takeawayComboRank(name: string): number {
+  const key = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b2 x 1\b/g, '2x1').replace(/\bmaxi family\b/g, 'maxy family');
+  const rank = comboOrder.indexOf(key);
+  return rank < 0 ? comboOrder.length : rank;
+}
+
+function CompactNotice({ kind, title, detail }: {kind:'closed'|'pending'|'error'; title?:string; detail:string}) {
+  const colors = kind === 'error' ? ['#fef2f2','#b91c1c'] : kind === 'pending' ? ['#fff7ed','#9a3412'] : ['#fffbeb','#854d0e'];
+  return <div role={kind === 'error' ? 'alert' : 'status'} data-testid={'waiter-takeaway-notice-'+kind}
+    style={{display:'flex',alignItems:'center',gap:8,borderRadius:8,padding:'7px 10px',backgroundColor:colors[0],color:colors[1],fontSize:12,lineHeight:'17px',minWidth:0}}>
+    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}>
+      {kind === 'closed' ? <><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></> : kind === 'pending' ? <><path d="M1 1l22 22M3 9a15 15 0 0 1 5-3m4-1a15 15 0 0 1 10 4M5 13a10 10 0 0 1 5-2m5 1 4 2M9 17a4 4 0 0 1 6 0"/><circle cx="12" cy="20" r="1"/></> : <><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></>}
+    </svg>
+    <div style={{minWidth:0,overflowWrap:'anywhere'}}>{title ? <strong style={{fontWeight:600,display:'block'}}>{title}</strong> : null}<span>{detail}</span></div>
+  </div>;
+}
+
 const money = (n: number) => formatCurrency(n).replace('\u00a0', ' ');
 
 export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catalogReady, onClose, onSaved }: {
@@ -56,7 +75,7 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
   const validName = name.trim().length > 0 && name.trim().length <= 120;
   const normalizedPhone = normalizeTakeawayPhone(phone);
   const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-  const groups = groupWaiterCatalog(filterWaiterCatalog(products, category, search));
+  const groups = groupWaiterCatalog(filterWaiterCatalog(products, category, search)).map(group => group.category === 'Combos' ? { ...group, products: [...group.products].sort((a,b) => takeawayComboRank(a.name) - takeawayComboRank(b.name)) } : group);
   const add = (product: Product) => {
     if (locked || !catalogReady) return;
     setItems(old => {
@@ -81,7 +100,7 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
       }) });
       localStorage.removeItem(storageKey);
       setPending(null); setItems([]); setName(''); setPhone(''); setNotes('');
-      toast.success('Pedido de mostrador guardado');
+      toast.success('Comanda guardada correctamente.', { duration: 3000 });
       onClose(); void onSaved().catch(() => undefined);
     } catch (e) {
       if (e instanceof ApiError && e.status === 400) { localStorage.removeItem(storageKey); setPending(null); }
@@ -97,13 +116,13 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
           }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-stone-300 hover:bg-white/20"><X className="h-4 w-4" /></button>
           <div className="min-w-0"><h1 className="break-words text-[1.2rem] font-extrabold !text-white [overflow-wrap:anywhere]" style={{color:'#fff'}}>Mostrador</h1><p className="text-[11px] !text-stone-300" style={{color:'#d6d3d1'}}>Para llevar · Sin mesa</p></div>
         </div>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${cashSessionId ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}`}>{cashSessionId ? 'Caja abierta' : 'Cerrada'}</span>
+        <span data-testid="waiter-takeaway-cash-state" style={{display:'inline-flex',alignItems:'center',gap:5,flexShrink:0,borderRadius:999,padding:'4px 8px',fontSize:11,fontWeight:600,backgroundColor:cashSessionId?'#173b28':'#392e1c',color:cashSessionId?'#86efac':'#fcd34d'}}><span aria-hidden="true" style={{width:6,height:6,borderRadius:'50%',backgroundColor:cashSessionId?'#4ade80':'#fbbf24'}}/>{cashSessionId ? 'Caja abierta' : 'Caja cerrada'}</span>
       </div>
     </header>
-    {error || wrongCash ? <StatusBanner tone="warning" title={wrongCash ? 'Pedido pendiente de otra caja' : 'No se pudo confirmar el pedido'} description={wrongCash ? 'Se conserva para revisión y no se reenviará.' : error} /> : null}
-    {pending && !wrongCash ? <StatusBanner tone="warning" title="Envío pendiente de confirmación" description="Reintentar conserva el mismo pedido." /> : null}
-    {!pending && items.length > 0 ? <StatusBanner tone="warning" title="Borrador local, sin guardar" description="Aún no se ha enviado a caja ni a cocina." /> : null}
-    {!cashSessionId ? <StatusBanner tone="warning" title="Caja cerrada" description="Abre caja para guardar pedidos." /> : null}
+    {wrongCash || error || pending || !cashSessionId ? <div style={{display:'grid',gap:6}}>
+      {wrongCash ? <CompactNotice kind="error" title="Pedido pendiente de otra caja" detail="Se conserva para revisión y no se reenviará."/> : error ? <CompactNotice kind="error" title="No se pudo guardar la comanda" detail={error}/> : pending ? <CompactNotice kind="pending" title="Envío pendiente de confirmación" detail="Reintentar conserva el mismo pedido."/> : null}
+      {!cashSessionId && !wrongCash ? <CompactNotice kind="closed" detail="Abre caja para guardar comandas."/> : null}
+    </div> : null}
     <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.62fr)] lg:items-start lg:gap-5">
     <div className="min-w-0 space-y-3">
       <p role="status" className="text-[12px] font-semibold text-stone-600">{groups.reduce((n,g)=>n+g.products.length,0)} de {products.filter(p=>p.isActive).length} productos activos</p>
