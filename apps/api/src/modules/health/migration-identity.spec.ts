@@ -209,6 +209,44 @@ describe('migration identity attestation', () => {
     }
   });
 
+  it('accepts an explicitly reverted zero-step attempt followed by the identical successful migration', () => {
+    const rows = productionRows();
+    rows[31]!.startedAt = new Date('2026-12-15T06:28:10Z');
+    rows.push({ ...rows[31]!, finished: false, rolledBack: true, appliedStepsCount: 0, rolledBackAt: new Date('2026-12-15T06:28:00Z') });
+    expect(evaluateMigrationIdentity(rows, expected, [attestation])).toMatchObject({
+      compatible: true, appliedCount: 32,
+    });
+  });
+
+  it.each([
+    { appliedStepsCount: 1 },
+    { appliedStepsCount: undefined },
+    { checksum: 'f'.repeat(64) },
+    { rolledBack: false },
+    { finished: true },
+    { migrationName: 'unknown_migration' },
+    { rolledBackAt: undefined },
+    { rolledBackAt: new Date('2026-12-15T06:29:00Z') },
+  ])('rejects an ambiguous or unresolved migration attempt: %j', (delta) => {
+    const rows = productionRows();
+    rows[31]!.startedAt = new Date('2026-12-15T06:28:10Z');
+    rows.push({ ...rows[31]!, finished: false, rolledBack: true, appliedStepsCount: 0, rolledBackAt: new Date('2026-12-15T06:28:00Z'), ...delta });
+    expect(evaluateMigrationIdentity(rows, expected, [attestation]).compatible).toBe(false);
+  });
+
+  it('rejects a reverted attempt without a successful replacement', () => {
+    const rows = productionRows();
+    rows[31] = { ...rows[31]!, finished: false, rolledBack: true, appliedStepsCount: 0 };
+    expect(evaluateMigrationIdentity(rows, expected, [attestation]).compatible).toBe(false);
+  });
+
+  it('rejects two successful rows even when the failed attempt was reverted', () => {
+    const rows = productionRows();
+    rows[31]!.startedAt = new Date('2026-12-15T06:28:10Z');
+    rows.push({ ...rows[31]!, finished: false, rolledBack: true, appliedStepsCount: 0, rolledBackAt: new Date('2026-12-15T06:28:00Z') }, { ...rows[31]! });
+    expect(evaluateMigrationIdentity(rows, expected, [attestation]).compatible).toBe(false);
+  });
+
   it('preserves exact migration identity without using an attestation', () => {
     const exactRows = expected.map(({ name: migrationName, checksum }) => ({
       migrationName,

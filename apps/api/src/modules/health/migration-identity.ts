@@ -6,6 +6,9 @@ export type AppliedMigration = {
   checksum: string;
   finished: boolean;
   rolledBack: boolean;
+  appliedStepsCount?: number;
+  startedAt?: Date;
+  rolledBackAt?: Date | null;
 };
 
 export type MigrationIdentityStatus =
@@ -74,7 +77,20 @@ export function evaluateMigrationIdentity(
   attestations: ReleaseManifest['migrationAttestations'],
 ): MigrationIdentityResult {
   const appliedRows = migrations.filter((migration) => migration.finished && !migration.rolledBack);
-  const hasInvalidHistory = migrations.some((migration) => !migration.finished || migration.rolledBack);
+  // Keep failed attempts in the database. A zero-step, explicitly rolled-back
+  // attempt is historical only after the exact same migration is successfully
+  // applied. Unresolved failures, changed checksums and ambiguous successes
+  // remain fail-closed. No exception for a partially executed migration.
+  const hasInvalidHistory = migrations.some((migration) => {
+    if (migration.finished && !migration.rolledBack) return false;
+    if (migration.finished || !migration.rolledBack || migration.appliedStepsCount !== 0) return true;
+    const successes = appliedRows.filter((row) => row.migrationName === migration.migrationName);
+    const retry = successes[0];
+    return successes.length !== 1 || retry!.checksum !== migration.checksum ||
+      !(migration.rolledBackAt instanceof Date) || !(retry!.startedAt instanceof Date) ||
+      !Number.isFinite(migration.rolledBackAt.getTime()) || !Number.isFinite(retry!.startedAt.getTime()) ||
+      retry!.startedAt.getTime() < migration.rolledBackAt.getTime();
+  });
   if (hasInvalidHistory || expectedInventory.length === 0 || appliedRows.length < expectedInventory.length) {
     return incompatible('MIGRATION_HISTORY_INCOMPATIBLE', appliedRows.length);
   }
