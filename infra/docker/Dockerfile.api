@@ -94,6 +94,7 @@ COPY prisma/schema.prisma ./prisma/schema.prisma
 COPY prisma/migrations ./prisma/migrations
 COPY apps/api/package.json ./apps/api/package.json
 COPY prisma/seed.ts prisma/beverage-catalog.ts ./prisma/
+COPY infra/release/migrate-as-owner.mjs ./infra/release/migrate-as-owner.mjs
 COPY .release/release-manifest.json ./release-manifest.json
 # Crear directorios que necesita escritura y asignar permisos al usuario node
 RUN mkdir -p /app/data/whatsapp-auth /app/data/sofia-whatsapp-auth /app/backups && \

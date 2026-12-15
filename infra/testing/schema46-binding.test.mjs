@@ -4,13 +4,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { integrated, settings, brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind, publicationBase, patchedRecovery, reviewBase, lineageCommit, lineageMain } from './schema46-binding.mjs';
+import { integrated, settings, brands, parallel, live, transition, proposal, base, product, config, preview, recovery, repo, baseline, bind, publicationBase, patchedRecovery, reviewBase, lineageCommit, lineageMain, migrationOwnerMain, migrationOwnerLineage, migrationOwnerRecovery } from './schema46-binding.mjs';
 
 const git = (...args) => execFileSync('git',['-c','user.name=Local test fixture',
   '-c','user.email=fixture@example.invalid',...args],{encoding:'utf8'}).trim();
 const head = git('rev-parse','HEAD');
 const reviewed = process.env.F46_REVIEWED_SHA || head;
 const selectedBase = reviewBase(reviewed);
+const expectedRecovery = selectedBase === migrationOwnerMain ? migrationOwnerRecovery : patchedRecovery;
 // Local contract fixtures only. Real CI calls the binding CLI separately before tests.
 const main = {GITHUB_REPOSITORY:repo,GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/main',
   F45_CANONICAL_RELEASE:'true',GITHUB_SHA:head,F45_SOURCE_SHA:head,
@@ -44,8 +45,8 @@ for (const sha of [product,config,...(process.env.TEST_PR77_PREVIEW === '1' ? [p
   });
 }
 test('exact reviewed tree and identity select 46',()=>{
-  assert.equal(bind(main,head),patchedRecovery);
-  assert.equal(bind({...main,GITHUB_EVENT_NAME:'workflow_dispatch'},head),patchedRecovery);
+  assert.equal(bind(main,head),expectedRecovery);
+  assert.equal(bind({...main,GITHUB_EVENT_NAME:'workflow_dispatch'},head),expectedRecovery);
 });
 for (const [key,value] of Object.entries({GITHUB_REPOSITORY:'fork/repo',GITHUB_EVENT_NAME:'schedule',
   GITHUB_REF:'refs/heads/master',F45_CANONICAL_RELEASE:'false',GITHUB_SHA:config,
@@ -62,7 +63,7 @@ test('PR can certify only a merge over the frozen main with equal tree',()=>{
   const pr = {...main,GITHUB_EVENT_NAME:'pull_request',GITHUB_REF:'refs/pull/1/merge',
     GITHUB_SHA:sha,F45_SOURCE_SHA:sha,F46_PR_REPO:repo,F46_PR_BASE:selectedBase,
     F46_PR_HEAD:reviewed,GITHUB_BASE_REF:'main',F46_CANONICAL_SHA:'',F45_CANONICAL_RELEASE:'false'};
-  assert.equal(bind(pr,sha),patchedRecovery);
+  assert.equal(bind(pr,sha),expectedRecovery);
   assert.throws(()=>bind({...main,GITHUB_SHA:sha,F45_SOURCE_SHA:sha,F46_CANONICAL_SHA:''},sha));
   for (const bad of [{F46_PR_REPO:'fork/repo'},{F46_PR_HEAD:config},{F46_PR_BASE:product},
     {GITHUB_BASE_REF:'other'},{GITHUB_REF:'refs/heads/main'}]) assert.throws(()=>bind({...pr,...bad},sha));
@@ -156,3 +157,11 @@ test('reconciled ancestry is exact and the former published primary remains reje
   assert.throws(()=>baseline(head,lineagePriorReviewFixture()));
 });
 function lineagePriorReviewFixture(){ return '8937a19c011f90da82128108f1343cb195e0f251'; }
+
+test('migration retry successor binds its own recovery and rejects stale authorization',()=>{
+  if (selectedBase !== migrationOwnerMain) return;
+  assert.equal(baseline(head,reviewed),migrationOwnerRecovery);
+  assert.throws(()=>baseline(head,'6d12c86ae2ffe2da8de96869a7f9202e5e1fc824'));
+  assert.throws(()=>baseline(migrationOwnerLineage,migrationOwnerLineage));
+  git('diff','--exit-code',migrationOwnerRecovery,head,'--','apps/api/src/modules/health','prisma','package.json','pnpm-lock.yaml');
+});

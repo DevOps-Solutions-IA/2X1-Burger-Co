@@ -28,7 +28,11 @@ export const lineageCommit = '673c26f17a5f8b6cc5346af969e8e2f01ede93d3';
 const lineagePriorReview = '8937a19c011f90da82128108f1343cb195e0f251';
 const lineageHashes = {'.github/workflows/ci.yml': '8a3935ac9ee48cce380204d9f5c08785679cfafaec0500872a9999d440e2c0ef', '.github/workflows/publish-ghcr.yml': '799da1d65526cfa09398bdd9104be6bd237ed7aef03e030b978426fa45546d19', 'infra/release/canary-deploy-config.test.mjs': 'a807be0a4d3ffe13fb768d8f76ec246a44fdc0a11e7d406baf513aa7f9944b00', 'infra/testing/phase3-f41-transition.test.mjs': '4e3ca2dd770da0a508844e15996695a3392f8e9cdeeac574e2250ccfacac063d'};
 export const incrementalPrior = 'e06d29f096500c070dfe4eb9bd40d4c87f6ee1bc';
-export const reviewBase = reviewed => [lineageCommit,incrementalPrior].includes(parents(reviewed)) ? lineageMain : parents(reviewed) === publicationBase ? publicationBase : integrated;
+export const migrationOwnerMain = 'b29cbe8849986040f8b3172531f441827fc5b243';
+export const migrationOwnerFunctional = 'de134d8d34958490945d7fc0ce919b4ecca20a62';
+export const migrationOwnerLineage = 'eb75b23da6bfda99721bf644b53b20132d43d322';
+export const migrationOwnerRecovery = '7aa39c0d46f2b32c334ce4239440469cae8ece06';
+export const reviewBase = reviewed => parents(reviewed) === migrationOwnerLineage ? migrationOwnerMain : [lineageCommit,incrementalPrior].includes(parents(reviewed)) ? lineageMain : parents(reviewed) === publicationBase ? publicationBase : integrated;
 const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args]);
 const txt = (...args) => git(...args).toString().trim();
 const tree = sha => txt('rev-parse', sha + '^{tree}');
@@ -55,6 +59,30 @@ export function baseline(head, reviewed) {
   exact(head);
   checkHistory();
   git('diff','--exit-code','--quiet',recovery,head,'--','prisma');
+  if (reviewed && parents(reviewed) === migrationOwnerLineage) {
+    assert.equal(baseline(migrationOwnerMain,'6d12c86ae2ffe2da8de96869a7f9202e5e1fc824'),patchedRecovery);
+    assert.equal(parents(migrationOwnerFunctional),migrationOwnerMain);
+    assert.equal(tree(migrationOwnerFunctional),'86f1da648260becd42c485edb520d4db7bf17a67');
+    assert.equal(parents(migrationOwnerRecovery),patchedRecovery);
+    assert.equal(tree(migrationOwnerRecovery),'e53ed38ae07fe0fee354beca586e0cfa7a29a3a1');
+    assert.equal(parents(migrationOwnerLineage),migrationOwnerFunctional+' '+migrationOwnerRecovery);
+    assert.equal(tree(migrationOwnerLineage),tree(migrationOwnerFunctional));
+    assert.deepEqual(txt('diff','--name-only','--no-renames',migrationOwnerLineage,reviewed).split('\n'),[
+      '.github/workflows/ci.yml',
+      '.github/workflows/publish-ghcr.yml',
+      'infra/release/canary-deploy-config.test.mjs',
+      'infra/testing/phase3-f41-transition.test.mjs',
+      'infra/testing/schema46-binding.mjs',
+      'infra/testing/schema46-binding.test.mjs',
+    ]);
+    if (head !== reviewed) {
+      assert.equal(parents(head),migrationOwnerMain+' '+reviewed);
+      assert.equal(tree(head),tree(reviewed));
+    }
+    git('merge-base','--is-ancestor',migrationOwnerRecovery,head);
+    git('diff','--exit-code','--quiet',migrationOwnerRecovery,head,'--','apps/api/src/modules/health','prisma','package.json','pnpm-lock.yaml');
+    return migrationOwnerRecovery;
+  }
   if (reviewed && parents(reviewed) === incrementalPrior) {
     assert.equal(baseline(incrementalPrior,incrementalPrior),patchedRecovery);
     const hashes = {".github/workflows/ci.yml": "4fe8baa3d0e1e79aa32ee041ba65395c345395718cf15fe4bcc2f9a17ed9fadc", ".github/workflows/phase3-operational-ci.yml": "2062314fa0c1c2ba91defd6a7f6c31d4bd3423974d67c58dd61926bcac179cd2", "infra/release/release-safety.test.mjs": "a6b8e59c08ca99ebf3d6d26aac33d049dc7959a2e05952c46f03c1501da4fe65", "infra/testing/f41-evidence-reuse.py": "736fe698def7cb2c1c449887923f6447c2ddccd6641c17ff7a899eec6d781416", ".github/workflows/publish-ghcr.yml": "9695d39c5b4f00635170fbc66aecc992573acaf462ffc031e2abf8b0a3e254b1"};
