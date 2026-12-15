@@ -73,6 +73,7 @@ type DiningTable = {
 };
 
 type Product = {
+  waiterPopularityRank?: number | null;
   id: string;
   code: string;
   name: string;
@@ -493,7 +494,7 @@ export default function WaiterClientPage() {
     queryKey: ['products', 'sellable', 'waiter', user?.sub],
     networkMode: 'always',
     enabled: Boolean(user?.sub),
-    queryFn: () => apiFetch<Product[]>('/products/sellable', { cache: 'no-store' }),
+    queryFn: () => apiFetch<Product[]>('/products/sellable?waiterRank=1', { cache: 'no-store' }),
     refetchInterval: 30000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -527,7 +528,15 @@ export default function WaiterClientPage() {
   const tableAccessRef = useRef({ tables: tables.data, orders: activeOrders.data, actorId: user?.sub, ready: false });
   tableAccessRef.current = { tables: tables.data, orders: activeOrders.data, actorId: user?.sub, ready: tableAccessReady };
 
-  const activeProducts = useMemo(() => (products.data ?? []).filter((product) => product.isActive), [products.data]);
+  const beverageRankSnapshot = useRef<{ scope: string; ranks: Map<string, number | null> } | null>(null);
+  const rankScope = takeawayOpen ? 'takeaway' : viewMode === 'compose' ? 'table:' + selectedTableId : '';
+  if (!rankScope) beverageRankSnapshot.current = null;
+  else if (products.data && beverageRankSnapshot.current?.scope !== rankScope) {
+    beverageRankSnapshot.current = { scope: rankScope, ranks: new Map(products.data.map(p => [p.id, p.waiterPopularityRank ?? null])) };
+  }
+  const activeProducts = useMemo(() => (products.data ?? []).filter((product) => product.isActive).map(product =>
+    beverageRankSnapshot.current ? { ...product, waiterPopularityRank: beverageRankSnapshot.current.ranks.get(product.id) ?? null } : product
+  ), [products.data, rankScope]);
 
   const composeCategories = useMemo(() => waiterCatalogCategories(activeProducts), [activeProducts]);
   const effectiveComposeCategory = composeCategories.includes(composeCategory) ? composeCategory : 'Todos';

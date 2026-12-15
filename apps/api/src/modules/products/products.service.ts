@@ -64,13 +64,51 @@ export class ProductsService {
     return products.map((product) => this.stripProductCost(product));
   }
 
-  findSellable(brand?: string) {
+  // Only ordinal popularity is exposed to the authenticated waiter catalog.
+  private waiterRankCache: { expiresAt: number; ranks: Map<string, number> } | undefined;
+  private waiterRankPending: Promise<Map<string, number>> | undefined;
+
+  private waiterPopularityRanks(now = Date.now()): Promise<Map<string, number>> {
+    // First commercial day ends at midnight in Colombia (UTC-05).
+    if (now < Date.parse('2026-12-16T05:00:00Z')) return Promise.resolve(new Map());
+    if (this.waiterRankCache && now < this.waiterRankCache.expiresAt) return Promise.resolve(this.waiterRankCache.ranks);
+    if (this.waiterRankPending) return this.waiterRankPending;
+    const fallback = this.waiterRankCache?.ranks ?? new Map<string, number>();
+    this.waiterRankPending = (async () => {
+      try {
+        const rows = await this.prisma.saleItem.groupBy({
+          by: ['productId'],
+          where: { sale: { status: 'PAID', soldAt: { gte: new Date(now - 7 * 86400000), lte: new Date(now) } }, product: { isActive: true } },
+          _sum: { quantity: true }, orderBy: [{ _sum: { quantity: 'desc' } }, { productId: 'asc' }],
+        });
+        const ranks = new Map<string, number>();
+        let previous: Prisma.Decimal | undefined;
+        let rank = 0;
+        for (const row of rows) {
+          const units = row._sum.quantity;
+          if (!units || !units.gt(0)) continue;
+          if (!previous || !units.eq(previous)) rank++;
+          ranks.set(row.productId, rank);
+          previous = units;
+        }
+        this.waiterRankCache = { expiresAt: now + 900000, ranks };
+        return ranks;
+      } catch {
+        // The catalog remains usable during a transient ranking failure.
+        this.waiterRankCache = { expiresAt: now + 60000, ranks: fallback };
+        return fallback;
+      }
+    })().finally(() => { this.waiterRankPending = undefined; });
+    return this.waiterRankPending;
+  }
+
+  async findSellable(brand?: string, waiterRank = false) {
     const normalizedBrand =
       brand && Object.values(ProductBrand).includes(brand as ProductBrand)
         ? (brand as ProductBrand)
         : undefined;
 
-    return this.prisma.product.findMany({
+    const products = await this.prisma.product.findMany({
       where: {
         isActive: true,
         ...(normalizedBrand ? { brand: normalizedBrand, catalogBrandId: null } : brand ? { catalogBrandId: brand } : {}),
@@ -100,6 +138,9 @@ export class ProductsService {
       },
       orderBy: [{ kind: 'asc' }, { name: 'asc' }],
     });
+    if (!waiterRank) return products;
+    const ranks = await this.waiterPopularityRanks();
+    return products.map(product => ({ ...product, waiterPopularityRank: ranks.get(product.id) ?? null }));
   }
 
   async findOne(id: string, viewerPermissions?: string[]) {
