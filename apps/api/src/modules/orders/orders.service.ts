@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { AutomaticNoticeService } from '../whatsapp-channel/automatic-notices/automatic-notice.service';
+import { normalizeTransactionalPhone } from '../whatsapp-channel/transactional-documents/whatsapp-transactional-document.service';
 import {
   CashMovementType,
   CashSessionStatus,
@@ -3126,6 +3127,10 @@ export class OrdersService {
 
     if (takeaway && (!dto.customerName?.trim() || dto.customerName.trim().length > 120)) {
       throw new BadRequestException('El nombre del cliente es obligatorio (máximo 120 caracteres).');
+    }
+    // Preserve already-committed legacy replays above; require a valid recipient on new takeaway orders.
+    if (takeaway && (!dto.customerPhone || !/^[+0-9() .-]+$/.test(dto.customerPhone) || !normalizeTransactionalPhone(dto.customerPhone))) {
+      throw new BadRequestException('El teléfono celular colombiano del cliente es obligatorio y debe ser válido.');
     }
 
     const session = await this.getCurrentCashSession();

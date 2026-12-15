@@ -13,7 +13,15 @@ import { filterWaiterCatalog, groupWaiterCatalog, waiterCatalogCategories } from
 type Product = { id: string; code: string; name: string; isActive: boolean; kind: 'PREPARED' | 'DIRECT_STOCK';
   salePrice: string | number; currentStock: string | number; trackStock?: boolean; category: { name: string; slug?: string } };
 type Line = { productId: string; name: string; quantity: number; unitPrice: number };
-type Pending = { type: 'TAKEAWAY'; expectedCashSessionId: string; clientMutationId: string; customerName: string; notes: string; items: Line[] };
+type Pending = { type: 'TAKEAWAY'; expectedCashSessionId: string; clientMutationId: string; customerName: string; customerPhone?: string; notes: string; items: Line[] };
+// Same admissible phone forms as the automatic WhatsApp recipient contract.
+export function normalizeTakeawayPhone(raw: string): string | null {
+  if (!/^[+0-9() .-]+$/.test(raw)) return null;
+  let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (/^3\d{9}$/.test(digits)) return '57' + digits;
+  return /^573\d{9}$/.test(digits) ? digits : null;
+}
 const money = (n: number) => formatCurrency(n).replace('\u00a0', ' ');
 
 export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catalogReady, onClose, onSaved }: {
@@ -26,6 +34,7 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
   const [search, setSearch] = useState('');
   const [items, setItems] = useState<Line[]>([]);
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +46,7 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
       if (raw) {
         const entry = JSON.parse(raw) as Pending;
         if (entry.type !== 'TAKEAWAY' || !entry.clientMutationId || !entry.expectedCashSessionId || !Array.isArray(entry.items) || !entry.items.length) throw new Error('Borrador inválido');
-        setPending(entry); setItems(entry.items); setName(entry.customerName); setNotes(entry.notes);
+        setPending(entry); setItems(entry.items); setName(entry.customerName); setPhone(entry.customerPhone ?? ''); setNotes(entry.notes);
       }
       setReady(true);
     } catch { setError('No se puede recuperar el pedido pendiente. Solicita revisión de caja.'); }
@@ -45,6 +54,7 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
   const locked = !!pending || busy || !ready;
   const wrongCash = !!pending && pending.expectedCashSessionId !== cashSessionId;
   const validName = name.trim().length > 0 && name.trim().length <= 120;
+  const normalizedPhone = normalizeTakeawayPhone(phone);
   const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
   const groups = groupWaiterCatalog(filterWaiterCatalog(products, category, search));
   const add = (product: Product) => {
@@ -57,20 +67,20 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
     });
   };
   const submit = async () => {
-    if (inFlight.current || !ready || !cashSessionId || wrongCash || !items.length || (!pending && (!catalogReady || !validName))) return;
+    if (inFlight.current || !ready || !cashSessionId || wrongCash || !items.length || (!pending && (!catalogReady || !validName || !normalizedPhone))) return;
     inFlight.current = true; setBusy(true); setError('');
     try {
       const operation: Pending = pending ?? { type: 'TAKEAWAY', expectedCashSessionId: cashSessionId,
-        clientMutationId: crypto.randomUUID(), customerName: name.trim(), notes: notes.trim(), items };
+        clientMutationId: crypto.randomUUID(), customerName: name.trim(), customerPhone: normalizedPhone!, notes: notes.trim(), items };
       // Persist exact intent before transmission; retry always reuses the same mutation ID.
       localStorage.setItem(storageKey, JSON.stringify(operation)); setPending(operation);
       await apiFetch('/orders/waiter-sync', { method: 'POST', body: JSON.stringify({
         type: operation.type, expectedCashSessionId: operation.expectedCashSessionId, clientMutationId: operation.clientMutationId,
-        customerName: operation.customerName, notes: operation.notes, status: 'OPEN',
+        customerName: operation.customerName, customerPhone: operation.customerPhone, notes: operation.notes, status: 'OPEN',
         items: operation.items.map(({ productId, quantity }) => ({ productId, quantity })),
       }) });
       localStorage.removeItem(storageKey);
-      setPending(null); setItems([]); setName(''); setNotes('');
+      setPending(null); setItems([]); setName(''); setPhone(''); setNotes('');
       toast.success('Pedido de mostrador guardado');
       onClose(); void onSaved().catch(() => undefined);
     } catch (e) {
@@ -125,11 +135,12 @@ export function WaiterTakeawayComposer({ actorId, cashSessionId, products, catal
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-brand-100 pt-3"><span className="text-[12px] font-extrabold uppercase tracking-[0.1em] text-stone-500">Total</span><span className="text-right text-[1.2rem] font-black text-ink tabular-nums">{money(total)}</span></div>
       </div>:<div className="rounded-2xl border border-dashed border-stone-300 bg-stone-50/50 p-6 text-center"><p className="text-[13px] font-bold text-stone-400">Carrito vacío</p><p className="mt-1 text-[11px] text-stone-400">Agrega productos desde el menú</p></div>}
       <div className="space-y-2"><label htmlFor="takeaway-customer" className="text-[12px] font-bold text-ink">Nombre del cliente <span className="text-red-600">*</span></label><Input id="takeaway-customer" data-testid="waiter-takeaway-customer" required aria-required="true" maxLength={120} disabled={locked} value={name} onChange={e=>setName(e.target.value)} placeholder="Escribe el nombre del cliente" className="h-11" />{!validName&&!pending?<p className="text-[11px] text-stone-500">Obligatorio para identificar el pedido en caja y cocina.</p>:null}</div>
+      <div className="space-y-2"><label htmlFor="takeaway-phone" className="text-[12px] font-bold text-ink">Teléfono del cliente <span className="text-red-600">*</span></label><Input id="takeaway-phone" data-testid="waiter-takeaway-phone" type="tel" inputMode="tel" autoComplete="tel" required aria-required="true" aria-invalid={Boolean(phone && !normalizedPhone)} maxLength={24} disabled={locked} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="300 123 4567" className="h-11" />{!normalizedPhone&&!pending?<p className="text-[11px] text-stone-500">Celular colombiano válido (10 dígitos, con o sin +57). Recibirá el aviso cuando el pedido esté listo.</p>:null}</div>
       <div className="mt-4">
         <div className="mb-2 flex flex-wrap items-center gap-1.5">{['Sin cebolla','Sin salsas','Bien asada','Para llevar'].map(n=><button key={n} type="button" disabled={locked} onClick={()=>setNotes(prev=>prev.includes(n)?prev.replace(n,'').trim():`${prev} ${n}`.trim())} aria-pressed={notes.includes(n)} className="flex min-h-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand-400"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${notes.includes(n)?'border border-brand-500 bg-brand-500 text-ink':'border border-stone-200 bg-white text-stone-500 hover:bg-stone-50'}`}>{n}</span></button>)}</div>
         <div className="relative"><input type="text" disabled={locked} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Instrucciones especiales..." className="min-h-11 w-full rounded-xl border border-stone-200 bg-white py-2.5 pl-3.5 pr-12 text-[12px] font-medium text-ink placeholder:text-stone-400 focus:border-brand-400 focus:outline-none focus:ring-1 focus:ring-brand-200" />{notes?<button type="button" disabled={locked} aria-label="Limpiar indicaciones" onClick={()=>setNotes('')} className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-stone-400 hover:text-stone-600"><X className="h-3.5 w-3.5" /></button>:null}</div>
       </div>
-      <Button type="button" data-testid="waiter-takeaway-save" disabled={!ready||busy||wrongCash||!cashSessionId||!items.length||(!pending&&(!catalogReady||!validName))} onClick={()=>void submit()} className="h-auto min-h-12 w-full whitespace-normal rounded-2xl px-3 py-3 text-[14px] font-extrabold shadow-md">{busy?'Guardando...':pending?'Reintentar envío':'Guardar comanda'}</Button>
+      <Button type="button" data-testid="waiter-takeaway-save" disabled={!ready||busy||wrongCash||!cashSessionId||!items.length||(!pending&&(!catalogReady||!validName||!normalizedPhone))} onClick={()=>void submit()} className="h-auto min-h-12 w-full whitespace-normal rounded-2xl px-3 py-3 text-[14px] font-extrabold shadow-md">{busy?'Guardando...':pending?'Reintentar envío':'Guardar comanda'}</Button>
     </div></div>
   </section>;
 }
