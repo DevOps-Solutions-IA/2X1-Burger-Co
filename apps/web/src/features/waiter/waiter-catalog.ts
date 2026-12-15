@@ -50,6 +50,14 @@ export function filterWaiterCatalog<T extends CategorizedProduct>(products: read
     (!term || normalize(product.name).includes(term) || normalize(product.code).includes(term)));
 }
 
+const comboOrder = ['hamburguesa 2x1', 'doble todo', 'maxy family', 'hamburguesa sencilla', 'combo 1', 'triple todo', 'doble todo coca 400 ml'];
+function waiterComboRank(name: string): number {
+  const key = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\b2 x 1\b/g, '2x1').replace(/\bmaxi family\b/g, 'maxy family');
+  const rank = comboOrder.indexOf(key);
+  return rank < 0 ? comboOrder.length : rank;
+}
+
 /** Presentation order only: preserve all original search results and category aliases. */
 export function groupWaiterCatalog<T extends CategorizedProduct>(products: readonly T[]) {
   const groups = new Map<string, T[]>();
@@ -61,6 +69,6 @@ export function groupWaiterCatalog<T extends CategorizedProduct>(products: reado
   }
   return orderedCatalogGroups(products).flatMap(category => {
     const entries = groups.get(category);
-    return entries?.length ? [{ category, products: entries }] : [];
+    return entries?.length ? [{ category, products: category === 'Combos' ? [...entries].sort((a,b) => waiterComboRank(a.name) - waiterComboRank(b.name)) : entries }] : [];
   });
 }
